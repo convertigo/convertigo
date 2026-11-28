@@ -754,7 +754,8 @@ tasks.register('xmlParallelJsonTest', JavaExec) {
 	dependsOn sessionTestClasses
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.engine.util.XMLUtilsParallelJsonTest'
+	args 'com.twinsoft.convertigo.engine.util.XMLUtilsParallelJsonTest',
+		'com.twinsoft.convertigo.beans.connectors.HttpConnectorJsonBodyTest'
 }
 tasks.named('check') { dependsOn 'xmlParallelJsonTest' }
 
