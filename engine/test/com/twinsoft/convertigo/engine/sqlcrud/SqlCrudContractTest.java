@@ -227,6 +227,31 @@ public class SqlCrudContractTest {
 	}
 
 	@Test
+	public void largeFragmentsAreExpandedWithoutASizeLimit() throws Exception {
+		var transaction = connector.newTransaction();
+		transaction.setName("bulk");
+		connector.add(transaction);
+		transaction.setSqlQuery("INSERT INTO items VALUES {{rows}} ON CONFLICT ({{key}}) DO UPDATE SET {{set}} WHERE {{cond}}");
+		var rows = "('a')," .repeat(4 * 1024 * 1024 / 6) + "('a')";
+		transaction.variables.put("rows", rows);
+		transaction.variables.put("key", "label");
+		transaction.variables.put("set", "label = {label}");
+		transaction.variables.put("cond", "label <> {label}");
+		transaction.variables.put("label", "first");
+		var query = transaction.initializeQueries(true).get(0);
+		assertEquals("INSERT INTO items VALUES " + rows + " ON CONFLICT (label) DO UPDATE SET label = ? WHERE label <> ?", query.getQuery());
+		assertEquals(List.of("label", "label"), query.getOrderedParametersList());
+
+		transaction.variables.put("cond", "label IN {{rows}}{{rows}}{{rows}}{{rows}}");
+		var large = transaction.initializeQueries(false).get(0).getQuery();
+		assertEquals("INSERT INTO items VALUES " + rows + " ON CONFLICT (label) DO UPDATE SET label = ? WHERE label IN " + rows.repeat(4), large);
+
+		transaction.variables.put("cond", "{{cond}} AND label IS NOT NULL");
+		var circular = assertThrows(EngineException.class, () -> transaction.initializeQueries(false));
+		assertTrue(circular.getMessage(), circular.getMessage().contains("Circular"));
+	}
+
+	@Test
 	public void overridePreservesCustomizedTransactionWithOrWithoutWrapperGeneration() throws Exception {
 		var update = transactions.get("UPDATE");
 		var wrapper = SqlCrudGeneration.createSequence(update, Accessibility.Public, false);
