@@ -96,4 +96,27 @@ describe('Authentication and instance recovery', () => {
 		expect(Authentication.authenticated).toBe(true);
 		expect(Instances.current).toBe('live-pod');
 	});
+
+	it('logs the views of a Studio in one after the other, keeping the first session', async () => {
+		let queue = Promise.resolve();
+		vi.stubGlobal('navigator', {
+			locks: { request: (_name, task) => (queue = queue.then(task)) }
+		});
+		let loggedIn = false;
+		vi.mocked(call).mockImplementation(async (service) => {
+			loggedIn ||= service == 'engine.Authenticate';
+			return loggedIn ? authenticated : { admin: { authenticated: false } };
+		});
+		await Promise.all([
+			Authentication.loginWithToken('log-view-token'),
+			Authentication.loginWithToken('admin-view-token')
+		]);
+		vi.unstubAllGlobals();
+		expect(vi.mocked(call).mock.calls.map(([service]) => service)).toEqual([
+			'engine.CheckAuthentication',
+			'engine.Authenticate',
+			'engine.CheckAuthentication'
+		]);
+		expect(Authentication.authenticated).toBe(true);
+	});
 });

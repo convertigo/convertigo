@@ -225,6 +225,22 @@ export default {
 			}
 		);
 	},
+	/**
+	 * Logs in with the token Eclipse gives an embedded view of the Studio, unless the session already is.
+	 * These views share their cookies and their storage: two logins at the same time can leave a view
+	 * with the XSRF token of the session of the other. One view at a time checks and logs in, so the next
+	 * one finds the session logged in and keeps its token.
+	 * @param {string} authToken
+	 */
+	async loginWithToken(authToken) {
+		const login = async () => {
+			await this.checkAuthentication();
+			if (!this.authenticated) {
+				await this.authenticate({ authToken, authType: 'login' });
+			}
+		};
+		await (navigator.locks ? navigator.locks.request('c8o-authentication', login) : login());
+	},
 	logout: async () => {
 		const sequence = ++requestSequence;
 		state.loggingOut = true;
