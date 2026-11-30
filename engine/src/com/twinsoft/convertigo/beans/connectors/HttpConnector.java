@@ -126,6 +126,7 @@ import com.twinsoft.convertigo.engine.util.URLUtils;
 import com.twinsoft.convertigo.engine.util.VersionUtils;
 import com.twinsoft.convertigo.engine.util.VicAuthorization;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
+import com.twinsoft.convertigo.engine.util.XMLUtils.XmlToJsonDepthException;
 import com.twinsoft.util.StringEx;
 
 import oauth.signpost.exception.OAuthException;
@@ -274,6 +275,18 @@ public class HttpConnector extends Connector {
 
 	public String getCharset() {
 		return charset;
+	}
+
+	/** A body deeper than the stack limit stops the transaction instead of being sent as XML with a JSON content type. */
+	static String toJsonBody(Element element, boolean isBodyLogHidden) throws EngineException {
+		try {
+			return XMLUtils.XmlToJson(element, true, true, JsonRoot.docChildNodes);
+		} catch (XmlToJsonDepthException e) {
+			throw new EngineException(e.getMessage(), e);
+		} catch (JSONException e) {
+			Engine.logBeans.warn("Failed to transform the XML input to JSON string: [" + e.getClass().getCanonicalName() + "]" + (isBodyLogHidden ? "" : " " + e.getMessage()));
+			return ParameterUtils.toString(element);
+		}
 	}
 
 	private String appendToQuery(String query, String key, Object value) {
@@ -626,12 +639,7 @@ public class HttpConnector extends Connector {
 			if (method.equals("POST") && httpObjectVariableValue != null) {
 				isBodyLogHidden = Visibility.Logs.isMasked(body);
 				if ("application/json".equals(contentType) && httpObjectVariableValue instanceof Element) {
-					try {
-						postQuery = XMLUtils.XmlToJson(((Element) httpObjectVariableValue), true, true, JsonRoot.docChildNodes);
-					} catch (JSONException e) {
-						Engine.logBeans.warn("Failed to transform the XML input to JSON string: [" + e.getClass().getCanonicalName() + "]" + (isBodyLogHidden ? "" : " " + e.getMessage()));
-						postQuery = ParameterUtils.toString(httpObjectVariableValue);
-					}
+					postQuery = toJsonBody((Element) httpObjectVariableValue, isBodyLogHidden);
 				} else {
 					postQuery = ParameterUtils.toString(httpObjectVariableValue);
 				}

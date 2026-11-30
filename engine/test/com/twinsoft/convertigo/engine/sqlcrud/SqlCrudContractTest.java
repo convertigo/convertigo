@@ -16,12 +16,15 @@ package com.twinsoft.convertigo.engine.sqlcrud;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -56,7 +59,9 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.JdbcConnectionManager;
+import com.twinsoft.convertigo.engine.ReferencedProjectManager;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
+import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 /**
@@ -227,6 +232,31 @@ public class SqlCrudContractTest {
 	}
 
 	@Test
+	public void largeFragmentsAreExpandedWithoutASizeLimit() throws Exception {
+		var transaction = connector.newTransaction();
+		transaction.setName("bulk");
+		connector.add(transaction);
+		transaction.setSqlQuery("INSERT INTO items VALUES {{rows}} ON CONFLICT ({{key}}) DO UPDATE SET {{set}} WHERE {{cond}}");
+		var rows = "('a')," .repeat(4 * 1024 * 1024 / 6) + "('a')";
+		transaction.variables.put("rows", rows);
+		transaction.variables.put("key", "label");
+		transaction.variables.put("set", "label = {label}");
+		transaction.variables.put("cond", "label <> {label}");
+		transaction.variables.put("label", "first");
+		var query = transaction.initializeQueries(true).get(0);
+		assertEquals("INSERT INTO items VALUES " + rows + " ON CONFLICT (label) DO UPDATE SET label = ? WHERE label <> ?", query.getQuery());
+		assertEquals(List.of("label", "label"), query.getOrderedParametersList());
+
+		transaction.variables.put("cond", "label IN {{rows}}{{rows}}{{rows}}{{rows}}");
+		var large = transaction.initializeQueries(false).get(0).getQuery();
+		assertEquals("INSERT INTO items VALUES " + rows + " ON CONFLICT (label) DO UPDATE SET label = ? WHERE label IN " + rows.repeat(4), large);
+
+		transaction.variables.put("cond", "{{cond}} AND label IS NOT NULL");
+		var circular = assertThrows(EngineException.class, () -> transaction.initializeQueries(false));
+		assertTrue(circular.getMessage(), circular.getMessage().contains("Circular"));
+	}
+
+	@Test
 	public void overridePreservesCustomizedTransactionWithOrWithoutWrapperGeneration() throws Exception {
 		var update = transactions.get("UPDATE");
 		var wrapper = SqlCrudGeneration.createSequence(update, Accessibility.Public, false);
@@ -256,6 +286,125 @@ public class SqlCrudContractTest {
 		assertThrows(EngineException.class, () -> SqlCrudGeneration.installTransactions(connector,
 				List.of(replacement), true, null, false, false));
 		assertSame(update, connector.getTransactionByName(update.getName()));
+	}
+
+	@Test
+	public void generatedObjectsStayManagedAfterSavingAndReloadingTheProject() throws Exception {
+		var update = transactions.get("UPDATE");
+		var wrapper = SqlCrudGeneration.createSequence(update, Accessibility.Public, false);
+		var project = connector.getProject();
+		var yaml = new File(Engine.PROJECTS_PATH, project.getName() + "/c8oProject.yaml");
+		CarUtils.exportProject(project, yaml.getPath());
+
+		var previousManager = Engine.theApp.databaseObjectsManager;
+		var previousReferences = Engine.theApp.referencedProjectManager;
+		var previousConfiguration = Engine.CONFIGURATION_PATH;
+		try {
+			Engine.CONFIGURATION_PATH = workspace.newFolder("configuration").getPath();
+			var manager = new DatabaseObjectsManager();
+			Engine.theApp.databaseObjectsManager = manager;
+			Engine.theApp.referencedProjectManager = new ReferencedProjectManager();
+			manager.init();
+			var reloaded = manager.importProject(yaml, true);
+			var reloadedConnector = (SqlConnector) reloaded.getConnectorByName(connector.getName());
+			var reloadedUpdate = (SqlTransaction) reloadedConnector.getTransactionByName(update.getName());
+			assertNotSame(update, reloadedUpdate);
+			assertEquals(update.getComment(), reloadedUpdate.getComment());
+			assertEquals(wrapper.getComment(), reloaded.getSequenceByName(update.getName()).getComment());
+
+			var replacement = SqlConnector.createSqlTransaction(connector, column("items"), List.of("UPDATE")).get(0);
+			assertTrue(SqlCrudGeneration.installTransactions(reloadedConnector, List.of(replacement), true, Accessibility.Public, false, true));
+			assertSame(replacement, reloadedConnector.getTransactionByName(update.getName()));
+			assertEquals(reloadedUpdate.getComment(), replacement.getComment());
+			assertEquals(wrapper.getComment(), reloaded.getSequenceByName(update.getName()).getComment());
+		} finally {
+			Engine.theApp.databaseObjectsManager = previousManager;
+			Engine.theApp.referencedProjectManager = previousReferences;
+			Engine.CONFIGURATION_PATH = previousConfiguration;
+		}
+	}
+
+	@Test
+	public void definitionDigestIgnoresCommentsAndStepPriorities() throws Exception {
+		var list = transactions.get("LIST");
+		var first = SqlCrudGeneration.createSequence(list, Accessibility.Public, false);
+		var digest = SqlCrudGeneration.definitionDigest(list);
+		list.setComment("reviewed");
+		assertEquals(digest, SqlCrudGeneration.definitionDigest(list));
+		var limit = list.getVariable("limit");
+		var defaultLimit = limit.getValueOrNull();
+		limit.setValueOrNull("50");
+		assertNotEquals(digest, SqlCrudGeneration.definitionDigest(list));
+		limit.setValueOrNull(defaultLimit);
+		assertEquals(digest, SqlCrudGeneration.definitionDigest(list));
+
+		connector.getProject().remove(first);
+		var second = SqlCrudGeneration.createSequence(list, Accessibility.Public, false);
+		assertNotEquals(first.getAllSteps().get(0).priority, second.getAllSteps().get(0).priority);
+		assertEquals(SqlCrudGeneration.definitionDigest(first), SqlCrudGeneration.definitionDigest(second));
+	}
+
+	@Test
+	public void overrideReplacesAnUnchangedObjectGeneratedBeforeTheDigest() throws Exception {
+		var call = callTransaction();
+		connector.add(call);
+		var wrapper = SqlCrudGeneration.createSequence(call, Accessibility.Public, false);
+		// As generated by 8.4.7: no comment
+		call.setComment("");
+		wrapper.setComment("");
+		var project = connector.getProject();
+
+		assertFalse(SqlCrudGeneration.installTransactions(connector, List.of(callTransaction()), false, Accessibility.Public, false, true));
+		assertSame(call, connector.getTransactionByName(call.getName()));
+		assertSame(wrapper, project.getSequenceByName(call.getName()));
+
+		var replacement = callTransaction();
+		assertTrue(SqlCrudGeneration.installTransactions(connector, List.of(replacement), true, Accessibility.Public, false, true));
+		assertSame(replacement, connector.getTransactionByName(call.getName()));
+		assertNotSame(wrapper, project.getSequenceByName(call.getName()));
+		assertTrue(replacement.getComment(), replacement.getComment().startsWith("Generated SQL CRUD transaction. Definition v1 SHA-256: "));
+
+		// As generated by an 8.4.8 development build: the former digest
+		replacement.setComment("Generated SQL CRUD transaction. Definition SHA-256: 0123");
+		project.getSequenceByName(call.getName()).setComment("Generated SQL CRUD wrapper. Definition SHA-256: 4567");
+		var next = callTransaction();
+		assertTrue(SqlCrudGeneration.installTransactions(connector, List.of(next), true, Accessibility.Public, false, true));
+		assertSame(next, connector.getTransactionByName(call.getName()));
+	}
+
+	@Test
+	public void overrideKeepsAChangedObjectGeneratedBeforeTheDigest() throws Exception {
+		var call = callTransaction();
+		call.setSqlQuery("{CALL refresh_items({item}, 1)}");
+		connector.add(call);
+		assertThrows(EngineException.class, () -> SqlCrudGeneration.installTransactions(connector,
+				List.of(callTransaction()), true, null, false, false));
+		assertSame(call, connector.getTransactionByName(call.getName()));
+
+		call.setSqlQuery(callTransaction().getSqlQuery());
+		call.setComment("Kept by the team");
+		assertThrows(EngineException.class, () -> SqlCrudGeneration.installTransactions(connector,
+				List.of(callTransaction()), true, null, false, false));
+		assertSame(call, connector.getTransactionByName(call.getName()));
+
+		call.setComment("");
+		var wrapper = SqlCrudGeneration.createSequence(call, Accessibility.Public, false);
+		wrapper.setComment("");
+		wrapper.setAutoStart(true);
+		assertThrows(EngineException.class, () -> SqlCrudGeneration.installTransactions(connector,
+				List.of(callTransaction()), true, Accessibility.Public, false, true));
+		assertSame(wrapper, connector.getProject().getSequenceByName(call.getName()));
+	}
+
+	/** The transaction the Design tab generates for a stored procedure (SqlConnector.createSqlTransaction). */
+	private SqlTransaction callTransaction() throws Exception {
+		var transaction = connector.newTransaction();
+		transaction.setName("Call_refresh_items");
+		var variable = new RequestableVariable();
+		variable.setName("item");
+		transaction.addVariable(variable);
+		transaction.setSqlQuery("{CALL refresh_items({item})}");
+		return transaction;
 	}
 
 	@Test
