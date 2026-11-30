@@ -4,9 +4,10 @@ How to set up an Eclipse IDE to develop the Convertigo Studio and engine from th
 repository. The Eclipse version and the JDK follow the branch: see `ext.eclipseVersion`
 in `build.gradle` and the Java toolchain version (Java 25 on `develop`).
 
-Prerequisites: Git, a JDK of the project version with `JAVA_HOME` pointing to it, and
-for the web Studio build [nvm](https://github.com/nvm-sh/nvm) on macOS and Linux, or
-the Node.js of `ext.studioWebNodeVersion` on the `PATH` on Windows.
+Prerequisites: Git, a JDK of the project version that Gradle
+[detects](https://docs.gradle.org/current/userguide/toolchains.html#sec:auto_detection),
+and for the web Studio build [nvm](https://github.com/nvm-sh/nvm) on macOS and Linux,
+or the Node.js of `ext.studioWebNodeVersion` on the `PATH` on Windows.
 
 ## 1. Download Eclipse
 
@@ -14,28 +15,30 @@ From [eclipse.org/downloads/packages](https://www.eclipse.org/downloads/packages
 take the release of `ext.eclipseVersion`, package **Eclipse IDE for RCP and RAP
 Developers** or **Eclipse IDE for Eclipse Committers**, and unpack it.
 
-## 2. Equip the IDE
+## 2. Import the projects
 
-With the IDE closed, from the clone:
+Start the IDE on a new workspace, then **File > Import > Gradle > Existing Gradle
+Project** and select the root of the clone.
 
-    ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder, or Eclipse.app on macOS>
+## 3. Equip the IDE
 
-The task:
+Run **Run > External Tools > setupEclipseIde (macOS, Linux)**, or **setupEclipseIde
+(Windows)**, then restart the IDE. This shared launch configuration runs the Gradle task
+`setupEclipseIde` on the running Eclipse. The task:
 
 - installs the features the projects need that the package lacks (Java and plug-in
   development tools, Buildship for Gradle, Eclipse Java Web Developer Tools for the
   engine web project), with the p2 director of this Eclipse, from the release
   repository of `ext.eclipseVersion`;
-- sets `-vm` in `eclipse.ini` to the JDK of `-PjavaHome=<JDK>`, `JAVA_HOME` by default.
-  The IDE runs on it and uses it as its default JRE.
+- sets `-vm` in `eclipse.ini` to the JDK of the project Java toolchain, as Gradle finds
+  it. The IDE runs on it and uses it as its default JRE.
 
 It can be run again, for instance after a change of JDK: installed features are skipped.
-On Windows, use `gradlew.bat`.
 
-## 3. Import the projects
+From a terminal, the same task takes the Eclipse to equip, for instance when the
+package has no Gradle import yet (`gradlew.bat` on Windows):
 
-Start the IDE on a new workspace, then **File > Import > Gradle > Existing Gradle
-Project** and select the root of the clone.
+    ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder, or Eclipse.app on macOS> [-PjavaHome=<JDK>]
 
 ## 4. Prepare the Studio
 

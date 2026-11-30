@@ -27,6 +27,8 @@ import groovy.xml.XmlUtil
 
 apply plugin: 'eclipse'
 apply plugin: 'maven-publish'
+// project toolchain lookup for setupEclipseIde
+apply plugin: 'jvm-toolchains'
 
 ext.nvdApiKey = findProperty('nvdApiKey') ?: System.getenv('NVD_API_KEY')
 
@@ -635,27 +637,32 @@ task setupStudioDev(dependsOn: ['generateEclipseConfigurationWithManifest', 'bui
 	description = 'Prepares the dev Studio: Eclipse configuration, manifests and admin web build.'
 }
 
-// ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK, JAVA_HOME by default>]
+// run from Eclipse with the External Tool setupEclipseIde (macOS, Linux) or (Windows) of .settings,
+// or ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK>]
 task setupEclipseIde {
 	group = 'convertigo'
 	description = 'Equips an Eclipse IDE for the Convertigo development: features from the Eclipse release repository and the project JDK.'
 	
 	doLast {
 		if (!project.hasProperty('eclipseHome')) {
-			throw new GradleException('Usage: ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK>]')
+			throw new GradleException('Run the External Tool setupEclipseIde from the Eclipse to equip, or ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK>]')
 		}
 		def eclipseHome = file(project.property('eclipseHome'))
-		def javaHome = file(findProperty('javaHome') ?: System.getenv('JAVA_HOME'))
+		// the JDK of the project toolchain (Java 25, see JavaLanguageVersion above), not the JVM running Gradle
+		def javaHome = project.hasProperty('javaHome') ? file(project.property('javaHome')) :
+			project.extensions.getByType(JavaToolchainService).compilerFor { languageVersion = JavaLanguageVersion.of(25) }.get().metadata.installationPath.asFile
 		def onWindows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
-		def onMac = new File(eclipseHome, 'Contents/Eclipse').directory
-		def install = onMac ? new File(eclipseHome, 'Contents/Eclipse') : eclipseHome
-		def launcher = onMac ? new File(eclipseHome, 'Contents/MacOS/eclipse') : new File(install, onWindows ? 'eclipsec.exe' : 'eclipse')
-	
+		// on macOS, the .app or its Contents/Eclipse folder (the ${eclipse_home} of the External Tool)
+		def install = new File(eclipseHome, 'Contents/Eclipse').directory ? new File(eclipseHome, 'Contents/Eclipse') : eclipseHome
+		def macLauncher = new File(install.parentFile, 'MacOS/eclipse')
+		def launcher = macLauncher.file ? macLauncher : new File(install, onWindows ? 'eclipsec.exe' : 'eclipse')
+		
 		// the IDE runs on the project JDK, which becomes its default JRE
 		def vm = new File(javaHome, onWindows ? 'bin/javaw.exe' : 'bin/java').path
 		def ini = new File(install, 'eclipse.ini')
 		def lines = ini.readLines()
 		def vmIndex = lines.indexOf('-vm')
+		def restart = vmIndex < 0 || lines[vmIndex + 1] != vm
 		if (vmIndex >= 0) {
 			lines[vmIndex + 1] = vm
 		} else {
@@ -663,7 +670,7 @@ task setupEclipseIde {
 		}
 		ini.text = lines.join(System.lineSeparator()) + System.lineSeparator()
 		logger.lifecycle "eclipse.ini: -vm ${vm}"
-	
+		
 		def features = [
 			'org.eclipse.jdt',               // Java
 			'org.eclipse.pde',               // Studio plugins and the eclipse-base/base.target platform
@@ -674,16 +681,21 @@ task setupEclipseIde {
 		def missing = features - installed
 		if (missing.empty) {
 			logger.lifecycle "Features already installed: ${features.join(', ')}"
-			return
+		} else {
+			// the director of this Eclipse installs into it, even while it runs
+			def command = [launcher.path, '-nosplash', '-consoleLog', '-application', 'org.eclipse.equinox.p2.director',
+				'-repository', "https://download.eclipse.org/releases/${eclipseVersion}/",
+				'-installIU', missing.collect { it + '.feature.group' }.join(',')]
+			logger.lifecycle command.join(' ')
+			def process = new ProcessBuilder(command*.toString()).redirectErrorStream(true).start()
+			process.inputStream.eachLine { logger.lifecycle it }
+			if (process.waitFor() != 0) {
+				throw new GradleException("The p2 director failed to install ${missing.join(', ')}")
+			}
+			restart = true
 		}
-		def command = [launcher.path, '-nosplash', '-consoleLog', '-application', 'org.eclipse.equinox.p2.director',
-			'-repository', "https://download.eclipse.org/releases/${eclipseVersion}/",
-			'-installIU', missing.collect { it + '.feature.group' }.join(',')]
-		logger.lifecycle command.join(' ')
-		def process = new ProcessBuilder(command*.toString()).redirectErrorStream(true).start()
-		process.inputStream.eachLine { logger.lifecycle it }
-		if (process.waitFor() != 0) {
-			throw new GradleException("The p2 director failed to install ${missing.join(', ')}")
+		if (restart) {
+			logger.lifecycle 'Restart Eclipse to apply the changes.'
 		}
 	}
 }
