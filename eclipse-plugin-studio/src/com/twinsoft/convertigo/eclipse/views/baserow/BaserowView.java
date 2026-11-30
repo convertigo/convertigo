@@ -337,13 +337,14 @@ public class BaserowView extends ViewPart {
 			String port = Engine.theApp.databaseObjectsManager.symbolsGetValue("lib_baserow.port");
 			String https = Engine.theApp.databaseObjectsManager.symbolsGetValue("lib_baserow.https");
 			
-			String url = StringUtils.isBlank(server) || server.equals("baserow-backend.convertigo.net") ?
+			boolean cloud = StringUtils.isBlank(server) || server.equals("baserow-backend.convertigo.net");
+			String url = cloud ?
 				"https://c8ocloud.convertigo.net/convertigo/projects/C8oCloudBaserow/DisplayObjects/mobile/"
 				: "http" + ("false".equals(https) ? "" : "s") + "://" + server + (StringUtils.isBlank(port) ? "" : ":" + port + "/login");
 
 			browser.getBrowser().set(InjectJsCallback.class, params -> {
 				try {
-					if (params.frame().browser().url().contains(url)) {
+					if (cloud && params.frame().browser().url().contains(url)) {
 						JsObject window = params.frame().executeJavaScript("window");
 						window.putProperty("studio", new StudioAPI());
 					} else {
