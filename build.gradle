@@ -635,6 +635,59 @@ task setupStudioDev(dependsOn: ['generateEclipseConfigurationWithManifest', 'bui
 	description = 'Prepares the dev Studio: Eclipse configuration, manifests and admin web build.'
 }
 
+// ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK, JAVA_HOME by default>]
+task setupEclipseIde {
+	group = 'convertigo'
+	description = 'Equips an Eclipse IDE for the Convertigo development: features from the Eclipse release repository and the project JDK.'
+	
+	doLast {
+		if (!project.hasProperty('eclipseHome')) {
+			throw new GradleException('Usage: ./gradlew setupEclipseIde -PeclipseHome=<Eclipse folder or .app> [-PjavaHome=<JDK>]')
+		}
+		def eclipseHome = file(project.property('eclipseHome'))
+		def javaHome = file(findProperty('javaHome') ?: System.getenv('JAVA_HOME'))
+		def onWindows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+		def onMac = new File(eclipseHome, 'Contents/Eclipse').directory
+		def install = onMac ? new File(eclipseHome, 'Contents/Eclipse') : eclipseHome
+		def launcher = onMac ? new File(eclipseHome, 'Contents/MacOS/eclipse') : new File(install, onWindows ? 'eclipsec.exe' : 'eclipse')
+	
+		// the IDE runs on the project JDK, which becomes its default JRE
+		def vm = new File(javaHome, onWindows ? 'bin/javaw.exe' : 'bin/java').path
+		def ini = new File(install, 'eclipse.ini')
+		def lines = ini.readLines()
+		def vmIndex = lines.indexOf('-vm')
+		if (vmIndex >= 0) {
+			lines[vmIndex + 1] = vm
+		} else {
+			lines.addAll(lines.indexOf('-vmargs'), ['-vm', vm])
+		}
+		ini.text = lines.join(System.lineSeparator()) + System.lineSeparator()
+		logger.lifecycle "eclipse.ini: -vm ${vm}"
+	
+		def features = [
+			'org.eclipse.jdt',               // Java
+			'org.eclipse.pde',               // Studio plugins and the eclipse-base/base.target platform
+			'org.eclipse.buildship',         // Gradle import
+			'org.eclipse.jst.web_ui.feature' // engine: dynamic web project (WTP natures and facets)
+		]
+		def installed = new File(install, 'features').list().collect { it.replaceFirst('_\\d.*', '') }
+		def missing = features - installed
+		if (missing.empty) {
+			logger.lifecycle "Features already installed: ${features.join(', ')}"
+			return
+		}
+		def command = [launcher.path, '-nosplash', '-consoleLog', '-application', 'org.eclipse.equinox.p2.director',
+			'-repository', "https://download.eclipse.org/releases/${eclipseVersion}/",
+			'-installIU', missing.collect { it + '.feature.group' }.join(',')]
+		logger.lifecycle command.join(' ')
+		def process = new ProcessBuilder(command*.toString()).redirectErrorStream(true).start()
+		process.inputStream.eachLine { logger.lifecycle it }
+		if (process.waitFor() != 0) {
+			throw new GradleException("The p2 director failed to install ${missing.join(', ')}")
+		}
+	}
+}
+
 task makeSplash(dependsOn: 'convertigo-splash:run') {
 	group = 'convertigo'
 }
