@@ -1418,7 +1418,7 @@ public class Engine {
 				}
 			}
 
-			context.statistics.stop(t);
+			context.statistics.stopDocument(t);
 
 			if (isBilled(context)) {
 				try {

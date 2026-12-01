@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.engine;
 
 import java.util.Formatter;
+import java.util.List;
 
 import javax.xml.soap.SOAPBody;
 import javax.xml.soap.SOAPElement;
@@ -58,6 +59,12 @@ public class EngineStatistics extends Statistics {
     public static final String REQUEST = "Request";
     private static final String HOST = "Host";
     private static final String CONVERTIGO = "Convertigo";
+
+	private static final String DOCUMENT_SEQUENCE_STEPS = "DocumentSequenceSteps";
+	// ExecuteSequenceCalls is part of ExecuteSequenceSteps.
+	private static final List<String> DOCUMENT_TASKS = List.of(GET_CURRENT_SCREEN_CLASS, GET_JAVELIN_OBJECT,
+			APPLY_USER_REQUEST, HTTP_CONNECT, APPLY_BLOCK_FACTORY, APPLY_EXTRACTION_RULES,
+			APPLY_SCREENCLASS_HANDLERS, WAIT_HTML_TRIGGER, EXECUTE_SEQUENCE_STEPS, GENERATE_DOM, WORKER_THREAD_START);
     
 	//Statistics variable
 	private long dgcsc,adgcsc,dgjo,adgjo,daur,adaur,dhc,adhc,dabf,adabf,daer,adaer,dasch,adasch,dwht,adwht,dwts,adwts,dess,adess,desc,adesc,dgdom,
@@ -279,6 +286,20 @@ public class EngineStatistics extends Statistics {
 		}
 	}
 	
+	synchronized void stopDocument(String statId) {
+		synchronized (Statistics.class) {
+			long duration = stop(statId);
+			if (duration >= 0) {
+				add(DOCUMENT_SEQUENCE_STEPS, Math.max(0, getLatestDuration(EXECUTE_SEQUENCE_STEPS)));
+				long remainder = duration;
+				for (String task : DOCUMENT_TASKS) {
+					remainder -= Math.max(0, getLatestDuration(task));
+				}
+				add(OTHERS, remainder);
+			}
+		}
+	}
+
 	private void getStatsData(){
 		dgcsc = getLatestDuration(GET_CURRENT_SCREEN_CLASS);
 		adgcsc = getAverage(GET_CURRENT_SCREEN_CLASS);
@@ -299,13 +320,18 @@ public class EngineStatistics extends Statistics {
 		dwts = getLatestDuration(WORKER_THREAD_START);
 		adwts = getAverage(WORKER_THREAD_START);
 		dess = getLatestDuration(EXECUTE_SEQUENCE_STEPS);
-		adess = getAverage(EXECUTE_SEQUENCE_STEPS);
 		desc = getLatestDuration(EXECUTE_SEQUENCE_CALLS);
 		adesc = getAverage(EXECUTE_SEQUENCE_CALLS);
 		dgdom = getLatestDuration(GENERATE_DOM);
 		adgdom = getAverage(GENERATE_DOM);
 		dgd = getLatestDuration(GET_DOCUMENT);
-		adgd = getAverage(GET_DOCUMENT);
+		dothers = getLatestDuration(OTHERS);
+		// Read averages over the same completed documents even while requests finish concurrently.
+		synchronized (Statistics.class) {
+			adess = getAverage(DOCUMENT_SEQUENCE_STEPS);
+			adgd = getAverage(GET_DOCUMENT);
+			adothers = getAverage(OTHERS);
+		}
 
 		dxslt = getLatestDuration(XSLT);
 		adxslt = getAverage(XSLT);
@@ -318,35 +344,6 @@ public class EngineStatistics extends Statistics {
 			dt = dgd + 27;
 		}
 		adt = getAverage(REQUEST);
-
-		// Compute others duration
-		dothers = dgd;
-		if (dgcsc != -1)
-			dothers -= dgcsc;
-		if (dgjo != -1)
-			dothers -= dgjo;
-		if (daur != -1)
-			dothers -= daur;
-		if (dhc != -1)
-			dothers -= dhc;
-		if (dabf != -1)
-			dothers -= dabf;
-		if (daer != -1)
-			dothers -= daer;
-		if (dasch != -1)
-			dothers -= dasch;
-		if (dwht != -1)
-			dothers -= dwht;
-		// the calls of a sequence (ExecuteSequenceCalls) run inside its steps, already in ExecuteSequenceSteps
-		if (dess != -1)
-			dothers -= dess;
-		if (dgdom != -1)
-			dothers -= dgdom;
-		if (dwts != -1)
-			dothers -= dwts;
-
-		add(OTHERS, dothers);
-		adothers = getAverage(OTHERS);
 
 		// Compute host duration
 		dh = 0;
