@@ -13,6 +13,8 @@
 - [#1285](https://github.com/convertigo/convertigo/issues/1285) [Studio] Engine preference categories are readable in dark and light themes and can be expanded with the keyboard
 - [#1290](https://github.com/convertigo/convertigo/issues/1290) [Docker] Helm installations use installation-specific credentials and create the No Code Studio Baserow administrator with public sign-ups disabled
 - [#1292](https://github.com/convertigo/convertigo/issues/1292) [Engine] Log masking now covers transactions called by sequences, including HTTP bodies, headers and URL parameters, without changing the values sent to the target service
+- [#1311](https://github.com/convertigo/convertigo/issues/1311) [Engine] Data conversions, document copies and project YAML reads apply the stack limit protection setting (1,000 levels by default, `stack.limit.protection`), with an error naming the operation, the limit and the setting
+- [#1312](https://github.com/convertigo/convertigo/issues/1312) [Admin] Masked project properties are edited in password fields that show whether a value is set; the value can be replaced, cleared or set to a global symbol, and saving another property keeps it
 
 #### Bug Fixes:
 
@@ -27,11 +29,15 @@
 - [#1295](https://github.com/convertigo/convertigo/issues/1295) [Admin] Fixed, cancelling the deployment file chooser keeps the displayed selection consistent, and choosing the same project archive again is accepted
 - [#1298](https://github.com/convertigo/convertigo/issues/1298) [Engine] Fixed, PAC proxy lists and DIRECT responses are accepted, and manual or automatic proxy settings apply consistently to HTTP connections and helper processes
 - [#1299](https://github.com/convertigo/convertigo/issues/1299) [Studio] Fixed, displaying new lines in the Engine Log view no longer freezes the Studio on Windows; full messages remain available by double-clicking a line
+- [#1300](https://github.com/convertigo/convertigo/issues/1300) [Studio] Fixed, the Studio update offers newer builds of the same version again
 - [#1301](https://github.com/convertigo/convertigo/issues/1301) [Engine] Fixed, failed SQL transactions report the original query error and return their connection to the pool, allowing subsequent transactions of the same context to run normally
 - [#1303](https://github.com/convertigo/convertigo/issues/1303) [Engine] Fixed, the request statistics count the time of nested steps only once: ExecuteSequenceSteps no longer exceeds the request time and (others) is no longer negative.
 - [#1304](https://github.com/convertigo/convertigo/issues/1304) [Engine] Fixed, the branches of a parallel step convert their JSON source steps reliably, without mixing their rows or looping on the sequence document.
 - [#1306](https://github.com/convertigo/convertigo/issues/1306) [Studio] Fixed, reloading a project no longer registers it again nor logs that it isn't in the workspace folder, and the Console no longer shows parse errors when a palette describes a dynamic component.
 - [#1307](https://github.com/convertigo/convertigo/issues/1307) [Studio] Fixed, the JavaScript dialogs of an application in the viewer no longer block the Studio: alerts, confirmations and prompts are shown in a bar of the viewer.
+- [#1313](https://github.com/convertigo/convertigo/issues/1313) [Admin] Fixed, the legacy project editor shows object icons again
+- [#1314](https://github.com/convertigo/convertigo/issues/1314) [Studio] Fixed, the NoCode Databases view imports CRUD sequences from a self-hosted server reached without a port
+- [#1315](https://github.com/convertigo/convertigo/issues/1315) [Studio] Fixed, the NoCode Databases view shows tables and views whose name contains a word such as "form" or "gallery"
 
 ## 8.4.7
 
