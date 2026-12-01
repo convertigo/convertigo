@@ -75,6 +75,11 @@
 	/** @type {{ success?: boolean | string, project?: unknown } | null} */
 	let deploymentReport = $state(null);
 	let deploymentWarnings = $state([]);
+	let deploymentMessage = $state('');
+	let deploymentError = $state('');
+	let deploymentSucceeded = $derived(
+		deploymentReport?.success === true || deploymentReport?.success === 'true'
+	);
 	let selectedNames = $derived(
 		projects
 			.filter((project) => selectedProjects[project.name] === 'true')
@@ -99,6 +104,28 @@
 	let modalDeployUpload = $state();
 	let modalDeployURL = $state();
 	let modalSymbols;
+
+	async function submitDeployment(event) {
+		deploymentReport = null;
+		deploymentWarnings = [];
+		deploymentMessage = '';
+		deploymentError = '';
+		const bundle = bundleDeploy === 'true';
+		const result = await (bundle ? deployBundle : deploy)(event);
+		const singleMessage = result?.admin?.message;
+		if (!result?.isError && bundle && result?.admin?.deployment) {
+			deploymentReport = result.admin.deployment;
+			deploymentWarnings = checkArray(result.admin.warning);
+		} else if (!result?.isError && !bundle && typeof singleMessage === 'string' && singleMessage) {
+			deploymentMessage = singleMessage;
+		} else {
+			const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
+			const message = typeof error === 'string' ? error : (error?.message ?? error?.['#text']);
+			deploymentError = message || 'Deployment failed. No deployment result was received.';
+			return;
+		}
+		modalDeployUpload?.close();
+	}
 
 	const filterState = persistedState('admin.projects.filter', '', { syncTabs: false });
 
@@ -284,22 +311,10 @@
 
 <ModalDynamic bind:this={modalDeployUpload}>
 	<Card title="Drop or choose a .car/.zip file and Deploy">
-		<form
-			onsubmit={async (event) => {
-				if (bundleDeploy === 'true') {
-					deploymentReport = null;
-					const result = await deployBundle(event);
-					if (result?.admin?.deployment) {
-						deploymentReport = result.admin.deployment;
-						deploymentWarnings = checkArray(result.admin.warning);
-						modalDeployUpload?.close();
-					}
-				} else {
-					await deploy(event);
-					modalDeployUpload?.close();
-				}
-			}}
-		>
+		<form onsubmit={submitDeployment}>
+			{#if deploymentError}
+				<p role="alert" class="rounded-sm preset-tonal-error p break-words">{deploymentError}</p>
+			{/if}
 			<fieldset disabled={waiting} class="layout-y-stretch">
 				<CheckState bind:value={bundleDeploy}>Deploy several projects or a bundle</CheckState>
 				{#if bundleDeploy === 'true'}
@@ -448,6 +463,7 @@
 							label: 'Deploy project',
 							onclick: () => {
 								bundleDeploy = 'false';
+								deploymentError = '';
 								modalDeployUpload?.open({});
 							}
 						},
@@ -494,8 +510,8 @@
 	{/if}
 	{#if deploymentReport}
 		<Card title="Bundle deployment result">
-			<p role="status">
-				{deploymentReport.success === true || deploymentReport.success === 'true'
+			<p role={deploymentSucceeded ? 'status' : 'alert'}>
+				{deploymentSucceeded
 					? 'All projects were deployed.'
 					: 'Deployment stopped. Installed sources and deployed projects were kept.'}
 			</p>
@@ -513,18 +529,21 @@
 			>
 				{#snippet children({ row, def })}
 					{#if def.name === 'Details'}
-						{row.warning ?? row.detail ?? ''}
+						{[row.detail, row.warning].filter(Boolean).join(' ')}
 					{:else if def.name === 'Status'}
 						{{
 							deployed: 'Deployed',
 							failed: 'Failed',
 							installed: 'Installed, not finalized',
+							skipped: 'Skipped',
 							not_attempted: 'Not attempted'
 						}[row.status] ?? row.status}
 					{/if}
 				{/snippet}
 			</TableAutoCard>
 		</Card>
+	{:else if deploymentMessage}
+		<p role="status">{deploymentMessage}</p>
 	{/if}
 	<TableAutoCard
 		definition={[

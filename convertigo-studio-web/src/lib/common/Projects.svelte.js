@@ -39,21 +39,26 @@ async function doCall(action, param) {
 	}
 }
 
+async function deployUpload(event, bundle = false) {
+	event.preventDefault();
+	waiting = true;
+	try {
+		const res = await call(
+			bundle ? 'projects.DeployBundle' : 'projects.Deploy',
+			new FormData(event.currentTarget),
+			{ showFeedback: false }
+		);
+		const result = bundle ? res?.admin?.deployment : res?.admin?.message;
+		if (!res?.isError && result) await values.refresh();
+		return res;
+	} finally {
+		waiting = false;
+	}
+}
+
 let values = {
-	async deploy(event) {
-		await doCall('Deploy', event);
-	},
-	async deployBundle(event) {
-		try {
-			waiting = true;
-			event.preventDefault();
-			const res = await call('projects.DeployBundle', new FormData(event.target));
-			if (!res?.isError) await values.refresh();
-			return res;
-		} finally {
-			waiting = false;
-		}
-	},
+	deploy: deployUpload,
+	deployBundle: (event) => deployUpload(event, true),
 	async previewBundle(params) {
 		try {
 			waiting = true;

@@ -31,7 +31,7 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/xml',
-			body: '<admin><deployment success="false"><project name="App" version="1" status="deployed" warning="Migration save warning"/><project name="Other" version="2" status="failed" detail="simulated write failure"/><project name="Installed" version="3" status="installed" detail="Sources installed; loading and finalization were not completed"/><project name="Remaining" version="3" status="not_attempted"/></deployment></admin>'
+			body: '<admin><deployment success="false"><project name="App" version="1" status="deployed" warning="Migration save warning"/><project name="Other" version="2" status="failed" detail="simulated write failure"/><project name="Installed" version="3" status="installed" detail="Sources installed; loading and finalization were not completed"/><project name="Excluded" version="3" status="skipped"/><project name="Remaining" version="3" status="not_attempted"/></deployment></admin>'
 		});
 	});
 	await page.goto('/admin/projects/');
@@ -77,13 +77,74 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
 	await expect.poll(() => uploads).toEqual([['App.car', 'Other.car']]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(
-		page.getByText('Deployment stopped. Installed sources and deployed projects were kept.')
-	).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveText(
+		'Deployment stopped. Installed sources and deployed projects were kept.'
+	);
 	await expect(page.getByText('Migration save warning')).toBeVisible();
 	await expect(page.getByText('simulated write failure')).toBeVisible();
 	await expect(page.getByText('Installed, not finalized', { exact: true })).toBeVisible();
+	await expect(page.getByText('Skipped', { exact: true })).toBeVisible();
 	await expect(page.getByText('Not attempted', { exact: true })).toBeVisible();
+});
+
+test('admin bundle deploy keeps errors visible and refreshes the project list after a successful retry', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const dependencyError =
+		'Required project Shared referenced by App is absent from the bundle and the destination server';
+	const replies = [
+		{
+			status: 500,
+			body: `<error><message>${dependencyError}</message><exception>java.io.IOException</exception></error>`
+		},
+		{ status: 200, body: '<admin/>' },
+		{
+			status: 200,
+			body: '<admin><deployment success="true"><project name="App" version="1.2" status="deployed"/></deployment></admin>'
+		}
+	];
+	let deployments = 0;
+	let listRequests = 0;
+	await page.route('**/admin/services/projects.DeployBundle*', (route) =>
+		route.fulfill({ contentType: 'application/xml', ...replies[deployments++] })
+	);
+	await page.route('**/admin/services/projects.List*', (route) => {
+		listRequests++;
+		const project = deployments === replies.length ? 'App' : 'Existing';
+		return route.fulfill({
+			json: { admin: { projects: { project: [{ name: project, comment: '', version: '1.2' }] } } }
+		});
+	});
+	await page.goto('/admin/projects/');
+	const projectList = page.getByRole('table').filter({
+		has: page.getByRole('columnheader', { name: 'Actions', exact: true })
+	});
+	await expect(projectList.getByRole('cell', { name: 'Existing', exact: true })).toBeVisible();
+	const initialListRequests = listRequests;
+	await page.getByRole('button', { name: 'Deploy project', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByText('Deploy several projects or a bundle', { exact: true }).click();
+	await dialog.locator('input[type="file"]').setInputFiles({
+		name: 'Bundle.zip',
+		mimeType: 'application/zip',
+		buffer: Buffer.from('synthetic archive')
+	});
+	const deploy = dialog.getByRole('button', { name: 'Deploy', exact: true });
+	await deploy.click();
+	await expect(dialog.getByRole('alert')).toHaveText(dependencyError);
+	await expect(deploy).toBeEnabled();
+	await deploy.click();
+	await expect(dialog.getByRole('alert')).toHaveText(
+		'Deployment failed. No deployment result was received.'
+	);
+	expect(listRequests).toBe(initialListRequests);
+	await deploy.click();
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByRole('status')).toHaveText('All projects were deployed.');
+	await expect(page.getByText('Deployed', { exact: true })).toBeVisible();
+	await expect(projectList.getByRole('cell', { name: 'App', exact: true })).toBeVisible();
+	expect(listRequests).toBe(initialListRequests + 1);
 });
 
 for (const excludeShared of [false, true]) {
@@ -276,6 +337,7 @@ test('admin deploy accepts archives after cancelling and choosing the same file 
 	await expect(items).toHaveText(['Another.zip']);
 	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
 	await expect.poll(() => uploads).toEqual([{ name: 'Another.zip', size: 21 }]);
+	await expect(page.getByRole('status')).toHaveText('Project deployed');
 });
 
 test('admin shows and refreshes a project migration save warning as text', async ({ page }) => {
