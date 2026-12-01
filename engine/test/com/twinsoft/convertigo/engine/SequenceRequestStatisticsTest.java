@@ -43,6 +43,7 @@ import com.twinsoft.convertigo.beans.transactions.XmlHttpTransaction;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.cache.FileCacheManager;
 import com.twinsoft.convertigo.engine.requesters.InternalRequester;
+import com.twinsoft.convertigo.engine.util.Statistics;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 public class SequenceRequestStatisticsTest {
@@ -171,6 +172,45 @@ public class SequenceRequestStatisticsTest {
 		assertEquals(current(response, "totalstat"), current(response, "convertigo"));
 	}
 
+	@Test(timeout = 10000)
+	public void averagesUseTheSameDocumentsAcrossSequencesAndTransactions() throws Exception {
+		var connector = new HttpConnector();
+		connector.setName("test");
+		project.add(connector);
+		var transaction = new XmlHttpTransaction() {
+			@Override public void runCore() {
+				context.outputDocument.getDocumentElement().appendChild(context.outputDocument.createElement("transactionRan"));
+			}
+		};
+		transaction.setName("Fast");
+		transaction.setAddStatistics(true);
+		connector.add(transaction);
+		var delayed = sequence("Delayed");
+		delayed.add(new SimpleStep("java.lang.Thread.sleep(160);"));
+		var call = Map.<String, Object>of("__connector", connector.getName(), "__transaction", transaction.getName());
+		request(call);
+		Statistics.reset();
+		try {
+			long documentTime = 0;
+			long otherTime = 0;
+			for (int i = 0; i < 6; i++) {
+				var response = request(call);
+				assertEquals(1, response.getElementsByTagName("transactionRan").getLength());
+				documentTime += current(response, "getdocument");
+				otherTime += current(response, "others");
+			}
+			var response = request(Map.of("__sequence", delayed.getName()));
+			assertStepTotals(response);
+			documentTime += current(response, "getdocument");
+			otherTime += current(response, "others");
+			assertEquals(documentTime / 7, measure(response, "getdocument", "average"));
+			assertEquals(current(response, "executesequencesteps") / 7, measure(response, "executesequencesteps", "average"));
+			assertEquals(otherTime / 7, measure(response, "others", "average"));
+		} finally {
+			Statistics.reset();
+		}
+	}
+
 	private GenericSequence sequence(String name) throws EngineException {
 		var sequence = new GenericSequence();
 		sequence.setName(name);
@@ -229,12 +269,16 @@ public class SequenceRequestStatisticsTest {
 	}
 
 	private static long current(Document response, String name) {
+		return measure(response, name, "current");
+	}
+
+	private static long measure(Document response, String name, String attribute) {
 		// Only the outer request's statistics count, never those nested in a call's response.
 		var statisticsNodes = response.getElementsByTagName("statistics");
 		assertTrue("response must include statistics", statisticsNodes.getLength() > 0);
 		Element statistics = (Element) statisticsNodes.item(statisticsNodes.getLength() - 1);
 		Element measure = (Element) statistics.getElementsByTagName(name).item(0);
 		assertNotNull("missing request measure " + name, measure);
-		return Long.parseLong(measure.getAttribute("current"));
+		return Long.parseLong(measure.getAttribute(attribute));
 	}
 }

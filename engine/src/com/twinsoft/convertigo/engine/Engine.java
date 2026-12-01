@@ -1447,7 +1447,7 @@ public class Engine {
 				}
 			}
 
-			context.statistics.stop(t);
+			context.statistics.stopDocument(t);
 
 			if (isBilled(context)) com.twinsoft.convertigo.engine.requesters.RequestableInvocation.bill(context);
 

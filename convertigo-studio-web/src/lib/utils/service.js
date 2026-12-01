@@ -37,7 +37,8 @@ const adminInstance = browser
  * 	silentNetworkAfterMs?: number,
  * 	silentError?: (error: string, response: any) => boolean,
  * 	signal?: AbortSignal,
- * 	timeoutMs?: number
+ * 	timeoutMs?: number,
+ * 	showFeedback?: boolean
  * }} CallOptions
  */
 
@@ -286,7 +287,7 @@ export async function call(service, data = {}, options = {}) {
 			return { ...dataContent, silentError: true, elapsed: Date.now() - startedAt };
 		}
 	}
-	handleStateMessage(dataContent, service);
+	handleStateMessage(dataContent, service, options.showFeedback);
 	return dataContent;
 }
 
@@ -377,7 +378,7 @@ function stringilight(obj) {
 	return typeof obj == 'object' ? JSON.stringify(obj).replace(/(^\W+)|(\W+$)/g, '') : obj;
 }
 
-function handleStateMessage(res, service) {
+function handleStateMessage(res, service, showFeedback = true) {
 	try {
 		if (!toaster) {
 			return;
@@ -448,7 +449,7 @@ function handleStateMessage(res, service) {
 				return;
 			}
 
-			if (!Authentication.canAccessDashboard) {
+			if (!showFeedback || !Authentication.canAccessDashboard) {
 				return;
 			}
 
@@ -464,6 +465,8 @@ function handleStateMessage(res, service) {
 			}
 			return;
 		}
+
+		if (!showFeedback) return;
 
 		if (
 			/(^engine\.Authenticate$|CheckAuthentication|Monitor|Status|List|Options|CronCalculator|ShowProperties|ListInstances|\.Get.*)$/.exec(
