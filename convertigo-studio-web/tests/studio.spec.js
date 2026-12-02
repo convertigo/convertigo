@@ -87,21 +87,24 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 	await expect(page.getByText('Not attempted', { exact: true })).toBeVisible();
 });
 
-test('admin bundle deploy keeps errors visible and refreshes the project list after a successful retry', async ({
+test('admin bundle deploy keeps errors visible and shows warnings after a successful retry', async ({
 	page
 }) => {
 	await mockStudioServices(page);
-	const dependencyError =
-		'Required project Shared referenced by App is absent from the bundle and the destination server';
+	const archiveError = 'A bundle may only contain project archives, project folders and bundle.json';
+	const missingWarning =
+		'Project App references Shared, which is neither in the bundle nor on this server. App may not work until Shared is deployed.';
+	const excludedWarning =
+		'Project App references Remote, which was excluded from this bundle. Deploy Remote separately.';
 	const replies = [
 		{
 			status: 500,
-			body: `<error><message>${dependencyError}</message><exception>java.io.IOException</exception></error>`
+			body: `<error><message>${archiveError}</message><exception>java.io.IOException</exception></error>`
 		},
 		{ status: 200, body: '<admin/>' },
 		{
 			status: 200,
-			body: '<admin><deployment success="true"><project name="App" version="1.2" status="deployed"/></deployment></admin>'
+			body: `<admin><warning>${missingWarning}</warning><warning>${excludedWarning}</warning><deployment success="true"><project name="App" version="1.2" status="deployed"/></deployment></admin>`
 		}
 	];
 	let deployments = 0;
@@ -132,7 +135,7 @@ test('admin bundle deploy keeps errors visible and refreshes the project list af
 	});
 	const deploy = dialog.getByRole('button', { name: 'Deploy', exact: true });
 	await deploy.click();
-	await expect(dialog.getByRole('alert')).toHaveText(dependencyError);
+	await expect(dialog.getByRole('alert')).toHaveText(archiveError);
 	await expect(deploy).toBeEnabled();
 	await deploy.click();
 	await expect(dialog.getByRole('alert')).toHaveText(
@@ -142,6 +145,8 @@ test('admin bundle deploy keeps errors visible and refreshes the project list af
 	await deploy.click();
 	await expect(dialog).toHaveCount(0);
 	await expect(page.getByRole('status')).toHaveText('All projects were deployed.');
+	await expect(page.getByText(missingWarning, { exact: true })).toBeVisible();
+	await expect(page.getByText(excludedWarning, { exact: true })).toBeVisible();
 	await expect(page.getByText('Deployed', { exact: true })).toBeVisible();
 	await expect(projectList.getByRole('cell', { name: 'App', exact: true })).toBeVisible();
 	expect(listRequests).toBe(initialListRequests + 1);

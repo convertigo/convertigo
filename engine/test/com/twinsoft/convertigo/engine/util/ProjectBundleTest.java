@@ -140,14 +140,14 @@ public class ProjectBundleTest {
 			}
 			try (var prepared = ProjectBundleImport.prepare(List.of(output), folder.getRoot().toPath(), ProjectBundleZip.Limits.defaults())) {
 				assertTrue(prepared.warnings().isEmpty());
-				var error = assertThrows(IOException.class, () -> prepared.checkDependencies(name -> false));
-				assertTrue(error.getMessage().contains("Required project Shared referenced by App"));
-				prepared.checkDependencies(name -> name.equals("Shared"));
+				assertEquals(List.of("Project App references Shared, which was excluded from this bundle. Deploy Shared separately."),
+						prepared.checkDependencies(name -> false));
+				assertTrue(prepared.checkDependencies(name -> name.equals("Shared")).isEmpty());
 			}
 			ProjectBundle.export(output, List.of("App"), true, List.of("Extra"), List.of(), ArchiveExportOption.all, catalog::get);
 			try (var prepared = ProjectBundleImport.prepare(List.of(output), folder.getRoot().toPath(), ProjectBundleZip.Limits.defaults())) {
 				assertEquals(4, prepared.plan().projects().size());
-				prepared.checkDependencies(name -> false);
+				assertTrue(prepared.checkDependencies(name -> false).isEmpty());
 			}
 			var withoutClosure = ProjectBundle.preview(List.of("App"), false, List.of("Extra"), List.of(), catalog::get);
 			assertEquals(List.of("App", "Extra"), withoutClosure.plan().projects().stream().map(ProjectInfo::name).toList());

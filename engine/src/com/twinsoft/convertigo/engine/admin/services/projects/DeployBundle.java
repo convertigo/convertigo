@@ -112,8 +112,9 @@ public class DeployBundle extends XmlService {
 			}
 			boolean assembleXsl = assemble;
 			try (var prepared = ProjectBundleImport.prepare(files, temporary, limits)) {
-				prepared.checkDependencies(this::projectAvailable);
-				for (var warning : prepared.warnings()) ServiceUtils.addMessage(document, document.getDocumentElement(), warning, "warning", false);
+				var warnings = new ArrayList<>(prepared.warnings());
+				warnings.addAll(prepared.checkDependencies(this::projectAvailable));
+				for (var warning : warnings) ServiceUtils.addMessage(document, warning, "warning");
 				var results = ProjectBundleDeployment.apply(prepared, new ProjectBundleDeployment.Installer() {
 					@Override public ProjectBundleDeployment.Completion install(String name, Path archive) throws Exception {
 						return DeployBundle.this.install(request, name, archive, assembleXsl);

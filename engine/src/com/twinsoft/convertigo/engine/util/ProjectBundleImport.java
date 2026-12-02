@@ -27,11 +27,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -52,6 +54,7 @@ public final class ProjectBundleImport implements AutoCloseable {
 	private final List<String> warnings = new ArrayList<>();
 	private record Manifest(Path path, Set<String> projects) {}
 	private final List<Manifest> manifests = new ArrayList<>();
+	private final Map<String, Set<String>> excludedByProject = new HashMap<>();
 	private ProjectBundlePlan plan;
 
 	private ProjectBundleImport(Path staging, Limits limits) {
@@ -83,15 +86,23 @@ public final class ProjectBundleImport implements AutoCloseable {
 		}
 	}
 
-	/** All declared references remain required, even when deliberately excluded from an export. */
-	public void checkDependencies(java.util.function.Predicate<String> available) throws IOException {
-		var included = plan.projects().stream().map(ProjectInfo::name).collect(java.util.stream.Collectors.toSet());
-		for (var project : plan.projects()) for (var dependency : project.dependencies()) {
-			if (!included.contains(dependency) && !available.test(dependency)) {
-				throw new IOException("Required project " + dependency + " referenced by " + project.name()
-						+ " is absent from the bundle and the destination server");
+	/** Reports missing references as warnings so that deployment can proceed. */
+	public List<String> checkDependencies(Predicate<String> available) {
+		var missing = new ArrayList<String>();
+		for (var project : plan.projects()) {
+			var excluded = excludedByProject.getOrDefault(project.name(), Set.of());
+			for (var dependency : project.dependencies()) {
+				if (archives.containsKey(dependency) || available.test(dependency)) continue;
+				String reference = "Project " + project.name() + " references " + dependency;
+				if (excluded.contains(dependency)) {
+					missing.add(reference + ", which was excluded from this bundle. Deploy " + dependency + " separately.");
+				} else {
+					missing.add(reference + ", which is neither in the bundle nor on this server. "
+							+ project.name() + " may not work until " + dependency + " is deployed.");
+				}
 			}
 		}
+		return missing;
 	}
 
 	public ProjectBundlePlan plan() { return plan; }
@@ -247,6 +258,16 @@ public final class ProjectBundleImport implements AutoCloseable {
 			var actual = new HashMap<String, String>();
 			for (var info : descriptions) if (declaredManifest.projects().contains(info.name())) actual.put(info.name(), info.version());
 			matches &= actual.equals(declared);
+			// A bundle's exclusions apply only to its own projects, regardless of the resulting deployment order.
+			var exclusions = json.optJSONArray("excludedProjects");
+			if (matches && exclusions != null && exclusions.length() > 0) {
+				var names = new HashSet<String>();
+				for (int i = 0; i < exclusions.length(); i++) {
+					if (exclusions.opt(i) instanceof String name) names.add(name);
+				}
+				var excluded = Set.copyOf(names);
+				for (var project : declaredManifest.projects()) excludedByProject.put(project, excluded);
+			}
 			var actualOrder = plan.projects().stream().map(ProjectInfo::name).filter(declaredManifest.projects()::contains).toList();
 			var order = json.optJSONArray("order");
 			matches &= order != null && order.length() == actualOrder.size();

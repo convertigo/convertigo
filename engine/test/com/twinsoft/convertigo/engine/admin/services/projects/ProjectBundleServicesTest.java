@@ -141,16 +141,23 @@ public class ProjectBundleServicesTest {
 		assertEquals("12", response.headers.get("Content-Length"));
 	}
 
-	@Test public void refusesMissingExternalReferencesBeforeReplacingAnyProject() throws Exception {
+	@Test public void deploysWithAWarningForAnUnavailableExternalReference() throws Exception {
 		var service = new Deployment();
 		var request = new Multipart().file("file", "App.car", car("App", "Remote")).request("/");
-		var error = assertThrows(IOException.class, () -> service.getServiceResult(request, document()));
-		assertTrue(error.getMessage().contains("Required project Remote referenced by App"));
-		assertTrue(service.calls.isEmpty());
+		var response = document();
+		service.getServiceResult(request, response);
+		assertEquals(List.of("App"), service.calls);
+		assertEquals("true", ((Element) response.getElementsByTagName("deployment").item(0)).getAttribute("success"));
+		var warnings = response.getElementsByTagName("warning");
+		assertEquals(1, warnings.getLength());
+		assertEquals("Project App references Remote, which is neither in the bundle nor on this server. "
+				+ "App may not work until Remote is deployed.", warnings.item(0).getTextContent());
 		assertFalse(Files.exists(service.temporary));
 		var existing = new Deployment() { @Override protected boolean projectAvailable(String name) { return name.equals("Remote"); } };
-		existing.getServiceResult(new Multipart().file("file", "App.car", car("App", "Remote")).request("/"), document());
+		var existingResponse = document();
+		existing.getServiceResult(new Multipart().file("file", "App.car", car("App", "Remote")).request("/"), existingResponse);
 		assertEquals(List.of("App"), existing.calls);
+		assertEquals(0, existingResponse.getElementsByTagName("warning").getLength());
 	}
 
 	@Test public void previewListsSelectedProjectsAndDependenciesWithExplicitExclusions() throws Exception {

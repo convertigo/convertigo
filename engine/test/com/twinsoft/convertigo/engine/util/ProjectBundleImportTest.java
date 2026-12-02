@@ -99,6 +99,21 @@ public class ProjectBundleImportTest {
 		assertEmpty(root);
 	}
 
+	@Test public void appliesExplicitExclusionsOnlyToProjectsFromThatBundle() throws Exception {
+		var root = folder.newFolder().toPath();
+		var first = zip(Map.of("App.car", Files.readAllBytes(car("App", "1", "Shared")), "bundle.json",
+				text("{\"formatVersion\":1,\"projects\":[{\"name\":\"App\",\"version\":\"1\"}],\"order\":[\"App\"],\"excludedProjects\":[\"Shared\"]}")));
+		var second = zip(Map.of("Other.car", Files.readAllBytes(car("Other", "1", "Shared")), "bundle.json",
+				text("{\"formatVersion\":1,\"projects\":[{\"name\":\"Other\",\"version\":\"1\"}],\"order\":[\"Other\"]}")));
+		try (var prepared = ProjectBundleImport.prepare(List.of(first, second), root, Limits.defaults())) {
+			assertTrue(prepared.warnings().isEmpty());
+			assertEquals(List.of("Project App references Shared, which was excluded from this bundle. Deploy Shared separately.",
+					"Project Other references Shared, which is neither in the bundle nor on this server. "
+							+ "Other may not work until Shared is deployed."), prepared.checkDependencies(name -> false));
+		}
+		assertEmpty(root);
+	}
+
 	@Test public void refusesDuplicatesUnknownTopLevelFilesAndNestedBundlesWithoutWorkspaceChanges() throws Exception {
 		var root = folder.newFolder().toPath();
 		var workspace = folder.newFolder().toPath();
