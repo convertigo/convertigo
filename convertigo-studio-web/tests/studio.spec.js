@@ -91,7 +91,8 @@ test('admin bundle deploy keeps errors visible and shows warnings after a succes
 	page
 }) => {
 	await mockStudioServices(page);
-	const archiveError = 'A bundle may only contain project archives, project folders and bundle.json';
+	const archiveError =
+		'A bundle may only contain project archives, project folders and bundle.json';
 	const missingWarning =
 		'Project App references Shared, which is neither in the bundle nor on this server. App may not work until Shared is deployed.';
 	const excludedWarning =

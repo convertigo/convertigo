@@ -15,6 +15,8 @@
 - [#1292](https://github.com/convertigo/convertigo/issues/1292) [Engine] Log masking now covers transactions called by sequences, including HTTP bodies, headers and URL parameters, without changing the values sent to the target service
 - [#1311](https://github.com/convertigo/convertigo/issues/1311) [Engine] Data conversions, document copies and project YAML reads apply the stack limit protection setting (1,000 levels by default, `stack.limit.protection`), with an error naming the operation, the limit and the setting
 - [#1312](https://github.com/convertigo/convertigo/issues/1312) [Admin] Masked project properties are edited in password fields that show whether a value is set; the value can be replaced, cleared or set to a global symbol, and saving another property keeps it
+- [#1316](https://github.com/convertigo/convertigo/issues/1316) [Docker] The Helm chart ignores line breaks around the password in Redis password files, for standalone Redis, Redis Sentinel and the engine
+- [#1317](https://github.com/convertigo/convertigo/issues/1317) [Docker] The Helm chart creates the Baserow bridge key of No Code Studio when it is missing, and can install a C8Oforms archive that is not published on GitHub, checked against its SHA-256 checksum
 
 #### Bug Fixes:
 
