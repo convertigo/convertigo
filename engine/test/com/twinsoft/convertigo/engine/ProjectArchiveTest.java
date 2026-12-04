@@ -65,13 +65,21 @@ public class ProjectArchiveTest {
 				}
 			};
 			var success = archive(projects, "Uploaded-3.1.car", "Uploaded/c8oProject.yaml");
+			var beforeDeployment = System.currentTimeMillis();
 			check(manager.deployProject(success.toString(), null, true) != null && !Files.exists(success), "successful deployment consumes upload");
+			var deployed = DatabaseObjectsManager.getDeploymentTime("Uploaded", projects.resolve("Uploaded").toString());
+			check(deployed >= beforeDeployment && deployed <= System.currentTimeMillis(), "successful deployment records its date");
 			var startup = archive(projects, "Startup-2.0.car", "Startup/c8oProject.yaml");
 			check(manager.updateProject(startup.toFile()) != null && !Files.exists(startup), "startup path consumes archive");
 			var skipped = archive(projects, "Startup-3.0.car", "Startup/c8oProject.yaml");
 			check(manager.updateProject(skipped.toFile()) == null && Files.exists(skipped), "skipped deployment retains archive");
 			var nullImport = archive(projects, "ImportNull.car", "ImportNull/c8oProject.yaml");
 			check(manager.deployProject(nullImport.toString(), null, true) == null && Files.exists(nullImport), "null import retains archive");
+			check(!Files.exists(projects.resolve("ImportNull").resolve(DatabaseObjectsManager.DEPLOYMENT_FILE)), "null import records no date");
+			var earlier = Files.createDirectory(projects.resolve("Earlier"));
+			var earlierArchive = archive(projects, "Earlier.car", "Earlier/c8oProject.yaml");
+			Files.setLastModifiedTime(earlierArchive, java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L));
+			check(DatabaseObjectsManager.getDeploymentTime("Earlier", earlier.toString()) == 1_700_000_000_000L, "earlier deployment dated by its archive");
 			var failedImport = archive(projects, "ImportFails.car", "ImportFails/c8oProject.yaml");
 			try {
 				manager.deployProject(failedImport.toString(), null, true);
