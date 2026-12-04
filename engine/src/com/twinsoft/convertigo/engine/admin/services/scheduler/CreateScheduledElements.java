@@ -93,19 +93,19 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 					),
 				@ServiceParameterDefinition(
 						name = "jobName",
-						description = "the job, for a scheduled job"
+						description = "the job; required for a scheduled job"
 					),
 				@ServiceParameterDefinition(
 						name = "scheduleName",
-						description = "the schedule, for a scheduled job"
+						description = "the schedule; required for a scheduled job"
 					),
 				@ServiceParameterDefinition(
 						name = "cron",
-						description = "the cron expression, for a cron schedule"
+						description = "the cron expression; required for a cron schedule"
 					),
 				@ServiceParameterDefinition(
 						name = "parallelJob",
-						description = "the number of jobs run in parallel, for a job group",
+						description = "the number of jobs run in parallel; required for a job group",
 						type = ServiceParameterDefinition.Type.INTEGER
 					),
 				@ServiceParameterDefinition(
@@ -115,15 +115,15 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 					),
 				@ServiceParameterDefinition(
 						name = "context",
-						description = "the context name, for a transaction or sequence job"
+						description = "the context name; required for a transaction or sequence job"
 					),
 				@ServiceParameterDefinition(
 						name = "project",
-						description = "the project, for a transaction or sequence job"
+						description = "the project; required for a transaction or sequence job"
 					),
 				@ServiceParameterDefinition(
 						name = "writeOutput",
-						description = "true to write the output, for a transaction or sequence job",
+						description = "true to write the output; required for a transaction or sequence job",
 						type = ServiceParameterDefinition.Type.BOOLEAN
 					),
 				@ServiceParameterDefinition(
