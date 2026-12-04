@@ -21,6 +21,7 @@ package com.twinsoft.convertigo.engine.scheduler;
 
 import java.beans.XMLDecoder;
 import java.beans.XMLEncoder;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -82,7 +83,13 @@ public class SchedulerManager {
 	}
 	
 	public void load() throws IOException {
-		try (FileInputStream inputStream = new FileInputStream(getFileURL())) {
+		var file = new File(getFileURL());
+		if (!file.exists()) {
+			// nothing saved yet: the configuration is empty
+			schedulerXML = new SchedulerXML();
+			return;
+		}
+		try (FileInputStream inputStream = new FileInputStream(file)) {
 			schedulerXML = readSchedulerXML(inputStream);
 		}
 	}

@@ -71,6 +71,7 @@ tasks.named('check') {
 	dependsOn 'redisContextIndexTest'
 	dependsOn 'siteClipperStoredContextTest'
 	dependsOn 'multipartUploadFolderTest'
+	dependsOn 'schedulerManagerLoadTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -892,3 +893,12 @@ tasks.register('adminInstanceForwardTest', JavaExec) {
 }
 
 tasks.named('check') { dependsOn 'adminInstanceForwardTest' }
+
+tasks.register('schedulerManagerLoadTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the scheduler configuration of a workspace that has never saved one reloads as an empty configuration.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.scheduler.SchedulerManagerLoadTest'
+}
