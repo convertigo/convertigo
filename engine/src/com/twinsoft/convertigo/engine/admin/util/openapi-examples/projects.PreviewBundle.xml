@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="projects.PreviewBundle">
+    <bundle>
+        <project name="sample_admin_api" selected="true" version="1.0.0"/>
+    </bundle>
+</admin>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="projects.GetStatistic">
+    <statistics project="sample_admin_api">
+        <Sequencer>&amp;nbsp;sequenceCount = 1&lt;br/&gt;&amp;nbsp;stepCount = 1&lt;br/&gt;&amp;nbsp;javascriptCode = 0 functions in 0 lines (declarations or so)</Sequencer>
+        <SQL_connector>&amp;nbsp;sqltransactionCount = 1&lt;br/&gt;</SQL_connector>
+        <sample_admin_api>5 object(s)&lt;br/&gt;1 connector(s)</sample_admin_api>
+    </statistics>
+</admin>

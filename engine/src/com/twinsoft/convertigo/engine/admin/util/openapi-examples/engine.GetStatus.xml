@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.GetStatus">
+    <version beans="8.5.0.m006" build="31124-develop-8.5.0-beta" engine="8.5.0" id="8.5.0_beta-v31124-develop-8.5.0-beta" licence-end="n/a" licence-expired="n/a" licence-number="n/a" licence-sessions="5" licence-type="Convertigo Community Edition" product="8.5.0_beta (build 31124-develop-8.5.0-beta)"/>
+    <build date="Tue Dec 01 18:42:11 UTC 2026" filename="convertigo-8.5.0-beta.war" version="31124-develop-8.5.0-beta"/>
+    <engineState>started</engineState>
+    <startStopDate locale="en_US" localeFormatted="December 4, 2026 - 4:06:02 PM" timezone="UTC">1796400362609</startStopDate>
+    <runningElapse days="0" hours="0" minutes="0" seconds="51">50543</runningElapse>
+    <time locale="en_US" localeFormatted="December 4, 2026 - 4:06:53 PM" timezone="UTC">1796400413152</time>
+    <mode>server</mode>
+    <endpoint>http://localhost:28080/convertigo</endpoint>
+</admin>

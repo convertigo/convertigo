@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<java version="25.0.5.1" class="java.beans.XMLDecoder">
+ <object class="com.twinsoft.convertigo.beans.scheduler.SchedulerXML" id="SchedulerXML0">
+  <void property="jobs">
+   <void method="add">
+    <object class="com.twinsoft.convertigo.beans.scheduler.SequenceConvertigoJob">
+     <void property="contextName">
+      <string>scheduler</string>
+     </void>
+     <void property="description">
+      <string>Runs the Hello sequence</string>
+     </void>
+     <void property="name">
+      <string>hello-job</string>
+     </void>
+     <void property="projectName">
+      <string>sample_admin_api</string>
+     </void>
+     <void property="sequenceName">
+      <string>Hello</string>
+     </void>
+    </object>
+   </void>
+  </void>
+  <void property="schedules">
+   <void method="add">
+    <object class="com.twinsoft.convertigo.beans.scheduler.ScheduleCron">
+     <void property="cron">
+      <string>0 0 2 * * ?</string>
+     </void>
+     <void property="description">
+      <string>Every night at 2</string>
+     </void>
+     <void property="name">
+      <string>nightly</string>
+     </void>
+    </object>
+   </void>
+  </void>
+ </object>
+</java>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="global_symbols.Edit">
+    <response message="Global symbol 'env.target' have been successfully edited!" state="success"/>
+</admin>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.GetEnvironmentVariablesList">
+    <environmentVariables>
+        <environmentVariable name="CONVERTIGO_VERSION" value="8.5.0"/>
+        <environmentVariable name="JAVA_HOME" value="/opt/java/openjdk"/>
+        <environmentVariable name="CATALINA_HOME" value="/usr/local/tomcat"/>
+        <environmentVariable name="LANG" value="en_US.UTF-8"/>
+    </environmentVariables>
+</admin>

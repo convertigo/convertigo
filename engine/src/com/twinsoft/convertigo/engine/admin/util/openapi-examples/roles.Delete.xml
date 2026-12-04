@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="roles.Delete">
+    <response message="User 'ci-deploy' have been successfully deleted!" state="success"/>
+</admin>

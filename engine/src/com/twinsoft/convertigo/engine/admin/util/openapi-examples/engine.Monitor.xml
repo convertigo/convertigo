@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.Monitor">
+    <memoryMaximal>25168</memoryMaximal>
+    <memoryTotal>272</memoryTotal>
+    <memoryUsed>251</memoryUsed>
+    <threads>0</threads>
+    <contexts>0</contexts>
+    <requests>65</requests>
+</admin>

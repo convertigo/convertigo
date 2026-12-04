@@ -20,11 +20,13 @@
 package com.twinsoft.convertigo.engine.admin;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -36,14 +38,20 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import org.junit.Test;
+import org.xml.sax.InputSource;
 
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.engine.OpenApi;
 import com.twinsoft.convertigo.engine.admin.util.AdminOpenApi;
+import com.twinsoft.convertigo.engine.admin.util.AdminOpenApi.ResponseExample;
 
+import io.swagger.v3.core.util.Json;
+import io.swagger.v3.oas.models.media.BinarySchema;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 
 /**
@@ -56,6 +64,7 @@ public class AdminServiceDefinitionTest {
 			"\\.getParameter(?:Values)?\\(\\s*\"([^\"]+)\"\\s*\\)"
 			+ "|ServiceUtils\\.get(?:Required)?Parameter\\(\\s*\\w+\\s*,\\s*\"([^\"]+)\"");
 	private static final Pattern INDEXED = Pattern.compile("\\.getParameter\\(\\s*\"([^\"]+)\"\\s*\\+");
+	private static final Path EXAMPLES = SOURCES.resolveSibling("util").resolve("openapi-examples");
 
 	private static TreeMap<String, String> sources() throws IOException {
 		var sources = new TreeMap<String, String>();
@@ -146,5 +155,99 @@ public class AdminServiceDefinitionTest {
 		var paths = AdminOpenApi.build("/convertigo/admin/services", "test", name -> true).getPaths();
 		assertEquals(Boolean.TRUE, paths.get("/roles.Create").getPost().getDeprecated());
 		assertNull(paths.get("/global_symbols.Create").getPost().getDeprecated());
+	}
+
+	@Test
+	public void everyResponseHasAnExample() throws Exception {
+		var examples = AdminOpenApi.responseExamples();
+		// the services of the web Studio are described only when it is enabled, without example
+		var openApi = AdminOpenApi.build("/convertigo/admin/services", "test", name -> !AdminOpenApi.isWebStudio(name));
+		List<String> failures = new ArrayList<>();
+		for (var path : openApi.getPaths().entrySet()) {
+			var name = path.getKey().substring(1);
+			var operation = path.getValue().getPost() != null ? path.getValue().getPost() : path.getValue().getGet();
+			var first = operation.getResponses().keySet().iterator().next();
+			if (!"200".equals(first) && !"101".equals(first)) {
+				failures.add(name + " shows the response " + first + " first");
+			}
+			var ok = operation.getResponses().get("200");
+			if (ok == null) {
+				continue;
+			}
+			boolean exempt = examples.getOrDefault(name, List.of()).stream().anyMatch(ResponseExample::exempt);
+			for (var media : ok.getContent().entrySet()) {
+				var type = media.getKey();
+				var mediaType = media.getValue();
+				boolean file = mediaType.getSchema() instanceof BinarySchema && !type.startsWith("text/") && !type.contains("xml") && !type.contains("json");
+				boolean example = mediaType.getExample() != null || (mediaType.getExamples() != null && !mediaType.getExamples().isEmpty());
+				if (!file && !exempt && !example) {
+					failures.add(name + " has no example of its " + type + " response: add one to openapi-examples, or exempt the service in its index.tsv with the reason");
+				}
+			}
+		}
+		assertEquals(String.join("\n", failures), 0, failures.size());
+	}
+
+	@Test
+	public void examplesMatchTheirServices() throws Exception {
+		var services = AdminOpenApi.serviceClasses();
+		var examples = AdminOpenApi.responseExamples();
+		var factory = DocumentBuilderFactory.newInstance();
+		factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+		List<String> failures = new ArrayList<>();
+		Set<String> files = new LinkedHashSet<>();
+		for (var entry : examples.entrySet()) {
+			var name = entry.getKey();
+			if (!services.containsKey(name)) {
+				failures.add(name + " of index.tsv is not a service");
+				continue;
+			}
+			for (var example : entry.getValue()) {
+				if (example.exempt()) {
+					if (example.summary().isBlank() || entry.getValue().size() > 1) {
+						failures.add(name + " is exempt without a reason, or with examples");
+					}
+					continue;
+				}
+				files.add(example.file());
+				if (!example.file().startsWith(name + ".") || example.origin().isBlank()
+						|| (entry.getValue().size() > 1 && example.summary().isBlank())) {
+					failures.add(example.file() + " needs the service name, an origin, and a summary when the service has several examples");
+				}
+				var text = example.text();
+				try {
+					if (example.file().endsWith(".json")) {
+						Json.mapper().readTree(text);
+					} else if (example.file().endsWith(".xml")) {
+						factory.newDocumentBuilder().parse(new InputSource(new StringReader(text)));
+						if (!text.startsWith("<?xml") || (text.contains("<admin ") && !text.contains("<admin service=\"" + name + "\""))) {
+							failures.add(example.file() + " is not the XML response of " + name);
+						}
+					}
+				} catch (Exception e) {
+					failures.add(example.file() + " cannot be parsed: " + e.getMessage());
+				}
+			}
+		}
+		try (Stream<Path> folder = Files.list(EXAMPLES)) {
+			for (var file : folder.map(f -> f.getFileName().toString()).sorted().toList()) {
+				if (!file.equals("index.tsv") && !files.contains(file)) {
+					failures.add(file + " is not listed in index.tsv");
+				}
+			}
+		}
+		assertEquals(String.join("\n", failures), 0, failures.size());
+	}
+
+	@Test
+	public void errorExamplesAreGeneric() throws Exception {
+		var error = AdminOpenApi.build("/convertigo/admin/services", "test", name -> true)
+				.getComponents().getResponses().get("Error").getContent().get("text/xml");
+		assertEquals(List.of("missingRole", "exception"), List.copyOf(error.getExamples().keySet()));
+		for (var example : error.getExamples().values()) {
+			var text = (String) example.getValue();
+			assertTrue(text, text.startsWith("<?xml") && text.contains("<error>"));
+			assertFalse(text, text.contains("XSRF"));
+		}
 	}
 }

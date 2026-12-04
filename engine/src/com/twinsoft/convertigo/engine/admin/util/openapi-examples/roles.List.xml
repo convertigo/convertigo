@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="roles.List">
+    <users>
+        <user name="ci-deploy">
+            <role name="HOME_VIEW"/>
+            <role name="PROJECTS_CONFIG"/>
+            <role name="SYMBOLS_CONFIG"/>
+        </user>
+        <user name="monitoring">
+            <role name="MONITOR_AGENT"/>
+            <role name="LOGS_VIEW"/>
+        </user>
+    </users>
+    <roles>
+        <role description="Consult the home part" name="HOME_VIEW"/>
+        <role description="Configure the home part" name="HOME_CONFIG"/>
+        <role description="Consult the cache part" name="CACHE_VIEW"/>
+        <role description="Configure the cache part" name="CACHE_CONFIG"/>
+    </roles>
+</admin>

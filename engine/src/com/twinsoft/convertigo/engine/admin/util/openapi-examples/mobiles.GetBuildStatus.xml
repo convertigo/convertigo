@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="mobiles.GetBuildStatus">
+    <build endpoint="https://c8o.example.com/convertigo" phonegap_version="n/a" platform="Android" project="sample_mobile" revision="1796388124000" status="none" version="1.0.0"/>
+</admin>

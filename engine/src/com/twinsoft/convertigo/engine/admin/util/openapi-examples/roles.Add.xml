@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="roles.Add">
+    <response message="User 'monitoring' have been successfully declared!" state="success"/>
+</admin>

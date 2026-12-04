@@ -1,0 +1,5 @@
+retry: 2000
+
+id: ready-1796400414917
+data: {"id":"ready-1796400414917","topic":"admin.ready","timestamp":1796400414917,"instance":"convertigo-0","payload":{"topics":"[*]"}}
+

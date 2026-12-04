@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="scheduler.List">
+    <element category="scheduledJobs" description="Hello every night" enabled="false" info="[ not ready to run ] " jobName="hello-job" name="hello-job@nightly" scheduleName="nightly" type="ScheduledJob"/>
+    <element category="jobs" context="scheduler" description="Runs the Hello sequence" enabled="true" info="URL : /projects/sample_admin_api/.pxml?__context=scheduler&amp;__sequence=Hello&amp;__project=sample_admin_api" name="hello-job" project="sample_admin_api" sequence="Hello" type="SequenceConvertigoJob" writeOutput="false"/>
+    <element category="schedules" cron="0 0 2 * * ?" description="Every night at 2" enabled="true" info="CRON [0 0 2 * * ?]" name="nightly" type="ScheduleCron"/>
+</admin>

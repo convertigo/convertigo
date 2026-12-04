@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.net.JarURLConnection;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -53,11 +54,13 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefiniti
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.util.OpenApiUtils;
 
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -94,6 +97,38 @@ public class AdminOpenApi {
 	static final String JSON = "text/javascript";
 	static final String FORM = "application/x-www-form-urlencoded";
 	static final String MULTIPART = "multipart/form-data";
+
+	/** Folder of the response examples, next to this class: one file per example, listed in index.tsv. */
+	static final String EXAMPLES = "openapi-examples/";
+
+	private static final String XML_HEAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+
+	/**
+	 * An example of the 200 response of a service, a line of <code>openapi-examples/index.tsv</code>.
+	 *
+	 * @param service the service name
+	 * @param file the file of the example in the examples folder, or <code>-</code> when the service has no example
+	 * @param summary the summary of the example when the service has several, or the reason why the service has no example
+	 * @param origin where the example comes from: captured on a test engine, or built from the code
+	 */
+	public record ResponseExample(String service, String file, String summary, String origin) {
+
+		/** @return true when the service has no example, {@link #summary()} giving the reason */
+		public boolean exempt() {
+			return "-".equals(file);
+		}
+
+		/** @return the name of the example among the examples of the service: its file name without the service name and the extension */
+		public String key() {
+			var key = file.substring(0, file.lastIndexOf('.'));
+			return key.startsWith(service + ".") ? key.substring(service.length() + 1) : key;
+		}
+
+		/** @return the body of the example */
+		public String text() throws IOException {
+			return readExample(file);
+		}
+	}
 
 	private static final Map<String, String> TAGS = new LinkedHashMap<>();
 	static {
@@ -166,8 +201,7 @@ public class AdminOpenApi {
 		components.addResponses("Error", new ApiResponse()
 				.description("Failure: exception, unknown service, missing role, or missing or wrong XSRF token once the session has one. The body is an XML error document, for every service. "
 						+ "`<exception>` and `<stacktrace>` come with the errors raised by an exception.")
-				.content(new Content().addMediaType(XML, new MediaType().schema(errorSchema(
-						"Invalid XSRF Token header for this session.", "com.twinsoft.convertigo.engine.EngineException")))));
+				.content(new Content().addMediaType(XML, errorMediaType())));
 		components.addResponses("TooLarge", new ApiResponse()
 				.description("The uploaded files exceed `net.upload.admin.max_size`.")
 				.content(new Content().addMediaType(XML, new MediaType().schema(errorSchema(
@@ -180,10 +214,11 @@ public class AdminOpenApi {
 
 		var paths = new Paths();
 		var tags = new TreeSet<String>();
+		var examples = responseExamples();
 		for (var entry : serviceClasses().entrySet()) {
 			var name = entry.getKey();
 			if (include.test(name)) {
-				paths.addPathItem("/" + name, pathItem(name, entry.getValue()));
+				paths.addPathItem("/" + name, pathItem(name, entry.getValue(), examples.get(name)));
 				tags.add(tag(name));
 			}
 		}
@@ -197,6 +232,33 @@ public class AdminOpenApi {
 			openApi.addTagsItem(new Tag().name(tag).description(tag.startsWith("studio.") ? "Web Studio" : null));
 		}
 		return openApi;
+	}
+
+	/**
+	 * @return the examples of the 200 responses by service name, read from <code>openapi-examples/index.tsv</code>
+	 */
+	public static Map<String, List<ResponseExample>> responseExamples() throws IOException {
+		var examples = new TreeMap<String, List<ResponseExample>>();
+		for (var line : readExample("index.tsv").split("\n")) {
+			if (line.isBlank() || line.startsWith("#")) {
+				continue;
+			}
+			var columns = line.split("\t", -1);
+			if (columns.length != 4) {
+				throw new IOException("Expected 4 columns in " + EXAMPLES + "index.tsv: " + line);
+			}
+			examples.computeIfAbsent(columns[0], k -> new ArrayList<>()).add(new ResponseExample(columns[0], columns[1], columns[2], columns[3]));
+		}
+		return examples;
+	}
+
+	static String readExample(String file) throws IOException {
+		try (var in = AdminOpenApi.class.getResourceAsStream(EXAMPLES + file)) {
+			if (in == null) {
+				throw new IOException("Missing resource " + EXAMPLES + file);
+			}
+			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
 	}
 
 	public static String toYaml(OpenAPI openApi) {
@@ -278,7 +340,7 @@ public class AdminOpenApi {
 		return name.substring(0, name.lastIndexOf('.'));
 	}
 
-	static PathItem pathItem(String name, Class<?> serviceClass) {
+	static PathItem pathItem(String name, Class<?> serviceClass, List<ResponseExample> examples) throws IOException {
 		var definition = serviceClass.getAnnotation(ServiceDefinition.class);
 		var operation = new Operation()
 				.operationId(name)
@@ -344,9 +406,12 @@ public class AdminOpenApi {
 		if (WebSocketService.class.isAssignableFrom(serviceClass)) {
 			responses.addApiResponse("101", new ApiResponse().description("WebSocket connection"));
 		} else {
+			var contentType = contentType(definition, serviceClass);
+			var mediaType = new MediaType().schema(responseSchema(name, definition, serviceClass));
+			addExamples(mediaType, contentType, examples);
 			responses.addApiResponse("200", new ApiResponse()
 					.description(definition.returnValue().isEmpty() ? "Success" : definition.returnValue())
-					.content(new Content().addMediaType(contentType(definition, serviceClass), new MediaType().schema(responseSchema(name, definition, serviceClass)))));
+					.content(new Content().addMediaType(contentType, mediaType)));
 		}
 		if (UploadService.class.isAssignableFrom(serviceClass) || multipart.getProperties() != null) {
 			responses.addApiResponse("413", new ApiResponse().$ref("#/components/responses/TooLarge"));
@@ -388,7 +453,7 @@ public class AdminOpenApi {
 		if (UploadService.class.isAssignableFrom(serviceClass)) {
 			sb.append("\n\nThe file goes in a `multipart/form-data` body, its options in the query string.");
 		}
-		if (JSonService.class.isAssignableFrom(serviceClass)) {
+		if (JSonService.class.isAssignableFrom(serviceClass) && JSON.equals(contentType(definition, serviceClass))) {
 			sb.append("\n\nThe JSON response is served as `text/javascript`.");
 		}
 		return sb.toString();
@@ -424,6 +489,56 @@ public class AdminOpenApi {
 					.addProperty("service", new StringSchema().example(name).xml(new io.swagger.v3.oas.models.media.XML().attribute(true)));
 		}
 		return new StringSchema();
+	}
+
+	/**
+	 * Sets the examples of a 200 response: a single example, or a list the viewers show in a menu.
+	 * A JSON example is set as a JSON value, the other examples as text.
+	 */
+	private static void addExamples(MediaType mediaType, String contentType, List<ResponseExample> examples) throws IOException {
+		if (examples == null || examples.stream().anyMatch(ResponseExample::exempt)) {
+			return;
+		}
+		if (mediaType.getSchema() instanceof BinarySchema) {
+			// a file service that answers text, like an export
+			mediaType.setSchema(new StringSchema());
+		}
+		boolean json = contentType.contains("javascript") || contentType.contains("json");
+		if (examples.size() == 1) {
+			mediaType.setExample(exampleValue(examples.get(0), json));
+		} else {
+			for (var example : examples) {
+				mediaType.addExamples(example.key(), new Example().summary(example.summary()).value(exampleValue(example, json)));
+			}
+		}
+	}
+
+	private static Object exampleValue(ResponseExample example, boolean json) throws IOException {
+		var text = example.text();
+		return json && example.file().endsWith(".json") ? Json.mapper().readTree(text) : text;
+	}
+
+	/**
+	 * @return the XML error document of the services, with a missing role and an exception as examples
+	 */
+	private static MediaType errorMediaType() {
+		var schema = errorSchema("Authentication failure: user has not sufficient rights!", "java.lang.IllegalArgumentException");
+		schema.addProperty("stacktrace", new StringSchema());
+		return new MediaType().schema(schema)
+				.addExamples("missingRole", new Example().summary("Missing role").value(XML_HEAD + """
+						<error>
+						    <message>Authentication failure: user has not sufficient rights!</message>
+						</error>
+						"""))
+				.addExamples("exception", new Example().summary("Exception").value(XML_HEAD + """
+						<error>
+						    <message>The parameter 'context' is required!</message>
+						    <exception>java.lang.IllegalArgumentException</exception>
+						    <stacktrace><![CDATA[java.lang.IllegalArgumentException: The parameter 'context' is required!
+						    at com.twinsoft.convertigo.engine.admin.util.ServiceUtils.getRequiredParameter(ServiceUtils.java:66)
+						    ...]]></stacktrace>
+						</error>
+						"""));
 	}
 
 	private static Schema<?> errorSchema(String message, String exception) {

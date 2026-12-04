@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="database_objects.GetChildren">
+    <dbo beanClass="com.twinsoft.convertigo.beans.core.Project" category="Project" comment="" hasChildren="true" icon="com.twinsoft.convertigo.beans.core.Project-16" name="sample_admin_api" priority="0" qname="sample_admin_api">
+        <dbo beanClass="com.twinsoft.convertigo.beans.connectors.SqlConnector" category="Connector" comment="" hasChildren="true" icon="com.twinsoft.convertigo.beans.connectors.SqlConnector-16" name="void" priority="0" qname="sample_admin_api.void"/>
+        <dbo beanClass="com.twinsoft.convertigo.beans.sequences.GenericSequence" category="Sequence" comment="" hasChildren="true" icon="com.twinsoft.convertigo.beans.sequences.GenericSequence-16" name="Hello" priority="0" qname="sample_admin_api.Hello"/>
+    </dbo>
+</admin>

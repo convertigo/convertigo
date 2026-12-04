@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="projects.GetTestPlatform">
+    <project comment="" name="sample_admin_api" version="1.0.0">
+        <connector comment="" name="void" version="">
+            <transaction accessibility="Private" comment="" name="Default" version=""/>
+        </connector>
+        <sequence accessibility="Public" autostart="false" comment="" name="Hello" version=""/>
+    </project>
+</admin>

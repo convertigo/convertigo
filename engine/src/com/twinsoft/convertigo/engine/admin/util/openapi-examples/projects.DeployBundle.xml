@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="projects.DeployBundle">
+    <deployment success="true">
+        <project name="sample_admin_api" status="deployed" version="1.0.0"/>
+    </deployment>
+</admin>

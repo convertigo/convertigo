@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="global_symbols.List">
+    <symbols>
+        <symbol name="env.region" value="eu"/>
+        <symbol name="env.target" value="production"/>
+    </symbols>
+    <defaultSymbols/>
+</admin>

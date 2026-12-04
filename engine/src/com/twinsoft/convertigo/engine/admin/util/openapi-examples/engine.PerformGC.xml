@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.PerformGC">
+    <success>GC done in 166 ms</success>
+</admin>

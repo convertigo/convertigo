@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.GetSystemInformation">
+    <currentDate>Friday, December 4, 2026-4:06:53 PM</currentDate>
+    <java classVersion="69.0" vendor="Eclipse Adoptium" version="25.0.5.1"/>
+    <host addresses="172.17.0.2" name="convertigo-0"/>
+    <os architecture="amd64" availableProcessors="8" name="Linux" version="7.0.0-44-generic"/>
+    <memory available="24736656" maximal="26390560768" total="285212672"/>
+    <browser>curl/8.18.0</browser>
+    <contextsInUse>0</contextsInUse>
+    <threads>0 / 1000</threads>
+    <cloud_instance>false</cloud_instance>
+</admin>

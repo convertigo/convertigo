@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="keys.List">
+    <category name="Mobile Builder" overflow="false" remaining="1" total="1">
+        <keys>
+            <key evaluation="true" expiration="20821" expired="false" text="XXXXXXXXXXXXXXXX-XXXXXXXXXXXXXXXX" value="1"/>
+        </keys>
+    </category>
+    <category name="Convertigo SDK" overflow="false" remaining="1" total="1">
+        <keys>
+            <key evaluation="true" expiration="20821" expired="false" text="XXXXXXXXXXXXXXXX-XXXXXXXXXXXXXXXX" value="1"/>
+        </keys>
+    </category>
+</admin>

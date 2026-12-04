@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="certificates.List">
+    <certificates>
+        <certificate group="" name="example-client.p12" password="example-password" type="client" validPass="true"/>
+    </certificates>
+    <candidates/>
+    <bindings>
+        <anonymous>
+            <binding certificateName="example-client.p12" link="projects.sample_admin_api.client.store" projectName="sample_admin_api"/>
+        </anonymous>
+        <carioca/>
+    </bindings>
+</admin>

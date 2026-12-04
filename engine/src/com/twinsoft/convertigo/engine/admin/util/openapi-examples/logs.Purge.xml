@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="logs.Purge">
+    <action>list_files</action>
+    <dates>
+        <date> 2026-12-04 16:06:53,844 </date>
+    </dates>
+</admin>

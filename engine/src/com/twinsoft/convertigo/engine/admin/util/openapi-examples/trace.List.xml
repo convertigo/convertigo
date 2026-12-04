@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="trace.List">
+    <traces>
+        <trace enabled="false" file="example.etr" port="2323"/>
+    </traces>
+    <etrs/>
+</admin>

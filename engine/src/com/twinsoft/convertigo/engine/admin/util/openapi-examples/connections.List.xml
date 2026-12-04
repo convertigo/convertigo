@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="connections.List">
+    <connections>
+        <connection clientComputer="172.17.0.1 (172.17.0.1), Mozilla/5.0" connected="false" connector="void" contextCreationDate="2026-12-04T12:51:36.180Z" contextInactivityTime="0 / 30min" contextName="8F14E45FCEEA167A5A36DEDD4BEA2543_default" lastContextAccessDate="2026-12-04T12:51:36.206Z" project="sample_admin_api" requested="Default" running="true" status="finished(0)" user=""/>
+    </connections>
+    <sessions>
+        <session adminRoles="0" authenticatedUser="" clientIP="172.17.0.1" contexts="0" deviceUUID="" isFullSyncActive="false" lastSessionAccessDate="2026-12-04T16:06:53.030Z" running="true" sessionID="8F14E45FCEEA167A5A36DEDD4BEA2543" sessionInactivityTime="0 / 30min"/>
+    </sessions>
+    <contextsInUse>0</contextsInUse>
+    <contextsNumber>1500</contextsNumber>
+    <sessionsInUse>1</sessionsInUse>
+    <sessionsIsOverflow>false</sessionsIsOverflow>
+    <sessionsNumber>5</sessionsNumber>
+    <redisMode>false</redisMode>
+    <threadsInUse>0</threadsInUse>
+    <threadsNumber>1000</threadsNumber>
+    <httpTimeout>30min</httpTimeout>
+</admin>

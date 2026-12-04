@@ -1,0 +1,4 @@
+#global symbols
+#Fri Dec 04 16:06:52 UTC 2026
+env.region=eu
+env.target=production

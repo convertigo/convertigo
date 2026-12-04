@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.GetJavaSystemProperties"><![CDATA[catalina.home=/usr/local/tomcat
+convertigo.cems.user_workspace_path=/workspace
+file.encoding=UTF-8
+java.version=25.0.5.1
+os.name=Linux
+user.timezone=Etc/UTC
+]]></admin>

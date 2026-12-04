@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.CheckAuthentication">
+    <roles>
+        <role name="TEST_PLATFORM_PRIVATE"/>
+        <role name="TEST_PLATFORM_HIDDEN"/>
+        <role name="TEST_PLATFORM"/>
+        <role name="AUTHENTICATED"/>
+        <role name="WEB_ADMIN"/>
+    </roles>
+    <user>admin</user>
+    <authenticated>true</authenticated>
+    <ts>1796400407863</ts>
+    <tz>UTC</tz>
+    <webStudio>false</webStudio>
+    <serverBuild>false</serverBuild>
+</admin>

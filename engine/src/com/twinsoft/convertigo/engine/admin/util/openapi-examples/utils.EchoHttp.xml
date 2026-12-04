@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="utils.EchoHttp">
+    <method>POST</method>
+    <url>http://localhost:28080/convertigo/admin/services/utils.EchoHttp</url>
+    <headers>
+        <header name="Host">localhost:28080</header>
+        <header name="User-Agent">curl/8.18.0</header>
+        <header name="Accept">*/*</header>
+        <header name="Cookie">JSESSIONID=8F14E45FCEEA167A5A36DEDD4BEA2543</header>
+        <header name="Content-Length">13</header>
+        <header name="Content-Type">application/x-www-form-urlencoded</header>
+    </headers>
+</admin>

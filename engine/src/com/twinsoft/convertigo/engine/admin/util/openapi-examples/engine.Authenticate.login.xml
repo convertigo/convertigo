@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="engine.Authenticate">
+    <success/>
+    <authenticated>true</authenticated>
+    <user>admin</user>
+    <roles>
+        <role name="TEST_PLATFORM_PRIVATE"/>
+        <role name="TEST_PLATFORM_HIDDEN"/>
+        <role name="TEST_PLATFORM"/>
+        <role name="AUTHENTICATED"/>
+        <role name="WEB_ADMIN"/>
+    </roles>
+    <webStudio>false</webStudio>
+    <serverBuild>false</serverBuild>
+</admin>

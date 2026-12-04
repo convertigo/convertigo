@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="configuration.List">
+    <category displayName="Main Parameters" name="Main">
+        <property defaultValue="http://localhost:28080/convertigo" description="Convertigo Server local URL" isAdvanced="false" name="APPLICATION_SERVER_CONVERTIGO_URL" originalValue="http://localhost:28080/convertigo" systemPropertyOverride="false" type="Text" value="http://localhost:28080/convertigo"/>
+        <property defaultValue="true" description="Enable XSRF protection for Administration Console" isAdvanced="false" name="XSRF_ADMIN" originalValue="true" systemPropertyOverride="false" type="Boolean" value="true"/>
+    </category>
+    <category displayName="Logs" name="Logs">
+        <property defaultValue="true" description="Log into files" isAdvanced="true" name="LOG_FILE_ENABLE" originalValue="true" systemPropertyOverride="false" type="Boolean" value="true"/>
+        <property defaultValue="INFO" description="Root logger" isAdvanced="false" name="LOG4J_LOGGER_CEMS" originalValue="INFO" systemPropertyOverride="false" type="Combo" value="INFO">
+            <item value="FATAL">FATAL</item>
+            <item value="ERROR">ERROR</item>
+            <item value="WARN">WARN</item>
+            <item value="INFO">INFO</item>
+            <item value="DEBUG">DEBUG</item>
+            <item value="TRACE">TRACE</item>
+        </property>
+    </category>
+</admin>

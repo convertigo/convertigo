@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="keys.Update">
+    <keys>
+        <key errorMessage="The key is not valid!" text="not-a-key" valid="false"/>
+    </keys>
+</admin>

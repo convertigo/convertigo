@@ -1,0 +1,108 @@
+# Examples of the 200 responses of the admin services, read by AdminOpenApi.
+# Columns, separated by a tab: service, file of this folder, summary of the example when the service has several, origin.
+# Origin: captured on a disposable engine, possibly shortened, or built from the code when the test engine cannot answer
+# (no mobile application, no license key). The values of the test engine are replaced: session ids, addresses, passwords, keys.
+# A file "-" exempts the service, the summary gives the reason. The services of the web Studio, described only when it is
+# enabled, have no example.
+cache.Clear	cache.Clear.xml		captured
+cache.Configure	cache.Configure.xml		captured
+cache.ShowProperties	cache.ShowProperties.xml		captured
+certificates.Configure	certificates.Configure.xml		captured
+certificates.Delete	certificates.Delete.xml		captured
+certificates.Import	certificates.Import.xml		captured
+certificates.Install	certificates.Install.xml		captured
+certificates.List	certificates.List.xml		captured
+certificates.Remove	certificates.Remove.xml		captured
+certificates.mappings.Configure	certificates.mappings.Configure.xml		captured
+certificates.mappings.Delete	certificates.mappings.Delete.xml		captured
+configuration.List	configuration.List.xml		captured, shortened
+configuration.Update	configuration.Update.xml		captured
+connections.Delete	connections.Delete.xml		captured
+connections.List	connections.List.xml		captured, with a connection built from the code
+database_objects.Get	database_objects.Get.xml		captured, shortened
+database_objects.GetChildren	database_objects.GetChildren.xml		captured
+database_objects.Set	database_objects.Set.xml		captured
+engine.Authenticate	engine.Authenticate.login.xml	Login (authType=login)	captured
+engine.Authenticate	engine.Authenticate.logout.xml	Logout (authType=logout)	captured
+engine.CheckAuthentication	engine.CheckAuthentication.xml		captured
+engine.GetEnvironmentVariablesJson	engine.GetEnvironmentVariablesJson.json		captured, shortened
+engine.GetEnvironmentVariablesList	engine.GetEnvironmentVariablesList.xml		captured, shortened
+engine.GetJavaSystemProperties	engine.GetJavaSystemProperties.xml		captured, shortened
+engine.GetJavaSystemPropertiesJson	engine.GetJavaSystemPropertiesJson.json		captured, shortened
+engine.GetStatus	engine.GetStatus.xml		captured
+engine.GetSystemInformation	engine.GetSystemInformation.xml		captured
+engine.JsonMonitor	engine.JsonMonitor.json		captured
+engine.JsonStatus	engine.JsonStatus.json		captured
+engine.ListInstances	engine.ListInstances.json		captured
+engine.Monitor	engine.Monitor.xml		captured
+engine.PerformGC	engine.PerformGC.xml		captured
+engine.ResetRequestsDuration	engine.ResetRequestsDuration.xml		captured
+engine.Restart	engine.Restart.xml		captured
+engine.Start	engine.Start.xml		captured
+engine.Stop	engine.Stop.xml		captured
+engine.Supervision	engine.Supervision.txt		captured
+events.Subscribe	events.Subscribe.txt		captured
+global_symbols.Add	global_symbols.Add.xml		captured
+global_symbols.Create	global_symbols.Create.xml		captured
+global_symbols.Delete	global_symbols.Delete.xml		captured
+global_symbols.DeleteAll	global_symbols.DeleteAll.xml		captured
+global_symbols.Edit	global_symbols.Edit.xml		captured
+global_symbols.Export	global_symbols.Export.txt		captured
+global_symbols.Import	global_symbols.Import.xml		captured
+global_symbols.List	global_symbols.List.xml		captured
+keys.List	keys.List.xml		captured, shortened
+keys.Remove	keys.Remove.removed.xml	Key removed	built from the code
+keys.Remove	keys.Remove.unknown.xml	Unknown key	captured
+keys.Update	keys.Update.added.xml	Key added	built from the code
+keys.Update	keys.Update.refused.xml	Key refused	captured
+logs.Add	logs.Add.json		captured
+logs.Get	logs.Get.json		captured
+logs.Purge	logs.Purge.xml		captured
+mobiles.GetBuildStatus	mobiles.GetBuildStatus.xml		built from the code
+mobiles.GetLocalRevision	mobiles.GetLocalRevision.xml		built from the code
+mobiles.GetResources	mobiles.GetResources.json		built from the code
+mobiles.LaunchBuild	mobiles.LaunchBuild.xml		built from the code
+processes.List	processes.List.json		captured
+projects.CheckDependencies	projects.CheckDependencies.xml		captured
+projects.ConvertYaml	projects.ConvertYaml.xml		captured
+projects.Delete	projects.Delete.xml		captured
+projects.Deploy	projects.Deploy.xml		captured
+projects.DeployBundle	projects.DeployBundle.xml		captured
+projects.ExportOptions	projects.ExportOptions.xml		captured
+projects.GetStatistic	projects.GetStatistic.xml		captured
+projects.GetTestPlatform	projects.GetTestPlatform.xml		captured
+projects.GetUndefinedSymbols	projects.GetUndefinedSymbols.xml		captured
+projects.ImportURL	projects.ImportURL.xml		captured
+projects.List	projects.List.xml		captured
+projects.PreviewBundle	projects.PreviewBundle.xml		captured
+projects.Reload	projects.Reload.xml		captured
+roles.Add	roles.Add.xml		captured
+roles.Create	roles.Create.xml		captured
+roles.Delete	roles.Delete.xml		captured
+roles.DeleteAll	roles.DeleteAll.xml		captured
+roles.Edit	roles.Edit.xml		captured
+roles.Export	roles.Export.json		captured
+roles.Import	roles.Import.xml		captured
+roles.List	roles.List.xml		captured, shortened
+scheduler.CreateScheduledElements	scheduler.CreateScheduledElements.xml		captured
+scheduler.CronCalculator	scheduler.CronCalculator.xml		captured
+scheduler.Export	scheduler.Export.xml		captured
+scheduler.Import	scheduler.Import.xml		captured
+scheduler.List	scheduler.List.xml		captured
+studio.dbo.ConnectorData	studio.dbo.ConnectorData.json		captured
+studio.dbo.CreateStub	studio.dbo.CreateStub.json		captured
+studio.dbo.Stubs	studio.dbo.Stubs.json		captured
+studio.dbo.UpdateSchema	studio.dbo.UpdateSchema.json		captured
+studio.debug.Abort	studio.debug.Abort.json		captured
+studio.debug.Debugger	studio.debug.Debugger.json		captured
+studio.debug.Steps	studio.debug.Steps.json		captured
+studio.project.DeclareSymbols	studio.project.DeclareSymbols.json		captured
+studio.properties.Get	studio.properties.Get.json		captured, shortened
+studio.properties.Set	studio.properties.Set.json		captured
+studio.source.Types	studio.source.Types.json		captured
+studio.treeview.Get	studio.treeview.Get.json		captured
+studio.treeview.Schema	studio.treeview.Schema.json		captured, shortened
+trace.Create	trace.Create.xml		captured
+trace.List	trace.List.xml		captured
+user.Get	user.Get.json		captured
+utils.EchoHttp	utils.EchoHttp.xml		captured

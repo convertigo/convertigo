@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="keys.Remove">
+    <keys>
+        <key errorMessage="Key was not found" text="not-a-key" valid="false"/>
+    </keys>
+</admin>

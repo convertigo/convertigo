@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="global_symbols.DeleteAll">
+    <response message="All global symbols have been successfully deleted!" state="success"/>
+</admin>

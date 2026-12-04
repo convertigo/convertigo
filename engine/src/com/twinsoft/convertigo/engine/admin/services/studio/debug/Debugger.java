@@ -132,6 +132,7 @@ import com.twinsoft.convertigo.engine.util.CopilotHelper;
 					)
 		},
 		returnValue = "the state of the debugger and the result of the action",
+		returnContentType = "application/json",
 		description = "Drives the JavaScript debugger of the web Studio session."
 	)
 public class Debugger extends JSonService {

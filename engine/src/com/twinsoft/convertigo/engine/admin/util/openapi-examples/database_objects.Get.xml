@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="database_objects.Get">
+    <sequence classname="com.twinsoft.convertigo.beans.sequences.GenericSequence" displayName="Generic Sequence" priority="0" qname="sample_admin_api.Hello">
+        <property category="Base properties" displayName="Accessibility" editorClass="Accessibility" isDisabled="false" isExpert="false" isHidden="false" isMasked="false" name="accessibility" shortDescription="Defines the transaction/sequence accessibility.">
+            <java.lang.String value="Public"/>
+            <possibleValues>
+                <value>Public</value>
+                <value>Hidden</value>
+                <value>Private</value>
+            </possibleValues>
+        </property>
+        <property category="Base properties" displayName="Comment" editorClass="null" isDisabled="false" isExpert="false" isHidden="false" isMasked="false" isMultiline="true" name="comment" shortDescription="Describes the object comment to include in the documentation report.">
+            <java.lang.String value=""/>
+        </property>
+        <wsdltype/>
+    </sequence>
+</admin>

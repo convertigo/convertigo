@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="database_objects.Set">
+    <response message="Project have been successfully updated!" state="success"/>
+</admin>

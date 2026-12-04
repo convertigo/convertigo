@@ -1,0 +1,17 @@
+{
+  "monitoring": {
+    "password": "d59e1778df252b84914b024b51e4b1392c375f3e0abbcd890ebc024149097b47618cbb515e65c013bab677e34a83ec2dd6b34fcefb0f956f34b0a866917b72f3",
+    "roles": [
+      "MONITOR_AGENT",
+      "LOGS_VIEW"
+    ]
+  },
+  "ci-deploy": {
+    "password": "0384de24fcafb91aa515c9f1b3950779db3512a6f3b7e146c37882d5c4933ceb94b53ea2e8cd173033186ced9ba8e097186d57f8c6b074357c069b1d9d121ec5",
+    "roles": [
+      "HOME_VIEW",
+      "PROJECTS_CONFIG",
+      "SYMBOLS_CONFIG"
+    ]
+  }
+}

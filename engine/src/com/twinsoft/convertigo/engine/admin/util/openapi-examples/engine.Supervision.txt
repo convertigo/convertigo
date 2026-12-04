@@ -1,0 +1,4 @@
+convertigo.started=OK
+convertigo.database.cache=KO
+convertigo.session.store=OK
+convertigo.projects=OK

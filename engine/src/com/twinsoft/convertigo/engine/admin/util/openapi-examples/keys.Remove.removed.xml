@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?><admin service="keys.Remove">
+    <keys>
+        <key success="The key 'XXXXXXXXXXXXXXXX-XXXXXXXXXXXXXXXX' has been successfully removed!" text="XXXXXXXXXXXXXXXX-XXXXXXXXXXXXXXXX" valid="true"/>
+    </keys>
+</admin>
