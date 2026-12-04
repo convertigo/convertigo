@@ -653,6 +653,20 @@ task updateBeansDefaultValues(type: JavaExec, dependsOn: engineDependenciesClass
 	args 'src', sourceSets.main.output.resourcesDir
 }
 
+task generateAdminOpenApi(type: JavaExec, dependsOn: engineDependenciesClasspathJar) {
+	group = 'convertigo'
+	description = 'Writes the OpenAPI description of the admin services. Options: -PadminOpenApiPath=<file .yaml or .json>, -PadminOpenApiServer=<URL of the admin services>, -PadminOpenApiExclude=<prefix,prefix>.'
+	
+	classpath sourceSets.main.output
+	classpath engineDependenciesClasspathJar.archiveFile
+	
+	mainClass = 'com.twinsoft.convertigo.engine.admin.util.AdminOpenApi'
+	
+	def output = project.findProperty('adminOpenApiPath') ?: layout.buildDirectory.file('admin-openapi/admin-openapi.yaml').get().asFile.path
+	def excludes = (project.findProperty('adminOpenApiExclude') ?: '').tokenize(',').collect { "--exclude=${it}" }
+	args([file(output).absolutePath, project.findProperty('adminOpenApiServer') ?: '/convertigo/admin/services', ''] + excludes)
+}
+
 task generateDocumentationMd(type: JavaExec, dependsOn: [engineDependenciesClasspathJar, updateBeansDefaultValues]) {
 	group = 'convertigo'
 	

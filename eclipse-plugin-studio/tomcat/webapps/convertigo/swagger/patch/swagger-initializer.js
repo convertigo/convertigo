@@ -30,6 +30,36 @@ window.onload = function() {
       }
     };
   };
+  // The admin services check the XSRF token of the session, like the administration console does:
+  // send the token the console stored, or "Fetch" to get one, and keep the one the server returns.
+  const adminServices = /\/admin\/services\//;
+  const readXsrf = () => {
+    try {
+      return localStorage.getItem("x-xsrf-token");
+    } catch (e) {
+      return null;
+    }
+  };
+  const adminRequestInterceptor = request => {
+    if (adminServices.test(request.url)) {
+      const headers = request.headers || (request.headers = {});
+      if (!Object.keys(headers).some(name => name.toLowerCase() === "x-xsrf-token")) {
+        headers["X-XSRF-Token"] = readXsrf() || "Fetch";
+      }
+    }
+    return request;
+  };
+  const adminResponseInterceptor = response => {
+    const token = response.headers && response.headers["x-xsrf-token"];
+    if (token && adminServices.test(response.url)) {
+      try {
+        localStorage.setItem("x-xsrf-token", token);
+      } catch (e) {
+        // the token is then fetched again by the next call
+      }
+    }
+    return response;
+  };
   //<editor-fold desc="Changeable Configuration Block">
 
   // the following lines will be replaced by docker/configurator, when it runs in a docker-container
@@ -46,6 +76,8 @@ window.onload = function() {
       defaultResponseContentTypePlugin
     ],
     layout: "StandaloneLayout",
+    requestInterceptor: adminRequestInterceptor,
+    responseInterceptor: adminResponseInterceptor,
     queryConfigEnabled: true
   });
 
