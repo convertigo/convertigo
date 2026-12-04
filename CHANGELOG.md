@@ -33,13 +33,14 @@
 - [#1299](https://github.com/convertigo/convertigo/issues/1299) [Studio] Fixed, displaying new lines in the Engine Log view no longer freezes the Studio on Windows; full messages remain available by double-clicking a line
 - [#1300](https://github.com/convertigo/convertigo/issues/1300) [Studio] Fixed, the Studio update offers newer builds of the same version again
 - [#1301](https://github.com/convertigo/convertigo/issues/1301) [Engine] Fixed, failed SQL transactions report the original query error and return their connection to the pool, allowing subsequent transactions of the same context to run normally
-- [#1303](https://github.com/convertigo/convertigo/issues/1303) [Engine] Fixed, the request statistics count the time of nested steps only once: ExecuteSequenceSteps no longer exceeds the request time and (others) is no longer negative.
-- [#1304](https://github.com/convertigo/convertigo/issues/1304) [Engine] Fixed, the branches of a parallel step convert their JSON source steps reliably, without mixing their rows or looping on the sequence document.
-- [#1306](https://github.com/convertigo/convertigo/issues/1306) [Studio] Fixed, reloading a project no longer registers it again nor logs that it isn't in the workspace folder, and the Console no longer shows parse errors when a palette describes a dynamic component.
-- [#1307](https://github.com/convertigo/convertigo/issues/1307) [Studio] Fixed, the JavaScript dialogs of an application in the viewer no longer block the Studio: alerts, confirmations and prompts are shown in a bar of the viewer.
+- [#1303](https://github.com/convertigo/convertigo/issues/1303) [Engine] Fixed, the request statistics count the time of nested steps only once: ExecuteSequenceSteps no longer exceeds the request time and (others) is no longer negative
+- [#1304](https://github.com/convertigo/convertigo/issues/1304) [Engine] Fixed, the branches of a parallel step convert their JSON source steps reliably, without mixing their rows or looping on the sequence document
+- [#1306](https://github.com/convertigo/convertigo/issues/1306) [Studio] Fixed, reloading a project no longer registers it again nor logs that it isn't in the workspace folder, and the Console no longer shows parse errors when a palette describes a dynamic component
+- [#1307](https://github.com/convertigo/convertigo/issues/1307) [Studio] Fixed, the JavaScript dialogs of an application in the viewer no longer block the Studio: alerts, confirmations and prompts are shown in a bar of the viewer
 - [#1313](https://github.com/convertigo/convertigo/issues/1313) [Admin] Fixed, the legacy project editor shows object icons again
 - [#1314](https://github.com/convertigo/convertigo/issues/1314) [Studio] Fixed, the NoCode Databases view imports CRUD sequences from a self-hosted server reached without a port
 - [#1315](https://github.com/convertigo/convertigo/issues/1315) [Studio] Fixed, the NoCode Databases view shows tables and views whose name contains a word such as "form" or "gallery"
+- [#1322](https://github.com/convertigo/convertigo/issues/1322) [Admin] Fixed, the global symbols list no longer fails when a project of the workspace cannot be loaded
 
 ## 8.4.7
 
