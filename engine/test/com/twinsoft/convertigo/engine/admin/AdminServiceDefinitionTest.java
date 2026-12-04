@@ -140,4 +140,11 @@ public class AdminServiceDefinitionTest {
 		assertNull(operation.getSecurity());
 		assertEquals(List.of("AUTHENTICATED"), operation.getExtensions().get("x-roles"));
 	}
+
+	@Test
+	public void deprecatedServicesAreMarked() throws Exception {
+		var paths = AdminOpenApi.build("/convertigo/admin/services", "test", name -> true).getPaths();
+		assertEquals(Boolean.TRUE, paths.get("/roles.Create").getPost().getDeprecated());
+		assertNull(paths.get("/global_symbols.Create").getPost().getDeprecated());
+	}
 }

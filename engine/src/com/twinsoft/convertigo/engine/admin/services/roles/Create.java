@@ -41,8 +41,9 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefiniti
 					)
 		},
 		returnValue = "the response state and message",
-		description = "Defines the global symbols a project uses without definition, like global_symbols.Create."
+		description = "Same as global_symbols.Create, which replaces it: to be removed, see https://github.com/convertigo/convertigo/issues/1321."
 	)
+@Deprecated
 public class Create extends XmlService {
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

@@ -286,6 +286,9 @@ public class AdminOpenApi {
 				.summary(definition.description().isEmpty() ? null : definition.description())
 				.description(description(definition, serviceClass));
 		operation.addExtension("x-roles", Arrays.stream(definition.roles()).map(Role::name).toList());
+		if (serviceClass.isAnnotationPresent(Deprecated.class)) {
+			operation.setDeprecated(true);
+		}
 
 		boolean anonymous = Arrays.asList(definition.roles()).contains(Role.ANONYMOUS);
 		boolean xsrf = isXsrfChecked(serviceClass) && !definition.allow_cors();
