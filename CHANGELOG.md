@@ -17,6 +17,7 @@
 - [#1312](https://github.com/convertigo/convertigo/issues/1312) [Admin] Masked project properties are edited in password fields that show whether a value is set; the value can be replaced, cleared or set to a global symbol, and saving another property keeps it
 - [#1316](https://github.com/convertigo/convertigo/issues/1316) [Docker] The Helm chart ignores line breaks around the password in Redis password files, for standalone Redis, Redis Sentinel and the engine
 - [#1317](https://github.com/convertigo/convertigo/issues/1317) [Docker] The Helm chart creates the Baserow bridge key of No Code Studio when it is missing, and can install a C8Oforms archive that is not published on GitHub, checked against its SHA-256 checksum
+- [#1326](https://github.com/convertigo/convertigo/issues/1326) [Admin] The certificate list masks the passwords of the certificate stores, like the configuration list, and updating a certificate in the administration console keeps its stored password
 
 #### Bug Fixes:
 
@@ -41,6 +42,9 @@
 - [#1314](https://github.com/convertigo/convertigo/issues/1314) [Studio] Fixed, the NoCode Databases view imports CRUD sequences from a self-hosted server reached without a port
 - [#1315](https://github.com/convertigo/convertigo/issues/1315) [Studio] Fixed, the NoCode Databases view shows tables and views whose name contains a word such as "form" or "gallery"
 - [#1322](https://github.com/convertigo/convertigo/issues/1322) [Admin] Fixed, the global symbols list no longer fails when a project of the workspace cannot be loaded
+- [#1324](https://github.com/convertigo/convertigo/issues/1324) [Admin] Fixed, an incomplete scheduler request on a workspace without scheduler configuration reports the missing parameter instead of a missing file
+- [#1325](https://github.com/convertigo/convertigo/issues/1325) [Admin] Fixed, the Projects page and projects.List show the deployment date of the projects again
+- [#1327](https://github.com/convertigo/convertigo/issues/1327) [Admin] Fixed, database_objects.GetIcon answers its icons with the image/png content type
 
 ## 8.4.7
 
