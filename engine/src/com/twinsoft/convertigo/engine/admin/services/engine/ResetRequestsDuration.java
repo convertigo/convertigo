@@ -34,7 +34,8 @@ import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 		name = "ResetRequestsDuration",
 		roles = { Role.WEB_ADMIN, Role.MANAGER, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the requests duration statistics reset status"
+		returnValue = "the result of the reset",
+		description = "Resets the statistics of the request durations."
 	)
 public class ResetRequestsDuration extends XmlService {
 

@@ -40,6 +40,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * The pictures of an application, as the Capture Manager of the application editor of the Eclipse Studio
@@ -51,7 +52,33 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>slot: thumbnail, screen1, screen2 or screen3</li>
  * </ul>
  */
-@ServiceDefinition(name = "Captures", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Captures",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "list by default, save or delete a picture",
+						values = { "list", "save", "delete" }
+					),
+				@ServiceParameterDefinition(
+						name = "slot",
+						description = "the slot of the picture",
+						values = { "thumbnail", "screen1", "screen2", "screen3" }
+					),
+				@ServiceParameterDefinition(
+						name = "data",
+						description = "the data URL of the picture to save"
+					)
+		},
+		returnValue = "the pictures of the application",
+		description = "Lists, saves or deletes the pictures of an application."
+	)
 public class Captures extends JSonService {
 	private static final String[] SLOTS = { "thumbnail", "screen1", "screen2", "screen3" };
 

@@ -50,6 +50,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -57,7 +58,24 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * Keeps the states of a project after each change of the web Studio, to undo and redo them.
  * The history of a project is dropped when the engine loads it again (reload, close, rename).
  */
-@ServiceDefinition(name = "History", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "History",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the history action, state by default",
+						values = { "state", "baseline", "snapshot", "undo", "redo", "clear" }
+					)
+		},
+		returnValue = "the state of the history of the project",
+		description = "Undoes, redoes or records the states of a project changed in the web Studio."
+	)
 public class History extends JSonService {
 	private static final int MAX_STATES = 50;
 	private static final long MAX_BYTES = 64L * 1024 * 1024;

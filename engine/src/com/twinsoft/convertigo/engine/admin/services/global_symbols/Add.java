@@ -28,13 +28,26 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Add",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
-		parameters = {},
-		returnValue = "add a new global symbol"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "symbolName",
+						description = "the symbol name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "symbolValue",
+						description = "the symbol value",
+						required = true
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Adds a global symbol."
 	)
 public class Add extends XmlService {
 

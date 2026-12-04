@@ -30,14 +30,26 @@ import com.twinsoft.convertigo.engine.CertificateManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.UploadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
 		name = "Install",
 		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the certificate file",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true
+					)
+		},
+		returnValue = "the result of the upload",
+		description = "Installs a certificate file."
 	)
 public class Install extends UploadService {
 

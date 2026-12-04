@@ -31,11 +31,10 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
 @ServiceDefinition(
 		name = "CheckDependencies",
-		roles = {
-				Role.WEB_ADMIN, Role.PROJECTS_CONFIG
-		},
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
 		parameters = {},
-		returnValue = "true if check loads projects"
+		returnValue = "whether the check loaded projects",
+		description = "Loads the projects referenced by the deployed projects."
 	)
 public class CheckDependencies extends XmlService{
 

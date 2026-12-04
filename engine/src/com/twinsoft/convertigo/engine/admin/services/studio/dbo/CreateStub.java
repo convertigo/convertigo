@@ -36,6 +36,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -48,7 +50,30 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * <li>overwrite: true to replace an existing stub</li>
  * </ul>
  */
-@ServiceDefinition(name = "CreateStub", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "CreateStub",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the sequence or the transaction",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "xml",
+						description = "the XML response to save, an empty stub when missing",
+						type = Type.XML
+					),
+				@ServiceParameterDefinition(
+						name = "overwrite",
+						description = "true to replace an existing stub",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the stub creation",
+		description = "Saves the default stub of a sequence or a transaction."
+	)
 public class CreateStub extends JSonService {
 
 	@Override

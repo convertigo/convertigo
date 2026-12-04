@@ -33,12 +33,11 @@ import com.twinsoft.convertigo.engine.sessions.RedisInstanceDiscovery;
 
 @ServiceDefinition(
 		name = "ListInstances",
-		roles = {
-				Role.AUTHENTICATED
-		},
+		roles = { Role.AUTHENTICATED },
 		parameters = {},
-		returnValue = "cluster instances list"
-)
+		returnValue = "the instances of the cluster and the current one",
+		description = "Lists the instances of the cluster."
+	)
 public class ListInstances extends JSonService {
 
 	@Override

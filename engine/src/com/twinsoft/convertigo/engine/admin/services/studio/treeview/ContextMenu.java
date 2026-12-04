@@ -28,9 +28,22 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "ContextMenu", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ContextMenu",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object in the tree",
+						required = true
+					)
+		},
+		returnValue = "the items of the menu",
+		description = "Returns the context menu of an object of the tree."
+	)
 public class ContextMenu extends JSonService {
 
 	@Override

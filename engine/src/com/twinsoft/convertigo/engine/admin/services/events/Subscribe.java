@@ -40,14 +40,32 @@ import com.twinsoft.convertigo.engine.admin.events.AdminEventBus;
 import com.twinsoft.convertigo.engine.admin.services.Service;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.util.InstanceIdentity;
 
 @ServiceDefinition(
-	name = "Subscribe",
-	roles = { Role.WEB_ADMIN },
-	parameters = {},
-	returnValue = "a server-sent Admin event stream"
-)
+		name = "Subscribe",
+		roles = { Role.WEB_ADMIN },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "topics",
+						description = "the topics to receive, separated by commas; all by default"
+					),
+				@ServiceParameterDefinition(
+						name = "client",
+						description = "an id of the client, so that a new stream of the same client and session replaces the previous one"
+					),
+				@ServiceParameterDefinition(
+						name = "Last-Event-ID",
+						description = "the id of the last received event, sent by the browser when it reconnects",
+						in = In.HEADER
+					)
+		},
+		returnValue = "a server-sent stream of the admin events",
+		description = "Streams the admin events.",
+		returnContentType = "text/event-stream"
+	)
 public class Subscribe implements Service {
 	private static final int QUEUE_LIMIT = 256;
 	private static final int HEARTBEAT_SECONDS = 15;

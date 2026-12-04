@@ -35,6 +35,9 @@ import com.twinsoft.convertigo.engine.admin.logmanager.LogServiceHelper.LogManag
 import com.twinsoft.convertigo.engine.admin.logmanager.LogManager;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sessions.StatefulSessionAttributes;
@@ -42,9 +45,60 @@ import com.twinsoft.convertigo.engine.sessions.StatefulSessionAttributes;
 @ServiceDefinition(
 		name = "Get",
 		roles = { Role.WEB_ADMIN, Role.LOGS_CONFIG, Role.LOGS_VIEW },
-		parameters = {},
-		returnValue = ""
-		)
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "filter",
+						description = "a JavaScript condition on the line fields category, time, level, thread and message, where and and or are allowed, for instance level == \"ERROR\""
+					),
+				@ServiceParameterDefinition(
+						name = "nbLines",
+						description = "the maximum number of lines to return",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "timeout",
+						description = "the time limit of the read, in milliseconds",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "moreResults",
+						description = "true to continue the previous read of the session",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "startDate",
+						description = "the date of the first line",
+						type = ServiceParameterDefinition.Type.DATE
+					),
+				@ServiceParameterDefinition(
+						name = "endDate",
+						description = "the date of the last line",
+						type = ServiceParameterDefinition.Type.DATE
+					),
+				@ServiceParameterDefinition(
+						name = "realtime",
+						description = "true to wait for the new lines",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "live",
+						description = "true to follow the new lines by long polling",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "clear",
+						description = "with live, true to restart the follow",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "Admin-Instance",
+						description = "an id of the reader, to keep several reads apart in one session",
+						in = ServiceParameterDefinition.In.HEADER
+					)
+		},
+		returnValue = "the log lines and hasMoreResults",
+		description = "Reads the engine logs."
+	)
 public class Get extends JSonService {
 	static private final String attr_start = Get.class.getCanonicalName()+".start";
 	static private final String attr_appender = Get.class.getCanonicalName()+".appender.";

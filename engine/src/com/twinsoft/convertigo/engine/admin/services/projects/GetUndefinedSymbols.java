@@ -42,7 +42,8 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefiniti
 						description = "the name of the project to retrieve undefined global symbols"
 					)
 			},
-		returnValue = "all project's undefined global symbols"
+		returnValue = "the undefined global symbols of the project",
+		description = "Lists the global symbols a project uses without definition."
 	)
 public class GetUndefinedSymbols extends XmlService {
 

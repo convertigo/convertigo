@@ -44,6 +44,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
@@ -55,18 +56,31 @@ import com.twinsoft.convertigo.engine.util.SimpleCipher;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "authType",
-						description = "the authentication type required: login | logout"
+						description = "login to log in, any other value to log out",
+						required = true,
+						values = { "login", "logout" }
 					),
 				@ServiceParameterDefinition(
 						name = "authUserName",
-						description = "the authentication user name"
+						description = "the user name, to log in"
 					),
 				@ServiceParameterDefinition(
 						name = "authPassword",
-						description = "the authentication user password (in clear text)"
+						description = "the password, to log in"
+					),
+				@ServiceParameterDefinition(
+						name = "authToken",
+						description = "the token of the embedded views of the Eclipse Studio, not used on a server"
+					),
+				@ServiceParameterDefinition(
+						name = "X-XSRF-Token",
+						description = "Fetch to receive the XSRF token of the new session in the X-XSRF-Token response header",
+						in = ServiceParameterDefinition.In.HEADER,
+						example = "Fetch"
 					)
 		},
-		returnValue = "the authentication status"
+		returnValue = "the authentication status, the user and its roles",
+		description = "Logs in or out."
 	)
 	
 public class Authenticate extends XmlService {

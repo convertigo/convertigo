@@ -32,6 +32,9 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.UploadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
@@ -39,8 +42,29 @@ import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 @ServiceDefinition(
 		name = "Import",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the .properties file",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action-import",
+						description = "the import policy: priority-import keeps the imported values on conflict, priority-server keeps the server values, clear-import replaces everything; priority-server by default",
+						in = ServiceParameterDefinition.In.QUERY,
+						values = { "priority-import", "priority-server", "clear-import", "on" }
+					),
+				@ServiceParameterDefinition(
+						name = "priority",
+						description = "the import policy, read when action-import is on",
+						in = ServiceParameterDefinition.In.QUERY,
+						values = { "priority-import", "priority-server", "clear-import" }
+					)
+		},
+		returnValue = "the result of the import",
+		description = "Imports global symbols from a .properties file."
 	)
 public class Import extends UploadService {
 	

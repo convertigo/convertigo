@@ -26,6 +26,8 @@ import org.codehaus.jettison.json.JSONObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Drives the debug mode of the sequences run from the web Studio, as the Debug, Run, Pause and Step
@@ -36,7 +38,29 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>json: true for the output document in JSON</li>
  * </ul>
  */
-@ServiceDefinition(name = "Steps", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Steps",
+		roles = { Role.WEB_ADMIN },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the debugger action, state by default",
+						values = { "state", "step", "run", "pause", "stop" }
+					),
+				@ServiceParameterDefinition(
+						name = "token",
+						description = "the token of the execution"
+					),
+				@ServiceParameterDefinition(
+						name = "json",
+						description = "true to also keep the JSON of the steps",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the state of the step debugger",
+		description = "Controls the step by step execution of a sequence."
+	)
 public class Steps extends JSonService {
 
 	@Override

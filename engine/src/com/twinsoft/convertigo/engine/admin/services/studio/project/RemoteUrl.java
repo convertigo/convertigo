@@ -28,6 +28,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 
 /**
@@ -37,7 +38,19 @@ import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
  * <li>projectName: the project</li>
  * </ul>
  */
-@ServiceDefinition(name = "RemoteUrl", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "RemoteUrl",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					)
+		},
+		returnValue = "the remote URL of the project",
+		description = "Returns the remote Git URL of a project."
+	)
 public class RemoteUrl extends JSonService {
 
 	@Override

@@ -32,6 +32,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 
 /**
@@ -42,7 +44,24 @@ import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
  * <li>add: true to add a reference to each of them, else the service lists them</li>
  * </ul>
  */
-@ServiceDefinition(name = "MissingReferences", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "MissingReferences",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "add",
+						description = "true to add a reference to each missing project",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the missing references",
+		description = "Lists the projects a project uses without referencing them, or adds their references."
+	)
 public class MissingReferences extends JSonService {
 
 	@Override

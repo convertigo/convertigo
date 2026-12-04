@@ -35,13 +35,28 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.logmanager.LogManager;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
 		name = "Purge",
 		roles = { Role.WEB_ADMIN, Role.LOGS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "what to do",
+						required = true,
+						values = { "list_files", "delete_files" }
+					),
+				@ServiceParameterDefinition(
+						name = "date",
+						description = "with delete_files, the date of the last file to delete",
+						type = ServiceParameterDefinition.Type.DATE
+					)
+		},
+		returnValue = "the dates of the listed or deleted files",
+		description = "Lists the log files or deletes the old ones."
 	)
 public class Purge extends XmlService {
 	private enum Action {

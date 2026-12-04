@@ -36,6 +36,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.debug.JavascriptDebugger;
 import com.twinsoft.convertigo.engine.util.CopilotHelper;
@@ -51,7 +53,87 @@ import com.twinsoft.convertigo.engine.util.CopilotHelper;
  * are then the lines of the property</li>
  * </ul>
  */
-@ServiceDefinition(name = "Debugger", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Debugger",
+		roles = { Role.WEB_ADMIN },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the debugger action, state by default",
+						values = { "state", "start", "stop", "attach", "go", "stepInto", "stepOver", "stepOut", "pause", "breakOnExceptions", "breakOnEnter", "breakOnReturn", "studioRequests", "source", "breakpoint", "breakpoints", "variables", "properties", "value", "eval" }
+					),
+				@ServiceParameterDefinition(
+						name = "pauseId",
+						description = "the id of the pause the action applies to",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "url",
+						description = "the url of the script"
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object whose property script is targeted"
+					),
+				@ServiceParameterDefinition(
+						name = "property",
+						description = "the property holding the script"
+					),
+				@ServiceParameterDefinition(
+						name = "target",
+						description = "the target to attach to"
+					),
+				@ServiceParameterDefinition(
+						name = "value",
+						description = "true to enable the break option",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "kind",
+						description = "participant for a breakpoint of a participant, script otherwise"
+					),
+				@ServiceParameterDefinition(
+						name = "set",
+						description = "false to remove a breakpoint, true to set it",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "line",
+						description = "the line of the breakpoint",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "identity",
+						description = "the identity of the participant"
+					),
+				@ServiceParameterDefinition(
+						name = "frame",
+						description = "the index of the stack frame",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "ref",
+						description = "the reference of the value to read"
+					),
+				@ServiceParameterDefinition(
+						name = "cursor",
+						description = "the index of the first property to read",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "offset",
+						description = "the index of the first property to read, used when cursor is missing",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "expression",
+						description = "the JavaScript expression to evaluate in the frame"
+					)
+		},
+		returnValue = "the state of the debugger and the result of the action",
+		description = "Drives the JavaScript debugger of the web Studio session."
+	)
 public class Debugger extends JSonService {
 
 	/** Debugger sources and values must never enter the generic JSON response/error logs. */

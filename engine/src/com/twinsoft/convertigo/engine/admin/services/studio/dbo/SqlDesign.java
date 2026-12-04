@@ -46,6 +46,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 
@@ -59,7 +61,57 @@ import com.twinsoft.convertigo.engine.enums.Accessibility;
  * name, type and specificName, cruds, override, accessibility, authenticated)</li>
  * </ul>
  */
-@ServiceDefinition(name = "SqlDesign", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "SqlDesign",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the SQL connector",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "test, search or import",
+						required = true,
+						values = { "test", "search", "import" }
+					),
+				@ServiceParameterDefinition(
+						name = "pattern",
+						description = "the pattern of the items to search, % by default"
+					),
+				@ServiceParameterDefinition(
+						name = "types",
+						description = "the comma separated list of the item types to search"
+					),
+				@ServiceParameterDefinition(
+						name = "items",
+						description = "the JSON array of the items to import",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "cruds",
+						description = "the comma separated list of the operations to create for a table"
+					),
+				@ServiceParameterDefinition(
+						name = "override",
+						description = "true to replace the existing objects",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "accessibility",
+						description = "the accessibility of the created sequences",
+						values = { "Public", "Hidden", "Private" }
+					),
+				@ServiceParameterDefinition(
+						name = "authenticated",
+						description = "true to require an authenticated context for the created sequences",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the test, the items found or the objects created",
+		description = "Tests a SQL connector, searches its tables or imports them as transactions and sequences."
+	)
 public class SqlDesign extends JSonService {
 
 	@Override

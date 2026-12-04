@@ -28,6 +28,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * Stops a sequence or a transaction the web Studio runs, as the Stop button of the sequence and connector
@@ -36,7 +37,20 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>context: the name of the context of the execution, in the session of the Studio</li>
  * </ul>
  */
-@ServiceDefinition(name = "Abort", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Abort",
+		roles = { Role.WEB_ADMIN },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "context",
+						description = "the name of the context of the execution",
+						required = true
+					)
+		},
+		returnValue = "whether the execution was aborted",
+		description = "Stops a sequence or a transaction run by the web Studio."
+	)
 public class Abort extends JSonService {
 
 	@Override

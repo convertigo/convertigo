@@ -39,6 +39,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 
@@ -51,7 +53,32 @@ import com.twinsoft.convertigo.engine.helpers.WalkHelper;
  * <li>action=find, project, priority: the id of the component of the application with this priority</li>
  * </ul>
  */
-@ServiceDefinition(name = "Authoring", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Authoring",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "reference to get the classes of a component, find to get a component by priority",
+						values = { "reference", "find" }
+					),
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project, for find"
+					),
+				@ServiceParameterDefinition(
+						name = "priority",
+						description = "the priority of the component to find",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the component, for reference"
+					)
+		},
+		returnValue = "the classes to look for or the component found",
+		description = "Links the components of an NGX application to the elements of its preview."
+	)
 public class Authoring extends JSonService {
 
 	@Override

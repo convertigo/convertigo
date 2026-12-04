@@ -16,8 +16,19 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefiniti
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 /** Explicitly saves a loaded project in standard YAML, requiring engine 8.5.0 or later. */
-@ServiceDefinition(name = "ConvertYaml", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
-		parameters = { @ServiceParameterDefinition(name = "projectName", description = "Loaded project to convert to standard YAML (requires engine 8.5.0 or later)") }, returnValue = "Conversion result; the project now requires engine 8.5.0 or later")
+@ServiceDefinition(
+		name = "ConvertYaml",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the project name",
+						required = true
+					)
+		},
+		returnValue = "the result of the conversion; the project then requires engine 8.5.0 or later",
+		description = "Converts a project to the current YAML format."
+	)
 public class ConvertYaml extends XmlService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

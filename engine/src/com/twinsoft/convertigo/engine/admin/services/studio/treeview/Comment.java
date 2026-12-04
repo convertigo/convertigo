@@ -27,6 +27,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 
 /**
@@ -37,7 +38,24 @@ import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
  * <li>comment: its new first line</li>
  * </ul>
  */
-@ServiceDefinition(name = "Comment", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Comment",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "comment",
+						description = "the new first line of the comment",
+						required = true
+					)
+		},
+		returnValue = "the result of the change",
+		description = "Sets the first line of the comment of a database object."
+	)
 public class Comment extends JSonService {
 
 	/**

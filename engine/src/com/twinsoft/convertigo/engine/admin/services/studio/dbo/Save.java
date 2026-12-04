@@ -31,8 +31,30 @@ import com.twinsoft.convertigo.engine.ReadmeBuilder.MarkdownType;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
-@ServiceDefinition(name = "Save", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Save",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project to save, required when id is missing"
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of an object of the project to save, used when projectName is missing"
+					),
+				@ServiceParameterDefinition(
+						name = "readme",
+						description = "true to generate the readme file instead of the project file",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the save",
+		description = "Saves a project to its files."
+	)
 public class Save extends JSonService {
 
 	@Override

@@ -29,14 +29,22 @@ import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 
 @ServiceDefinition(
-		name = "ExportOption",
+		name = "ImportURL",
 		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
-		parameters = {},
-		returnValue = "return export option for projects"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "url",
+						description = "a project reference, as in a project dependency, or the http(s) URL of a .car archive",
+						required = true
+					)
+		},
+		returnValue = "the result of the import",
+		description = "Imports a project from a project reference or from the URL of a .car archive."
 	)
 public class ImportURL extends XmlService {
 

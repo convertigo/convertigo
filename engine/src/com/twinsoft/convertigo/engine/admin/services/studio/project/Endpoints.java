@@ -37,6 +37,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
 
 /**
@@ -47,7 +48,23 @@ import com.twinsoft.convertigo.engine.util.HttpUtils;
  * <li>action: none to list them, setDefault (value) to update the default endpoint of the engine</li>
  * </ul>
  */
-@ServiceDefinition(name = "Endpoints", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Endpoints",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "setDefault to update the default endpoint of the engine, missing to list the endpoints",
+						values = { "setDefault" }
+					),
+				@ServiceParameterDefinition(
+						name = "value",
+						description = "the new default endpoint"
+					)
+		},
+		returnValue = "the default endpoint and the available endpoints",
+		description = "Lists the endpoints a mobile application can use, or sets the default one."
+	)
 public class Endpoints extends JSonService {
 
 	@Override

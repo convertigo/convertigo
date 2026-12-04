@@ -34,7 +34,8 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 		name = "Monitor",
 		roles = { Role.WEB_ADMIN, Role.MONITOR_AGENT, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the monitoring data"
+		returnValue = "the monitoring data",
+		description = "Gets the monitoring data: memory, threads, contexts, sessions and requests."
 	)
 public class Monitor extends XmlService {
 

@@ -39,6 +39,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 import com.twinsoft.convertigo.engine.mobile.TranslateUtils;
 
@@ -53,7 +55,34 @@ import com.twinsoft.convertigo.engine.mobile.TranslateUtils;
  * Translate API, limited by quotas</li>
  * </ul>
  */
-@ServiceDefinition(name = "Translations", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Translations",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the application",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "from",
+						description = "the source language code, as en or fr",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "to",
+						description = "the target language code, as en or fr",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "auto",
+						description = "true to translate the texts of the target file from the source one",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the translation files written",
+		description = "Creates or updates the translation files of an NGX application."
+	)
 public class Translations extends JSonService {
 
 	@Override

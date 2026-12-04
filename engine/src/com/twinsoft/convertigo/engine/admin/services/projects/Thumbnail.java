@@ -36,14 +36,23 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 
 @ServiceDefinition(
 		name = "Thumbnail",
 		roles = { Role.TEST_PLATFORM, Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW },
-		parameters = {},
-		returnValue = ""
-		)
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the project name",
+						required = true
+					)
+		},
+		returnValue = "the image",
+		description = "Gets the thumbnail image of a project.",
+		returnContentType = "image/png"
+	)
 public class Thumbnail extends DownloadService {
 	static byte[] imageBytes;
 	static {

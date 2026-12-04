@@ -33,6 +33,9 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.JakartaServletFileUploadSupport;
 
 /**
@@ -44,7 +47,36 @@ import com.twinsoft.convertigo.engine.util.JakartaServletFileUploadSupport;
  * <li>name: the name of the new or renamed file</li>
  * </ul>
  */
-@ServiceDefinition(name = "Files", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Files",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the file or the folder, as Project/path",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the file operation",
+						required = true,
+						values = { "newFile", "newFolder", "upload", "rename", "delete" }
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the new or renamed file or folder"
+					),
+				@ServiceParameterDefinition(
+						name = "files",
+						description = "the files to upload, as the parts of a multipart request",
+						type = Type.FILE,
+						in = In.MULTIPART,
+						multiple = true
+					)
+		},
+		returnValue = "the result of the file operation",
+		description = "Creates, uploads, renames or deletes the files of a project."
+	)
 public class Files extends JSonService {
 	/** the size an upload can have */
 	private static final long MAX_UPLOAD = 64L * 1024 * 1024;

@@ -53,6 +53,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
@@ -73,7 +74,36 @@ import com.twinsoft.convertigo.engine.util.YamlConverter;
  * of the tree and of its property, beanData.name for a property of Ionic of an NGX component</li>
  * </ul>
  */
-@ServiceDefinition(name = "TreeDiff", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "TreeDiff",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "ref",
+						description = "the commit to compare to, HEAD by default"
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "revert to give back a property the value it had at the commit",
+						values = { "revert" }
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object to revert"
+					),
+				@ServiceParameterDefinition(
+						name = "property",
+						description = "the property to revert"
+					)
+		},
+		returnValue = "the changed objects of the project",
+		description = "Lists the objects of a project changed since a commit or reverts a property."
+	)
 public class TreeDiff extends JSonService {
 	private static final int MAX_VALUE = 4000;
 

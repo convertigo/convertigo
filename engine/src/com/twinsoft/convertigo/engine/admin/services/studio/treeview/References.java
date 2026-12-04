@@ -48,6 +48,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 
@@ -60,7 +61,19 @@ import com.twinsoft.convertigo.engine.helpers.WalkHelper;
  * <li>id: the tree id of the object</li>
  * </ul>
  */
-@ServiceDefinition(name = "References", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "References",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object in the tree",
+						required = true
+					)
+		},
+		returnValue = "the objects it requires and the objects that use it",
+		description = "Lists the references of a database object."
+	)
 public class References extends JSonService {
 
 	@Override

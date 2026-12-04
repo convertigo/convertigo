@@ -34,12 +34,48 @@ import org.codehaus.jettison.json.JSONObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.util.ProjectBundle;
 
-@ServiceDefinition(name = "ExportBundle", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ExportBundle",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projects",
+						description = "the projects to export: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "includeProjects",
+						description = "projects to add: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "excludeProjects",
+						description = "projects to leave out: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "includeDependencies",
+						description = "true to add the projects they depend on",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "exportOptions",
+						description = "the export options to change, as a JSON object of booleans, for instance {\"includeTestCase\": false}: includeTestCase, includeStubs, includeMobileApp, includeMobileAppAssets, includeMobileDataset, includeMobilePlatformsAssets; all true by default",
+						type = ServiceParameterDefinition.Type.JSON
+					)
+		},
+		returnValue = "the ZIP archive",
+		description = "Exports several projects as a ZIP archive of .car archives.",
+		returnContentType = "application/zip"
+	)
 public class ExportBundle extends DownloadService {
 	protected void export(Path destination, java.util.List<String> names, boolean dependencies,
 			java.util.List<String> includeProjects, java.util.List<String> excludeProjects, java.util.Set<ArchiveExportOption> options) throws Exception {

@@ -29,10 +29,35 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "Add", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Add",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "target",
+						description = "the id of the target object in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "position",
+						description = "where to add relative to the target, inside by default",
+						values = { "inside", "first", "before", "after" }
+					),
+				@ServiceParameterDefinition(
+						name = "data",
+						description = "the JSON of the tree or palette item to add",
+						type = Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the result of the add with the ids of the new object and its parent",
+		description = "Adds a database object to a project from a tree or palette item."
+	)
 public class Add extends JSonService {
 
 	@Override

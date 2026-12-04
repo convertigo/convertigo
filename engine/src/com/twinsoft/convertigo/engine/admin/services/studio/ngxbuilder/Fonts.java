@@ -31,6 +31,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * The fonts an NGX application can use, as the font editor of the Eclipse Studio lists them.
@@ -38,7 +39,18 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>font: a font to describe with its files, for its preview; missing to list the fonts</li>
  * </ul>
  */
-@ServiceDefinition(name = "Fonts", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Fonts",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "font",
+						description = "the font to describe, missing to list the fonts"
+					)
+		},
+		returnValue = "the fonts or the files of one font",
+		description = "Lists the fonts an NGX application can use or describes one with its files."
+	)
 public class Fonts extends JSonService {
 	private static final String[] SUMMARY = { "id", "family", "category", "type", "weights", "styles", "subsets", "defSubset" };
 

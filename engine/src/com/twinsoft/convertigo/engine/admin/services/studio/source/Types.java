@@ -34,6 +34,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * The type definitions of the packages of the NGX application of a project, which the code editor of the
@@ -44,7 +45,20 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>project: the project</li>
  * </ul>
  */
-@ServiceDefinition(name = "Types", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Types",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project",
+						required = true
+					)
+		},
+		returnValue = "the type definition files",
+		description = "Returns the TypeScript type definitions of the packages of a project."
+	)
 public class Types extends JSonService {
 	/** the size the definitions have at most */
 	private static final long MAX_SIZE = 16L * 1024 * 1024;

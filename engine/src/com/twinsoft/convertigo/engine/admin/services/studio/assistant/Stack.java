@@ -32,6 +32,8 @@ import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.GitUtils;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 
@@ -49,7 +51,37 @@ import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
  * channel lists, as the Assistant reads it, with their import URLs</li>
  * </ul>
  */
-@ServiceDefinition(name = "Stack", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Stack",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "manifest to read the release manifest, install to install a project, empty to only read the state",
+						values = { "manifest", "install" }
+					),
+				@ServiceParameterDefinition(
+						name = "channel",
+						description = "the release channel of the manifest, stable by default",
+						values = { "stable", "preview" }
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the project to install, required to install"
+					),
+				@ServiceParameterDefinition(
+						name = "importUrl",
+						description = "the import URL of the project to install, required to install"
+					),
+				@ServiceParameterDefinition(
+						name = "forceUpdate",
+						description = "true to install again a project already installed",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the manifest, the install result and the state of the stack projects",
+		description = "Reads, installs or reports the state of the projects of the local Assistant stack."
+	)
 public class Stack extends JSonService {
 	static final String ASSISTANT = "lib_ConvertigoAssistant";
 	static final List<String> PROJECTS = List.of(ASSISTANT, "lib_ConvertigoMCP", "lib_ConvertigoAgentBridge");

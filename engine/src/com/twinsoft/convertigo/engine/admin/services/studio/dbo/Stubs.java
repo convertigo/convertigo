@@ -34,6 +34,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -44,7 +45,20 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * <li>id: the tree id of the sequence or the transaction</li>
  * </ul>
  */
-@ServiceDefinition(name = "Stubs", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Stubs",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the sequence or the transaction",
+						required = true
+					)
+		},
+		returnValue = "the stubs recorded for the object",
+		description = "Lists the stubs of a sequence or a transaction."
+	)
 public class Stubs extends JSonService {
 
 	@Override

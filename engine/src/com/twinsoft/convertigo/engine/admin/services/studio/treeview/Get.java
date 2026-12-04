@@ -55,6 +55,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.flow.FlowAuthoringWarmup;
@@ -64,10 +66,36 @@ import com.twinsoft.convertigo.engine.studio.NativeJsonSupport;
 @ServiceDefinition(
 		name = "Get",
 		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
-		parameters = {},
-		returnValue = "",
-		available_without_web_studio = true
-		)
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "profile",
+						description = "true to profile the performance of the call",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "flow",
+						description = "true to read the tree as the authoring view shows it",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "tagsGrouped",
+						description = "true to group the children by tag",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "ids",
+						description = "the JSON array of the ids of the objects to read",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object to read, the roots of the tree when missing"
+					)
+		},
+		returnValue = "the children of the objects",
+		description = "Returns the children of one or several objects of the tree."
+	)
 public class Get extends JSonService {
 	private static final Pattern FLOW_PROJECT_CHILD = Pattern.compile("^  \\u2193(.+?) \\[([^\\]]+)\\]:.*$");
 	private static final String FLOW_ICON = "studio.dbo.GetIcon?iconPath=/com/twinsoft/convertigo/beans/flow/images/flow_color_32x32.png";

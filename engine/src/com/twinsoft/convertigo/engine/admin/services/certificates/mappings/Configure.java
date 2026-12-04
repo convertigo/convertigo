@@ -36,14 +36,48 @@ import com.twinsoft.convertigo.engine.CertificateManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 
 @ServiceDefinition(
 		name = "Configure",
 		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "targettedObject_{i}",
+						description = "the target type of the mapping",
+						required = true,
+						values = { "projects", "tas" }
+					),
+				@ServiceParameterDefinition(
+						name = "cert_{i}",
+						description = "the certificate name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "convProject_{i}",
+						description = "the project, for the projects target"
+					),
+				@ServiceParameterDefinition(
+						name = "virtualServer_{i}",
+						description = "the virtual server, for the tas target"
+					),
+				@ServiceParameterDefinition(
+						name = "group_{i}",
+						description = "the group, for the tas target"
+					),
+				@ServiceParameterDefinition(
+						name = "user_{i}",
+						description = "the user, for the tas target"
+					),
+				@ServiceParameterDefinition(
+						name = "project_{i}",
+						description = "the project, for the tas target"
+					)
+		},
+		returnValue = "the result of the configuration",
+		description = "Maps certificates to projects or to virtual servers."
 	)
 public class Configure extends XmlService {
 

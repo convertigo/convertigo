@@ -31,14 +31,22 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 
 @ServiceDefinition(
-		name = "ExportOption",
+		name = "ExportOptions",
 		roles = { Role.TEST_PLATFORM, Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW },
-		parameters = {},
-		returnValue = "return export option for projects"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the project name",
+						required = true
+					)
+		},
+		returnValue = "the export options of the project",
+		description = "Lists the export options that apply to a project."
 	)
 public class ExportOptions extends XmlService {
 

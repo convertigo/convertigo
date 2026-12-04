@@ -31,6 +31,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.StepUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -42,7 +44,25 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * <li>xml: the XML structure</li>
  * </ul>
  */
-@ServiceDefinition(name = "StepsFromXml", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "StepsFromXml",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the sequence or the step that receives the steps",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "xml",
+						description = "the XML structure to build",
+						type = Type.XML,
+						required = true
+					)
+		},
+		returnValue = "the steps created",
+		description = "Creates the steps building an XML structure."
+	)
 public class StepsFromXml extends JSonService {
 
 	static boolean handles(DatabaseObject dbo) {

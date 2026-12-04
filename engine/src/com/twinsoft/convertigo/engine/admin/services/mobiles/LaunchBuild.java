@@ -49,10 +49,28 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.util.URLUtils;
 
-@ServiceDefinition(name = "LaunchBuild", roles = { Role.ANONYMOUS }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "LaunchBuild",
+		roles = { Role.ANONYMOUS },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "platform",
+						description = "the mobile platform name",
+						required = true
+					)
+		},
+		returnValue = "the build status",
+		description = "Launches a mobile build."
+	)
 public class LaunchBuild extends XmlService {
 
 	private static final Object buildLock = new Object();

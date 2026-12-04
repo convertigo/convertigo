@@ -40,15 +40,10 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 @ServiceDefinition(
 		name = "List",
-		roles = {
-			Role.WEB_ADMIN,
-			Role.CONFIG_VIEW, Role.CONFIG_CONFIG,
-			Role.LOGS_VIEW, Role.LOGS_CONFIG,
-			Role.CACHE_VIEW, Role.CACHE_CONFIG,
-			Role.CERTIFICATE_VIEW, Role.CERTIFICATE_CONFIG
-		},
+		roles = { Role.WEB_ADMIN, Role.CONFIG_VIEW, Role.CONFIG_CONFIG, Role.LOGS_VIEW, Role.LOGS_CONFIG, Role.CACHE_VIEW, Role.CACHE_CONFIG, Role.CERTIFICATE_VIEW, Role.CERTIFICATE_CONFIG },
 		parameters = {},
-		returnValue = ""
+		returnValue = "the properties by category, with their key, value, default value and description",
+		description = "Lists the engine properties by category."
 	)
 public class List extends XmlService{
 

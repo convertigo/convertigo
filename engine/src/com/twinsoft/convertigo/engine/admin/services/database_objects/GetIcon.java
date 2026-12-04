@@ -34,15 +34,30 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 
 @ServiceDefinition(
-	name = "GetIcon",
-	roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG, Role.PROJECT_DBO_VIEW },
-	parameters = {},
-	returnValue = ""
-)
+		name = "GetIcon",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "className",
+						description = "the full class name of the object",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "large",
+						description = "true for the 32 x 32 icon",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
+		},
+		returnValue = "the icon",
+		description = "Gets the icon of a class of project objects.",
+		returnContentType = "image/png"
+	)
 public class GetIcon extends DownloadService {
 
 	@Override

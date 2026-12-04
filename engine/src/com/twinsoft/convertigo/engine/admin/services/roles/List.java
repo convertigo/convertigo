@@ -33,7 +33,8 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 		name = "List",
 		roles = { Role.WEB_ADMIN },
 		parameters = {},
-		returnValue = "the users list"
+		returnValue = "the users and their roles",
+		description = "Lists the user accounts and the roles they can receive."
 	)
 public class List extends XmlService{
 

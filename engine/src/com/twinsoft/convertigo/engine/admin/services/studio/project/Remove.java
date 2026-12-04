@@ -30,6 +30,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.DeleteProjectOption;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
@@ -44,7 +46,29 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
  * workspace is closed (it stays listed, closed, and can be opened again)</li>
  * </ul>
  */
-@ServiceDefinition(name = "Remove", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Remove",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "info by default to describe the project, remove to remove it",
+						values = { "info", "remove" }
+					),
+				@ServiceParameterDefinition(
+						name = "deleteFiles",
+						description = "true to delete the folder of the project",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the information about the project or the result of the removal",
+		description = "Gives information about a project to remove, or removes it from the Studio."
+	)
 public class Remove extends JSonService {
 
 	@Override

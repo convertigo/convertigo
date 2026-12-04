@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.StringUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
@@ -45,7 +47,25 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * <li>xml: the XML response to extract the schema from, the definition of the transaction when missing</li>
  * </ul>
  */
-@ServiceDefinition(name = "UpdateSchema", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "UpdateSchema",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the transaction",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "xml",
+						description = "the XML response to extract the schema from, the definition of the transaction when missing",
+						type = Type.XML
+					)
+		},
+		returnValue = "the result of the update",
+		description = "Writes again the schema of a transaction."
+	)
 public class UpdateSchema extends JSonService {
 
 	@Override

@@ -31,6 +31,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 
 /**
@@ -42,7 +44,36 @@ import com.twinsoft.convertigo.engine.util.CachedIntrospector;
  * <li>lastDeployment, lastLink, previewProject, previewUrl: what the Studio did last</li>
  * </ul>
  */
-@ServiceDefinition(name = "Check", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Check",
+		roles = { Role.WEB_ADMIN },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "controls",
+						description = "the JSON array of the controls of the step",
+						type = Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "lastDeployment",
+						description = "the name of the last deployed project"
+					),
+				@ServiceParameterDefinition(
+						name = "lastLink",
+						description = "the last link opened"
+					),
+				@ServiceParameterDefinition(
+						name = "previewUrl",
+						description = "the URL of the application preview"
+					),
+				@ServiceParameterDefinition(
+						name = "previewProject",
+						description = "the name of the project of the application preview"
+					)
+		},
+		returnValue = "the result of each control",
+		description = "Checks the controls of a step of a Studio tutorial."
+	)
 public class Check extends JSonService {
 
 	@Override

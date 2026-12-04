@@ -68,6 +68,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 
@@ -80,7 +81,24 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
  * <li>property: its property</li>
  * </ul>
  */
-@ServiceDefinition(name = "NamedSources", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "NamedSources",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "property",
+						description = "the name of the property",
+						required = true
+					)
+		},
+		returnValue = "the objects that can be named",
+		description = "Lists the objects a property naming another object can name."
+	)
 public class NamedSources extends JSonService {
 
 	@Override

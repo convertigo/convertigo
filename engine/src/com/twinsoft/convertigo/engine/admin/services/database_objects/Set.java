@@ -38,17 +38,29 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.EnumUtils;
 import com.twinsoft.convertigo.engine.util.TwsCachedXPathAPI;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 @ServiceDefinition(
-	name = "Set",
-	roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
-	parameters = {},
-	returnValue = "the state of saving properties"
-)
+		name = "Set",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "object",
+						description = "the object, with its qname attribute and the properties to set",
+						type = ServiceParameterDefinition.Type.XML,
+						in = ServiceParameterDefinition.In.BODY,
+						required = true
+					)
+		},
+		returnValue = "the save status",
+		description = "Sets properties of a project object."
+	)
 public class Set extends XmlService {
 	private TwsCachedXPathAPI xpath;
 	private Node postElt;

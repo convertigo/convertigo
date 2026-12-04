@@ -32,7 +32,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 		name = "Start",
 		roles = { Role.WEB_ADMIN, Role.MANAGER, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "nothing"
+		returnValue = "the start status",
+		description = "Starts the engine."
 	)
 public class Start extends XmlService {
 

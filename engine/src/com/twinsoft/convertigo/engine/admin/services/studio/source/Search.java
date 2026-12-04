@@ -36,6 +36,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Searches a text in the files of the projects, as the file search of the Eclipse Studio: the lines of the
@@ -46,7 +48,33 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>scope: a project, all the projects else</li>
  * </ul>
  */
-@ServiceDefinition(name = "Search", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Search",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "text",
+						description = "the text or the regular expression to search",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "matchCase",
+						description = "true for a case sensitive search",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "regExp",
+						description = "true to take the text as a regular expression",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "scope",
+						description = "the name of a project to search in, all the projects when missing"
+					)
+		},
+		returnValue = "the matching lines of the files",
+		description = "Searches a text in the files of the projects."
+	)
 public class Search extends JSonService {
 	/** the lines a search gives at most */
 	private static final int MAX_RESULTS = 500;

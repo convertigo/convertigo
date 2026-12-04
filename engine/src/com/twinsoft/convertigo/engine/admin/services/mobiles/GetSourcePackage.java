@@ -33,6 +33,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
@@ -40,9 +41,21 @@ import com.twinsoft.convertigo.engine.enums.MimeType;
 @ServiceDefinition(
 		name = "GetSourcePackage",
 		roles = { Role.ANONYMOUS },
-		parameters = {},
-		returnValue = ""
-)
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "platform",
+						description = "the mobile platform name",
+						required = true
+					)
+		},
+		returnValue = "the source package",
+		description = "Downloads the source package of a mobile application."
+	)
 public class GetSourcePackage extends DownloadService {	
 	
 	@Override

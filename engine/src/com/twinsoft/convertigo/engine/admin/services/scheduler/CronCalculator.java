@@ -34,13 +34,32 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 @ServiceDefinition(
-	name = "CronCalculator",
-	roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG, Role.SCHEDULER_VIEW },
-	parameters = {},
-	returnValue = ""
-)
+		name = "CronCalculator",
+		roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG, Role.SCHEDULER_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the schedule name"
+					),
+				@ServiceParameterDefinition(
+						name = "iteration",
+						description = "the number of run times to compute",
+						type = ServiceParameterDefinition.Type.INTEGER,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "input",
+						description = "the cron expression, possibly between brackets",
+						required = true
+					)
+		},
+		returnValue = "the next run times",
+		description = "Computes the next run times of a cron expression."
+	)
 public class CronCalculator extends XmlService {
 	
 	@Override

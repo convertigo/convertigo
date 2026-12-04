@@ -31,6 +31,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.DeleteProjectOption;
 
 /**
@@ -41,7 +43,25 @@ import com.twinsoft.convertigo.engine.enums.DeleteProjectOption;
  * <li>open: true to open the projects again</li>
  * </ul>
  */
-@ServiceDefinition(name = "Close", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Close",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projects",
+						description = "the JSON array of the names of the projects",
+						type = Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "open",
+						description = "true to open the projects again instead of closing them",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the projects done and the errors",
+		description = "Closes projects, or opens them again."
+	)
 public class Close extends JSonService {
 
 	@Override

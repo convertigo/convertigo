@@ -39,16 +39,25 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 import com.twinsoft.tas.Key;
 import com.twinsoft.tas.KeyManager;
 import com.twinsoft.util.TWSKey;
 
 @ServiceDefinition(
-		name = "Monitor",
+		name = "JsonStatus",
 		roles = { Role.WEB_ADMIN, Role.MONITOR_AGENT, Role.HOME_VIEW, Role.HOME_CONFIG },
-		parameters = {},
-		returnValue = "the monitoring data"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "User-Agent",
+						description = "the client, reported in the response",
+						in = ServiceParameterDefinition.In.HEADER
+					)
+		},
+		returnValue = "the engine status",
+		description = "Gets the version, the build and the license of the engine."
 	)
 public class JsonStatus extends JSonService {
 

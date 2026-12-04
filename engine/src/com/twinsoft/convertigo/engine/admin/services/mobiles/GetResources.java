@@ -27,13 +27,30 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.mobiles.MobileResourceHelper.Keys;
 
 @ServiceDefinition(
 		name = "GetResources",
 		roles = { Role.ANONYMOUS },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "platform",
+						description = "the mobile platform name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "uuid",
+						description = "the id of the device"
+					)
+		},
+		returnValue = "the flash update state and the resources",
+		description = "Gets the mobile resources for a flash update."
 	)
 public class GetResources extends JSonService {
 	

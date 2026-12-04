@@ -43,6 +43,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.CouchParam;
 import com.twinsoft.convertigo.engine.enums.DynamicHttpVariable;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
@@ -58,7 +60,24 @@ import com.twinsoft.convertigo.engine.util.StringUtils;
  * value}] the custom variables to add}; an HTTP transaction removes its dynamic variables left out</li>
  * </ul>
  */
-@ServiceDefinition(name = "Variables", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Variables",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the transaction",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "apply",
+						description = "the JSON object with the names of the variables to have and the custom variables, missing to list them",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the variables that can be added or the variables added",
+		description = "Lists the variables that can be added to a transaction, or adds some."
+	)
 public class Variables extends JSonService {
 
 	/**

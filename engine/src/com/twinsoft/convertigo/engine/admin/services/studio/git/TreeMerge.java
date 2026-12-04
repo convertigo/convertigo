@@ -61,6 +61,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.git.TreeDiff.Bean;
 import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.util.GitUtils;
@@ -79,7 +80,36 @@ import com.twinsoft.convertigo.engine.util.YamlConverter;
  * committed, a cherry-pick or a revert commits, a rebase continues</li>
  * </ul>
  */
-@ServiceDefinition(name = "TreeMerge", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "TreeMerge",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the merge action, state by default",
+						values = { "state", "resolve", "resolveAll", "abort" }
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the conflicting object to resolve"
+					),
+				@ServiceParameterDefinition(
+						name = "choice",
+						description = "the choice to apply, such as ours, theirs or clear"
+					),
+				@ServiceParameterDefinition(
+						name = "value",
+						description = "the value chosen for the conflict"
+					)
+		},
+		returnValue = "the state of the merge and its conflicts",
+		description = "Lists the conflicts of a Git operation on a project and records how they are resolved."
+	)
 public class TreeMerge extends JSonService {
 
 	private record Resolution(String choice, String value) {

@@ -30,14 +30,25 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 
 @ServiceDefinition(
-		name = "Export", 
-		roles = { Role.WEB_ADMIN }, 
-		parameters = {}, 
-		returnValue = "return the users.properties file"
+		name = "Export",
+		roles = { Role.WEB_ADMIN },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "users",
+						description = "the accounts to export: JSON objects {\"name\": ...} separated by commas, without the enclosing brackets",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the JSON file",
+		description = "Exports user accounts as a JSON file.",
+		returnContentType = "text/plain"
 	)
 
 public class Export extends DownloadService {

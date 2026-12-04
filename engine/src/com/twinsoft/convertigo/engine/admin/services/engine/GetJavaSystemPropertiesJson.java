@@ -32,10 +32,11 @@ import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
 @ServiceDefinition(
-		name = "GetJavaSystemProperties",
+		name = "GetJavaSystemPropertiesJson",
 		roles = { Role.TEST_PLATFORM, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the Java system properties"
+		returnValue = "the Java system properties",
+		description = "Lists the Java system properties."
 	)
 public class GetJavaSystemPropertiesJson extends JSonService {
 

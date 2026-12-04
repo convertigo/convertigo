@@ -41,14 +41,22 @@ import com.twinsoft.convertigo.beans.scheduler.TransactionConvertigoJob;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.scheduler.SchedulerManager;
 
 @ServiceDefinition(
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG, Role.SCHEDULER_VIEW },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "category",
+						description = "the only category to list",
+						values = { "scheduledJobs", "jobs", "schedules" }
+					)
+		},
+		returnValue = "the scheduler elements",
+		description = "Lists the jobs, the schedules and the scheduled jobs."
 	)
 public class List extends XmlService{
 	private enum Category {

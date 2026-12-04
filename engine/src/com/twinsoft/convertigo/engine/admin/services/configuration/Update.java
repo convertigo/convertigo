@@ -34,6 +34,9 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.servlets.SecurityFilter;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
@@ -42,15 +45,19 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 @ServiceDefinition(
 		name = "Update",
-		roles = {
-			Role.WEB_ADMIN,
-			Role.CONFIG_CONFIG,
-			Role.LOGS_CONFIG,
-			Role.CACHE_CONFIG,
-			Role.CERTIFICATE_CONFIG
+		roles = { Role.WEB_ADMIN, Role.CONFIG_CONFIG, Role.LOGS_CONFIG, Role.CACHE_CONFIG, Role.CERTIFICATE_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "configuration",
+						description = "the properties to update. A key is the property name listed by configuration.List, not its dotted key",
+						type = ServiceParameterDefinition.Type.XML,
+						in = ServiceParameterDefinition.In.BODY,
+						required = true,
+						example = "<configuration><property key=\"LOG4J_LOGGER_CEMS\" value=\"INFO\"/></configuration>"
+					)
 		},
-		parameters = {},
-		returnValue = ""
+		returnValue = "the update status",
+		description = "Updates engine properties and saves them at once."
 	)
 public class Update extends XmlService {
 

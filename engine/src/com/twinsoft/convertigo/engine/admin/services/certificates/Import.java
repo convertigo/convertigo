@@ -32,14 +32,38 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.UploadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
-	name = "Import",
-	roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
-	parameters = {},
-	returnValue = ""
-)
+		name = "Import",
+		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the .zip archive",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action-import",
+						description = "the import policy: priority-import keeps the imported values on conflict, priority-server keeps the server values, clear-import replaces everything; priority-import by default",
+						in = ServiceParameterDefinition.In.QUERY,
+						values = { "priority-import", "priority-server", "clear-import", "on" }
+					),
+				@ServiceParameterDefinition(
+						name = "priority",
+						description = "the import policy, read when action-import is on",
+						in = ServiceParameterDefinition.In.QUERY,
+						values = { "priority-import", "priority-server", "clear-import" }
+					)
+		},
+		returnValue = "the result of the import",
+		description = "Imports a ZIP archive made by certificates.Export."
+	)
 public class Import extends UploadService {
 
 	@Override

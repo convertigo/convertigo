@@ -26,11 +26,47 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.flow.FlowSourceLayout;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "Get", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Get",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "profile",
+						description = "true to profile the performance of the picker",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "propertyName",
+						description = "the name of the property",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "value",
+						description = "the current value of the property"
+					),
+				@ServiceParameterDefinition(
+						name = "bindingSource",
+						description = "the binding source whose paths are asked"
+					),
+				@ServiceParameterDefinition(
+						name = "htmlRevisions",
+						description = "the revisions of the editors the page already holds"
+					)
+		},
+		returnValue = "the picker of the property",
+		description = "Returns the picker of a property of an object."
+	)
 public class Get extends JSonService {
 
 	private record PickerTarget(Flow flow, FlowEngine flowEngine, String qName) {

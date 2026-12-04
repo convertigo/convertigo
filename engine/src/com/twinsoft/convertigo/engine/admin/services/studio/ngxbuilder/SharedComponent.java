@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Creates a shared component from an NGX component, as the "Create a shared component from the selected
@@ -45,7 +47,33 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>variables: the names of the variables of the shared component, as {found variable: name}</li>
  * </ul>
  */
-@ServiceDefinition(name = "SharedComponent", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "SharedComponent",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the component",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the shared component to create, missing to get the proposed name and variables"
+					),
+				@ServiceParameterDefinition(
+						name = "variables",
+						description = "the JSON object of the names of the variables of the shared component",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "keep",
+						description = "false to remove the component, otherwise it is kept disabled",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the proposed name and variables, or the result of the creation",
+		description = "Creates a shared component from an NGX component."
+	)
 public class SharedComponent extends JSonService {
 
 	/**

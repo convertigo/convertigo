@@ -41,6 +41,7 @@ import com.twinsoft.convertigo.engine.ProductVersion;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * Puts in a project the continuous integration files Convertigo publishes for its version, as the Update
@@ -51,7 +52,25 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>type: gitlab, circleci, github-actions, gradle or httpignore</li>
  * </ul>
  */
-@ServiceDefinition(name = "ContinuousIntegration", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ContinuousIntegration",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "type",
+						description = "the kind of continuous integration files",
+						required = true,
+						values = { "gitlab", "circleci", "github-actions", "gradle", "httpignore" }
+					)
+		},
+		returnValue = "the files written and the backups made",
+		description = "Writes the continuous integration files of a project."
+	)
 public class ContinuousIntegration extends JSonService {
 	// the maintained X.Y.x branch, as the Eclipse Studio (ProjectContinuousIntegrationGradle)
 	private static final String BASE_URL = "https://github.com/convertigo/convertigo-common-resources/raw/"

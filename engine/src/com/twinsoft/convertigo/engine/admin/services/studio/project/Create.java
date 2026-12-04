@@ -41,6 +41,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 import com.twinsoft.convertigo.engine.util.ProjectUtils;
 import com.twinsoft.convertigo.engine.util.StringUtils;
@@ -56,7 +58,29 @@ import com.twinsoft.convertigo.engine.util.StringUtils;
  * <li>settings: a JSON object with connectorName and the settings of the connector</li>
  * </ul>
  */
-@ServiceDefinition(name = "Create", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Create",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the new project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "template",
+						description = "the URL of the template project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "settings",
+						description = "the JSON object with the connector name and the settings of the connector",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the created project",
+		description = "Creates a project from a template."
+	)
 public class Create extends JSonService {
 
 	@Override

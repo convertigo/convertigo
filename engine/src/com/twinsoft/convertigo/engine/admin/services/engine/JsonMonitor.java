@@ -32,17 +32,20 @@ import com.twinsoft.convertigo.engine.MonitorMetrics.Sample;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 @ServiceDefinition(
-		name = "Monitor",
+		name = "JsonMonitor",
 		roles = { Role.WEB_ADMIN, Role.MONITOR_AGENT, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {
-			@ServiceParameterDefinition(
-				name = "init",
-				description = "if true, includes the rolling server-side monitoring history"
-			)
+				@ServiceParameterDefinition(
+						name = "init",
+						description = "true to add the history of the data",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
 		},
-		returnValue = "the monitoring data"
+		returnValue = "the monitoring data",
+		description = "Gets the monitoring data: memory, threads, contexts, sessions and requests."
 	)
 public class JsonMonitor extends JSonService {
 

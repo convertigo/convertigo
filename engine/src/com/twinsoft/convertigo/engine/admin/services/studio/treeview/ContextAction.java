@@ -27,9 +27,37 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "ContextAction", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ContextAction",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "profile",
+						description = "true to profile the performance of the action",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the JSON of the action to run, required unless actionId is given",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "actionId",
+						description = "the id of the action to run, used when action is missing"
+					)
+		},
+		returnValue = "the result of the action",
+		description = "Runs an action of the context menu of an object of the tree."
+	)
 public class ContextAction extends JSonService {
 
 	@Override

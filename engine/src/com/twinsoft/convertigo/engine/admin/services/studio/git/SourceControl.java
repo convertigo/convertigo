@@ -61,6 +61,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.flow.FlowSourceLayout;
 import com.twinsoft.convertigo.engine.util.GitUtils;
 
@@ -84,7 +86,130 @@ import com.twinsoft.convertigo.engine.util.GitUtils;
  * <li>message: the message of the commit, amend: true to amend the last one</li>
  * </ul>
  */
-@ServiceDefinition(name = "SourceControl", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "SourceControl",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the Git action, status by default; decorations needs no project",
+						values = { "status", "init", "diff", "stage", "unstage", "discard", "commit", "pull", "push", "fetch", "branches", "checkout", "merge", "rebase", "cherryPick", "revert", "continue", "skip", "abort", "log", "show", "reset", "createBranch", "deleteBranch", "renameBranch", "tags", "tag", "deleteTag", "stashes", "stash", "stashApply", "stashPop", "stashDrop", "remotes", "addRemote", "setRemoteUrl", "forgetCredentials", "removeRemote", "deleteRemoteBranch", "rebaseTodo", "rebaseInteractive", "decorations" }
+					),
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "authRemote",
+						description = "the remote the credentials are given for"
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the password of the remote"
+					),
+				@ServiceParameterDefinition(
+						name = "username",
+						description = "the user name of the remote"
+					),
+				@ServiceParameterDefinition(
+						name = "path",
+						description = "the file to compare or show"
+					),
+				@ServiceParameterDefinition(
+						name = "paths",
+						description = "the JSON array of the paths of the files to stage, unstage or discard",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "message",
+						description = "the message of the commit, the stash or the operation to continue"
+					),
+				@ServiceParameterDefinition(
+						name = "amend",
+						description = "true to amend the last commit",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "commit",
+						description = "the commit to use, a branch, a tag or an id"
+					),
+				@ServiceParameterDefinition(
+						name = "mode",
+						description = "the mode of a pull, merge or rebase, or of a reset, soft, mixed or hard"
+					),
+				@ServiceParameterDefinition(
+						name = "branch",
+						description = "the name of the branch"
+					),
+				@ServiceParameterDefinition(
+						name = "checkout",
+						description = "false to not check out the new branch",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "force",
+						description = "true to force the operation",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the tag, the remote or the new branch"
+					),
+				@ServiceParameterDefinition(
+						name = "annotation",
+						description = "the annotation of the tag"
+					),
+				@ServiceParameterDefinition(
+						name = "untracked",
+						description = "true to stash the untracked files too",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "index",
+						description = "the index of the stash, 0 by default",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "upstream",
+						description = "the upstream commit of the rebase"
+					),
+				@ServiceParameterDefinition(
+						name = "steps",
+						description = "the JSON array of the steps of the interactive rebase",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "remote",
+						description = "the name of the remote"
+					),
+				@ServiceParameterDefinition(
+						name = "publish",
+						description = "true to publish the branch to the remote",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "tags",
+						description = "true to push the tags too",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "url",
+						description = "the URL of the remote"
+					),
+				@ServiceParameterDefinition(
+						name = "create",
+						description = "true to create the branch to check out",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "ref",
+						description = "the reference to list the log from"
+					)
+		},
+		returnValue = "the state of the repository and the result of the operation",
+		description = "Runs a Git operation on the repository of a project."
+	)
 public class SourceControl extends JSonService {
 
 	/**

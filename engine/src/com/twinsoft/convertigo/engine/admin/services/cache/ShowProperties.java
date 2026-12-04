@@ -37,10 +37,11 @@ import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 
 @ServiceDefinition(
-		name = "Clear",
+		name = "ShowProperties",
 		roles = { Role.WEB_ADMIN, Role.CACHE_VIEW, Role.CACHE_CONFIG },
 		parameters = {},
-		returnValue = ""
+		returnValue = "the cache type and the database settings",
+		description = "Shows the configuration of the cache of the responses."
 	)
 public class ShowProperties extends XmlService {
 

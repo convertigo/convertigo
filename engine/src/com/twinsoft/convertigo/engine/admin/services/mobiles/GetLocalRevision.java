@@ -31,15 +31,28 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.mobiles.MobileResourceHelper.Keys;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 
 @ServiceDefinition(
-	name = "GetLocalRevision",
-	roles = { Role.TEST_PLATFORM, Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW },
-	parameters = {},
-	returnValue = ""
-)
+		name = "GetLocalRevision",
+		roles = { Role.TEST_PLATFORM, Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "platform",
+						description = "the mobile platform name",
+						required = true
+					)
+		},
+		returnValue = "the local revision",
+		description = "Gets the revision of the local mobile resources."
+	)
 public class GetLocalRevision extends XmlService {
 
 	@Override

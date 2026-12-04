@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.admin.services.studio.treeview.Get;
 import com.twinsoft.convertigo.engine.json.NativeStepOutput;
@@ -51,7 +53,42 @@ import com.twinsoft.convertigo.engine.studio.NativeJsonSupport;
  * <li>action=columns, id (a step): the column names of its rows and of its schema in the last samples</li>
  * </ul>
  */
-@ServiceDefinition(name = "NativeJson", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "NativeJson",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the data to read, list by default",
+						values = { "list", "json", "sample", "steps", "columns" }
+					),
+				@ServiceParameterDefinition(
+						name = "token",
+						description = "the token of the execution"
+					),
+				@ServiceParameterDefinition(
+						name = "from",
+						description = "the index of the first row to list",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the sequence or the step"
+					),
+				@ServiceParameterDefinition(
+						name = "index",
+						description = "the index of the row",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "includeStep",
+						description = "true to include the step in the sample",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the rows, the JSON or the columns asked",
+		description = "Lists the rows of a native JSON execution and gives their content."
+	)
 public class NativeJson extends JSonService {
 
 	@Override

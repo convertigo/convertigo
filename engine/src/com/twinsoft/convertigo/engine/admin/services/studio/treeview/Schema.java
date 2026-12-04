@@ -34,6 +34,8 @@ import com.twinsoft.convertigo.engine.SchemaManager.Option;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.XmlSchemaUtils;
 
@@ -49,7 +51,52 @@ import com.twinsoft.convertigo.engine.util.XmlSchemaUtils;
  * element, as the Schema view shows it: namespace and element</li>
  * </ul>
  */
-@ServiceDefinition(name = "Schema", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Schema",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of an object of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "validate to check an XML response against the schema, sample to build an XML instance of an element",
+						values = { "validate", "sample" }
+					),
+				@ServiceParameterDefinition(
+						name = "requestable",
+						description = "the sequence, or connector__transaction, to validate against"
+					),
+				@ServiceParameterDefinition(
+						name = "xml",
+						description = "the XML response to validate",
+						type = Type.XML
+					),
+				@ServiceParameterDefinition(
+						name = "refresh",
+						description = "true to generate the schema again instead of using the cached one",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "full",
+						description = "true for the full schema, with the internal types of the transactions",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "namespace",
+						description = "the namespace of the element to sample"
+					),
+				@ServiceParameterDefinition(
+						name = "element",
+						description = "the name of the element to sample"
+					)
+		},
+		returnValue = "the schema, the validation result or an XML sample",
+		description = "Returns, validates or samples the XML schema of a project."
+	)
 public class Schema extends JSonService {
 	private static final String XSD_NAMESPACE = "http://www.w3.org/2001/XMLSchema";
 

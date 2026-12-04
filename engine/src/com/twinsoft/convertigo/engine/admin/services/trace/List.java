@@ -34,7 +34,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.TRACE_CONFIG, Role.TRACE_VIEW },
 		parameters = {},
-		returnValue = ""
+		returnValue = "the trace players",
+		description = "Lists the trace players."
 	)
 public class List extends XmlService{
 

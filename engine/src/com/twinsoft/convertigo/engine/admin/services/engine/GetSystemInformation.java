@@ -34,13 +34,22 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 
 @ServiceDefinition(
 		name = "GetSystemInformation",
 		roles = { Role.TEST_PLATFORM, Role.HOME_VIEW, Role.HOME_CONFIG },
-		parameters = {},
-		returnValue = "the system information (JVM, memory, CPU, network...)"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "User-Agent",
+						description = "the client, reported in the response",
+						in = ServiceParameterDefinition.In.HEADER
+					)
+		},
+		returnValue = "the system information",
+		description = "Gets the system information: JVM, memory, CPU and network."
 	)
 public class GetSystemInformation extends XmlService{
 

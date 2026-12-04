@@ -44,25 +44,28 @@ import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 @ServiceDefinition(
 		name = "Configure",
 		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
-		parameters = {		
-			@ServiceParameterDefinition(
-					name = "group_{i}",
-					description = "the group of the certificate i (0 first)"
-				),
-			@ServiceParameterDefinition(
-					name = "name_{i}",
-					description = "the name of the certificate i"
-				),
-			@ServiceParameterDefinition(
-					name = "pwd_{i}",
-					description = "the password of the certificate i"
-				),
-			@ServiceParameterDefinition(
-					name = "type_{i}",
-					description = "the type of the certificate i: client | server"
-				)
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "name_{i}",
+						description = "the file name of an installed certificate",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "pwd_{i}",
+						description = "the password of the certificate",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "type_{i}",
+						description = "the store type of the certificate"
+					),
+				@ServiceParameterDefinition(
+						name = "group_{i}",
+						description = "the group of the certificate"
+					)
 		},
-		returnValue = ""
+		returnValue = "the result of the configuration",
+		description = "Sets the password, the type and the group of installed certificates."
 	)
 public class Configure extends XmlService {
 	

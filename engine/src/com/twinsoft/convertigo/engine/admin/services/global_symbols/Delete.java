@@ -28,13 +28,21 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Delete",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
-		parameters = {},
-		returnValue = "delete a global symbol"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "symbolName",
+						description = "the symbol name",
+						required = true
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Deletes a global symbol."
 	)
 public class Delete extends XmlService {
 

@@ -20,6 +20,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
@@ -34,7 +35,28 @@ import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
  * </ul>
  * Parameters: id, content, and revision, the one studio.source.Get gave when the source was read.
  */
-@ServiceDefinition(name = "Set", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Set",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "content",
+						description = "the new content of the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "revision",
+						description = "the revision of the source when it was read, to detect a concurrent change"
+					)
+		},
+		returnValue = "the result of the save",
+		description = "Saves a source the Studio edits, if it did not change since it was read."
+	)
 public class Set extends JSonService {
 
 	@Override

@@ -39,6 +39,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
@@ -48,8 +50,21 @@ import com.twinsoft.convertigo.engine.util.FileUtils;
 @ServiceDefinition(
 		name = "Export",
 		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "exportOptions",
+						description = "the export options to change, as a JSON object of booleans, for instance {\"includeTestCase\": false}: includeTestCase, includeStubs, includeMobileApp, includeMobileAppAssets, includeMobileDataset, includeMobilePlatformsAssets; all true by default",
+						type = ServiceParameterDefinition.Type.JSON
+					)
+		},
+		returnValue = "the .car archive",
+		description = "Exports a project as a .car archive.",
+		returnContentType = "application/zip"
 	)
 public class Export extends DownloadService {
 

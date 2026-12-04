@@ -25,9 +25,23 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.StudioPreferences;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /** Reads or changes the workspace production build preference. */
-@ServiceDefinition(name = "AutoBuild", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "AutoBuild",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "enabled",
+						description = "true or false to change the preference, missing to read it",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the state of the preference",
+		description = "Reads or changes the workspace preference of the production build while editing."
+	)
 public class AutoBuild extends JSonService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

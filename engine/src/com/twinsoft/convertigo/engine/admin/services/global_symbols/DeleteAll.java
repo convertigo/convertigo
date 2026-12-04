@@ -34,7 +34,8 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 		name = "DeleteAll",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
 		parameters = {},
-		returnValue = "delete all global symbols"
+		returnValue = "the response state and message",
+		description = "Deletes all the global symbols."
 	)
 public class DeleteAll extends XmlService {
 

@@ -29,18 +29,21 @@ import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 
 @ServiceDefinition(
 		name = "Restart",
 		roles = { Role.WEB_ADMIN, Role.MANAGER, Role.HOME_CONFIG },
 		parameters = {
-			@ServiceParameterDefinition(
-				name = "hard",
-				description = "if true, stops the engine and exits the JVM"
-			)
+				@ServiceParameterDefinition(
+						name = "hard",
+						description = "true to exit the Java process, for a container to restart it; otherwise the engine restarts in the same process",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
 		},
-		returnValue = "nothing"
+		returnValue = "the restart status",
+		description = "Restarts the engine."
 	)
 public class Restart extends XmlService {
 

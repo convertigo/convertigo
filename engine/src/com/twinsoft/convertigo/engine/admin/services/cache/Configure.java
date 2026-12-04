@@ -36,6 +36,7 @@ import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.cache.CacheManager;
 import com.twinsoft.convertigo.engine.cache.DatabaseCacheManager;
@@ -50,42 +51,68 @@ import com.twinsoft.convertigo.engine.util.SqlRequester;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "cacheType",
-						description = "the cache type : database | file(default)"
+						description = "the cache type, file by default",
+						values = { "file", "database" }
 					),
 				@ServiceParameterDefinition(
 						name = "create",
-						description = "this option must be added when you want to create a new table in the cache database"
-					),
-				@ServiceParameterDefinition(
-						name = "databaseDriver",
-						description = "the driver of the database to use: mysql | oracle | sqlserver(default)"
-					),
-				@ServiceParameterDefinition(
-						name = "databaseServerName",
-						description = "the server name to connect"
-					),
-				@ServiceParameterDefinition(
-						name = "databaseServerPort",
-						description = "the port of the server to connect"
-					),
-				@ServiceParameterDefinition(
-						name = "databaseName",
-						description = "the name of the database to connect"
-					),
-				@ServiceParameterDefinition(
-						name = "user",
-						description = "the user in the database"
-					),
-				@ServiceParameterDefinition(
-						name = "password",
-						description = "the password in the database"
+						description = "any value to create the cache table, for a database cache"
 					),
 				@ServiceParameterDefinition(
 						name = "cacheTableName",
-						description = "the cache table name: <schema>.<table> | CacheTable(default)"
+						description = "the name of the cache table"
+					),
+				@ServiceParameterDefinition(
+						name = "databaseDriver",
+						description = "the database type",
+						values = { "mysql", "mariadb", "oracle", "postgresql", "sqlserver" }
+					),
+				@ServiceParameterDefinition(
+						name = "databaseType",
+						description = "alias of databaseDriver",
+						values = { "mysql", "mariadb", "oracle", "postgresql", "sqlserver" }
+					),
+				@ServiceParameterDefinition(
+						name = "databaseServerName",
+						description = "the host of the database server"
+					),
+				@ServiceParameterDefinition(
+						name = "serverName",
+						description = "alias of databaseServerName"
+					),
+				@ServiceParameterDefinition(
+						name = "databaseServerPort",
+						description = "the port of the database server",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "port",
+						description = "alias of databaseServerPort",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "databaseName",
+						description = "the name of the database"
+					),
+				@ServiceParameterDefinition(
+						name = "user",
+						description = "the database user"
+					),
+				@ServiceParameterDefinition(
+						name = "userName",
+						description = "alias of user"
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the password of the database user"
+					),
+				@ServiceParameterDefinition(
+						name = "userPassword",
+						description = "alias of password"
 					)
 		},
-		returnValue = ""
+		returnValue = "the result of the configuration",
+		description = "Configures the cache of the responses, in files or in a database."
 	)
 public class Configure extends XmlService {
 	

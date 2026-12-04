@@ -66,7 +66,8 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 						description = "optional preferred language for multilingual comments"
 					)
 			},
-		returnValue = "all project's objects and properties"
+		returnValue = "the objects and properties of the project",
+		description = "Describes a project for the test platform."
 	)
 public class GetTestPlatform extends XmlService {
 	private static final Pattern LANG_KEY = Pattern.compile("^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8})*$");

@@ -27,14 +27,36 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
 
 @ServiceDefinition(
 		name = "Delete",
 		roles = { Role.WEB_ADMIN, Role.CONNECTIONS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "contextName",
+						description = "the context to remove"
+					),
+				@ServiceParameterDefinition(
+						name = "sessionId",
+						description = "the session to remove"
+					),
+				@ServiceParameterDefinition(
+						name = "removeAll",
+						description = "true to remove all the contexts and the sessions, but the current session",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "purgeRedisAll",
+						description = "true to remove all the contexts and purge all the sessions of the session store, but the current session",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the removal",
+		description = "Removes a context, a session, or all of them but the current session."
 	)
 public class Delete extends XmlService {
 	private static final long TIMEOUT_MILLIS = 0L;

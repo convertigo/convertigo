@@ -33,6 +33,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * A page of the Studio tutorials of the Convertigo site, for the Tutorials panel of the web Studio, as the
@@ -43,7 +44,19 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>path: the path of the page on the site, under /studio-tutorials or /tutorials-low-code-studio</li>
  * </ul>
  */
-@ServiceDefinition(name = "Page", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Page",
+		roles = { Role.WEB_ADMIN },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "path",
+						description = "the path of the page on the site, /studio-tutorials by default"
+					)
+		},
+		returnValue = "the HTML of the tutorial page",
+		returnContentType = "text/html",
+		description = "Returns a page of the Studio tutorials."
+	)
 public class Page extends DownloadService {
 	static final String SITE = "https://www.convertigo.com";
 	static final Pattern TUTORIAL_PATH = Pattern.compile("/(studio-tutorials|tutorials-low-code-studio)(/[\\w-]+)*/?");

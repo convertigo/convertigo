@@ -37,6 +37,9 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
@@ -49,8 +52,18 @@ import com.twinsoft.util.TWSKey;
 @ServiceDefinition(
 		name = "Update",
 		roles = { Role.WEB_ADMIN, Role.KEYS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "keys",
+						description = "the keys to add",
+						type = ServiceParameterDefinition.Type.XML,
+						in = ServiceParameterDefinition.In.BODY,
+						required = true,
+						example = "<keys><key text=\"...\"/></keys>"
+					)
+		},
+		returnValue = "the result for each key",
+		description = "Adds license keys."
 	)
 public class Update extends XmlService {
 

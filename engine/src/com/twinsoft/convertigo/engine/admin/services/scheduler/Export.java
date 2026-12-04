@@ -43,16 +43,27 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.scheduler.SchedulerManager;
 
 @ServiceDefinition(
-	name = "Export",
-	roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG, Role.SCHEDULER_VIEW },
-	parameters = {},
-	returnValue = "return the selected scheduler elements as a scheduler.xml file"
-)
+		name = "Export",
+		roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG, Role.SCHEDULER_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "elements",
+						description = "the selection: JSON array of objects {\"category\": \"jobs\", \"schedules\" or \"scheduledJobs\", \"name\": ...}",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the scheduler.xml file",
+		description = "Exports scheduler elements as a scheduler.xml file.",
+		returnContentType = "application/xml"
+	)
 public class Export extends DownloadService {
 
 	@Override

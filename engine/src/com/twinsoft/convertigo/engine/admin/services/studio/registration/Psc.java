@@ -31,6 +31,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.studio.StudioPsc;
 import com.twinsoft.convertigo.engine.studio.StudioPsc.DeploymentKey;
 
@@ -45,7 +46,23 @@ import com.twinsoft.convertigo.engine.studio.StudioPsc.DeploymentKey;
  * decoded, in a desktop Studio only; invalid tells why it is not</li>
  * </ul>
  */
-@ServiceDefinition(name = "Psc", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Psc",
+		roles = { Role.WEB_ADMIN },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "state to read the configuration, save to write it; state by default",
+						values = { "state", "save" }
+					),
+				@ServiceParameterDefinition(
+						name = "psc",
+						description = "the personal studio configuration to save"
+					)
+		},
+		returnValue = "the state of the configuration or the result of the save",
+		description = "Reads or saves the personal studio configuration of a desktop Studio."
+	)
 public class Psc extends JSonService {
 
 	@Override

@@ -44,8 +44,9 @@ import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG, Role.CERTIFICATE_VIEW },
 		parameters = {},
-		returnValue = ""
-		)
+		returnValue = "the certificates, the candidate files and the mappings",
+		description = "Lists the installed certificates, their configuration and their mappings."
+	)
 public class List extends XmlService {
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

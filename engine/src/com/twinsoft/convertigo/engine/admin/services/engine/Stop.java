@@ -33,7 +33,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 		name = "Stop",
 		roles = { Role.WEB_ADMIN, Role.MANAGER, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "nothing"
+		returnValue = "the stop status",
+		description = "Stops the engine."
 	)
 public class Stop extends XmlService{
 

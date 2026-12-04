@@ -48,16 +48,109 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.scheduler.SchedulerManager;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 
 @ServiceDefinition(
-	name = "CreateScheduledElements",
-	roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG },
-	parameters = {},
-	returnValue = ""
-)
+		name = "CreateScheduledElements",
+		roles = { Role.WEB_ADMIN, Role.SCHEDULER_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "type",
+						description = "the kind of element",
+						required = true,
+						values = { "schedulerNewScheduledJob", "schedulerNewTransactionConvertigoJob", "schedulerNewSequenceConvertigoJob", "schedulerNewJobGroupJob", "schedulerNewScheduleCron", "schedulerNewScheduleRunNow" }
+					),
+				@ServiceParameterDefinition(
+						name = "edit",
+						description = "any value to change the element named exname"
+					),
+				@ServiceParameterDefinition(
+						name = "del",
+						description = "any value to delete the element named exname"
+					),
+				@ServiceParameterDefinition(
+						name = "exname",
+						description = "the current name of the element, to change or delete it"
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the element",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "description",
+						description = "the description of the element",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "enabled",
+						description = "true to enable the element",
+						type = ServiceParameterDefinition.Type.BOOLEAN,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "jobName",
+						description = "the job, for a scheduled job"
+					),
+				@ServiceParameterDefinition(
+						name = "scheduleName",
+						description = "the schedule, for a scheduled job"
+					),
+				@ServiceParameterDefinition(
+						name = "cron",
+						description = "the cron expression, for a cron schedule"
+					),
+				@ServiceParameterDefinition(
+						name = "parallelJob",
+						description = "the number of jobs run in parallel, for a job group",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "jobsname",
+						description = "a job of the job group",
+						multiple = true
+					),
+				@ServiceParameterDefinition(
+						name = "context",
+						description = "the context name, for a transaction or sequence job"
+					),
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project, for a transaction or sequence job"
+					),
+				@ServiceParameterDefinition(
+						name = "writeOutput",
+						description = "true to write the output, for a transaction or sequence job",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "connector",
+						description = "the connector, for a transaction job"
+					),
+				@ServiceParameterDefinition(
+						name = "transaction",
+						description = "the transaction, for a transaction job"
+					),
+				@ServiceParameterDefinition(
+						name = "sequence",
+						description = "the sequence, for a sequence job"
+					),
+				@ServiceParameterDefinition(
+						name = "requestable_parameter_*",
+						description = "a parameter of the transaction or the sequence, after the prefix",
+						multiple = true
+					),
+				@ServiceParameterDefinition(
+						name = "parameters",
+						description = "the test case to run instead of the parameters, 0 for none"
+					)
+		},
+		returnValue = "the result, or the problems of the element",
+		description = "Creates, changes or deletes a job, a schedule or a scheduled job."
+	)
 public class CreateScheduledElements extends XmlService {
 	static private Pattern prefixPattern = Pattern.compile("requestable_parameter_(.*)");
 	

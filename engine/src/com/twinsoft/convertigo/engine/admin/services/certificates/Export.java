@@ -30,15 +30,31 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 
 @ServiceDefinition(
-	name = "Export",
-	roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
-	parameters = {},
-	returnValue = "return the selected certificates, configuration and mappings as a ZIP archive"
-)
+		name = "Export",
+		roles = { Role.WEB_ADMIN, Role.CERTIFICATE_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "elements",
+						description = "the selection: JSON array of objects {\"category\": \"certificates\" or \"mappings\", \"name\": ...}",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "certificates",
+						description = "former form of the selection: JSON array of certificate names",
+						type = ServiceParameterDefinition.Type.JSON
+					)
+		},
+		returnValue = "the ZIP archive",
+		description = "Exports certificates, their configuration and their mappings as a ZIP archive.",
+		returnContentType = "application/zip"
+	)
 public class Export extends DownloadService {
 
 	@Override

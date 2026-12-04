@@ -33,15 +33,26 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 
 @ServiceDefinition(
-		name = "Export", 
-		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG, Role.SYMBOLS_VIEW }, 
-		parameters = {}, 
-		returnValue = "return the global_symbols.properties file"
+		name = "Export",
+		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG, Role.SYMBOLS_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "symbols",
+						description = "the symbols to export: JSON array of objects {\"name\": ...}",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the .properties file",
+		description = "Exports global symbols as a .properties file.",
+		returnContentType = "text/plain"
 	)
 
 public class Export extends DownloadService {

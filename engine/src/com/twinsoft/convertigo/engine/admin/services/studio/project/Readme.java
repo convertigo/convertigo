@@ -32,6 +32,8 @@ import com.twinsoft.convertigo.engine.ReadmeBuilder.MarkdownType;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Generates the readme.md file of a project from its objects, as the Eclipse Studio does.
@@ -40,7 +42,24 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>overwrite: true to replace an existing readme.md file, else the service tells it exists</li>
  * </ul>
  */
-@ServiceDefinition(name = "Readme", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Readme",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "overwrite",
+						description = "true to replace an existing readme file",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the generation",
+		description = "Generates the readme.md file of a project."
+	)
 public class Readme extends JSonService {
 
 	@Override

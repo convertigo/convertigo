@@ -34,13 +34,36 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Edit",
 		roles = { Role.WEB_ADMIN },
-		parameters = {},
-		returnValue = "edit an existing user"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "oldUsername",
+						description = "the current user name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "username",
+						description = "the new user name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the new password"
+					),
+				@ServiceParameterDefinition(
+						name = "roles",
+						description = "a role of the account",
+						multiple = true,
+						example = "PROJECTS_VIEW"
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Changes a user account: name, password or roles."
 	)
 public class Edit extends XmlService {
 

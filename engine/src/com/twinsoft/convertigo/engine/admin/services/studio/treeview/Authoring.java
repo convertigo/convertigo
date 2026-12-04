@@ -16,13 +16,35 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
 @ServiceDefinition(
 		name = "Authoring",
 		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
-		parameters = {},
-		returnValue = "")
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object, to get its reference"
+					),
+				@ServiceParameterDefinition(
+						name = "sourcePath",
+						description = "the path of a source of the frontend, to get its object"
+					),
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project, for sourcePath or reference"
+					),
+				@ServiceParameterDefinition(
+						name = "reference",
+						description = "the JSON of an authoring reference, to get its object",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the id and the reference of the object",
+		description = "Finds the object and the authoring reference of an element of the application preview."
+	)
 public class Authoring extends JSonService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

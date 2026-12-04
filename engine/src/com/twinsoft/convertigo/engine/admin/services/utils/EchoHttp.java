@@ -35,9 +35,10 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 		name = "EchoHttp",
 		roles = { Role.ANONYMOUS },
 		parameters = {},
-		returnValue = "",
+		returnValue = "the headers and the parameters of the request",
+		description = "Echoes the HTTP request.",
 		admin = false
-		)
+	)
 public class EchoHttp extends XmlService {
 
 	@Override

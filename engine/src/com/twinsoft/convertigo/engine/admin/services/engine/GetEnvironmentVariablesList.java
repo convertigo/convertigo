@@ -36,7 +36,8 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
 		name = "GetEnvironmentVariablesList",
 		roles = { Role.TEST_PLATFORM, Role.SYMBOLS_VIEW, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the Environment variables list"
+		returnValue = "the environment variables",
+		description = "Lists the environment variables of the engine process."
 	)
 public class GetEnvironmentVariablesList extends XmlService {
 

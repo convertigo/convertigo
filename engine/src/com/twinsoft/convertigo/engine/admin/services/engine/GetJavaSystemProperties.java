@@ -37,7 +37,8 @@ import com.twinsoft.convertigo.engine.Engine;
 		name = "GetJavaSystemProperties",
 		roles = { Role.TEST_PLATFORM, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the Java system properties"
+		returnValue = "the Java system properties",
+		description = "Lists the Java system properties."
 	)
 public class GetJavaSystemProperties extends XmlService{
 

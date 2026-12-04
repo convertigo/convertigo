@@ -51,13 +51,52 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 import com.twinsoft.convertigo.engine.util.EnumUtils;
 import com.twinsoft.convertigo.engine.util.StepSources;
 
-@ServiceDefinition(name = "Set", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "Set",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "profile",
+						description = "true to profile the performance of the change",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "save",
+						description = "true to save the project after the change",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "props",
+						description = "the JSON array of the properties to set, as objects with name, value and optional mode; required unless prop is given",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "prop",
+						description = "a single JSON property object to set, used when props is missing",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "sameAs",
+						description = "the id of an object of the same type, the change is skipped if the object is of another type"
+					)
+		},
+		returnValue = "the result of the change",
+		description = "Sets properties of a database object."
+	)
 public class Set extends JSonService {
 
 	@Override

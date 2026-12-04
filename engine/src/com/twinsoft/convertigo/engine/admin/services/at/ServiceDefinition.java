@@ -30,6 +30,12 @@ public @interface ServiceDefinition {
     Role[] roles();    
     ServiceParameterDefinition[] parameters();
     String returnValue();
+
+    /** What the service does, for the OpenAPI description. */
+    String description() default "";
+
+    /** The response content type, when the base class of the service does not tell it. */
+    String returnContentType() default "";
     boolean cloud_forbidden() default false;
     boolean allow_cors() default false;
     boolean admin() default true;

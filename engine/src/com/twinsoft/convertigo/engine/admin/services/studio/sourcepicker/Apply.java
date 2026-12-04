@@ -27,12 +27,38 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector.Property;
 
-@ServiceDefinition(name = "Apply", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Apply",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object that receives the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "sourcePriority",
+						description = "the priority of the step chosen as the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "xpath",
+						description = "the XPath inside the source"
+					),
+				@ServiceParameterDefinition(
+						name = "propertyName",
+						description = "the name of the property to set"
+					)
+		},
+		returnValue = "the result of the change",
+		description = "Applies a source chosen in the step source picker to a property."
+	)
 public class Apply extends JSonService {
 	private static class Candidate {
 		private final PropertyDescriptor descriptor;

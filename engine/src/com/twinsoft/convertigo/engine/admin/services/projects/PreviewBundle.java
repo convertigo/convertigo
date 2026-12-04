@@ -24,9 +24,39 @@ import org.w3c.dom.Document;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.ProjectBundle;
 
-@ServiceDefinition(name = "PreviewBundle", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "PreviewBundle",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projects",
+						description = "the projects to export: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "includeProjects",
+						description = "projects to add: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "excludeProjects",
+						description = "projects to leave out: JSON array of project names",
+						type = ServiceParameterDefinition.Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "includeDependencies",
+						description = "true to add the projects they depend on",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
+		},
+		returnValue = "the projects of the bundle",
+		description = "Lists the projects an export of several projects would contain."
+	)
 public class PreviewBundle extends XmlService {
 	protected ProjectBundle.Selection preview(java.util.List<String> selected, boolean dependencies,
 			java.util.List<String> included, java.util.List<String> excluded) throws Exception {

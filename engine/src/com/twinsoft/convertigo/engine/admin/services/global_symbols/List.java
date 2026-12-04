@@ -35,8 +35,13 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
-@ServiceDefinition(name = "List", roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG,
-		Role.SYMBOLS_VIEW }, parameters = {}, returnValue = "the global symbols list")
+@ServiceDefinition(
+		name = "List",
+		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG, Role.SYMBOLS_VIEW },
+		parameters = {},
+		returnValue = "the global symbols and the default symbols",
+		description = "Lists the global symbols."
+	)
 public class List extends XmlService {
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

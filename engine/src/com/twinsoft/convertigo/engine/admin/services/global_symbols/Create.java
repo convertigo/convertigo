@@ -28,12 +28,20 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 @ServiceDefinition(
 		name = "Create",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
-		parameters = {},
-		returnValue = "the state of the creation"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the project name",
+						required = true
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Defines the global symbols a project uses without definition, with their default values."
 	)
 public class Create extends XmlService {
 

@@ -37,6 +37,9 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.util.JakartaServletFileUploadSupport;
 import com.twinsoft.convertigo.engine.util.StringUtils;
@@ -56,7 +59,52 @@ import com.twinsoft.convertigo.engine.util.WsReference;
  * none otherwise; sequencesAuthenticated: true for sequences requiring an authenticated context</li>
  * </ul>
  */
-@ServiceDefinition(name = "ImportWsReference", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ImportWsReference",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project that receives the web service",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "url",
+						description = "the URL of the definition, required unless the definition is sent as a file"
+					),
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the definition, as a file",
+						type = Type.FILE,
+						in = In.MULTIPART
+					),
+				@ServiceParameterDefinition(
+						name = "type",
+						description = "soap for a WSDL definition, rest otherwise",
+						values = { "rest", "soap" }
+					),
+				@ServiceParameterDefinition(
+						name = "user",
+						description = "the user to read the definition"
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the password to read the definition"
+					),
+				@ServiceParameterDefinition(
+						name = "sequences",
+						description = "the accessibility of the sequences to create, none when missing",
+						values = { "Public", "Hidden", "Private" }
+					),
+				@ServiceParameterDefinition(
+						name = "sequencesAuthenticated",
+						description = "true to require an authenticated context for the created sequences",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the objects created for the web service",
+		description = "Imports a remote REST or SOAP web service definition into a project."
+	)
 public class ImportWsReference extends JSonService {
 
 	@Override

@@ -34,6 +34,9 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.JakartaServletFileUploadSupport;
 import com.twinsoft.convertigo.engine.util.StringUtils;
@@ -48,7 +51,32 @@ import com.twinsoft.convertigo.engine.util.ZipUtils;
  * <li>overwrite: true replaces a project of the same name; else exists tells it, and nothing is imported</li>
  * </ul>
  */
-@ServiceDefinition(name = "ImportArchive", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ImportArchive",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the project archive, a .car or .zip file",
+						type = Type.FILE,
+						in = In.MULTIPART,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the imported project, the one of the archive when empty",
+						in = In.QUERY
+					),
+				@ServiceParameterDefinition(
+						name = "overwrite",
+						description = "true to replace a project of the same name",
+						type = Type.BOOLEAN,
+						in = In.QUERY
+					)
+		},
+		returnValue = "the name of the imported project",
+		description = "Imports a project archive."
+	)
 public class ImportArchive extends JSonService {
 
 	@Override

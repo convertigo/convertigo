@@ -45,17 +45,30 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.mobiles.MobileResourceHelper.Keys;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 
 @ServiceDefinition(
-		name = "GetBuildUrl",
+		name = "GetPackage",
 		roles = { Role.ANONYMOUS },
-		parameters = {},
-		returnValue = ""
-		)
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the project name",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "platform",
+						description = "the mobile platform name",
+						required = true
+					)
+		},
+		returnValue = "the package",
+		description = "Downloads the package of a mobile build."
+	)
 public class GetPackage extends DownloadService {
 
 	@Override

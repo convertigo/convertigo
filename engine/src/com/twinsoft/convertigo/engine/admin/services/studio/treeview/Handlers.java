@@ -34,6 +34,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.StringUtils;
 
 /**
@@ -44,7 +46,24 @@ import com.twinsoft.convertigo.engine.util.StringUtils;
  * the screen classes whose entry or exit handler to add, entry, exit}</li>
  * </ul>
  */
-@ServiceDefinition(name = "Handlers", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Handlers",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the transaction",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "apply",
+						description = "the JSON object of the handlers to add, missing to list them",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the handlers that can be added or the handlers added",
+		description = "Lists the handlers that can be added to a transaction, or adds some."
+	)
 public class Handlers extends JSonService {
 
 	private static final String STARTED = "on" + Transaction.EVENT_TRANSACTION_STARTED;

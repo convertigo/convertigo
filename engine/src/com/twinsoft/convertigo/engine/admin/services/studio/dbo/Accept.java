@@ -29,12 +29,42 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "Accept", roles = { Role.WEB_ADMIN,
-		Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Accept",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the drag action, copy or move",
+						required = true,
+						values = { "copy", "move" }
+					),
+				@ServiceParameterDefinition(
+						name = "target",
+						description = "the id of the target object in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "position",
+						description = "where to drop relative to the target, inside by default",
+						values = { "inside", "first", "before", "after" }
+					),
+				@ServiceParameterDefinition(
+						name = "data",
+						description = "the JSON of the dragged tree or palette item",
+						type = Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the accept flag of the drop",
+		description = "Tells whether a tree or palette item can be dropped on a database object."
+	)
 public class Accept extends JSonService {
 
 	@Override

@@ -36,6 +36,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.enums.DatabaseObjectTypes;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
@@ -55,7 +57,61 @@ import com.twinsoft.convertigo.engine.util.YamlConverter;
  * <li>limit: the maximum number of results (500 by default)</li>
  * </ul>
  */
-@ServiceDefinition(name = "Search", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Search",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "text",
+						description = "the text or the regular expression to search, empty to use only the filters"
+					),
+				@ServiceParameterDefinition(
+						name = "matchCase",
+						description = "true for a case sensitive search",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "regExp",
+						description = "true to take the text as a regular expression",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "type",
+						description = "the database object type to search, * for all"
+					),
+				@ServiceParameterDefinition(
+						name = "brokenSources",
+						description = "true to only keep the objects with a broken source",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "inactive",
+						description = "true to only keep the inactive objects",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "symbols",
+						description = "true to only keep the objects that use symbols",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "unknownSymbols",
+						description = "true to only keep the objects that use unknown symbols",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "limit",
+						description = "the maximum number of results, 500 by default",
+						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "scope",
+						description = "the id of the object to search in, the whole workspace when missing"
+					)
+		},
+		returnValue = "the matching objects",
+		description = "Finds the objects whose definition contains a text."
+	)
 public class Search extends JSonService {
 
 	@Override

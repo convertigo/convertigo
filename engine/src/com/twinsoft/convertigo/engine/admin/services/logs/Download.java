@@ -40,6 +40,8 @@ import com.twinsoft.convertigo.engine.admin.logmanager.LogServiceHelper;
 import com.twinsoft.convertigo.engine.admin.logmanager.LogManager;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
@@ -48,8 +50,40 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 @ServiceDefinition(
 		name = "Download",
 		roles = { Role.WEB_ADMIN, Role.LOGS_CONFIG, Role.LOGS_VIEW },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "filter",
+						description = "a JavaScript condition on the line fields category, time, level, thread and message, where and and or are allowed, for instance level == \"ERROR\""
+					),
+				@ServiceParameterDefinition(
+						name = "nbLines",
+						description = "ignored by the download",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "timeout",
+						description = "ignored by the download",
+						type = ServiceParameterDefinition.Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "moreResults",
+						description = "ignored by the download",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "startDate",
+						description = "the date of the first line",
+						type = ServiceParameterDefinition.Type.DATE
+					),
+				@ServiceParameterDefinition(
+						name = "endDate",
+						description = "the date of the last line",
+						type = ServiceParameterDefinition.Type.DATE
+					)
+		},
+		returnValue = "the ZIP archive of the lines and the options",
+		description = "Downloads the engine logs as a ZIP archive.",
+		returnContentType = "application/zip"
 	)
 public class Download extends DownloadService {
 	private static final DateFormat date_format = new SimpleDateFormat("yyyy-MM-dd_HH-mm");

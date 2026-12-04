@@ -31,9 +31,37 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
-@ServiceDefinition(name = "Remove", roles = { Role.WEB_ADMIN,
-		Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Remove",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object to remove",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "check",
+						description = "true to only list what the removal can remove too",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "folders",
+						description = "the JSON array of the folders to remove too",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "dropDatabase",
+						description = "true to drop the database of the object too",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the removal",
+		description = "Removes a database object of a project."
+	)
 public class Remove extends JSonService {
 
 	@Override

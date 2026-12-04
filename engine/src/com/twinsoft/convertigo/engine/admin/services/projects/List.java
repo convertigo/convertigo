@@ -39,15 +39,12 @@ import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
 @ServiceDefinition(
-		name = "GetProjects",
-		roles = {
-			Role.TEST_PLATFORM,
-			Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW,
-			Role.CERTIFICATE_CONFIG, Role.CERTIFICATE_VIEW
-		},
+		name = "List",
+		roles = { Role.TEST_PLATFORM, Role.PROJECTS_CONFIG, Role.PROJECTS_VIEW, Role.CERTIFICATE_CONFIG, Role.CERTIFICATE_VIEW },
 		parameters = {},
-		returnValue = "the projects list"
-		)
+		returnValue = "the projects with their version, deployment date and undefined symbols",
+		description = "Lists the deployed projects."
+	)
 public class List extends XmlService{
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

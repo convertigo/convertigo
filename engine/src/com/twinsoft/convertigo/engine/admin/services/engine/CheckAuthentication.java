@@ -40,10 +40,11 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
-		name = "Authenticate",
+		name = "CheckAuthentication",
 		roles = { Role.ANONYMOUS },
 		parameters = {},
-		returnValue = "the authentication status"
+		returnValue = "the authentication status, the user and its roles",
+		description = "Tells whether the session is logged in."
 	)
 	
 public class CheckAuthentication extends XmlService {

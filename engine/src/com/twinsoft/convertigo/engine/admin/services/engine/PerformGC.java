@@ -33,7 +33,8 @@ import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 		name = "PerformGC",
 		roles = { Role.WEB_ADMIN, Role.MANAGER, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the Java system properties"
+		returnValue = "the result of the garbage collection",
+		description = "Runs the Java garbage collector."
 	)
 public class PerformGC extends XmlService{
 

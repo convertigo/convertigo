@@ -34,13 +34,14 @@ import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager.FullSyncAuthentication;
 
 @ServiceDefinition(
-		name = "EchoHttp",
+		name = "Get",
 		roles = { Role.ANONYMOUS },
 		parameters = {},
-		returnValue = "",
-		admin = false,
-		allow_cors = true
-		)
+		returnValue = "the user of the session",
+		description = "Gets the user of the session, for the client SDKs.",
+		allow_cors = true,
+		admin = false
+	)
 public class Get extends JSonService {
 
 	@Override

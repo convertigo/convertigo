@@ -41,6 +41,8 @@ import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboBean;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboBeans;
@@ -51,7 +53,23 @@ import com.twinsoft.convertigo.engine.util.DocumentationHelper;
 import com.twinsoft.convertigo.engine.util.ExperimentalFeatures;
 import com.twinsoft.convertigo.engine.util.RequiredProjects;
 
-@ServiceDefinition(name = "Get", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Get",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "profile",
+						description = "true to profile the performance of the palette",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object that receives the new objects"
+					)
+		},
+		returnValue = "the categories of the palette",
+		description = "Returns the palette of the objects that can be added to a database object."
+	)
 public class Get extends JSonService {
 
 	@Override

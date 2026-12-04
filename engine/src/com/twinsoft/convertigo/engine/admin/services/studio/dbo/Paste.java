@@ -37,11 +37,36 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
-@ServiceDefinition(name = "Paste", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Paste",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "target",
+						description = "the id of the target object in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "xml",
+						description = "the XML of the objects to paste",
+						type = Type.XML,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "position",
+						description = "where to paste relative to the target, inside by default",
+						values = { "inside", "auto", "after" }
+					)
+		},
+		returnValue = "the result of the paste with the ids of the new objects",
+		description = "Pastes XML database objects into a target object."
+	)
 public class Paste extends JSonService {
 
 	@Override

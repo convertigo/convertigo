@@ -42,13 +42,20 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 
 @ServiceDefinition(
-		name = "Get",
+		name = "GetChildren",
 		roles = { Role.WEB_ADMIN },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "qname",
+						description = "the qualified name of the object; the projects when absent"
+					)
+		},
+		returnValue = "the children of the object",
+		description = "Lists the children of a project object, or the projects."
 	)
 public class GetChildren extends XmlService {
 

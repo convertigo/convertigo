@@ -37,6 +37,9 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
@@ -48,8 +51,18 @@ import com.twinsoft.tas.KeyManager;
 @ServiceDefinition(
 		name = "Remove",
 		roles = { Role.WEB_ADMIN, Role.KEYS_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "keys",
+						description = "the keys to remove",
+						type = ServiceParameterDefinition.Type.XML,
+						in = ServiceParameterDefinition.In.BODY,
+						required = true,
+						example = "<keys><key text=\"...\"/></keys>"
+					)
+		},
+		returnValue = "the removed keys",
+		description = "Removes license keys."
 	)
 public class Remove extends XmlService{
 

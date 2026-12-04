@@ -38,7 +38,8 @@ import com.twinsoft.convertigo.engine.process.ManagedProcesses;
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the managed processes"
+		returnValue = "the processes",
+		description = "Lists the processes started by the engine."
 	)
 public class List extends JSonService {
 

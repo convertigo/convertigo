@@ -35,7 +35,8 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 		name = "Clear",
 		roles = { Role.WEB_ADMIN, Role.CACHE_CONFIG },
 		parameters = {},
-		returnValue = ""
+		returnValue = "the result of the clearing",
+		description = "Clears the cache of the responses."
 	)
 public class Clear extends XmlService {
 

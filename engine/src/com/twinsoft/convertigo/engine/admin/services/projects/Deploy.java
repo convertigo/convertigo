@@ -44,11 +44,32 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.UploadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
-@ServiceDefinition(name = "Deploy", roles = { Role.WEB_ADMIN, Role.TRIAL, Role.PROJECTS_CONFIG }, parameters = {
-		@ServiceParameterDefinition(name = "bAssembleXsl", description = "assembling xsl") }, returnValue = "")
+@ServiceDefinition(
+		name = "Deploy",
+		roles = { Role.WEB_ADMIN, Role.TRIAL, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the .car or .zip archive of the project",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "bAssembleXsl",
+						description = "true to assemble the XSL style sheets of the project",
+						type = ServiceParameterDefinition.Type.BOOLEAN,
+						in = ServiceParameterDefinition.In.QUERY
+					)
+		},
+		returnValue = "the result of the deployment",
+		description = "Deploys a project archive."
+	)
 public class Deploy extends UploadService {
 
 	boolean bAssembleXsl = false;

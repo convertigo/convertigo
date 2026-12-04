@@ -26,6 +26,8 @@ import org.codehaus.jettison.json.JSONObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.util.ExperimentalFeatures;
 
 /**
@@ -37,7 +39,19 @@ import com.twinsoft.convertigo.engine.util.ExperimentalFeatures;
  * </ul>
  * Answers shown, the preference of the session, and engine, whether the engine shows them to everyone.
  */
-@ServiceDefinition(name = "Experimental", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Experimental",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "shown",
+						description = "true or false to change the preference, missing to read it",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the preference of the session and whether the engine shows them to everyone",
+		description = "Reads or changes the experimental features preference of the user session."
+	)
 public class Experimental extends JSonService {
 
 	@Override

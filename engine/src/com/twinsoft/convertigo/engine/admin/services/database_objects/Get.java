@@ -31,13 +31,21 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
 		name = "Get",
 		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG, Role.PROJECT_DBO_VIEW },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "qname",
+						description = "the qualified name of the object",
+						required = true
+					)
+		},
+		returnValue = "the properties of the object",
+		description = "Gets the properties of a project object."
 	)
 public class Get extends XmlService {
 	public static Element getProperties(DatabaseObject dbo, Document document, String qname) throws EngineException {

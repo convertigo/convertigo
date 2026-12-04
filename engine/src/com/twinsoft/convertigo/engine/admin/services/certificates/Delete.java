@@ -45,10 +45,12 @@ import com.twinsoft.convertigo.engine.util.PropertiesUtils;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "certificateName_{i}",
-						description = "the name of the certificate i (from 1) to delete"
-					)				
+						description = "the file name of a certificate to delete",
+						required = true
+					)
 		},
-		returnValue = ""
+		returnValue = "the result of the deletion",
+		description = "Deletes installed certificates and their mappings."
 	)
 public class Delete extends XmlService {
 	

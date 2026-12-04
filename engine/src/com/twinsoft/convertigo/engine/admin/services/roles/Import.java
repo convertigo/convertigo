@@ -33,14 +33,39 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.UploadService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Import",
 		roles = { Role.WEB_ADMIN },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the .json file",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action-import",
+						description = "the import policy: priority-import keeps the imported accounts on conflict, priority-server keeps the server accounts, clear-import replaces everything",
+						in = ServiceParameterDefinition.In.QUERY,
+						required = true,
+						values = { "priority-import", "priority-server", "clear-import", "on" }
+					),
+				@ServiceParameterDefinition(
+						name = "priority",
+						description = "the import policy, read when action-import is on",
+						in = ServiceParameterDefinition.In.QUERY,
+						values = { "priority-import", "priority-server", "clear-import" }
+					)
+		},
+		returnValue = "the result of the import",
+		description = "Imports user accounts from a JSON file made by roles.Export."
 	)
 public class Import extends UploadService {
 	

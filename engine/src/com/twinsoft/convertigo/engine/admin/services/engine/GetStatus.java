@@ -52,8 +52,9 @@ import com.twinsoft.util.TWSKey;
 		name = "GetStatus",
 		roles = { Role.TEST_PLATFORM, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the engine status"
-		)
+		returnValue = "the engine status",
+		description = "Gets the versions, the license and the start time of the engine."
+	)
 public class GetStatus extends XmlService {
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

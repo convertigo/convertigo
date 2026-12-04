@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * The datasets of an NGX application, as the application editor of the Eclipse Studio keeps them: the
@@ -42,7 +44,33 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>action: list (default), get (name), save (name, data: a JSON array), remove (name)</li>
  * </ul>
  */
-@ServiceDefinition(name = "Datasets", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Datasets",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "list by default, get, save or remove a dataset",
+						values = { "list", "get", "save", "remove" }
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the name of the dataset"
+					),
+				@ServiceParameterDefinition(
+						name = "data",
+						description = "the JSON array of the dataset to save",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the datasets of the project",
+		description = "Lists, reads, saves or removes the datasets of a project."
+	)
 public class Datasets extends JSonService {
 
 	@Override

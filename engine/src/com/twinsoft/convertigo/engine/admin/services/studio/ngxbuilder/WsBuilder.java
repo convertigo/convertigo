@@ -49,6 +49,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.LocalWorkDirectory;
 import com.twinsoft.convertigo.engine.admin.services.WebSocketService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.MobileBuilderBuildMode;
 import com.twinsoft.convertigo.engine.enums.NgxBuilderBuildMode;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
@@ -77,7 +78,13 @@ import com.twinsoft.convertigo.engine.util.ProcessUtils;
  * </ul>
  * The development server and a local build of a project run side by side, as in the Eclipse Studio.
  */
-@ServiceDefinition(name = "WsBuilder", roles = { Role.WEB_ADMIN }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "WsBuilder",
+		roles = { Role.WEB_ADMIN },
+		parameters = {},
+		returnValue = "the build messages sent over the WebSocket",
+		description = "Builds the NGX application of a project and serves it in development mode, over a WebSocket."
+	)
 public class WsBuilder extends WebSocketService {
 	static class Build implements Runnable {
 		private static final Set<Integer> usedPort = new HashSet<>();

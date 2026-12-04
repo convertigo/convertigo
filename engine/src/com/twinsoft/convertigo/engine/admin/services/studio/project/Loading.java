@@ -30,6 +30,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.git.SourceControl;
 
 /**
@@ -42,7 +43,13 @@ import com.twinsoft.convertigo.engine.admin.services.studio.git.SourceControl;
  * <li>loaded: once none migrates, the projects loaded, as projects.List gives them</li>
  * </ul>
  */
-@ServiceDefinition(name = "Loading", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Loading",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {},
+		returnValue = "the loading state, the pending projects and the loaded ones",
+		description = "Tells whether the engine still loads the projects of the workspace."
+	)
 public class Loading extends JSonService {
 
 	@Override

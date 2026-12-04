@@ -35,6 +35,8 @@ import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 
 /**
@@ -45,7 +47,33 @@ import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
  * <li>action: search (pattern, BAPI_* by default) or import (functions: a JSON array of name and description)</li>
  * </ul>
  */
-@ServiceDefinition(name = "SapDesign", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "SapDesign",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the SAP JCo connector",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "import to import functions, empty to search them",
+						values = { "import" }
+					),
+				@ServiceParameterDefinition(
+						name = "functions",
+						description = "the JSON array of the functions to import",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "pattern",
+						description = "the pattern of the functions to search, BAPI_* by default"
+					)
+		},
+		returnValue = "the functions found or the result of the import",
+		description = "Searches the functions of an SAP repository or imports them as transactions."
+	)
 public class SapDesign extends JSonService {
 
 	@Override

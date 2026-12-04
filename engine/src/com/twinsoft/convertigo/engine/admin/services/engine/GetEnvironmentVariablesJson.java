@@ -29,10 +29,11 @@ import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
 @ServiceDefinition(
-		name = "GetEnvironmentVariablesList",
+		name = "GetEnvironmentVariablesJson",
 		roles = { Role.TEST_PLATFORM, Role.SYMBOLS_VIEW, Role.HOME_VIEW, Role.HOME_CONFIG },
 		parameters = {},
-		returnValue = "the Environment variables list"
+		returnValue = "the environment variables",
+		description = "Lists the environment variables of the engine process."
 	)
 public class GetEnvironmentVariablesJson extends JSonService {
 

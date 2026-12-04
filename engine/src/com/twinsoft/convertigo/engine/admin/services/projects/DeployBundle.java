@@ -37,6 +37,9 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.util.AdminUploadLimits;
 import com.twinsoft.convertigo.engine.util.JakartaServletFileUploadSupport;
@@ -44,7 +47,28 @@ import com.twinsoft.convertigo.engine.util.ProjectBundleDeployment;
 import com.twinsoft.convertigo.engine.util.ProjectBundleImport;
 import com.twinsoft.convertigo.engine.util.ProjectBundleZip.Limits;
 
-@ServiceDefinition(name = "DeployBundle", roles = { Role.WEB_ADMIN, Role.TRIAL, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "DeployBundle",
+		roles = { Role.WEB_ADMIN, Role.TRIAL, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "a .car or .zip archive of a project; repeat the part for several archives",
+						type = ServiceParameterDefinition.Type.FILE,
+						in = ServiceParameterDefinition.In.MULTIPART,
+						required = true,
+						multiple = true
+					),
+				@ServiceParameterDefinition(
+						name = "bAssembleXsl",
+						description = "true to assemble the XSL style sheets of the projects",
+						type = ServiceParameterDefinition.Type.BOOLEAN,
+						in = ServiceParameterDefinition.In.QUERY
+					)
+		},
+		returnValue = "the result of each project",
+		description = "Deploys several project archives, in the order of their dependencies."
+	)
 public class DeployBundle extends XmlService {
 	protected Limits limits() { return Limits.configured(); }
 

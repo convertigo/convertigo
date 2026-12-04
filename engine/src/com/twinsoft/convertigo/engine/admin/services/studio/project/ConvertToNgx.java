@@ -28,6 +28,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.NgxConverter;
@@ -42,7 +43,23 @@ import com.twinsoft.convertigo.engine.util.StringUtils;
  * <li>targetName: the name of the converted project, the project itself when it is the same</li>
  * </ul>
  */
-@ServiceDefinition(name = "ConvertToNgx", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ConvertToNgx",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project to convert",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "targetName",
+						description = "the name of the converted project, the project itself when it is the same"
+					)
+		},
+		returnValue = "the result of the conversion",
+		description = "Converts the mobile application of a project to the NGX Mobile Builder."
+	)
 public class ConvertToNgx extends JSonService {
 
 	@Override

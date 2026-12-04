@@ -32,6 +32,8 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
 
@@ -43,7 +45,24 @@ import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
  * <li>reduce: true to reduce the rows, when the view has a reduce function</li>
  * </ul>
  */
-@ServiceDefinition(name = "CouchView", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "CouchView",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the view in the tree",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "reduce",
+						description = "true to run the reduce function of the view",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the rows of the view",
+		description = "Runs a view of a CouchDB design document."
+	)
 public class CouchView extends JSonService {
 
 	@Override

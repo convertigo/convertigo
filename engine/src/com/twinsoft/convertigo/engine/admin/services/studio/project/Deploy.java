@@ -30,6 +30,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.studio.StudioPsc;
 import com.twinsoft.convertigo.engine.studio.StudioPsc.DeploymentKey;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
@@ -50,7 +52,52 @@ import com.twinsoft.convertigo.engine.util.RemoteAdmin;
  * <li>assembleXsl: true to assemble the XSL sheets, for the legacy web clipping projects</li>
  * </ul>
  */
-@ServiceDefinition(name = "Deploy", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Deploy",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project to deploy",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "server",
+						description = "the server, as host[:port]/convertigo",
+						example = "myserver:28080/convertigo"
+					),
+				@ServiceParameterDefinition(
+						name = "user",
+						description = "the administrator of the server"
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the password of the administrator"
+					),
+				@ServiceParameterDefinition(
+						name = "https",
+						description = "true to reach the server with HTTPS",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "trustAllCertificates",
+						description = "true to trust all the certificates of the server",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "assembleXsl",
+						description = "true to assemble the XSL sheets, for the legacy web clipping projects",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "pscServer",
+						description = "the number of the server of the personal studio configuration to use instead of the server and its credentials",
+						type = Type.INTEGER
+					)
+		},
+		returnValue = "the result of the deployment",
+		description = "Deploys a project on a remote Convertigo server."
+	)
 public class Deploy extends JSonService {
 
 	@Override

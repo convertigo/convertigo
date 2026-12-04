@@ -30,6 +30,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.util.Copybook;
 
@@ -42,7 +43,29 @@ import com.twinsoft.convertigo.engine.util.Copybook;
  * <li>copybook: the text of the copybook</li>
  * </ul>
  */
-@ServiceDefinition(name = "ImportCopybook", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ImportCopybook",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the CICS transaction",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "copybook",
+						description = "the text of the copybook",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "map",
+						description = "input to fill the input map, output to fill the output map; input by default",
+						values = { "input", "output" }
+					)
+		},
+		returnValue = "the result of the import",
+		description = "Imports a COBOL copybook into the input or output map of a CICS transaction."
+	)
 public class ImportCopybook extends JSonService {
 
 	@Override

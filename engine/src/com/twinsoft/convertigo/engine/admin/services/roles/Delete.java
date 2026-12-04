@@ -28,13 +28,21 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Delete",
 		roles = { Role.WEB_ADMIN },
-		parameters = {},
-		returnValue = "delete a global "
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "username",
+						description = "the user name",
+						required = true
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Deletes a user account."
 	)
 public class Delete extends XmlService {
 

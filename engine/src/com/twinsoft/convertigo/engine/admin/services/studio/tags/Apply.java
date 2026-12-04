@@ -6,10 +6,45 @@ import org.codehaus.jettison.json.JSONObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.tags.TagDocument;
 import com.twinsoft.convertigo.engine.tags.TagManager;
 
-@ServiceDefinition(name = "Apply", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Apply",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "input",
+						description = "the JSON object of the tag command",
+						type = Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "scope",
+						description = "the scope of the tags",
+						required = true,
+						values = { "projectObjects", "workspaceProjects" }
+					),
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project"
+					),
+				@ServiceParameterDefinition(
+						name = "revision",
+						description = "the revision of the tags the command is based on"
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "the tag command",
+						required = true,
+						values = { "create", "createFromReferences", "update", "delete", "assign", "remove", "clear", "transfer", "reorder", "resolve", "share", "republish" }
+					)
+		},
+		returnValue = "the result of the tag command",
+		description = "Changes the tags of a project or of the workspace projects."
+	)
 public class Apply extends JSonService {
 	@Override protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {
 		var input = request.getParameter("input");

@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 
 /**
@@ -45,7 +47,28 @@ import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
  * <li>version: the version of the project to set with them</li>
  * </ul>
  */
-@ServiceDefinition(name = "ArchiveOptions", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ArchiveOptions",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "options",
+						description = "the JSON object of booleans of the included parts to keep, missing to read them",
+						type = Type.JSON
+					),
+				@ServiceParameterDefinition(
+						name = "version",
+						description = "the version of the project to set with the options"
+					)
+		},
+		returnValue = "the version and the parts of the archive",
+		description = "Reads or changes the version of a project and the parts its archive includes."
+	)
 public class ArchiveOptions extends JSonService {
 
 	@Override

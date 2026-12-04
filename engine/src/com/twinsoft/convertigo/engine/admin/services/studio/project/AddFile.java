@@ -33,6 +33,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Adds to a project a file of the engine, as the "Add files" wizard of the Eclipse Studio: the stylesheets
@@ -43,7 +45,28 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>overwrite: true to replace an existing file, else the service tells it exists</li>
  * </ul>
  */
-@ServiceDefinition(name = "AddFile", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "AddFile",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the file to add, missing to list them",
+						values = { "error.xsl", "error_fr.xsl", "donothing.xsl" }
+					),
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project, required to add a file"
+					),
+				@ServiceParameterDefinition(
+						name = "overwrite",
+						description = "true to replace an existing file",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the files that can be added or the result of the addition",
+		description = "Adds a file provided by the engine to a project, or lists these files."
+	)
 public class AddFile extends JSonService {
 
 	private static final Map<String, String> FILES = Map.of(

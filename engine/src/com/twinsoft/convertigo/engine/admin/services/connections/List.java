@@ -49,6 +49,8 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.requesters.HttpSessionListener;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
@@ -59,8 +61,19 @@ import com.twinsoft.tas.KeyManager;
 @ServiceDefinition(
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.CONNECTIONS_CONFIG, Role.CONNECTIONS_VIEW },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "session",
+						description = "a session id, to list only its contexts"
+					),
+				@ServiceParameterDefinition(
+						name = "sessions",
+						description = "false to leave out the sessions",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					)
+		},
+		returnValue = "the contexts, the sessions and their counters",
+		description = "Lists the contexts and the sessions in progress."
 	)
 public class List extends XmlService{
 	private static final ObjectMapper JSON = new ObjectMapper();

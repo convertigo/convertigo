@@ -18,10 +18,31 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.studio.SourcePickerModel;
 import com.twinsoft.convertigo.engine.studio.SourcePickerModel.NodeModel;
 
-@ServiceDefinition(name = "Get", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Get",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object with the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "sourcePriority",
+						description = "the priority of the step chosen as the source"
+					),
+				@ServiceParameterDefinition(
+						name = "xpath",
+						description = "the XPath inside the source"
+					)
+		},
+		returnValue = "the model of the source picker",
+		description = "Returns the model of the step source picker."
+	)
 public class Get extends JSonService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

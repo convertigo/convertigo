@@ -37,19 +37,35 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.LogParameters;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 import com.twinsoft.convertigo.engine.util.Log4jHelper.mdcKeys;
 
 @ServiceDefinition(
-	name = "Add",
-	roles = { Role.ANONYMOUS },
-	parameters = {},
-	returnValue = "",
-	allow_cors = true,
-	admin = false
-)
+		name = "Add",
+		roles = { Role.ANONYMOUS },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "logs",
+						description = "the log lines, as sent by the client SDKs",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "env",
+						description = "the environment of the client, with its uid",
+						type = ServiceParameterDefinition.Type.JSON,
+						required = true
+					)
+		},
+		returnValue = "the result of the write",
+		description = "Writes the logs of a client application in the engine log.",
+		allow_cors = true,
+		admin = false
+	)
 public class Add extends JSonService {
 
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

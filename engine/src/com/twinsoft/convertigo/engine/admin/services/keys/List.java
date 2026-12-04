@@ -49,9 +49,10 @@ import com.twinsoft.tas.KeyManager;
 		name = "List",
 		roles = { Role.WEB_ADMIN, Role.KEYS_CONFIG, Role.KEYS_VIEW },
 		parameters = {},
-		returnValue = "",
+		returnValue = "the license keys and their state",
+		description = "Lists the license keys.",
 		cloud_forbidden = true
-		)
+	)
 public class List extends XmlService{
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {

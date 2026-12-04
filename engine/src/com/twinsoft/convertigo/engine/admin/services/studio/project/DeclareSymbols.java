@@ -29,6 +29,8 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 
 /**
  * Declares the global symbols the objects of a project use and the engine does not know, as the Eclipse
@@ -38,7 +40,25 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>symbols: only these symbols, as a JSON array, as the Eclipse Studio creates the ones of a property</li>
  * </ul>
  */
-@ServiceDefinition(name = "DeclareSymbols", roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "DeclareSymbols",
+		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "projectName",
+						description = "the name of the project",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "symbols",
+						description = "the JSON array of the only symbols to declare",
+						type = Type.JSON
+					)
+		},
+		returnValue = "the symbols declared",
+		description = "Declares the global symbols a project uses and the engine does not know."
+	)
 public class DeclareSymbols extends JSonService {
 
 	@Override

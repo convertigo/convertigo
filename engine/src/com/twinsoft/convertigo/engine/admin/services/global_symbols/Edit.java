@@ -28,13 +28,31 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Edit",
 		roles = { Role.WEB_ADMIN, Role.SYMBOLS_CONFIG },
-		parameters = {},
-		returnValue = "edit an existing global symbol"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "oldSymbolName",
+						description = "the current name of the symbol",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "symbolName",
+						description = "the new name of the symbol",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "symbolValue",
+						description = "the new value of the symbol",
+						required = true
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Renames a global symbol or changes its value."
 	)
 public class Edit extends XmlService {
 

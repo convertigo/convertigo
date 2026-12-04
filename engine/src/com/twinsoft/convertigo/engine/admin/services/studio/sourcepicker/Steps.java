@@ -35,6 +35,7 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 
 /**
@@ -44,7 +45,19 @@ import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
  * <li>id: the step</li>
  * </ul>
  */
-@ServiceDefinition(name = "Steps", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Steps",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the step",
+						required = true
+					)
+		},
+		returnValue = "the steps that can be a source",
+		description = "Lists the steps that can be the source of a step."
+	)
 public class Steps extends JSonService {
 
 	@Override

@@ -38,10 +38,30 @@ import com.twinsoft.convertigo.engine.Version;
 import com.twinsoft.convertigo.engine.admin.services.DownloadService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.In;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 
-@ServiceDefinition(name = "GetIcon", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG,
-		Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "GetIcon",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG, Role.PROJECT_DBO_VIEW },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "If-None-Match",
+						description = "the version of the icon the client already holds",
+						in = In.HEADER
+					),
+				@ServiceParameterDefinition(
+						name = "iconPath",
+						description = "the path of the icon",
+						required = true
+					)
+		},
+		returnValue = "the image of the icon",
+		returnContentType = "image/*",
+		description = "Returns the icon of a database object type."
+	)
 public class GetIcon extends DownloadService {
 	static final Pattern pIsImage = Pattern.compile("(?:(.*)_32x32\\.png|\\.(ico|gif|png|jpe?g|svg))$");
 

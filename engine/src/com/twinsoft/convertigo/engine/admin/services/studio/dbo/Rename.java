@@ -32,10 +32,33 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 
-@ServiceDefinition(name = "Rename", roles = { Role.WEB_ADMIN,
-		Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Rename",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object to rename",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "name",
+						description = "the new name of the object",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "update",
+						description = "how to update the references to the object, ASK to ask first",
+						required = true,
+						values = { "ASK", "UPDATE_NONE", "UPDATE_LOCAL", "UPDATE_ALL" }
+					)
+		},
+		returnValue = "the result of the rename with the changed ids",
+		description = "Renames a database object of a project."
+	)
 public class Rename extends JSonService {
 
 	@Override

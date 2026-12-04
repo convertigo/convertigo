@@ -39,10 +39,12 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "certificateName",
-						description = "the name of the certificate to remove from the certificate directory"
-					)	
+						description = "the file name of the certificate",
+						required = true
+					)
 		},
-		returnValue = ""
+		returnValue = "the result of the removal",
+		description = "Removes a certificate file and its configuration."
 	)
 public class Remove extends XmlService {
 	

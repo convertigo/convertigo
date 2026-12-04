@@ -32,6 +32,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * Imports a project from its folder or its c8oProject.yaml on the disk of the engine, as the import wizard
@@ -41,7 +42,19 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>path: the folder of the project or its c8oProject.yaml</li>
  * </ul>
  */
-@ServiceDefinition(name = "ImportFolder", roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "ImportFolder",
+		roles = { Role.WEB_ADMIN, Role.PROJECTS_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "path",
+						description = "the folder of the project or its c8oProject.yaml file",
+						required = true
+					)
+		},
+		returnValue = "the imported project",
+		description = "Imports a project from its folder on the disk of the engine."
+	)
 public class ImportFolder extends JSonService {
 
 	@Override

@@ -17,9 +17,30 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.studio.SourcePickerModel;
 
-@ServiceDefinition(name = "Evaluate", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Evaluate",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_VIEW },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the object with the source",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "sourcePriority",
+						description = "the priority of the step chosen as the source"
+					),
+				@ServiceParameterDefinition(
+						name = "xpath",
+						description = "the XPath to evaluate"
+					)
+		},
+		returnValue = "the evaluated source",
+		description = "Evaluates an XPath on a step source."
+	)
 public class Evaluate extends JSonService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

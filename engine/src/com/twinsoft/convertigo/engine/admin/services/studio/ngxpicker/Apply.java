@@ -27,11 +27,62 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.studio.NgxSourcePickerModel;
 
-@ServiceDefinition(name = "Apply", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "Apply",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the NGX component",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "propertyName",
+						description = "the name of the property to set",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "sourceData",
+						description = "the JSON of the source chosen in the picker",
+						type = Type.JSON,
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "filter",
+						description = "the kind of source of the picker, Sequence by default",
+						values = { "Action", "Shared", "Sequence", "Database", "Iteration", "Form", "Global", "Local", "Icon", "Asset" }
+					),
+				@ServiceParameterDefinition(
+						name = "path",
+						description = "the path inside the source"
+					),
+				@ServiceParameterDefinition(
+						name = "prefix",
+						description = "the text added before the source"
+					),
+				@ServiceParameterDefinition(
+						name = "suffix",
+						description = "the text added after the source"
+					),
+				@ServiceParameterDefinition(
+						name = "custom",
+						description = "the custom expression of the source"
+					),
+				@ServiceParameterDefinition(
+						name = "useCustom",
+						description = "true to use the custom expression",
+						type = Type.BOOLEAN
+					)
+		},
+		returnValue = "the result of the change of the property",
+		description = "Applies a source chosen in the NGX source picker to a property of an NGX component."
+	)
 public class Apply extends JSonService {
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {

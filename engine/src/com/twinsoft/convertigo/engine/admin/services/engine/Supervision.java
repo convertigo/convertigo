@@ -40,7 +40,8 @@ import com.twinsoft.util.StringEx;
 		name = "Supervision",
 		roles = { Role.ANONYMOUS },
 		parameters = {},
-		returnValue = "the supervision data"
+		returnValue = "one key=value line each for convertigo.started, convertigo.database.cache, convertigo.session.store and convertigo.projects; the value is OK or KO, or DEGRADED for convertigo.session.store",
+		description = "Tells whether the engine, the cache, the session store and the projects are ready."
 	)
 public class Supervision extends TextService {
 

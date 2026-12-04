@@ -35,13 +35,33 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Add",
 		roles = { Role.WEB_ADMIN },
-		parameters = {},
-		returnValue = "add a new global user"
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "username",
+						description = "the user name, other than admin",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "password",
+						description = "the password",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "roles",
+						description = "a role of the account, for instance PROJECTS_VIEW",
+						required = true,
+						multiple = true,
+						example = "PROJECTS_VIEW"
+					)
+		},
+		returnValue = "the response state and message",
+		description = "Creates a user account with its roles."
 	)
 public class Add extends XmlService {
 

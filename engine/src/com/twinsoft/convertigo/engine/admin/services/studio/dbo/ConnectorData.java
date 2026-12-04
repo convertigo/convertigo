@@ -36,6 +36,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 
 /**
  * The data a connector got last, as the connector editors of the Eclipse Studio show it: the text of an HTTP
@@ -46,7 +47,30 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
  * <li>action: watch to forget the last data and keep the next one, none to read it</li>
  * </ul>
  */
-@ServiceDefinition(name = "ConnectorData", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "", available_without_web_studio = true)
+@ServiceDefinition(
+		name = "ConnectorData",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		available_without_web_studio = true,
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "project",
+						description = "the name of the project of the connector",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "connector",
+						description = "the name of the connector",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "action",
+						description = "watch to start watching the data of the connector, empty to read the last data",
+						values = { "watch" }
+					)
+		},
+		returnValue = "the kind of data of the connector and its content",
+		description = "Starts watching the data of a connector or returns the last data it received."
+	)
 public class ConnectorData extends JSonService {
 	/** the text an HTTP response keeps, as the Eclipse Studio cuts it */
 	private static final int MAX_TEXT = 100000;

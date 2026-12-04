@@ -44,6 +44,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.enums.SchemaMeta;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.SchemaUtils;
@@ -60,7 +61,31 @@ import com.twinsoft.convertigo.engine.util.XmlSchemaUtils;
  * of the schema</li>
  * </ul>
  */
-@ServiceDefinition(name = "StepsFromXsd", roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG }, parameters = {}, returnValue = "")
+@ServiceDefinition(
+		name = "StepsFromXsd",
+		roles = { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG },
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "id",
+						description = "the id of the sequence or the step that receives the steps",
+						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "path",
+						description = "a schema file of the project, used when xsd is missing"
+					),
+				@ServiceParameterDefinition(
+						name = "xsd",
+						description = "the content of a schema"
+					),
+				@ServiceParameterDefinition(
+						name = "element",
+						description = "the qualified name of the element to build, as {namespace}name; missing to list the elements"
+					)
+		},
+		returnValue = "the steps created or the elements of the schema",
+		description = "Creates the steps building the XML structure of a schema element, or lists the elements."
+	)
 public class StepsFromXsd extends JSonService {
 
 	@Override

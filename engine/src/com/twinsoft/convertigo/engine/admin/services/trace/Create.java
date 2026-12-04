@@ -32,14 +32,45 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.TracePlayerManager;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 
 @ServiceDefinition(
 		name = "Create",
 		roles = { Role.WEB_ADMIN, Role.TRACE_CONFIG },
-		parameters = {},
-		returnValue = ""
+		parameters = {
+				@ServiceParameterDefinition(
+						name = "port",
+						description = "the port of the trace player; repeat it with enableTrace, disableTrace or del",
+						type = ServiceParameterDefinition.Type.INTEGER,
+						multiple = true
+					),
+				@ServiceParameterDefinition(
+						name = "file",
+						description = "the trace file, to add or change a player"
+					),
+				@ServiceParameterDefinition(
+						name = "enable",
+						description = "true to enable the added or changed player",
+						type = ServiceParameterDefinition.Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
+						name = "enableTrace",
+						description = "any value to enable the players of the ports"
+					),
+				@ServiceParameterDefinition(
+						name = "disableTrace",
+						description = "any value to disable the players of the ports"
+					),
+				@ServiceParameterDefinition(
+						name = "del",
+						description = "any value to delete the players of the ports"
+					)
+		},
+		returnValue = "the result of the operation",
+		description = "Adds, changes, enables, disables or deletes trace players."
 	)
 public class Create extends XmlService {
 	

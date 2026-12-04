@@ -34,7 +34,8 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 		name = "DeleteAll",
 		roles = { Role.WEB_ADMIN },
 		parameters = {},
-		returnValue = "delete all users"
+		returnValue = "the response state and message",
+		description = "Deletes all the user accounts."
 	)
 public class DeleteAll extends XmlService {
 
