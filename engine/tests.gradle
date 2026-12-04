@@ -73,6 +73,7 @@ tasks.named('check') {
 	dependsOn 'siteClipperStoredContextTest'
 	dependsOn 'multipartUploadFolderTest'
 	dependsOn 'schedulerManagerLoadTest'
+	dependsOn 'getIconContentTypeTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -911,4 +912,13 @@ tasks.register('schedulerManagerLoadTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.scheduler.SchedulerManagerLoadTest'
+}
+
+tasks.register('getIconContentTypeTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: database_objects.GetIcon answers the PNG icon of a bean with its content type.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.database_objects.GetIconContentTypeTest'
 }
