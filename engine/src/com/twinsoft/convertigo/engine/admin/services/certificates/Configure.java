@@ -106,7 +106,10 @@ public class Configure extends XmlService {
 			while ( ((certifName=(String)request.getParameter("name_"+i)) != null)
 					&&((certifPwd =(String)request.getParameter("pwd_"+i))  != null) ) {
 				if (possibleCertificates.contains(certifName)) {
-					storesProperties.setProperty(certifName, Crypto2.encodeToHexString(certifPwd));
+					// the list masks the stored password: sent back unchanged, the mask keeps it
+					if (!CertificateManager.MASKED_PASSWORD.equals(certifPwd) || !storesProperties.containsKey(certifName)) {
+						storesProperties.setProperty(certifName, Crypto2.encodeToHexString(certifPwd));
+					}
 					storesProperties.setProperty(certifName+".type", (String) request.getParameter("type_"+i));
 
 					group = (String) request.getParameter("group_"+i);

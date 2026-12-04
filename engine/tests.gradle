@@ -61,6 +61,7 @@ tasks.named('check') {
 	dependsOn 'statisticsTest'
 	dependsOn 'crypto2Test'
 	dependsOn 'maskedPropertiesTest'
+	dependsOn 'certificatePasswordMaskTest'
 	dependsOn 'redisSessionRewriteTest'
 	dependsOn 'redisSessionReadTest'
 	dependsOn 'redisSessionStoreLiveTest'
@@ -81,6 +82,15 @@ tasks.register('maskedPropertiesTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.services.studio.properties.MaskedPropertiesTest'
+}
+
+tasks.register('certificatePasswordMaskTest', JavaExec) {
+	group = 'verification'
+	description = 'The certificate list masks the stored passwords, and the configuration keeps the stored password when the mask is sent back.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.certificates.CertificatePasswordMaskTest'
 }
 
 tasks.register('xsltCacheTest', JavaExec) {

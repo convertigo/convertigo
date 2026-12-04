@@ -45,6 +45,9 @@ public class CertificateManager {
 	
 	public static final String STORES_PROPERTIES_FILE_NAME = "/stores.properties";
 
+	/** Replaces a stored password in the certificate list; sent back to the configuration, it keeps the stored one. */
+	public static final String MASKED_PASSWORD = "••••••••••••••••";
+
 	public static boolean checkCertificatePassword(String keyStoreType, String keyStore, String keyStorePassword) {
 		try {
 			Engine.logCertificateManager.debug("Checking certificate password");
