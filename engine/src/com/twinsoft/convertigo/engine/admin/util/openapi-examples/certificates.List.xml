@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><admin service="certificates.List">
     <certificates>
-        <certificate group="" name="example-client.p12" password="example-password" type="client" validPass="true"/>
+        <certificate group="" name="example-client.p12" password="••••••••••••••••" type="client" validPass="true"/>
     </certificates>
     <candidates/>
     <bindings>
