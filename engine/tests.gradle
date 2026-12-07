@@ -115,6 +115,7 @@ tasks.named('check') {
 	dependsOn 'statisticsTest'
 	dependsOn 'crypto2Test'
 	dependsOn 'maskedPropertiesTest'
+	dependsOn 'certificatePasswordMaskTest'
 	dependsOn 'redisSessionRewriteTest'
 	dependsOn 'redisSessionReadTest'
 	dependsOn 'redisSessionStoreLiveTest'
@@ -125,6 +126,9 @@ tasks.named('check') {
 	dependsOn 'redisContextIndexTest'
 	dependsOn 'siteClipperStoredContextTest'
 	dependsOn 'multipartUploadFolderTest'
+	dependsOn 'schedulerManagerLoadTest'
+	dependsOn 'getIconContentTypeTest'
+	dependsOn 'contextManagerPoolUnloadedProjectTest'
 }
 
 tasks.register('runtimeBytecodeTest', JavaExec) {
@@ -161,6 +165,15 @@ tasks.register('maskedPropertiesTest', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.services.studio.properties.MaskedPropertiesTest'
+}
+
+tasks.register('certificatePasswordMaskTest', JavaExec) {
+	group = 'verification'
+	description = 'The certificate list masks the stored passwords, and the configuration keeps the stored password when the mask is sent back.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.certificates.CertificatePasswordMaskTest'
 }
 
 tasks.register('xsltCacheTest', JavaExec) {
@@ -1382,3 +1395,30 @@ tasks.register('adminInstanceForwardTest', JavaExec) {
 }
 
 tasks.named('check') { dependsOn 'adminInstanceForwardTest' }
+
+tasks.register('schedulerManagerLoadTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the scheduler configuration of a workspace that has never saved one reloads as an empty configuration.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.scheduler.SchedulerManagerLoadTest'
+}
+
+tasks.register('getIconContentTypeTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: database_objects.GetIcon answers the PNG icon of a bean with its content type.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.database_objects.GetIconContentTypeTest'
+}
+
+tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a listed project that cannot be loaded does not stop the pool management of the other projects.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.ContextManagerPoolUnloadedProjectTest'
+}

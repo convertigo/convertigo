@@ -398,6 +398,30 @@ public class ProjectBundleLifecycleTest {
 		}
 	}
 
+	@Test public void deploysInDependencyOrderAndWarnsForMissingAndExcludedProjects() throws Exception {
+		var archive = folder.newFile("partial.zip").toPath();
+		String app = yaml("App", "Shared", "8.4.0.m006")
+				+ "  ↓MissingReference [references.ProjectSchemaReference]: \n    projectName: Missing\n"
+				+ "  ↓ExcludedReference [references.ProjectSchemaReference]: \n    projectName: Excluded\n";
+		writeArchive(archive, Map.of(
+				"App/c8oProject.yaml", app,
+				"Shared/c8oProject.yaml", yaml("Shared", null, "8.4.0.m006"),
+				"bundle.json", """
+						{"formatVersion":1,"projects":[{"name":"App","version":"fixture"},{"name":"Shared","version":"fixture"}],
+						"order":["Shared","App"],"excludedProjects":["Excluded"]}
+						"""));
+
+		var response = deployBundle(archive);
+		assertEquals("true", ((org.w3c.dom.Element) response.getElementsByTagName("deployment").item(0)).getAttribute("success"));
+		assertEquals(List.of("Shared", "App"), loaded);
+		var warnings = response.getElementsByTagName("warning");
+		assertEquals(2, warnings.getLength());
+		assertEquals("Project App references Excluded, which was excluded from this bundle. Deploy Excluded separately.",
+				warnings.item(0).getTextContent());
+		assertEquals("Project App references Missing, which is neither in the bundle nor on this server. "
+				+ "App may not work until Missing is deployed.", warnings.item(1).getTextContent());
+	}
+
 	@Test public void exportsAndReloadsStoredPrioritizedReferencesButRejectsUnsavedChanges() throws Exception {
 		var shared = install("Shared", null, "8.4.0.m006");
 		shared.load(); shared.finish();

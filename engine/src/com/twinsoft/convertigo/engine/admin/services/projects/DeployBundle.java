@@ -151,8 +151,9 @@ public class DeployBundle extends XmlService {
 			}
 			boolean assembleXsl = assemble;
 			try (var prepared = ProjectBundleImport.prepare(files, temporary, limits)) {
-				prepared.checkDependencies(this::projectAvailable);
-				for (var warning : prepared.warnings()) ServiceUtils.addMessage(document, document.getDocumentElement(), warning, "warning", false);
+				var warnings = new ArrayList<>(prepared.warnings());
+				warnings.addAll(prepared.checkDependencies(this::projectAvailable));
+				for (var warning : warnings) ServiceUtils.addMessage(document, warning, "warning");
 				var names = prepared.plan().groups().stream().flatMap(group -> group.projects().stream())
 						.map(com.twinsoft.convertigo.engine.util.ProjectBundlePlan.ProjectInfo::name).toList();
 				for (var name : names) warmupDeploying(name);

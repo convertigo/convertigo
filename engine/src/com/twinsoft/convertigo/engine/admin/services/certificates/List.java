@@ -119,7 +119,7 @@ public class List extends XmlService {
 			Element certificateElement = document.createElement("certificate");
 			certificateElement.setAttribute("name", certificateName);
 			certificateElement.setAttribute("type", certificateType);
-			certificateElement.setAttribute("password", certificatePwd);
+			certificateElement.setAttribute("password", certificatePwd.isEmpty() ? "" : CertificateManager.MASKED_PASSWORD);
 			certificateElement.setAttribute("validPass", Boolean.toString(CertificateManager.checkCertificatePassword(certificateType, Engine.CERTIFICATES_PATH + "/" + certificateName, certificatePwd)));
 			certificateElement.setAttribute("group", certificateGroup);
 			installedCertificates.add(certificateName);

@@ -33,6 +33,7 @@ import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.Reference;
 import com.twinsoft.convertigo.beans.references.ProjectSchemaReference;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
@@ -63,9 +64,9 @@ public class List extends XmlService{
 					continue;
 				}
 				String deployDate = "n/a";
-				File file = new File(Engine.projectDir(projectName) + ".car");
-				if (file.exists())
-					deployDate = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, request.getLocale()).format(new Date(file.lastModified()));
+				long deployTime = DatabaseObjectsManager.getDeploymentTime(projectName, project.getDirPath());
+				if (deployTime > 0)
+					deployDate = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, request.getLocale()).format(new Date(deployTime));
 
 				String comment = project.getComment();
 				try {
@@ -108,7 +109,7 @@ public class List extends XmlService{
 				projectElement.setAttribute("exported", exported);
 				projectElement.setAttribute("exportedTs", "" + project.getExportTime());
 				projectElement.setAttribute("deployDate", deployDate);
-				projectElement.setAttribute("deployDateTs", "" + file.lastModified());
+				projectElement.setAttribute("deployDateTs", "" + deployTime);
 				projectElement.setAttribute("hasFrontend", new File(project.getDirPath(), "DisplayObjects/mobile/index.html").exists() ? "true" : "false");
 				projectElement.setAttribute("hasPlatform", hasPlatform ? "true" : "false");
 

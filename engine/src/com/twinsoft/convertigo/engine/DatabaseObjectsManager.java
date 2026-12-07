@@ -870,6 +870,30 @@ public class DatabaseObjectsManager implements AbstractManager {
 		}
 	}
 
+	/** Holds the date of the last deployment of a project, since its archive is removed once deployed. */
+	static final String DEPLOYMENT_FILE = "_private/deployment";
+
+	static void recordDeployment(String projectDirPath) {
+		try {
+			var file = new File(projectDirPath, DEPLOYMENT_FILE);
+			file.getParentFile().mkdirs();
+			Files.writeString(file.toPath(), Long.toString(System.currentTimeMillis()));
+		} catch (Exception e) {
+			// The deployment date is informative: its loss must not fail the deployment.
+			Engine.logDatabaseObjectManager.warn("Unable to record the deployment date in \"" + projectDirPath + "\".", e);
+		}
+	}
+
+	/** @return the date of the last deployment of the project, 0 if it is unknown */
+	public static long getDeploymentTime(String projectName, String projectDirPath) {
+		try {
+			return Long.parseLong(Files.readString(new File(projectDirPath, DEPLOYMENT_FILE).toPath()).trim());
+		} catch (Exception e) {
+			// Deployed by an earlier version: the archive kept in the workspace gives the date.
+			return new File(Engine.projectDir(projectName) + ".car").lastModified();
+		}
+	}
+
 	public static void deleteDir(File dir) throws IOException {
 		if (dir == null) {
 			return;
@@ -1343,7 +1367,10 @@ public class DatabaseObjectsManager implements AbstractManager {
 				}
 
 				Engine.logDatabaseObjectManager.info("Project \"" + targetProjectName + "\" deployed!");
-				if (project != null) removeDeployedArchive(new File(archiveFilename));
+				if (project != null) {
+					recordDeployment(projectDirPath);
+					removeDeployedArchive(new File(archiveFilename));
+				}
 				state = DeploymentState.FINISHED;
 				return project;
 			} catch (Exception failure) {

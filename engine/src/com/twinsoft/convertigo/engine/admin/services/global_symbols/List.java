@@ -32,6 +32,7 @@ import org.w3c.dom.Element;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 
@@ -64,7 +65,13 @@ public class List extends XmlService {
 
 		Set<Triple<String, String, String>> defaultSymbols = new TreeSet<>();
 		for (String projectName : Engine.theApp.databaseObjectsManager.getAllProjectNamesList()) {
-			Project project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName);
+			Project project;
+			try {
+				project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName);
+			} catch (EngineException e) {
+				Engine.logAdmin.error("Unable to get the default symbols of the project \"" + projectName + "\"", e);
+				continue;
+			}
 			if (project != null && project.defaultSymbols != null) {
 				for (Pair<String, String> pair : project.defaultSymbols) {
 					if (!symbolNames.contains(pair.getLeft())) {
