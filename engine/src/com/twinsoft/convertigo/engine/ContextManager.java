@@ -2045,6 +2045,12 @@ public class ContextManager extends AbstractRunnableManager {
 					continue;
 				}
 
+				if (project == null) {
+					// the loading failure, if any, is already logged by the DatabaseObjectsManager
+					Engine.logContextManager.debug("Project '" + projectName + "' is not loaded; skipping pool research for this project");
+					continue;
+				}
+
 				Collection<Connector> vConnectors = project.getConnectorsList();
 				Engine.logContextManager.trace("Connectors: " + vConnectors);
 

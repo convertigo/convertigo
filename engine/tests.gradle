@@ -74,6 +74,7 @@ tasks.named('check') {
 	dependsOn 'multipartUploadFolderTest'
 	dependsOn 'schedulerManagerLoadTest'
 	dependsOn 'getIconContentTypeTest'
+	dependsOn 'contextManagerPoolUnloadedProjectTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -921,4 +922,13 @@ tasks.register('getIconContentTypeTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.services.database_objects.GetIconContentTypeTest'
+}
+
+tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a listed project that cannot be loaded does not stop the pool management of the other projects.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.ContextManagerPoolUnloadedProjectTest'
 }
