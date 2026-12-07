@@ -252,7 +252,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 							TreeDropAdapter.paste(source, fTarget, true);
 							view.reloadTreeObject(treeObject);
 							if (fTarget != exHighlightMobileComponent) {
-								view.moveLastTo(treeObject, view.findTreeObjectByUserObject(exHighlightMobileComponent), "before".equals(dropOption));
+								view.moveChildTo(source, exHighlightMobileComponent, "before".equals(dropOption));
 							}
 							BatchOperationHelper.stop();
 						} catch (Exception e) {

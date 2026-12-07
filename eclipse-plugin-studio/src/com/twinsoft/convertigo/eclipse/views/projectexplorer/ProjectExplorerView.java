@@ -2347,6 +2347,10 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 							// Already on the UI thread: materialize the new items before restoring
 							// state. The single-argument refresh override queues an async refresh.
 							viewer.refresh(parentTreeObject, true);
+							// grouped by tags, the reloaded tree object shows through its occurrences
+							for (var row : viewContentProvider.tags.occurrencesOf(parentTreeObject)) {
+								viewer.refresh(row, true);
+							}
 
 							if (expendedPaths != null) {
 								var expanded = new ArrayList<TreeObject>();
@@ -2355,7 +2359,10 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 								for (int i = 0; i < expendedPaths.length; i++) {
 									String previousPath = expendedPaths[i];
 									TreeObject treeObject;
-									if (previousPath.equals(parentPath) || previousPath.startsWith(descendantPrefix)) {
+									if (objects[i] instanceof TagTreeObject row) {
+										// an occurrence keeps its row, its path is the one of its tree object
+										treeObject = row;
+									} else if (previousPath.equals(parentPath) || previousPath.startsWith(descendantPrefix)) {
 										treeObject = findTreeObjectByPath(parentTreeObject, previousPath);
 									} else {
 										treeObject = objects[i] instanceof TreeObject ? (TreeObject) objects[i] : null;
@@ -4315,26 +4322,54 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 	}
 
 	public void moveChildTo(TreeParent parent, TreeObject src, TreeObject target, boolean insertBefore) {
+		if (src.getObject() instanceof DatabaseObject source && target != null && target.getObject() instanceof DatabaseObject destination) {
+			moveChildTo(source, destination, insertBefore);
+			return;
+		}
 		List<? extends TreeObject> children = parent.getChildren();
 		int destPosition = children.indexOf(target);
-		int srcPosition = src != null ? children.indexOf(src) : (children.size() - 1);
+		int srcPosition = children.indexOf(src);
 		if (destPosition != -1 && srcPosition != -1) {
-			int delta = destPosition - srcPosition;
-			int count = (delta < 0) ? (insertBefore ? delta : delta + 1)
-					: (insertBefore ? delta - 1 : delta);
 			setSelectedTreeObject(children.get(srcPosition));
-			if (count != 0) {
-				if (count < 0) {
-					new DatabaseObjectIncreasePriorityAction(Math.abs(count)).run();
-				} else {
-					new DatabaseObjectDecreasePriorityAction(Math.abs(count)).run();
-				}
-			}
+			movePriority(destPosition - srcPosition, insertBefore);
 		}
 	}
 
-	public void moveLastTo(TreeParent parent, TreeObject target, boolean insertBefore) {
-		moveChildTo(parent, null, target, insertBefore);
+	/**
+	 * Moves a database object before or after a sibling, and selects it. The positions are counted among the
+	 * siblings of the same folder, as the priority actions move an object among them, and the tree objects are
+	 * looked up again, as a reload may have replaced them.
+	 */
+	public void moveChildTo(DatabaseObject src, DatabaseObject target, boolean insertBefore) {
+		List<DatabaseObject> siblings = target.getSiblingsInFolder();
+		int destPosition = siblings.indexOf(target);
+		int srcPosition = siblings.indexOf(src);
+		if (revealAndSelect(src) && destPosition != -1 && srcPosition != -1) {
+			movePriority(destPosition - srcPosition, insertBefore);
+			// the priority actions reload the tree and may not restore the selection in a folder
+			revealAndSelect(src);
+		}
+	}
+
+	private boolean revealAndSelect(DatabaseObject databaseObject) {
+		TreeObject treeObject = findTreeObjectByUserObject(databaseObject);
+		if (treeObject == null) {
+			return false;
+		}
+		viewer.setSelection(new StructuredSelection(treeObject), true);
+		// the priority actions move the selected object
+		TreeObject selected = getFirstSelectedTreeObject();
+		return selected != null && selected.check().getObject() == databaseObject;
+	}
+
+	private void movePriority(int delta, boolean insertBefore) {
+		int count = (delta < 0) ? (insertBefore ? delta : delta + 1)
+				: (insertBefore ? delta - 1 : delta);
+		if (count < 0) {
+			new DatabaseObjectIncreasePriorityAction(Math.abs(count)).run();
+		} else if (count > 0) {
+			new DatabaseObjectDecreasePriorityAction(Math.abs(count)).run();
+		}
 	}
 
 	public static boolean folderAcceptMobileComponent(int folderType, DatabaseObject databaseObject) {

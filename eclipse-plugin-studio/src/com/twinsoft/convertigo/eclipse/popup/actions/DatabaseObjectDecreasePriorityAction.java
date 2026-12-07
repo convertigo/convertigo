@@ -76,8 +76,8 @@ public class DatabaseObjectDecreasePriorityAction extends MyAbstractAction imple
 			ProjectExplorerView explorerView = getProjectExplorerView();
 			if (explorerView != null) {
 				TreeObject[] treeObjects = explorerView.getSelectedTreeObjects();
-				String[] selectedPaths = new String[treeObjects.length];
 				if (treeObjects != null) {
+					String[] selectedPaths = new String[treeObjects.length];
 					// Decrease priority
 					TreeObject treeObject = null;
 					for (int i = treeObjects.length-1 ; i>=0  ; i--) {
