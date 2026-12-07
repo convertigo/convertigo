@@ -44,7 +44,7 @@ ext.tomcatVersion = '11.0.29'
 ext.eclipseVersion = '2026-12'
 ext.eclipseBase = '4.42'
 ext.studioWebNodeVersion = '26'
-ext.nodeRuntimeVersion = 'v26.13.1'
+ext.nodeRuntimeVersion = 'v26.14.0'
 // false keeps the PouchDB server (WEB-INF/pouchdb) out of the WAR, hence out of the Docker images; the Studios always have it
 ext.pouchDbInWar = true
 ext.sapjco3Version = 'com.convertigo.lib:sapjco3:2026.09.17'

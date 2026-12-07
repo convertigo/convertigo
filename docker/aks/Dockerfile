@@ -132,7 +132,7 @@ RUN export GNUPGHOME="$(mktemp -d)" \
 ## Install the default Node.js runtime for this image's architecture, outside the portable WAR.
 RUN set -eu; \
     case "$(dpkg --print-architecture)" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) exit 1 ;; esac; \
-    node_version=v26.13.1; \
+    node_version=v26.14.0; \
     node_archive="node-${node_version}-linux-${node_arch}.tar.gz"; \
     cd /tmp; \
     curl -fsSLO "https://nodejs.org/dist/${node_version}/${node_archive}"; \
