@@ -118,8 +118,9 @@ public class List extends XmlService {
 			Element certificateElement = document.createElement("certificate");
 			certificateElement.setAttribute("name", certificateName);
 			certificateElement.setAttribute("type", certificateType);
-			certificateElement.setAttribute("password", certificatePwd.isEmpty() ? "" : CertificateManager.MASKED_PASSWORD);
-			certificateElement.setAttribute("validPass", Boolean.toString(CertificateManager.checkCertificatePassword(certificateType, Engine.CERTIFICATES_PATH + "/" + certificateName, certificatePwd)));
+			// a stored password that cannot be deciphered stays masked and is reported as invalid
+			certificateElement.setAttribute("password", certificatePwd != null && certificatePwd.isEmpty() ? "" : CertificateManager.MASKED_PASSWORD);
+			certificateElement.setAttribute("validPass", Boolean.toString(certificatePwd != null && CertificateManager.checkCertificatePassword(certificateType, Engine.CERTIFICATES_PATH + "/" + certificateName, certificatePwd)));
 			certificateElement.setAttribute("group", certificateGroup);
 			installedCertificates.add(certificateName);
 			elts.add(certificateElement);

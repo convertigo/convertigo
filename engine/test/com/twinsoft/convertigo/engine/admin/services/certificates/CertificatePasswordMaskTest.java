@@ -9,6 +9,7 @@
 package com.twinsoft.convertigo.engine.admin.services.certificates;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.io.File;
 import java.lang.reflect.Proxy;
@@ -89,6 +90,20 @@ public class CertificatePasswordMaskTest {
 		configure("other");
 		assertEquals("other", stored());
 		assertEquals("false", listed().getAttribute("validPass"));
+	}
+
+	@Test public void undecipherablePasswordStaysListedAndMasked() throws Exception {
+		// a password ciphered with another passphrase, as after a change of the crypto passphrase
+		var properties = PropertiesUtils.load(new File(Engine.CERTIFICATES_PATH + CertificateManager.STORES_PROPERTIES_FILE_NAME));
+		var undecipherable = Crypto2.encodeToHexString("previous-passphrase", PASSWORD);
+		assertNull(Crypto2.decodeFromHexString(undecipherable));
+		properties.setProperty(STORE, undecipherable);
+		PropertiesUtils.store(properties, new File(Engine.CERTIFICATES_PATH + CertificateManager.STORES_PROPERTIES_FILE_NAME));
+
+		var certificate = listed();
+		assertEquals(STORE, certificate.getAttribute("name"));
+		assertEquals(CertificateManager.MASKED_PASSWORD, certificate.getAttribute("password"));
+		assertEquals("false", certificate.getAttribute("validPass"));
 	}
 
 	private void configure(String password) throws Exception {
