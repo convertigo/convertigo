@@ -1471,7 +1471,7 @@ public class TreeDropAdapter extends ViewerDropAdapter {
 
 						if (insertBefore || insertAfter) {
 							reloadTreeObject(explorerView, dbotree.getParentDatabaseObjectTreeObject());
-							explorerView.moveLastTo(dbotree.getParent(), dbotree, insertBefore);
+							explorerView.moveChildTo(dbop, dbotree.getObject(), insertBefore);
 						} else {
 							reloadTreeObject(explorerView, dbotree);
 							explorerView.setSelectedTreeObject(dbotree.findTreeObjectByUserObject(dbop));
