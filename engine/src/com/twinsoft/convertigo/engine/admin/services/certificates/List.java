@@ -100,7 +100,6 @@ public class List extends XmlService {
 			Engine.logAdmin.debug("Found certificate:");
 			Engine.logAdmin.debug("   name=" + certificateName);
 			Engine.logAdmin.debug("   type=" + certificateType);
-			Engine.logAdmin.debug("   password (ciphered)=" + certificatePwd);
 			Engine.logAdmin.debug("   group=" + certificateGroup);
 
 			if (certificateType == null) {

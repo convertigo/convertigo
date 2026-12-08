@@ -200,7 +200,6 @@ public class JdbcConnectionManager implements AbstractManager {
 		dataSourceSetUsername.invoke(pool, user);
 
 		String password = connector.getRealJdbcUserPassword();
-		Engine.logEngine.trace("(JdbcConnectionManager) Password: " + password);
 		dataSourceSetPassword.invoke(pool, password);
 
 		int maxConnections = connector.getJdbcMaxConnection();
@@ -330,7 +329,6 @@ public class JdbcConnectionManager implements AbstractManager {
 				String user = connector.getRealJdbcUserName();
 				Engine.logEngine.debug("(JdbcConnectionManager) User: " + user);
 				String password = connector.getRealJdbcUserPassword();
-				Engine.logEngine.trace("(JdbcConnectionManager) Password: " + password);
 
 				if ("".equals(user)) {
 					Engine.logEngine.debug("(JdbcConnectionManager) Anonymous connection requested");

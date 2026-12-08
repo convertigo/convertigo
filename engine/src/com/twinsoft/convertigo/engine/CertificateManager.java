@@ -53,7 +53,6 @@ public class CertificateManager {
 			Engine.logCertificateManager.debug("Checking certificate password");
 			Engine.logCertificateManager.trace("   keyStoreType: " + keyStoreType);
 			Engine.logCertificateManager.trace("   keyStore: " + keyStore);
-			Engine.logCertificateManager.trace("   keyStorePassword: " + keyStorePassword);
 
 			KeyStore ks;
 			File file = new File(keyStore);
@@ -173,10 +172,8 @@ public class CertificateManager {
 		}
 		finally {
 			Engine.logCertificateManager.debug("Client store: " + keyStore);
-			Engine.logCertificateManager.debug("Client store password: " + keyStorePassword);
 			Engine.logCertificateManager.debug("Client group: " + keyStoreGroup);
 			Engine.logCertificateManager.debug("Server store: " + trustStore);
-			Engine.logCertificateManager.debug("Server store password: " + trustStorePassword);
 		}
 	}
 

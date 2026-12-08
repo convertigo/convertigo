@@ -592,7 +592,7 @@ public class Engine {
 					auth.login(cariocaUserName, cariocaPassword);
 				} catch (Exception e) {
 					Engine.logEngine.error("The authentication to Carioca has failed (user name: \""
-							+ cariocaUserName + "\", user password: \"" + cariocaPassword + "\").", e);
+							+ cariocaUserName + "\").", e);
 				}
 
 				// TODO : retrieve SOA flag from KeyManager

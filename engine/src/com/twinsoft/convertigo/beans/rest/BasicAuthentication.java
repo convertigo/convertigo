@@ -76,7 +76,7 @@ public class BasicAuthentication extends UrlAuthentication {
 		try {
 			String authorization = request.getHeader(HeaderName.Authorization.value());
 			if (authorization != null) {
-				Engine.logEngine.debug("(BasicAuthentication) Authorization header found: " + authorization);
+				Engine.logEngine.debug("(BasicAuthentication) Authorization header found");
 				
 				// Retrieve credentials
 				String credentials = authorization.split("\\s")[1];

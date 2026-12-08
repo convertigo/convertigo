@@ -581,7 +581,7 @@ public abstract class GenericRequester extends Requester {
 		else if (parameterName.equals(Parameter.CariocaPassword.getName())) {
 			if ((parameterValue != null) && (parameterValue.length() > 0)) {
 				context.tasUserPassword = parameterValue;
-				Engine.logContext.debug("The Carioca user password is \"" + parameterValue + "\".");
+				Engine.logContext.debug("The Carioca user password is set.");
 			}
 		}
 		// VIC trusted request
