@@ -243,7 +243,7 @@ public class Crypto2 {
 	}
 
 	private static String decodeFromHexString(String ciphered, boolean bTripleDES) {
-		logDebug("Decoding: '" + ciphered + "'; bTripleDES (for old crypto): " + bTripleDES);
+		logDebug("Decoding; bTripleDES (for old crypto): " + bTripleDES);
 		// Crypto v2 lib
 		if (ciphered.charAt(0) == CRYPTO_V2_MARKER) {
 			logDebug("Crypto v2 detected");

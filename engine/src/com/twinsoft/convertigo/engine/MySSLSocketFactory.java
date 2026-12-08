@@ -71,15 +71,16 @@ public class MySSLSocketFactory implements SecureProtocolSocketFactory {
 	
 	static public ProtocolSocketFactory getSSLSocketFactory(String keyStore, String keyStorePassword, String trustStore, String trustStorePassword, boolean trustAllServerCertificates) {
 		String key = "" + keyStore + "|" + keyStorePassword + "|" + trustStore + "|" + trustStorePassword + "|" + trustAllServerCertificates;
+		String logKey = keyStore + "|" + trustStore + "|" + trustAllServerCertificates;
 		
 		synchronized (cache) {
 			ProtocolSocketFactory socketFactory = cache.get(key);
 			if (socketFactory == null) {
-				Engine.logCertificateManager.debug("(MySSLSocketFactory) Create new SSLSocketFactory (" + key + ")");
+				Engine.logCertificateManager.debug("(MySSLSocketFactory) Create new SSLSocketFactory (" + logKey + ")");
 				socketFactory = "||||false".equals(key) ? new SSLProtocolSocketFactory() : new MySSLSocketFactory(keyStore, keyStorePassword, trustStore, trustStorePassword, trustAllServerCertificates);
 				cache.put(key, socketFactory);
 			} else {
-				Engine.logCertificateManager.debug("(MySSLSocketFactory) Retrieve SSLSocketFactory from cache (" + key + ")");
+				Engine.logCertificateManager.debug("(MySSLSocketFactory) Retrieve SSLSocketFactory from cache (" + logKey + ")");
 			}
 			
 			long now = System.currentTimeMillis();
