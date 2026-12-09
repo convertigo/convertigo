@@ -371,6 +371,49 @@ public class ProjectBundleServicesTest {
 		assertFalse(Files.exists(service.temporary));
 	}
 
+	@Test public void readsTheOptionsOfASingleArchiveUploadFromTheMultipartBody() throws Exception {
+		var service = new SingleDeployment();
+		var queued = new ArrayList<Runnable>();
+		service.executor = queued::add;
+		var answer = document();
+		// the options come after the archive, with a text part the service does not know
+		service.getServiceResult(new Multipart().file("file", "A.car", car("A")).field("async", "true")
+				.field("bAssembleXsl", "true").field("comment", "not a file").request("/admin/services/projects.Deploy"), answer);
+		var accepted = (Element) answer.getElementsByTagName("deployment").item(0);
+		assertEquals("preparing", accepted.getAttribute("state"));
+		assertEquals("false", accepted.getAttribute("attached"));
+		assertTrue(service.bAssembleXsl);
+		assertEquals(1, queued.size());
+		// without an engine the deployment fails, once the archive is in the projects directory
+		queued.get(0).run();
+		assertTrue(Files.isRegularFile(service.repository.resolve("A.car")));
+		var oversized = new SingleDeployment();
+		assertThrows(IOException.class, () -> oversized.getServiceResult(new Multipart().field("comment", "x".repeat(4097))
+				.file("file", "A.car", car("A")).request("/"), document()));
+		assertFalse(Files.exists(oversized.repository.resolve("A.car")));
+	}
+
+	@Test public void givesOnlyTheFilesToTheUploadServicesAndTheTextPartsAsOptions() throws Exception {
+		var files = new ArrayList<String>();
+		var fields = new ArrayList<String>();
+		var service = new com.twinsoft.convertigo.engine.admin.services.UploadService() {
+			@Override protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
+				super.getServiceResult(request, document);
+			}
+			@Override protected void doUpload(HttpServletRequest request, Document document, org.apache.commons.fileupload.FileItem item) {
+				files.add(item.getName());
+			}
+			@Override protected void handleFormField(org.apache.commons.fileupload.FileItem field) {
+				fields.add(field.getFieldName());
+			}
+			@Override protected String getRepository() { return folder.getRoot().getPath(); }
+		};
+		service.getServiceResult(new Multipart().field("action-import", "clear-import")
+				.file("file", "symbols.properties", text("a=b")).field("comment", "not a file").request("/"), document());
+		assertEquals(List.of("symbols.properties"), files);
+		assertEquals(List.of("action-import", "comment"), fields);
+	}
+
 	private static Element status(Deployment service, String id) throws Exception {
 		var document = document();
 		service.getServiceResult(parameters(Map.of("status", id)), document);
@@ -406,6 +449,19 @@ public class ProjectBundleServicesTest {
 			return name.equals("A") ? "Migration save warning" : null;
 			};
 		}
+	}
+
+	private class SingleDeployment extends Deploy {
+		final Path repository;
+		final ProjectDeploymentJobs jobs;
+		java.util.concurrent.Executor executor = Runnable::run;
+		SingleDeployment() throws IOException {
+			repository = folder.newFolder().toPath();
+			jobs = ProjectDeploymentJobs.at(folder.newFolder().toPath(), "test-instance");
+		}
+		@Override protected ProjectDeploymentJobs jobs() { return jobs; }
+		@Override protected void execute(Runnable deployment) { executor.execute(deployment); }
+		@Override protected String getRepository() { return repository + "/"; }
 	}
 
 	private static byte[] car(String name) throws IOException { return car(name, null); }

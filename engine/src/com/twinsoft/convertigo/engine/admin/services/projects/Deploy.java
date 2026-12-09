@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.engine.admin.services.projects;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -236,6 +237,14 @@ public class Deploy extends UploadService {
 	protected void handleFormFields(HttpServletRequest request) {
 		bAssembleXsl = Boolean.parseBoolean(request.getParameter("bAssembleXsl"));
 		async = Deployments.async(request);
+	}
+
+	@Override
+	protected void handleFormField(FileItem field) throws Exception {
+		// the options can also come in the body, like for DeployBundle
+		if (field.getSize() > 4096) throw new IOException("Project upload options are too large");
+		if (field.getFieldName().equals("bAssembleXsl")) bAssembleXsl = Boolean.parseBoolean(field.getString("UTF-8"));
+		if (field.getFieldName().equals(Deployments.ASYNC)) async = Boolean.parseBoolean(field.getString("UTF-8"));
 	}
 
 }

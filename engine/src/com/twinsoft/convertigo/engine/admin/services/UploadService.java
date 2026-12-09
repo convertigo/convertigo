@@ -54,8 +54,16 @@ public abstract class UploadService extends XmlService {
 		// Process the uploaded items
 		try {
 			handleFormFields(request);
+			// the text parts are options, read before the files whatever their order
 			for (FileItem item : items) {
-				doUpload(request, document, item);
+				if (item.isFormField()) {
+					handleFormField(item);
+				}
+			}
+			for (FileItem item : items) {
+				if (!item.isFormField()) {
+					doUpload(request, document, item);
+				}
 			}
 		} finally {
 			// temporary files of the items not moved by doUpload
@@ -66,6 +74,10 @@ public abstract class UploadService extends XmlService {
 	}
 
 	protected void handleFormFields(HttpServletRequest request) {
+	}
+
+	/** A text part sent with the files, ignored unless the service reads it as an option. */
+	protected void handleFormField(FileItem field) throws Exception {
 	}
 
 	protected void doUpload(HttpServletRequest request, Document document, FileItem item) throws Exception {
