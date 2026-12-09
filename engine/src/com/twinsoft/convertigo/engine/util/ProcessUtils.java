@@ -60,7 +60,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.ProxyMode;
 import com.twinsoft.convertigo.engine.proxy.ntlm.NtlmConnectProxyBridge;
 
 public class ProcessUtils {
-	private static String defaultNodeVersion = "v22.23.5";
+	private static String defaultNodeVersion = "v22.24.0";
 	private static File defaultNodeDir;
 
 	public static String getDefaultNodeVersion() {
