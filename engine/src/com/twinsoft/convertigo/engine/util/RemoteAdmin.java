@@ -26,7 +26,9 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -37,6 +39,7 @@ import org.apache.commons.httpclient.HttpClient;
 import org.apache.commons.httpclient.HttpException;
 import org.apache.commons.httpclient.HttpState;
 import org.apache.commons.httpclient.HttpStatus;
+import org.apache.commons.httpclient.methods.GetMethod;
 import org.apache.commons.httpclient.methods.PostMethod;
 import org.apache.commons.httpclient.methods.multipart.FilePart;
 import org.apache.commons.httpclient.methods.multipart.MultipartRequestEntity;
@@ -54,6 +57,8 @@ import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.MySSLSocketFactory;
 
 public class RemoteAdmin {
+	static long deploymentPollMs = 2000;
+	static long deploymentUnreachableMs = 180000;
 
 	private HostConfiguration hostConfiguration = null;
 
@@ -208,7 +213,7 @@ public class RemoteAdmin {
 		String deployServiceURL = (bHttps ? "https" : "http") + "://"
 				+ serverBaseUrl
 				+ "/admin/services/projects.Deploy?bAssembleXsl="
-				+ bAssembleXsl;
+				+ bAssembleXsl + "&async=true";
 
 		PostMethod deployMethod = null;
 		Protocol myhttps = null;
@@ -272,6 +277,13 @@ public class RemoteAdmin {
 													"UTF-8"));
 						}
 					}
+
+					// a server that deploys after the upload answers with the deployment to follow,
+					// an older one has deployed the archive before answering
+					Element deployment = (Element) domResponse.getElementsByTagName("deployment").item(0);
+					if (deployment != null && !deployment.getAttribute("id").isEmpty()) {
+						followDeployment(deployment);
+					}
 				} catch (ParserConfigurationException e) {
 					throw new RemoteAdminException(
 							"Unable to parse the Convertigo server response: \n"
@@ -299,6 +311,11 @@ public class RemoteAdmin {
 			throw new RemoteAdminException(
 					"Unable to reach the Convertigo server: \n"
 							+ "(IOException) " + e.getMessage(), e);
+		} catch (RemoteAdminException e) {
+			throw e;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new RemoteAdminException("The follow-up of the deployment has been interrupted, the deployment goes on on the server", e);
 		} catch (Exception e) {
 			throw new RemoteAdminException(
 					"Unable to reach the Convertigo server: \n"
@@ -308,6 +325,67 @@ public class RemoteAdmin {
 			if (deployMethod != null)
 				deployMethod.releaseConnection();
 		}
+	}
+
+	/**
+	 * Polls the deployment started after the upload until it ends. A temporary failure to get its state (another
+	 * instance restarting, a network cut) is retried, the deployment goes on on the server meanwhile.
+	 */
+	private void followDeployment(Element deployment) throws Exception {
+		String id = deployment.getAttribute("id");
+		String statusServiceURL = (bHttps ? "https" : "http") + "://" + serverBaseUrl
+				+ "/admin/services/projects.Deploy?status=" + URLEncoder.encode(id, StandardCharsets.UTF_8);
+		Engine.logEngine.info("(RemoteAdmin) The archive is being deployed by the deployment " + id);
+		long lastAnswer = System.currentTimeMillis();
+		while (!isDeploymentEnded(deployment.getAttribute("state"))) {
+			Thread.sleep(deploymentPollMs);
+			GetMethod statusMethod = new GetMethod(statusServiceURL);
+			try {
+				int returnCode = httpClient.executeMethod(statusMethod);
+				String httpResponse = statusMethod.getResponseBodyAsString();
+				if (returnCode != HttpStatus.SC_OK) {
+					throw new IOException("HTTP " + returnCode);
+				}
+				Document domResponse = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+						.parse(new InputSource(new StringReader(httpResponse)));
+				Element current = (Element) domResponse.getElementsByTagName("deployment").item(0);
+				if (current == null || !id.equals(current.getAttribute("id"))) {
+					decodeResponseError(httpResponse);
+					throw new IOException("Unexpected answer: " + httpResponse);
+				}
+				deployment = current;
+				lastAnswer = System.currentTimeMillis();
+			} catch (IOException | SAXException e) {
+				if (System.currentTimeMillis() - lastAnswer > deploymentUnreachableMs) {
+					throw new RemoteAdminException("Unable to get the state of the deployment " + id
+							+ " on the Convertigo server: \n" + e.getMessage(), e);
+				}
+				Engine.logEngine.debug("(RemoteAdmin) Unable to get the state of the deployment " + id + ", retrying: " + e.getMessage());
+			} finally {
+				statusMethod.releaseConnection();
+			}
+		}
+		if (!ProjectDeploymentJobs.SUCCEEDED.equals(deployment.getAttribute("state"))) {
+			StringBuilder message = new StringBuilder("The deployment " + id + " has " + deployment.getAttribute("state"));
+			if (!deployment.getAttribute("reason").isEmpty()) {
+				message.append(": ").append(deployment.getAttribute("reason"));
+			}
+			NodeList projects = deployment.getElementsByTagName("project");
+			for (int i = 0; i < projects.getLength(); i++) {
+				Element project = (Element) projects.item(i);
+				message.append("\n- ").append(project.getAttribute("name")).append(": ").append(project.getAttribute("status"));
+				if (!project.getAttribute("detail").isEmpty()) {
+					message.append(" (").append(project.getAttribute("detail")).append(")");
+				}
+			}
+			throw new RemoteAdminException(message.toString());
+		}
+		Engine.logEngine.info("(RemoteAdmin) The deployment " + id + " has succeeded");
+	}
+
+	private static boolean isDeploymentEnded(String state) {
+		return ProjectDeploymentJobs.SUCCEEDED.equals(state) || ProjectDeploymentJobs.FAILED.equals(state)
+				|| ProjectDeploymentJobs.INTERRUPTED.equals(state);
 	}
 
 	private void decodeResponseError(String httpResponse) throws RemoteAdminException {

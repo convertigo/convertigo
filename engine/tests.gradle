@@ -825,6 +825,7 @@ tasks.register('projectBundleTest', JavaExec) {
 		'com.twinsoft.convertigo.engine.util.ProjectBundleZipTest',
 		'com.twinsoft.convertigo.engine.util.ProjectBundleImportTest',
 		'com.twinsoft.convertigo.engine.util.ProjectDeploymentJobsTest',
+		'com.twinsoft.convertigo.engine.util.RemoteAdminDeployTest',
 		'com.twinsoft.convertigo.engine.admin.services.projects.ProjectBundleServicesTest'
 }
 
