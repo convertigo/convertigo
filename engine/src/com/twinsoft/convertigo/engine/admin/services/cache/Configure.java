@@ -240,8 +240,11 @@ public class Configure extends XmlService {
 		boolean propertiesChanged = false;
 	
 		if (!EnginePropertiesManager.getProperty(PropertyName.CACHE_MANAGER_CLASS).equals(cacheType)) {
-			EnginePropertiesManager.setProperty(PropertyName.CACHE_MANAGER_CLASS, cacheType);						
-			EnginePropertiesManager.saveProperties();
+			synchronized (EnginePropertiesManager.class) {
+				EnginePropertiesManager.syncSharedPropertiesFromFile();
+				EnginePropertiesManager.setProperty(PropertyName.CACHE_MANAGER_CLASS, cacheType);
+				EnginePropertiesManager.saveProperties();
+			}
 			propertiesChanged = true;
 		}
 		

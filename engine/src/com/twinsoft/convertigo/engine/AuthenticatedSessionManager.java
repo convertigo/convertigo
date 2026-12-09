@@ -44,6 +44,7 @@ import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
@@ -242,12 +243,23 @@ public class AuthenticatedSessionManager implements AbstractManager {
 		cache = null;
 	}
 
+	/**
+	 * Before a change: another instance sharing the workspace may have written the file since it was read here, and
+	 * writing from the cache would drop its changes.
+	 */
+	private JSONObject loadForUpdate() throws IOException, JSONException {
+		if (SharedWorkspaceSyncManager.isEnabled()) {
+			cache = null;
+		}
+		return load();
+	}
+
 	private void save(JSONObject db) throws IOException {
 		String json = db.toString();
 		cache = db;
 		byte[] data = json.getBytes("UTF-8");
 		data = Crypto2.encodeToByteArray(EnginePropertiesManager.getProperty(PropertyName.CRYPTO_PASSPHRASE), data);
-		FileUtils.writeByteArrayToFile(new File(Engine.CONFIGURATION_PATH + "/user_roles.db"), data);
+		SharedWorkspaceSyncManager.writeConfigurationFile(new File(Engine.CONFIGURATION_PATH + "/user_roles.db"), data);
 	}
 	
 	public void setUser(String username, String password, Set<Role> roles) throws EngineException {
@@ -272,7 +284,7 @@ public class AuthenticatedSessionManager implements AbstractManager {
 			user.put("roles", array);
 			
 			synchronized (this) {
-				JSONObject db = load();
+				JSONObject db = loadForUpdate();
 				db.put(username, user);
 				save(db);
 			}
@@ -284,7 +296,7 @@ public class AuthenticatedSessionManager implements AbstractManager {
 	public void deleteUser(String username) throws EngineException {
 		try {			
 			synchronized (this) {
-				JSONObject db = load();
+				JSONObject db = loadForUpdate();
 				db.remove(username);
 				save(db);
 			}

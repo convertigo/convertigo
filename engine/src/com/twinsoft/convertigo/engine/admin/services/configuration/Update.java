@@ -84,21 +84,24 @@ public class Update extends XmlService {
 			}
 		}
 		
-		for (int i = 0; i < nl.getLength(); i++) {
-			String propKey = ((Element) nl.item(i)).getAttribute("key");
-			PropertyName property = PropertyName.valueOf(propKey);
-			if (property.isVisible()) {
-				String propValue = ((Element) nl.item(i)).getAttribute("value");
-				if (PropertyName.ADMIN_PASSWORD.equals(property)) {
-					AuthenticatedSessionManager.validatePassword(propValue);
+		synchronized (EnginePropertiesManager.class) {
+			EnginePropertiesManager.syncSharedPropertiesFromFile();
+			for (int i = 0; i < nl.getLength(); i++) {
+				String propKey = ((Element) nl.item(i)).getAttribute("key");
+				PropertyName property = PropertyName.valueOf(propKey);
+				if (property.isVisible()) {
+					String propValue = ((Element) nl.item(i)).getAttribute("value");
+					if (PropertyName.ADMIN_PASSWORD.equals(property)) {
+						AuthenticatedSessionManager.validatePassword(propValue);
+					}
+					EnginePropertiesManager.setProperty(property, propValue);
+					Engine.logAdmin.info("The engine property '" + propKey + "' has been updated to '"
+							+ EnginePropertiesManager.getPropertyValueForLogging(property, propValue) + "'");
 				}
-				EnginePropertiesManager.setProperty(property, propValue);
-				Engine.logAdmin.info("The engine property '" + propKey + "' has been updated to '"
-						+ EnginePropertiesManager.getPropertyValueForLogging(property, propValue) + "'");
 			}
-		}
 
-		EnginePropertiesManager.saveProperties();
+			EnginePropertiesManager.saveProperties();
+		}
 		SharedWorkspaceSyncManager.markPropertiesChanged();
 
 		Element update = document.createElement("update");

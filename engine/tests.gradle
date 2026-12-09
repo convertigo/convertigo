@@ -75,6 +75,7 @@ tasks.named('check') {
 	dependsOn 'schedulerManagerLoadTest'
 	dependsOn 'getIconContentTypeTest'
 	dependsOn 'contextManagerPoolUnloadedProjectTest'
+	dependsOn 'sharedWorkspaceConcurrentUpdatesTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -931,4 +932,13 @@ tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.ContextManagerPoolUnloadedProjectTest'
+}
+
+tasks.register('sharedWorkspaceConcurrentUpdatesTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: symbols, users and properties changed in a row on instances sharing a workspace are all kept.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.sync.SharedWorkspaceConcurrentUpdatesTest'
 }

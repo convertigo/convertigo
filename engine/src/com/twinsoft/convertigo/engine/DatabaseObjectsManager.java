@@ -20,11 +20,13 @@
 package com.twinsoft.convertigo.engine;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -103,6 +105,7 @@ import com.twinsoft.convertigo.engine.migration.Migration001;
 import com.twinsoft.convertigo.engine.migration.Migration8_0_0;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
+import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.DirClassLoader;
@@ -2141,6 +2144,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 
 	public void symbolsUpdate(Properties map, String importAction) {
 		synchronized (symbolsMutex) {
+			symbolsReadSharedFile();
 			if (importAction == null) {
 				importAction = "priority-server";
 			}
@@ -2239,7 +2243,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 								+ globalSymbolsFilePath);
 					}
 				}
-				PropertiesUtils.store(symbolsToStore, globalSymbolsFilePath, "global symbols");
+				var content = new ByteArrayOutputStream();
+				PropertiesUtils.store(symbolsToStore, content, "global symbols");
+				SharedWorkspaceSyncManager.writeConfigurationFile(new File(globalSymbolsFilePath), content.toByteArray());
 			} catch (Exception e) {
 				Engine.logEngine.error("Failed to store symbols!", e);
 			}
@@ -2274,27 +2280,61 @@ public class DatabaseObjectsManager implements AbstractManager {
 
 	public void reloadSymbolsFromFile() throws IOException {
 		synchronized (symbolsMutex) {
-			Properties prop = new Properties();
-			try {
-				PropertiesUtils.load(prop, globalSymbolsFilePath);
-			} catch (FileNotFoundException e) {
-				Engine.logDatabaseObjectManager.warn("Symbols file '" + globalSymbolsFilePath + "' is missing during shared workspace sync, using an empty symbol set.");
-			}
-
-			synchronized (symbolsProperties) {
-				symbolsProperties.clear();
-			}
-			symbolsLoad(prop, false);
+			symbolsReadFile();
+			symbolsCheck();
 			Engine.logDatabaseObjectManager.info("Reloaded symbols from \"" + globalSymbolsFilePath + "\" [" + symbolsProperties.size() + "]");
+		}
+	}
+
+	/**
+	 * Replaces the symbols by those of the file. A symbol present before and after stays readable meanwhile.
+	 */
+	private void symbolsReadFile() throws IOException {
+		Properties prop = new Properties();
+		try {
+			PropertiesUtils.load(prop, globalSymbolsFilePath);
+		} catch (FileNotFoundException e) {
+			Engine.logDatabaseObjectManager.warn("Symbols file '" + globalSymbolsFilePath + "' is missing during shared workspace sync, using an empty symbol set.");
+		}
+
+		synchronized (symbolsProperties) {
+			symbolsProperties.keySet().retainAll(prop.keySet());
+			for (String propertyName : prop.stringPropertyNames()) {
+				try {
+					symbolsValidName(propertyName);
+					symbolsProperties.put(propertyName, uncipherSymbol(prop, propertyName));
+				} catch (Exception e) {
+					Engine.logEngine.info("Don't add invalid symbol '" + propertyName + "'", e);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Before a change: another instance sharing the workspace may have written the file since it was read here, and
+	 * writing from memory would drop its changes.
+	 */
+	private void symbolsReadSharedFile() {
+		if (SharedWorkspaceSyncManager.isEnabled()) {
+			try {
+				symbolsReadFile();
+			} catch (IOException e) {
+				throw new UncheckedIOException("Unable to read the symbols file before changing it", e);
+			}
 		}
 	}
 
 	public void symbolsCreateUndefined(Set<String> symbolsUndefined) throws Exception {
 		if (!symbolsUndefined.isEmpty()) {
-			for (String symbolUndefined : symbolsUndefined) {
-				symbolsAdd(symbolUndefined, "", false);
+			synchronized (symbolsMutex) {
+				symbolsReadSharedFile();
+				for (String symbolUndefined : symbolsUndefined) {
+					if (!symbolsProperties.containsKey(symbolUndefined)) {
+						symbolsAdd(symbolUndefined, "", false);
+					}
+				}
+				symbolsUpdated();
 			}
-			symbolsUpdated();
 		}
 	}
 
@@ -2346,30 +2386,41 @@ public class DatabaseObjectsManager implements AbstractManager {
 	}
 
 	public void symbolsAdd(String symbolName, String symbolValue) {
-		symbolsAdd(symbolName, symbolValue, true);
+		synchronized (symbolsMutex) {
+			symbolsReadSharedFile();
+			symbolsAdd(symbolName, symbolValue, true);
+		}
 	}
 
 	public void symbolsEdit(String oldSymbolName, String symbolName, String symbolValue) {
 		symbolsValidName(symbolName);
-		synchronized (symbolsProperties) {
-			symbolsProperties.remove(oldSymbolName);
-			symbolsProperties.put(symbolName, symbolValue);
+		synchronized (symbolsMutex) {
+			symbolsReadSharedFile();
+			synchronized (symbolsProperties) {
+				symbolsProperties.remove(oldSymbolName);
+				symbolsProperties.put(symbolName, symbolValue);
+			}
+			symbolsUpdated();
 		}
-		symbolsUpdated();
 	}
 
 	public void symbolsDelete(String symbolName) {
-		synchronized (symbolsProperties) {
-			symbolsProperties.remove(symbolName);
+		synchronized (symbolsMutex) {
+			symbolsReadSharedFile();
+			synchronized (symbolsProperties) {
+				symbolsProperties.remove(symbolName);
+			}
+			symbolsUpdated();
 		}
-		symbolsUpdated();
 	}
 
 	public void symbolsDeleteAll() {
-		synchronized (symbolsProperties) {
-			symbolsProperties.clear();
+		synchronized (symbolsMutex) {
+			synchronized (symbolsProperties) {
+				symbolsProperties.clear();
+			}
+			symbolsUpdated();
 		}
-		symbolsUpdated();
 	}
 
 	public boolean symbolsProjectCheckUndefined(String projectName) throws Exception {
