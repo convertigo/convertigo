@@ -39,26 +39,34 @@ async function doCall(action, param) {
 	}
 }
 
-async function deployUpload(event, bundle = false) {
+/**
+ * Uploads the chosen archives and answers with their deployment, which goes on after the answer:
+ * a single archive goes to projects.Deploy (a project or a bundle), several to projects.DeployBundle.
+ */
+async function deployUpload(event) {
 	event.preventDefault();
 	waiting = true;
 	try {
-		const res = await call(
-			bundle ? 'projects.DeployBundle' : 'projects.Deploy',
-			new FormData(event.currentTarget),
-			{ showFeedback: false }
-		);
-		const result = bundle ? res?.admin?.deployment : res?.admin?.message;
-		if (!res?.isError && result) await values.refresh();
-		return res;
+		const data = new FormData(event.currentTarget);
+		data.set('async', 'true');
+		const several =
+			data.getAll('file').filter((file) => file instanceof File && file.name).length > 1;
+		return await call(several ? 'projects.DeployBundle' : 'projects.Deploy', data, {
+			showFeedback: false
+		});
 	} finally {
 		waiting = false;
 	}
 }
 
+/** A deployment by its id, or the recent deployments for an empty id. */
+async function deploymentStatus(id = '') {
+	return await call('projects.Deploy', { status: id }, { showFeedback: false });
+}
+
 let values = {
 	deploy: deployUpload,
-	deployBundle: (event) => deployUpload(event, true),
+	deploymentStatus,
 	async previewBundle(params) {
 		try {
 			waiting = true;

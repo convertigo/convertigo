@@ -17,13 +17,13 @@
 	import Projects from '$lib/common/Projects.svelte';
 	import { resolve } from '$lib/utils/route';
 	import { checkArray } from '$lib/utils/service';
-	import { getContext, onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
 
 	let {
 		projects,
 		deploy,
-		deployBundle,
+		deploymentStatus,
 		exportBundle,
 		previewBundle,
 		exportProject,
@@ -71,15 +71,15 @@
 		);
 		bundlePreviewReady = true;
 	};
-	let bundleDeploy = $state('false');
-	/** @type {{ success?: boolean | string, project?: unknown } | null} */
-	let deploymentReport = $state(null);
-	let deploymentWarnings = $state([]);
-	let deploymentMessage = $state('');
+	/** The deployment followed by this page, its id kept across reloads until dismissed. */
+	const followedDeployment = persistedState('admin.projects.deployment', '', { syncTabs: false });
+	let deployment = $state(/** @type {Record<string, any> | null} */ (null));
 	let deploymentError = $state('');
-	let deploymentSucceeded = $derived(
-		deploymentReport?.success === true || deploymentReport?.success === 'true'
+	let deploymentEnded = $derived(
+		!!deployment && deployment.state !== 'preparing' && deployment.state !== 'running'
 	);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let deploymentTimer;
 	let selectedNames = $derived(
 		projects
 			.filter((project) => selectedProjects[project.name] === 'true')
@@ -105,27 +105,120 @@
 	let modalDeployURL = $state();
 	let modalSymbols;
 
-	async function submitDeployment(event) {
-		deploymentReport = null;
-		deploymentWarnings = [];
-		deploymentMessage = '';
-		deploymentError = '';
-		const bundle = bundleDeploy === 'true';
-		const result = await (bundle ? deployBundle : deploy)(event);
-		const singleMessage = result?.admin?.message;
-		if (!result?.isError && bundle && result?.admin?.deployment) {
-			deploymentReport = result.admin.deployment;
-			deploymentWarnings = checkArray(result.admin.warning);
-		} else if (!result?.isError && !bundle && typeof singleMessage === 'string' && singleMessage) {
-			deploymentMessage = singleMessage;
+	const deploymentLabels = {
+		skipped: 'Skipped',
+		pending: 'Waiting',
+		installing: 'Installing',
+		loading: 'Loading',
+		deployed: 'Deployed',
+		failed: 'Failed',
+		installed: 'Installed, not finalized',
+		interrupted: 'Interrupted',
+		not_attempted: 'Not attempted'
+	};
+
+	const errorText = (result) => {
+		const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
+		return typeof error === 'string' ? error : (error?.message ?? error?.['#text'] ?? '');
+	};
+
+	/** Reads the followed deployment until its end, through instance restarts and lost answers. */
+	async function pollDeployment() {
+		clearTimeout(deploymentTimer);
+		const id = followedDeployment.current;
+		if (!id) return;
+		const result = await deploymentStatus(id);
+		if (followedDeployment.current !== id) return;
+		const status = result?.admin?.deployment;
+		if (status?.id) {
+			const wasRunning = !deployment || !deploymentEnded;
+			deployment = status;
+			if (status.state === 'preparing' || status.state === 'running') {
+				deploymentTimer = setTimeout(pollDeployment, 1500);
+			} else if (wasRunning) {
+				await refresh();
+			}
+		} else if (/unknown deployment/i.test(errorText(result))) {
+			dismissDeployment();
 		} else {
-			const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
-			const message = typeof error === 'string' ? error : (error?.message ?? error?.['#text']);
-			deploymentError = message || 'Deployment failed. No deployment result was received.';
+			// the answer was lost: ask again
+			deploymentTimer = setTimeout(pollDeployment, 3000);
+		}
+	}
+
+	function followDeployment(id) {
+		followedDeployment.current = id;
+		deployment = null;
+		pollDeployment();
+	}
+
+	function dismissDeployment() {
+		clearTimeout(deploymentTimer);
+		followedDeployment.current = '';
+		deployment = null;
+	}
+
+	/**
+	 * A deployment running on the server: the one of these archives if named, else any, whoever
+	 * started it.
+	 * @param {string[]} [names]
+	 */
+	async function findDeployment(names) {
+		const recent = checkArray((await deploymentStatus(''))?.admin?.deployments?.deployment);
+		const running = recent.filter((item) => item.state === 'preparing' || item.state === 'running');
+		if (!names) return running[0]?.id;
+		return running.find((item) => {
+			const files = checkArray(item.file).map((file) => file.name);
+			return names.every((name) => files.includes(name));
+		})?.id;
+	}
+
+	async function submitDeployment(event) {
+		deploymentError = '';
+		const names = new FormData(event.currentTarget)
+			.getAll('file')
+			.filter((file) => file instanceof File && file.name)
+			.map((file) => /** @type {File} */ (file).name);
+		const result = await deploy(event);
+		const accepted = result?.admin?.deployment;
+		let id = !result?.isError && accepted?.id;
+		for (let attempt = 0; !id && result?.offline && attempt < 3; attempt++) {
+			// the answer was lost: the server may have received the archives
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+			id = await findDeployment(names);
+		}
+		if (!id && !result?.isError && typeof result?.admin?.message === 'string') {
+			// deployed before the answer
+			dismissDeployment();
+			deployment = {
+				state: 'succeeded',
+				message: result.admin.message,
+				file: names.map((name) => ({ name }))
+			};
+			modalDeployUpload?.close();
+			await refresh();
 			return;
 		}
+		if (!id) {
+			deploymentError =
+				errorText(result) || 'Deployment failed. No deployment result was received.';
+			return;
+		}
+		followDeployment(id);
 		modalDeployUpload?.close();
 	}
+
+	onMount(() => {
+		if (followedDeployment.current) {
+			pollDeployment();
+		} else {
+			findDeployment().then((id) => {
+				if (id && !followedDeployment.current) followDeployment(id);
+			});
+		}
+	});
+
+	onDestroy(() => clearTimeout(deploymentTimer));
 
 	const filterState = persistedState('admin.projects.filter', '', { syncTabs: false });
 
@@ -310,37 +403,28 @@
 </ModalDynamic>
 
 <ModalDynamic bind:this={modalDeployUpload}>
-	<Card title="Drop or choose a .car/.zip file and Deploy">
+	<Card title="Drop or choose .car/.zip files and Deploy">
 		<form onsubmit={submitDeployment}>
 			{#if deploymentError}
 				<p role="alert" class="rounded-sm preset-tonal-error p break-words">{deploymentError}</p>
 			{/if}
 			<fieldset disabled={waiting} class="layout-y-stretch">
-				<CheckState bind:value={bundleDeploy}>Deploy several projects or a bundle</CheckState>
-				{#if bundleDeploy === 'true'}
-					<p class="text-sm text-muted">
-						Choose CAR/ZIP files or one distribution ZIP. The complete selection is checked first.
-						Projects use the server's normal backup setting and automatic starts. All sources of a
-						cyclic group are installed before loading it. A failure stops the remaining projects;
-						already installed sources and deployed projects are kept.
-					</p>
-				{/if}
-				{#key bundleDeploy}
-					<FileUploadField
-						name="file"
-						maxFiles={bundleDeploy === 'true' ? 64 : 1}
-						accept={{ 'application/zip': ['.car', '.zip'] }}
-						required
-						allowDrop
-						dropIcon="mdi:application-outline"
-						title={bundleDeploy === 'true'
-							? 'Drop or choose .car/.zip files or a bundle'
-							: 'Drop or choose a .car/.zip file'}
-						hint={bundleDeploy === 'true'
-							? 'Up to 64 files and 1 GiB in total, then press Deploy'
-							: 'then press Deploy'}
-					/>
-				{/key}
+				<p class="text-sm text-muted">
+					Choose one or several CAR/ZIP files, or one distribution ZIP. Several projects are
+					deployed in the order of their dependencies; a failure stops the remaining ones, and
+					installed sources and deployed projects are kept. The deployment goes on on the server
+					once the files are sent, even if this page is closed.
+				</p>
+				<FileUploadField
+					name="file"
+					maxFiles={64}
+					accept={{ 'application/zip': ['.car', '.zip'] }}
+					required
+					allowDrop
+					dropIcon="mdi:application-outline"
+					title="Drop or choose .car/.zip files or a bundle"
+					hint="Up to 64 files and 1 GiB in total, then press Deploy"
+				/>
 				<CheckState name="bAssembleXsl" value="false"
 					>Assemble XSL files included in style sheets when deploying</CheckState
 				>
@@ -462,7 +546,6 @@
 							cls: 'button-primary',
 							label: 'Deploy project',
 							onclick: () => {
-								bundleDeploy = 'false';
 								deploymentError = '';
 								modalDeployUpload?.open({});
 							}
@@ -508,42 +591,85 @@
 			<p>Excluded dependencies: {bundleExportReport.excluded.join(', ') || 'none'}.</p>
 		</Card>
 	{/if}
-	{#if deploymentReport}
-		<Card title="Bundle deployment result">
-			<p role={deploymentSucceeded ? 'status' : 'alert'}>
-				{deploymentSucceeded
-					? 'All projects were deployed.'
-					: 'Deployment stopped. Installed sources and deployed projects were kept.'}
-			</p>
+	{#if deployment}
+		{@const deploymentProjects = checkArray(deployment.project)}
+		{@const deploymentWarnings = checkArray(deployment.warning)}
+		{@const deploymentMessages = checkArray(deployment.message)}
+		<Card
+			title="Deployment of {checkArray(deployment.file)
+				.map((file) => file.name)
+				.join(', ')}"
+		>
+			{#if deployment.state === 'preparing'}
+				<p role="status">Checking the archives…</p>
+			{:else if deployment.state === 'running'}
+				<p role="status">
+					Deploying: {deployment.deployed} of {deployment.projects} project(s) deployed…
+				</p>
+			{:else if deployment.state === 'succeeded'}
+				<p role="status">
+					{deploymentMessages.length
+						? deploymentMessages.join(' ')
+						: deploymentProjects.length > 1
+							? 'All projects were deployed.'
+							: 'The project was deployed.'}
+				</p>
+			{:else if deployment.conflict}
+				<p role="alert">{deployment.reason}</p>
+				<div>
+					<Button
+						label="Follow that deployment"
+						icon="mdi:eye-outline"
+						class="button-secondary w-fit!"
+						onclick={() => followDeployment(deployment?.conflict)}
+					/>
+				</div>
+			{:else}
+				<p role="alert">
+					{deployment.reason ||
+						'Deployment stopped. Installed sources and deployed projects were kept.'}
+				</p>
+			{/if}
+			{#if !deploymentEnded}
+				<progress
+					class="w-full"
+					max={Math.max(Number(deployment.projects) || 0, 1)}
+					value={Number(deployment.deployed) || 0}
+				></progress>
+			{/if}
 			{#each deploymentWarnings as warning, index (index)}<p class="text-sm text-warning-700-300">
 					{typeof warning === 'string' ? warning : (warning['#text'] ?? '')}
 				</p>{/each}
-			<TableAutoCard
-				definition={[
-					{ name: 'Project', key: 'name' },
-					{ name: 'Version', key: 'version' },
-					{ name: 'Status', custom: true },
-					{ name: 'Details', custom: true }
-				]}
-				data={checkArray(deploymentReport.project)}
-			>
-				{#snippet children({ row, def })}
-					{#if def.name === 'Details'}
-						{[row.detail, row.warning].filter(Boolean).join(' ')}
-					{:else if def.name === 'Status'}
-						{{
-							deployed: 'Deployed',
-							failed: 'Failed',
-							installed: 'Installed, not finalized',
-							skipped: 'Skipped',
-							not_attempted: 'Not attempted'
-						}[row.status] ?? row.status}
-					{/if}
-				{/snippet}
-			</TableAutoCard>
+			{#if deploymentProjects.length}
+				<TableAutoCard
+					definition={[
+						{ name: 'Project', key: 'name' },
+						{ name: 'Version', key: 'version' },
+						{ name: 'Status', custom: true },
+						{ name: 'Details', custom: true }
+					]}
+					data={deploymentProjects}
+				>
+					{#snippet children({ row, def })}
+						{#if def.name === 'Details'}
+							{[row.detail, row.warning].filter(Boolean).join(' ')}
+						{:else if def.name === 'Status'}
+							{deploymentLabels[row.status] ?? row.status}
+						{/if}
+					{/snippet}
+				</TableAutoCard>
+			{/if}
+			{#if deploymentEnded}
+				<div>
+					<Button
+						label="Dismiss"
+						icon="mdi:close-circle-outline"
+						class="button-secondary w-fit!"
+						onclick={dismissDeployment}
+					/>
+				</div>
+			{/if}
 		</Card>
-	{:else if deploymentMessage}
-		<p role="status">{deploymentMessage}</p>
 	{/if}
 	<TableAutoCard
 		definition={[
