@@ -19,6 +19,10 @@
 
 package com.twinsoft.convertigo.engine.admin.services.projects;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Properties;
 
 import javax.mail.Authenticator;
@@ -37,7 +41,6 @@ import org.w3c.dom.Document;
 import com.twinsoft.convertigo.beans.core.MobileApplication;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
-import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.SessionKey;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
@@ -46,12 +49,25 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
+import com.twinsoft.convertigo.engine.util.ProjectBundleImport;
+import com.twinsoft.convertigo.engine.util.ProjectDeploymentJobs;
+import com.twinsoft.convertigo.engine.util.ProjectDeploymentJobs.Job;
+import com.twinsoft.convertigo.engine.util.StringUtils;
+import com.twinsoft.convertigo.engine.util.ZipUtils;
 
 @ServiceDefinition(name = "Deploy", roles = { Role.WEB_ADMIN, Role.TRIAL, Role.PROJECTS_CONFIG }, parameters = {
-		@ServiceParameterDefinition(name = "bAssembleXsl", description = "assembling xsl") }, returnValue = "")
+		@ServiceParameterDefinition(name = "bAssembleXsl", description = "assembling xsl"),
+		@ServiceParameterDefinition(name = "async", description = "true to answer once the archive is received, with the id of its deployment"),
+		@ServiceParameterDefinition(name = "status", description = "the id of a deployment to tell, without archive; empty for the recent deployments") }, returnValue = "")
 public class Deploy extends UploadService {
 
 	boolean bAssembleXsl = false;
+	boolean async = false;
+
+	protected ProjectDeploymentJobs jobs() { return ProjectDeploymentJobs.shared(); }
+
+	/** Runs a deployment after the answer of its upload. */
+	protected void execute(Runnable deployment) { Engine.execute(deployment); }
 
 	private static String getNotificationSubject(String projectName, String user) {
 		var prefix = EnginePropertiesManager.getProperty(PropertyName.NOTIFICATIONS_SUBJECT_PREFIX);
@@ -75,45 +91,93 @@ public class Deploy extends UploadService {
 	}
 
 	@Override
+	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
+		var status = request.getParameter(Deployments.STATUS);
+		if (status != null) {
+			Deployments.status(jobs(), status, document);
+			return;
+		}
+		super.getServiceResult(request, document);
+	}
+
+	@Override
 	protected void doUpload(HttpServletRequest request, Document document, FileItem item) throws Exception {
 		if (!item.getName().endsWith(".car") && !item.getName().endsWith(".zip")) {
 			ServiceUtils.addMessage(document, document.getDocumentElement(), "The deployment of the project "
 					+ item.getName() + " has failed. The archive file is not valid (.car or .zip required).", "error", false);
 		}
 
-		super.doUpload(request, document, item);
-
 		// Depending on client browsers, according to the documentation,
 		// item.getName() can either return a full path file name, or
-		// simply a file name.
-		String projectArchive = item.getName();
+		// simply a file name (bugfix #1425).
+		String projectArchive = Deployments.baseName(item.getName());
 
-		// Bugfix #1425
-		int i = projectArchive.lastIndexOf('/');
-		if (i == -1) {
-			i = projectArchive.lastIndexOf('\\');
-			if (i != -1) {
-				projectArchive = projectArchive.substring(i + 1);
+		var temporary = Files.createTempDirectory("convertigo-project-upload-");
+		boolean handedOver = false;
+		try {
+			var upload = Deployments.save(item, temporary.resolve("upload-0"), projectArchive);
+			var user = Deployments.user(request);
+			boolean assembleXsl = bAssembleXsl;
+			// a bundle of several projects is deployed like by DeployBundle, any other archive as a single project
+			boolean bundle = ProjectBundleImport.isBundle(upload.path());
+			var submission = Deployments.submit(jobs(), this::execute, document, "Deploy", user, async, List.of(upload), temporary,
+					bundle ? job -> new DeployBundle().deploy(job, List.of(upload.path()), temporary, assembleXsl, user)
+							: job -> deploy(job, upload.path(), projectArchive, user, assembleXsl));
+			handedOver = submission.handedOver();
+			if (!async) {
+				if (bundle) {
+					DeployBundle.result(document, submission.snapshot());
+				} else {
+					for (var message : submission.snapshot().messages()) {
+						ServiceUtils.addMessage(document, document.getDocumentElement(), message, "message", false);
+					}
+				}
 			}
-		} else {
-			projectArchive = projectArchive.substring(i + 1);
+		} finally {
+			if (!handedOver) org.apache.commons.io.FileUtils.deleteDirectory(temporary.toFile());
 		}
-
-		Project project = deployArchive(request, getRepository() + projectArchive, bAssembleXsl);
-		String message = "The project '" + project.getName() + "' has been successfully deployed.";
-		Engine.logAdmin.info(message);
-		ServiceUtils.addMessage(document, document.getDocumentElement(), message, "message", false);
 	}
 
-	static Project deployArchive(HttpServletRequest request, String projectArchive, boolean assembleXsl) throws Exception {
+	/** Deploys a single project archive from the projects directory, as before deployments were recorded. */
+	private boolean deploy(Job job, Path upload, String projectArchive, String user, boolean assembleXsl) throws Exception {
+		String target = null;
+		try {
+			String name = ZipUtils.getProjectName(upload.toString());
+			String normalized = StringUtils.normalize(name);
+			target = name.equals(normalized) ? name : "project_" + normalized;
+		} catch (Exception unreadable) {
+			// the deployment tells why
+		}
+		if (target != null) {
+			job.projects(List.of(new ProjectDeploymentJobs.ProjectState(target, "", "pending", "", "")));
+			job.lock(List.of(target));
+		}
+		job.running();
+		if (target != null) job.project(target, "installing", null, null);
+		var archive = Path.of(getRepository(), projectArchive);
+		Files.move(upload, archive, StandardCopyOption.REPLACE_EXISTING);
+		try {
+			Project project = deployArchive(user, archive.toString(), assembleXsl);
+			String message = "The project '" + project.getName() + "' has been successfully deployed.";
+			Engine.logAdmin.info(message);
+			job.project(target != null ? target : project.getName(), "deployed", null, "");
+			job.message(message);
+			return true;
+		} catch (Exception failure) {
+			if (target != null) job.project(target, "failed", null, failure.getMessage() == null ? "" : failure.getMessage());
+			throw failure;
+		}
+	}
+
+	static Project deployArchive(String user, String projectArchive, boolean assembleXsl) throws Exception {
 		Project project = Engine.theApp.databaseObjectsManager.deployProject(projectArchive, true,
 				assembleXsl);
 
-		completeDeployment(request, project);
+		completeDeployment(user, project);
 		return project;
 	}
 
-	static void completeDeployment(HttpServletRequest request, Project project) throws Exception {
+	static void completeDeployment(String user, Project project) throws Exception {
 		String projectName = project.getName();
 		Engine.theApp.schemaManager.clearCache(projectName);
 		Project.executeAutoStartSequences(projectName);
@@ -122,7 +186,7 @@ public class Deploy extends UploadService {
 		if (Boolean.parseBoolean(
 				EnginePropertiesManager.getProperty(PropertyName.NOTIFICATIONS_NOTIFY_PROJECT_DEPLOYMENT))) {
 
-			final String fUser = (String) request.getSession().getAttribute(SessionKey.ADMIN_USER.toString());
+			final String fUser = user;
 			final String fProjectName = projectName;
 
 			Engine.execute(new Runnable() {
@@ -171,6 +235,7 @@ public class Deploy extends UploadService {
 	@Override
 	protected void handleFormFields(HttpServletRequest request) {
 		bAssembleXsl = Boolean.parseBoolean(request.getParameter("bAssembleXsl"));
+		async = Deployments.async(request);
 	}
 
 }

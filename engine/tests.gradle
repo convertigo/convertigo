@@ -817,13 +817,14 @@ tasks.named('check') { dependsOn 'billingPassphraseTest' }
 
 tasks.register('projectBundleTest', JavaExec) {
 	group = 'verification'
-	description = 'Project bundle dependency planning, archive content and manifest checks.'
+	description = 'Project bundle dependency planning, archive content, manifest checks and recorded deployments.'
 	dependsOn sessionTestClasses
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.util.ProjectBundleTest',
 		'com.twinsoft.convertigo.engine.util.ProjectBundleZipTest',
 		'com.twinsoft.convertigo.engine.util.ProjectBundleImportTest',
+		'com.twinsoft.convertigo.engine.util.ProjectDeploymentJobsTest',
 		'com.twinsoft.convertigo.engine.admin.services.projects.ProjectBundleServicesTest'
 }
 

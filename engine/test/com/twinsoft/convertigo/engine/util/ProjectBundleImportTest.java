@@ -48,6 +48,28 @@ public class ProjectBundleImportTest {
 		assertEmpty(root);
 	}
 
+	@Test public void tellsABundleFromASingleProjectArchive() throws Exception {
+		assertFalse("a project archive", ProjectBundleImport.isBundle(car("App", "1", null)));
+		assertFalse("a project with its descriptor at the root", ProjectBundleImport.isBundle(zip(Map.of(
+				"c8oProject.yaml", yaml("App", "1", null), "Other/c8oProject.yaml", yaml("Other", "1", null)))));
+		assertFalse("a project with deep samples", ProjectBundleImport.isBundle(zip(Map.of("App/c8oProject.yaml", yaml("App", "1", null),
+				"App/samples/Another/c8oProject.yaml", yaml("Another", "2", null)))));
+		assertFalse("a project beside folders without project", ProjectBundleImport.isBundle(zip(Map.of(
+				"App/c8oProject.yaml", yaml("App", "1", null), "docs/readme.txt", text("readme")))));
+		assertFalse("an XML project", ProjectBundleImport.isBundle(zip(Map.of("Legacy/Legacy.xml", text("<convertigo/>")))));
+		assertFalse("not an archive", ProjectBundleImport.isBundle(Files.writeString(folder.newFile().toPath(), "not a zip")));
+		var withManifest = new LinkedHashMap<String, byte[]>();
+		withManifest.put("bundle.json", text("{\"formatVersion\":1}"));
+		withManifest.put("App.car", Files.readAllBytes(car("App", "1", null)));
+		assertTrue("an exported bundle, even of one project", ProjectBundleImport.isBundle(zip(withManifest)));
+		var archives = new LinkedHashMap<String, byte[]>();
+		archives.put("App.car", Files.readAllBytes(car("App", "1", null)));
+		archives.put("Shared.zip", Files.readAllBytes(car("Shared", "1", null)));
+		assertTrue("several project archives", ProjectBundleImport.isBundle(zip(archives)));
+		assertTrue("several project folders", ProjectBundleImport.isBundle(zip(Map.of("App/c8oProject.yaml", yaml("App", "1", null),
+				"Legacy/Legacy.xml", text("<convertigo/>")))));
+	}
+
 	@Test public void keepsDeepSampleDescriptorsInsideTheSingleProject() throws Exception {
 		var root = folder.newFolder().toPath();
 		var upload = zip(Map.of("App/c8oProject.yaml", yaml("App", "1", null),

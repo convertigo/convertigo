@@ -29,6 +29,7 @@ import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 import com.twinsoft.convertigo.engine.servlets.GenericServletMultipartTest.Multipart;
 import com.twinsoft.convertigo.engine.servlets.GenericServletMultipartTest.Response;
 import com.twinsoft.convertigo.engine.util.ProjectBundleZip.Limits;
+import com.twinsoft.convertigo.engine.util.ProjectDeploymentJobs;
 
 public class ProjectBundleServicesTest {
 	@Rule public TemporaryFolder folder = new TemporaryFolder();
@@ -253,7 +254,7 @@ public class ProjectBundleServicesTest {
 					events.add("open");
 					return () -> events.add("close");
 				}
-				@Override protected com.twinsoft.convertigo.engine.util.ProjectBundleDeployment.Completion install(HttpServletRequest request, String name, Path archive, boolean assembleXsl) throws Exception {
+				@Override protected com.twinsoft.convertigo.engine.util.ProjectBundleDeployment.Completion install(String user, String name, Path archive, boolean assembleXsl) throws Exception {
 					events.add("install " + name);
 					if (installationFailure && name.equals("B")) throw new IOException("installation stopped");
 					return () -> { events.add("load " + name); throw new IOException("loading stopped"); };
@@ -274,16 +275,129 @@ public class ProjectBundleServicesTest {
 		}
 	}
 
+	@Test public void answersAnAsynchronousUploadWithItsDeploymentThenTellsItsProgress() throws Exception {
+		var service = new Deployment();
+		var queued = new ArrayList<Runnable>();
+		service.executor = queued::add;
+		var answer = document();
+		service.getServiceResult(new Multipart().field("async", "true").file("file", "A.car", car("A"))
+				.file("file", "B.car", car("B", "A")).request("/admin/services/projects.DeployBundle"), answer);
+		var accepted = (Element) answer.getElementsByTagName("deployment").item(0);
+		var id = accepted.getAttribute("id");
+		assertEquals("preparing", accepted.getAttribute("state"));
+		assertEquals("false", accepted.getAttribute("attached"));
+		assertEquals(0, accepted.getElementsByTagName("project").getLength());
+		assertTrue(service.calls.isEmpty());
+		assertTrue("the archives stay for the deployment", Files.isDirectory(service.temporary));
+		var waiting = status(service, id);
+		assertEquals("preparing", waiting.getAttribute("state"));
+		assertEquals("A.car", ((Element) waiting.getElementsByTagName("file").item(0)).getAttribute("name"));
+		assertEquals(1, queued.size());
+		queued.get(0).run();
+		assertEquals(List.of("A", "B"), service.calls);
+		assertFalse(Files.exists(service.temporary));
+		var done = status(service, id);
+		assertEquals("succeeded", done.getAttribute("state"));
+		assertEquals("true", done.getAttribute("success"));
+		assertEquals("2", done.getAttribute("deployed"));
+		var projects = done.getElementsByTagName("project");
+		assertEquals("A", ((Element) projects.item(0)).getAttribute("name"));
+		assertEquals("deployed", ((Element) projects.item(0)).getAttribute("status"));
+		assertEquals("Migration save warning", ((Element) projects.item(0)).getAttribute("warning"));
+		assertEquals("deployed", ((Element) projects.item(1)).getAttribute("status"));
+	}
+
+	@Test public void followsTheRunningDeploymentOfTheSameArchivesInsteadOfDeployingThemTwice() throws Exception {
+		var service = new Deployment();
+		var queued = new ArrayList<Runnable>();
+		service.executor = queued::add;
+		var first = document();
+		service.getServiceResult(new Multipart().field("async", "true").file("file", "A.car", car("A")).request("/"), first);
+		var id = ((Element) first.getElementsByTagName("deployment").item(0)).getAttribute("id");
+		// the user tries again after losing the answer, the archive renamed
+		var retry = document();
+		var retried = new Deployment();
+		retried.jobs = service.jobs();
+		retried.executor = queued::add;
+		retried.getServiceResult(new Multipart().field("async", "true").file("file", "A (1).car", car("A")).request("/"), retry);
+		var attached = (Element) retry.getElementsByTagName("deployment").item(0);
+		assertEquals(id, attached.getAttribute("id"));
+		assertEquals("true", attached.getAttribute("attached"));
+		assertFalse(Files.exists(retried.temporary));
+		var synchronous = new Deployment();
+		synchronous.jobs = service.jobs();
+		var refused = assertThrows(IOException.class, () -> synchronous.getServiceResult(new Multipart().file("file", "A.car", car("A")).request("/"), document()));
+		assertTrue(refused.getMessage().contains(id));
+		assertTrue(synchronous.calls.isEmpty());
+		assertEquals(1, queued.size());
+		queued.get(0).run();
+		assertEquals(List.of("A"), service.calls);
+		// ended: deploying the same archives again is a new deployment
+		synchronous.getServiceResult(new Multipart().file("file", "A.car", car("A")).request("/"), document());
+		assertEquals(List.of("A"), synchronous.calls);
+	}
+
+	@Test public void recordsTheDeploymentsRunBeforeTheAnswerAndListsTheRecentOnes() throws Exception {
+		var service = new Deployment();
+		service.fail = "B";
+		var answer = document();
+		service.getServiceResult(new Multipart().file("file", "A.car", car("A")).file("file", "B.car", car("B")).request("/"), answer);
+		var summary = (Element) answer.getElementsByTagName("deployment").item(0);
+		assertEquals("failed", summary.getAttribute("state"));
+		var recorded = status(service, summary.getAttribute("id"));
+		assertEquals("sync", recorded.getAttribute("mode"));
+		assertEquals("failed", recorded.getAttribute("state"));
+		assertEquals("simulated write failure", ((Element) recorded.getElementsByTagName("project").item(1)).getAttribute("detail"));
+		var list = document();
+		service.getServiceResult(parameters(Map.of("status", "")), list);
+		var deployments = (Element) list.getElementsByTagName("deployments").item(0);
+		assertEquals(1, deployments.getElementsByTagName("deployment").getLength());
+		assertEquals(0, deployments.getElementsByTagName("project").getLength());
+		assertThrows(IllegalArgumentException.class, () -> service.getServiceResult(parameters(Map.of("status", "00000000-0000-0000-0000-000000000000")), document()));
+		assertThrows(IllegalArgumentException.class, () -> service.getServiceResult(parameters(Map.of("status", "../engine")), document()));
+	}
+
+	@Test public void recordsAnInvalidUploadAsAFailedDeployment() throws Exception {
+		var service = new Deployment();
+		service.executor = Runnable::run;
+		var answer = document();
+		service.getServiceResult(new Multipart().field("async", "true").file("file", "Invalid.car", text("not a zip")).request("/"), answer);
+		var id = ((Element) answer.getElementsByTagName("deployment").item(0)).getAttribute("id");
+		var failed = status(service, id);
+		assertEquals("failed", failed.getAttribute("state"));
+		assertFalse(failed.getAttribute("reason").isEmpty());
+		assertFalse(failed.hasAttribute("error"));
+		assertTrue(service.calls.isEmpty());
+		assertFalse(Files.exists(service.temporary));
+	}
+
+	private static Element status(Deployment service, String id) throws Exception {
+		var document = document();
+		service.getServiceResult(parameters(Map.of("status", id)), document);
+		return (Element) document.getElementsByTagName("deployment").item(0);
+	}
+
 	private class Deployment extends DeployBundle {
 		final List<String> calls = new ArrayList<>();
 		Path temporary;
 		String fail;
 		boolean assemble;
 		Limits configured = Limits.defaults();
+		ProjectDeploymentJobs jobs;
+		java.util.concurrent.Executor executor = Runnable::run;
+		@Override protected ProjectDeploymentJobs jobs() {
+			try {
+				if (jobs == null) jobs = ProjectDeploymentJobs.at(folder.newFolder().toPath(), "test-instance");
+			} catch (IOException e) {
+				throw new IllegalStateException(e);
+			}
+			return jobs;
+		}
+		@Override protected void execute(Runnable deployment) { executor.execute(deployment); }
 		@Override protected boolean projectAvailable(String name) { return false; }
 		@Override protected Limits limits() { return configured; }
 		@Override protected Path createTemporaryDirectory() throws IOException { return temporary = folder.newFolder().toPath(); }
-		@Override protected com.twinsoft.convertigo.engine.util.ProjectBundleDeployment.Completion install(HttpServletRequest request, String name, Path archive, boolean assembleXsl) throws Exception {
+		@Override protected com.twinsoft.convertigo.engine.util.ProjectBundleDeployment.Completion install(String user, String name, Path archive, boolean assembleXsl) throws Exception {
 			assertTrue(Files.isRegularFile(archive));
 			return () -> {
 			calls.add(name);
