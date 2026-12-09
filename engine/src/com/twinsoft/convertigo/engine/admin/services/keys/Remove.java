@@ -67,7 +67,12 @@ public class Remove extends XmlService{
 		NodeList nl = post.getElementsByTagName("key");
 
 		String tasRoot = EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL);
-        KeyManager.init(tasRoot);
+		if (SharedWorkspaceSyncManager.isEnabled()) {
+			// the keys added by another instance must be known to be removed here
+			SharedWorkspaceSyncManager.reloadKeys();
+		} else {
+			KeyManager.init(tasRoot);
+		}
         
     	java.util.List<Key> keys = new ArrayList<Key>(GenericUtils.<Collection<Key>>cast(KeyManager.keys.values()));
     	Collections.sort(keys, new Comparator<Key>() {

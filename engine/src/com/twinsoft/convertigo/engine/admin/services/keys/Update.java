@@ -71,7 +71,7 @@ public class Update extends XmlService {
 
 		if (SharedWorkspaceSyncManager.isEnabled()) {
 			// keys added by another instance and not yet reloaded here would be removed from the file as inactive
-			KeyManager.init(tasRoot);
+			SharedWorkspaceSyncManager.reloadKeys();
 		}
 
 		for (int i = 0; i < nl.getLength(); i++) {

@@ -244,7 +244,7 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 			Engine.logEngine.info("Shared workspace sync reloaded symbols");
 			break;
 		case keys:
-			KeyManager.init(EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL));
+			reloadKeys();
 			Engine.logEngine.info("Shared workspace sync reloaded keys");
 			break;
 		case cacheConfig:
@@ -399,6 +399,14 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 			replaceFile(file.toPath(), content);
 		} else {
 			FileUtils.writeByteArrayToFile(file, content);
+		}
+	}
+
+	/** Reads the license keys file again: KeyManager.init alone keeps the keys of its first call. */
+	public static void reloadKeys() {
+		synchronized (KeyManager.class) {
+			KeyManager.reset();
+			KeyManager.init(EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL));
 		}
 	}
 
