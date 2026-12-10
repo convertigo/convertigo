@@ -2,8 +2,9 @@
 
 The `projectBundle` task builds a ZIP containing project CAR files and a
 `bundle.json` manifest. It uses the same engine exporter as the administration
-console. The existing `car`, `deploy` and `exportDependencies` tasks keep their
-behavior.
+console. The existing `car` and `exportDependencies` tasks keep their behavior.
+Since 8.4.9, `deploy` sends the archive with `async=true` and follows the
+deployment until it ends; an older server deploys before answering, as before.
 
 ```groovy
 projectBundle {
