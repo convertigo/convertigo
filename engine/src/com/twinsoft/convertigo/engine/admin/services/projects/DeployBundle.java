@@ -57,10 +57,9 @@ import com.twinsoft.convertigo.engine.util.ProjectDeploymentJobs.Snapshot;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "file",
-						description = "a .car or .zip archive of a project; repeat the part for several archives",
+						description = "a .car or .zip archive of a project; repeat the part for several archives; at least one is required unless status is given",
 						type = ServiceParameterDefinition.Type.FILE,
 						in = ServiceParameterDefinition.In.MULTIPART,
-						required = true,
 						multiple = true
 					),
 				@ServiceParameterDefinition(

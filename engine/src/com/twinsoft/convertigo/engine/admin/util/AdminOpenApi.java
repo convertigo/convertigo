@@ -396,7 +396,8 @@ public class AdminOpenApi {
 			}
 		}
 		if (body == null && multipart.getProperties() != null) {
-			body = new RequestBody().required(true).content(new Content().addMediaType(MULTIPART, new MediaType().schema(multipart)));
+			// as for a form, the body is optional when none of its parts is required
+			body = new RequestBody().required(multipart.getRequired() != null ? true : null).content(new Content().addMediaType(MULTIPART, new MediaType().schema(multipart)));
 		} else if (body == null && form.getProperties() != null) {
 			body = new RequestBody().required(form.getRequired() != null ? true : null).content(new Content().addMediaType(FORM, new MediaType().schema(form)));
 		}

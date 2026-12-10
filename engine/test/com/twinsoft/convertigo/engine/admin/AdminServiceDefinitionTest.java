@@ -141,6 +141,21 @@ public class AdminServiceDefinitionTest {
 	}
 
 	@Test
+	public void deploymentStatusIsRequestedWithoutArchive() throws Exception {
+		var paths = AdminOpenApi.build("/convertigo/admin/services", "test", name -> true).getPaths();
+		for (var name : List.of("/projects.Deploy", "/projects.DeployBundle")) {
+			var operation = paths.get(name).getPost();
+			assertNull(name, operation.getRequestBody().getRequired());
+			assertNull(name, operation.getRequestBody().getContent().get("multipart/form-data").getSchema().getRequired());
+			assertTrue(name, operation.getParameters().stream().anyMatch(parameter -> "status".equals(parameter.getName())));
+		}
+		// an upload that always needs its file keeps a required body
+		var importRoles = paths.get("/roles.Import").getPost().getRequestBody();
+		assertEquals(Boolean.TRUE, importRoles.getRequired());
+		assertEquals(List.of("file"), importRoles.getContent().get("multipart/form-data").getSchema().getRequired());
+	}
+
+	@Test
 	public void openApiNeedsAnAdministrationSession() throws Exception {
 		var definition = OpenApi.class.getAnnotation(ServiceDefinition.class);
 		assertEquals(List.of(Role.AUTHENTICATED), List.of(definition.roles()));

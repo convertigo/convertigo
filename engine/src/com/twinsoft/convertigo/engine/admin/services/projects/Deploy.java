@@ -64,10 +64,9 @@ import com.twinsoft.convertigo.engine.util.ZipUtils;
 		parameters = {
 				@ServiceParameterDefinition(
 						name = "file",
-						description = "the .car or .zip archive of the project",
+						description = "the .car or .zip archive of the project, required unless status is given",
 						type = ServiceParameterDefinition.Type.FILE,
-						in = ServiceParameterDefinition.In.MULTIPART,
-						required = true
+						in = ServiceParameterDefinition.In.MULTIPART
 					),
 				@ServiceParameterDefinition(
 						name = "bAssembleXsl",
