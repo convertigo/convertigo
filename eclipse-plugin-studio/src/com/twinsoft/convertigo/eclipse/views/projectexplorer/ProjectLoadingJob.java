@@ -69,7 +69,10 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 	private boolean isCopy;
 	private boolean select;
 	private String originalName;
+	/** False for a load the user did not ask for (engine load, MCP, CLI, deployment): it never waits for an answer. */
+	private final boolean interactive;
 	private volatile boolean reloadRequested = false;
+	private volatile boolean reloadInteractive = false;
 
 	/**
 	 * Reloading a project whose tree is still built would detach it from the Projects view while the job keeps
@@ -78,26 +81,28 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 	 *
 	 * @return true if the reload is deferred
 	 */
-	static boolean deferReload(String projectName) {
+	static boolean deferReload(String projectName, boolean interactive) {
 		var job = building.get(projectName);
 		if (job == null) {
 			return false;
 		}
+		job.reloadInteractive |= interactive;
 		job.reloadRequested = true;
 		return true;
 	}
 
 	ProjectLoadingJob(Viewer viewer, UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select) {
-		this(viewer, unloadedProjectTreeObject, select, false, null);
+		this(viewer, unloadedProjectTreeObject, select, false, null, true);
 	}
 
-	ProjectLoadingJob(Viewer viewer, UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select, boolean isCopy, String originalName) {
+	ProjectLoadingJob(Viewer viewer, UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select, boolean isCopy, String originalName, boolean interactive) {
 		super("Opening project " + unloadedProjectTreeObject.toString());
 		this.unloadedProjectTreeObject = unloadedProjectTreeObject;
 		this.originalName = originalName;
 		this.viewer = viewer;
 		this.isCopy = isCopy;
 		this.select = select;
+		this.interactive = interactive;
 		projectName = unloadedProjectTreeObject.toString();
 	}
 
@@ -139,7 +144,9 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 
 						Engine.theApp.databaseObjectsManager.addDatabaseObjectListener(this);
 
-						if (project.undefinedGlobalSymbols) {
+						if (project.undefinedGlobalSymbols && !interactive) {
+							logUndefinedGlobalSymbols(project);
+						} else if (project.undefinedGlobalSymbols) {
 							synchronized (Engine.theApp.databaseObjectsManager) { // parallel projects opening with undefined symbols, check after the first wizard
 								project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName, false);
 								if (project.undefinedGlobalSymbols) {
@@ -259,7 +266,7 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 
 								if (reloadRequested) {
 									Engine.logStudio.info("(ProjectLoadingJob) Reloading project '" + projectName + "' as requested while it was loading");
-									ConvertigoPlugin.projectManager.getProjectExplorerView().reloadProject(projectTreeObject);
+									ConvertigoPlugin.projectManager.getProjectExplorerView().reloadProject(projectTreeObject, reloadInteractive);
 								}
 							}
 						}
@@ -271,6 +278,27 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 		} finally {
 			semaphore.release();
 		}
+	}
+
+	/** The project is loaded as if the user declined to create its undefined global symbols. */
+	private void logUndefinedGlobalSymbols(Project project) throws Exception {
+		new WalkHelper() {
+
+			@Override
+			protected void walk(DatabaseObject databaseObject) throws Exception {
+				if (databaseObject.isSymbolError()) {
+					for (Entry<String, Set<String>> entry : databaseObject.getSymbolsErrors().entrySet()) {
+						Set<String> undefinedSymbols = Engine.theApp.databaseObjectsManager.symbolsSetCheckUndefined(entry.getValue());
+						if (!undefinedSymbols.isEmpty()) {
+							Engine.logStudio.warn("(ProjectLoadingJob) Project '" + projectName + "' loaded without creating its undefined global symbols: "
+									+ databaseObject.getDatabaseType() + " '" + databaseObject.getQName() + "', property '" + entry.getKey()
+									+ "', symbols " + undefinedSymbols);
+						}
+					}
+				}
+				super.walk(databaseObject);
+			}
+		}.init(project);
 	}
 
 	void loadTrace(TreeParent parentTreeObject, File dir) {

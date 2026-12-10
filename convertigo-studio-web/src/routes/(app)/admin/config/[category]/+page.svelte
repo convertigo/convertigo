@@ -10,7 +10,8 @@
 	import Ico from '#lib/utils/Ico.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getContext, onDestroy } from 'svelte';
+	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import RightPart from '../../RightPart.svelte';
 	import Last from '../Last.svelte';
@@ -39,6 +40,7 @@
 		RightPart.snippet = undefined;
 		Configuration.stop();
 	});
+	onMount(() => guardUnsavedChanges(() => hasChanges, modalYesNo));
 
 	beforeNavigate(async (nav) => {
 		if (nav.shallow && nav.type === 'goto') return;

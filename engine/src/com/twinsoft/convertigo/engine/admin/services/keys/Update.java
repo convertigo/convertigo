@@ -82,6 +82,11 @@ public class Update extends XmlService {
 		String tasRoot = EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL);
 		boolean keysChanged = false;
 
+		if (SharedWorkspaceSyncManager.isEnabled()) {
+			// keys added by another instance and not yet reloaded here would be removed from the file as inactive
+			SharedWorkspaceSyncManager.reloadKeys();
+		}
+
 		for (int i = 0; i < nl.getLength(); i++) {
 			String newKey = ((Element) nl.item(i)).getAttribute("text");
 			if (newKey != null) {

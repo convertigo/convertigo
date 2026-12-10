@@ -4,7 +4,8 @@
 	import Card from '#lib/admin/components/Card.svelte';
 	import PropertyType from '#lib/admin/components/PropertyType.svelte';
 	import ResponsiveButtons from '#lib/admin/components/ResponsiveButtons.svelte';
-	import { onDestroy } from 'svelte';
+	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	let { clear, cancel, configure, conf, confDefault, confOriginal, loading, hasChanged } =
@@ -12,6 +13,8 @@
 	const cacheDocHref = getAdminPageDocHref('/admin/cache');
 
 	onDestroy(Cache.stop);
+	const modalYesNo = getContext('modalYesNo');
+	onMount(() => guardUnsavedChanges(() => hasChanged, modalYesNo));
 </script>
 
 <form onsubmit={configure}>

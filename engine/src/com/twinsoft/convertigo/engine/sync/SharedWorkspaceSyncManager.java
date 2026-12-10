@@ -19,18 +19,19 @@
 
 package com.twinsoft.convertigo.engine.sync;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -42,6 +43,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
+import com.twinsoft.api.Session;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.AbstractRunnableManager;
 import com.twinsoft.convertigo.engine.Engine;
@@ -50,10 +52,15 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.cache.CacheManager;
 import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
+import com.twinsoft.convertigo.engine.util.FileUtils;
+import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.InstanceIdentity;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
+import com.twinsoft.tas.Key;
 import com.twinsoft.tas.KeyManager;
+import com.twinsoft.util.DESKey;
+import com.twinsoft.util.TWSKey;
 
 public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 	private enum MarkerKind {
@@ -295,7 +302,7 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 			Engine.logEngine.info("Shared workspace sync reloaded symbols");
 			break;
 		case keys:
-			KeyManager.init(EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL));
+			reloadKeys();
 			Engine.logEngine.info("Shared workspace sync reloaded keys");
 			break;
 		case cacheConfig:
@@ -442,16 +449,89 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 	}
 
 	private static void writeMarkerFile(Path path, Properties properties) throws IOException {
+		var content = new ByteArrayOutputStream();
+		PropertiesUtils.store(properties, content, "shared workspace sync marker");
+		replaceFile(path, content.toByteArray());
+	}
+
+	/**
+	 * Writes a configuration file of the workspace. When the instances share the workspace, the content is written
+	 * aside then moved in place: another instance reading the file at the same time gets the previous or the new
+	 * content, never a part of it.
+	 */
+	public static void writeConfigurationFile(File file, byte[] content) throws IOException {
+		if (isEnabled()) {
+			replaceFile(file.toPath(), content);
+		} else {
+			FileUtils.writeByteArrayToFile(file, content);
+		}
+	}
+
+	/**
+	 * Reads the license keys file again and applies its changes key by key: KeyManager.init alone keeps the keys
+	 * of its first call, and a full reload would leave the keys in use unknown while the file is read. The keys
+	 * in use are kept if the file cannot be read.
+	 */
+	public static void reloadKeys() throws IOException {
+		var tasRoot = EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL);
+		synchronized (KeyManager.class) {
+			if (KeyManager.keys == null) {
+				KeyManager.init(tasRoot);
+				return;
+			}
+			var keysProperties = PropertiesUtils.load(tasRoot + "/Java/keys.txt");
+			var evalKey = DESKey.encodeToHexString("eval").toUpperCase();
+			var fileKeys = new HashSet<String>();
+			for (var sKey : keysProperties.stringPropertyNames()) {
+				if (!sKey.equals(evalKey) && !sKey.startsWith("#")) {
+					fileKeys.add(sKey);
+				}
+			}
+
+			Map<String, Key> loadedKeys = GenericUtils.cast(KeyManager.keys);
+			for (var sKey : new ArrayList<>(loadedKeys.keySet())) {
+				if (!fileKeys.contains(sKey)) {
+					KeyManager.removeKey(sKey);
+				}
+			}
+
+			var twsKey = new TWSKey();
+			twsKey.CreateKey(52);
+			for (var sKey : fileKeys) {
+				if (loadedKeys.containsKey(sKey)) {
+					continue;
+				}
+				var keyInfos = twsKey.decypherbis(sKey);
+				// only one session key is used and adding another one replaces it: keep the one in use
+				if (isSessionKey(keyInfos) && loadedKeys.values().stream().anyMatch(key -> key.emulatorID == Session.EmulIDSE)) {
+					continue;
+				}
+				KeyManager.addKey(sKey, keyInfos);
+			}
+		}
+	}
+
+	private static boolean isSessionKey(String keyInfos) {
+		try {
+			// same reading of the emulator as KeyManager.addKey
+			return (Integer.parseInt(keyInfos.split(";")[1]) & 15) == Session.EmulIDSE;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static void replaceFile(Path path, byte[] content) throws IOException {
 		Files.createDirectories(path.getParent());
 		var tmpPath = path.resolveSibling(path.getFileName().toString() + ".tmp-" + UUID.randomUUID());
-		try (OutputStream outputStream = Files.newOutputStream(tmpPath, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-			PropertiesUtils.store(properties, outputStream, "shared workspace sync marker");
-		}
-
 		try {
-			Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (AtomicMoveNotSupportedException e) {
-			Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING);
+			Files.write(tmpPath, content);
+			try {
+				Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(tmpPath);
 		}
 	}
 

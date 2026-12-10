@@ -17,7 +17,8 @@
 	import Time from '#lib/common/Time.svelte.js';
 	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
 	import { capitalize, checkArray } from '#lib/utils/service.js';
-	import { getContext, onDestroy } from 'svelte';
+	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	let {
@@ -95,6 +96,7 @@
 	let project = $state({});
 
 	let modalYesNo = getContext('modalYesNo');
+	onMount(() => guardUnsavedChanges(() => exporting && selectedExportCount > 0, modalYesNo));
 	let exportRows = $derived(
 		cards.flatMap(({ category, data }) =>
 			data.filter(({ name }) => name != null).map((row) => ({ category, row }))

@@ -19,9 +19,9 @@
 
 package com.twinsoft.convertigo.engine;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.StringReader;
@@ -67,6 +67,7 @@ import com.twinsoft.convertigo.engine.events.PropertyChangeEventListener;
 import com.twinsoft.convertigo.engine.sessions.SessionStoreMode;
 import com.twinsoft.convertigo.engine.sessions.RedisStartupFallback;
 import com.twinsoft.convertigo.engine.sessions.RedisTopology;
+import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.JsonLogLayout;
@@ -946,6 +947,7 @@ public class EnginePropertiesManager {
 
 		/** CARIOCA */
 		CARIOCA_DEFAULT_USER_NAME ("carioca.default.user.name", "admin", "Default user name", PropertyCategory.Carioca),
+		@PropertyOptions(propertyType = PropertyType.PasswordPlain)
 		CARIOCA_DEFAULT_USER_PASSWORD ("carioca.default.user.password", "admin", "Default user password", PropertyCategory.Carioca),
 		CARIOCA_SESSION_KEY_LIFE_TIME ("carioca.session_key.life_time", "60", "Default session key life time (in seconds)", PropertyCategory.Carioca),
 		CARIOCA_URL ("carioca.url", "${user.workspace}/minime", "Carioca access URL", PropertyCategory.Carioca),
@@ -1436,7 +1438,6 @@ public class EnginePropertiesManager {
 	}
 
 	public static synchronized void saveProperties(boolean configureLog4J) throws IOException, EngineException {
-		OutputStream propsOutputStream = null;
 		String enginePropertiesPath = Engine.CONFIGURATION_PATH + PROPERTIES_FILE_NAME;
 		File enginePropertiesFile = new File(enginePropertiesPath);
 		try {
@@ -1449,10 +1450,9 @@ public class EnginePropertiesManager {
 				FileUtils.copyFile(enginePropertiesFile, new File(enginePropertiesPath + ".bak"));	
 			} catch (Exception e) {}
 
-			enginePropertiesFile.getParentFile().mkdirs();
-			propsOutputStream = new FileOutputStream(enginePropertiesFile);
-
-			saveProperties(propsOutputStream, "Convertigo Engine configuration file");
+			var content = new ByteArrayOutputStream();
+			saveProperties(content, "Convertigo Engine configuration file");
+			SharedWorkspaceSyncManager.writeConfigurationFile(enginePropertiesFile, content.toByteArray());
 
 			if (Engine.logEngine == null) {
 				System.out.println("Convertigo engine properties saved!");
@@ -1469,11 +1469,15 @@ public class EnginePropertiesManager {
 			//properties = null; // Why ??    Part of fix for Ticket #2072
 			throw new EngineException("Unable to save the Convertigo engine configuration file '" + enginePropertiesPath + "'.", e);
 		}
-		finally {
-			if (propsOutputStream != null) {
-				propsOutputStream.flush();
-				propsOutputStream.close();
-			}
+	}
+
+	/**
+	 * Before a change of the properties: another instance sharing the workspace may have saved the file since it was
+	 * read here, and saving from memory would drop its changes. Keep the lock of this class until the save.
+	 */
+	public static synchronized void syncSharedPropertiesFromFile() throws IOException {
+		if (SharedWorkspaceSyncManager.isEnabled()) {
+			syncPropertiesFromFile();
 		}
 	}
 

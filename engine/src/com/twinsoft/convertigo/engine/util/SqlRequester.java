@@ -99,7 +99,6 @@ public class SqlRequester {
 
 		Engine.logEngine.debug("[SqlRequester] JDBC URL: " + jdbcURL);
 		Engine.logEngine.debug("[SqlRequester] User name: " + jdbcUserName);
-		Engine.logEngine.debug("[SqlRequester] User password: " + jdbcUserPassword);
 
 		connection = DriverManager.getConnection(jdbcURL, jdbcUserName, jdbcUserPassword);
 		registerConnectionCleanup(connection);

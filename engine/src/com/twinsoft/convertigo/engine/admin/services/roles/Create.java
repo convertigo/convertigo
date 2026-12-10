@@ -29,6 +29,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.XmlService;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 
 @ServiceDefinition(
 		name = "Create",
@@ -53,6 +54,7 @@ public class Create extends XmlService {
 
 		try {
 			Engine.theApp.databaseObjectsManager.symbolsCreateUndefined(projectName);
+			SharedWorkspaceSyncManager.markSymbolsChanged();
 			response.setAttribute("state", "success");
 			response.setAttribute("message","Global symbols have been successfully declared!");
 		} catch (Exception e) {

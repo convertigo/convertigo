@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
@@ -64,8 +65,19 @@ export default defineConfig(({ command }) => {
 				}
 			}
 		},
-		// the unit tests; tests/ holds the Playwright specs, run by playwright test
-		test: { include: ['src/**/*.{test,spec}.{js,ts}'] }
+		// Vitest resolves with the server conditions by default; its client environment, used by the
+		// svelte-client tests below, needs the browser build of Svelte and SvelteKit (not used by dev or build)
+		resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
+		// tests/ holds the Playwright specs, run by playwright test
+		test: {
+			include: ['src/**/*.{test,spec}.{js,ts}'],
+			// a test file runs Svelte and SvelteKit in their browser build with: @vitest-environment svelte-client
+			alias: {
+				'vitest-environment-svelte-client': fileURLToPath(
+					new URL('./src/lib/common/clientTestEnvironment.js', import.meta.url)
+				)
+			}
+		}
 	};
 	if (command === 'serve') {
 		conf.server = {

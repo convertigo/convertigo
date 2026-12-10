@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.eclipse.wizards.deploy;
 
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
@@ -94,15 +95,43 @@ class ProjectDeployResultWizardPage extends WizardPage {
 	}
 
 	private void doDeploy() {
+		setDeployDone(false);
+		if (composite != null) {
+			composite.reset();
+		}
 		try {
 			getWizard().getContainer().run(true, true, runnable);
 		} catch (Exception e) {
-			updateLabelText("Deploy in error: "+ e.getMessage());
-			setDeployDone(false);
-			e.printStackTrace();
+			deployFailed(e);
 		} finally {
 			setPageComplete(deployDone);
 		}
+	}
+
+	/** Shows the failure in the page and logs it, without a dialog. */
+	private void deployFailed(Throwable e) {
+		if (e instanceof InvocationTargetException && e.getCause() != null) {
+			e = e.getCause();
+		}
+		setDeployDone(false);
+		updateLabelText("Deployment failed!\n\n" + describe(e));
+		ConvertigoPlugin.logException(e, "Unable to deploy project!", false);
+	}
+
+	/** The message of the failure, and the one of its cause if it adds something, without stack trace. */
+	private static String describe(Throwable e) {
+		String message = e.getMessage();
+		if (message == null || message.isBlank()) {
+			message = e.getClass().getSimpleName();
+		}
+		Throwable cause = e.getCause();
+		if (cause != null && cause != e) {
+			String causeMessage = cause.getMessage();
+			if (causeMessage != null && !causeMessage.isBlank() && !message.contains(causeMessage)) {
+				message += "\n" + causeMessage;
+			}
+		}
+		return message.trim();
 	}
 	
 	private IRunnableWithProgress runnable = new IRunnableWithProgress() {
@@ -185,8 +214,18 @@ class ProjectDeployResultWizardPage extends WizardPage {
 				remoteAdmin.login(convertigoUserName, convertigoUserPassword);
 				monitor.worked(1);
 				
-				monitor.subTask("Deployment of the archive on the Convertigo server");
-				remoteAdmin.deployArchive(file, bAssembleXsl);
+				remoteAdmin.deployArchive(file, bAssembleXsl, new RemoteAdmin.DeploymentListener() {
+					@Override
+					public void uploading() {
+						monitor.subTask("Sending the archive to the Convertigo server");
+					}
+
+					@Override
+					public void deploying(String state, String deployingProject) {
+						monitor.subTask("Deployment on the Convertigo server: " + state
+								+ (deployingProject == null ? "" : " (project " + deployingProject + ")"));
+					}
+				});
 				monitor.worked(1);
 				
 				String projectName = ConvertigoPlugin.projectManager.currentProject.getName();
@@ -207,9 +246,7 @@ class ProjectDeployResultWizardPage extends WizardPage {
 				Engine.theApp.eventManager.dispatchEvent(new StudioEvent(StudioEvent.DEPLOYMENT, project.getName()), StudioEventListener.class);
 				
 	    	} catch (Throwable e) {
-				setDeployDone(false);
-				updateLabelText(String.format("%1$s%n%2$s%n", "Deployment failed!", "Please have a look at the error log"));
-				ConvertigoPlugin.logException(e, "Unable to deploy project!");
+				deployFailed(e);
 			} finally {
 	    		monitor.done();
 	    	}

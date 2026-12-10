@@ -1329,8 +1329,11 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 		.click();
 	await expect(items).toHaveText(['App.car', 'Other.car']);
 	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
-	await expect.poll(() => uploads).toEqual([['App.car', 'Other.car']]);
+	await expect
+		.poll(() => uploads)
+		.toEqual([['projects.DeployBundle', 'true', 'App.car', 'Other.car']]);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect.poll(() => followed).toContain('d1');
 	await expect(page.getByRole('alert')).toHaveText(
 		'Deployment stopped. Installed sources and deployed projects were kept.'
 	);
@@ -1359,14 +1362,28 @@ test('admin bundle deploy keeps errors visible and shows warnings after a succes
 		{ status: 200, body: '<admin/>' },
 		{
 			status: 200,
-			body: `<admin><warning>${missingWarning}</warning><warning>${excludedWarning}</warning><deployment success="true"><project name="App" version="1.2" status="deployed"/></deployment></admin>`
+			body: '<admin><deployment id="d2" state="preparing" attached="false"/></admin>'
 		}
 	];
+	const finished = `<admin><deployment id="d2" state="succeeded" success="true" projects="1" deployed="1"><file name="Bundle.zip" size="17"/><warning>${missingWarning}</warning><warning>${excludedWarning}</warning><project name="App" version="1.2" status="deployed"/></deployment></admin>`;
+	const running = finished
+		.replace('state="succeeded"', 'state="running"')
+		.replace('deployed="1"', 'deployed="0"')
+		.replace('status="deployed"', 'status="loading"');
 	let deployments = 0;
+	let statusRequests = 0;
 	let listRequests = 0;
-	await page.route('**/admin/services/projects.DeployBundle*', (route) =>
-		route.fulfill({ contentType: 'application/xml', ...replies[deployments++] })
-	);
+	await page.route('**/admin/services/projects.Deploy*', (route) => {
+		const request = route.request();
+		if (request.headers()['content-type']?.startsWith('multipart/')) {
+			return route.fulfill({ contentType: 'application/xml', ...replies[deployments++] });
+		}
+		const status = new URLSearchParams(request.postData() ?? '').get('status');
+		return route.fulfill({
+			contentType: 'application/xml',
+			body: !status ? '<admin><deployments/></admin>' : statusRequests++ === 0 ? running : finished
+		});
+	});
 	await page.route('**/admin/services/projects.List*', (route) => {
 		listRequests++;
 		const project = deployments === replies.length ? 'App' : 'Existing';
@@ -1382,7 +1399,6 @@ test('admin bundle deploy keeps errors visible and shows warnings after a succes
 	const initialListRequests = listRequests;
 	await page.getByRole('button', { name: 'Deploy project', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByText('Deploy several projects or a bundle', { exact: true }).click();
 	await dialog.locator('input[type="file"]').setInputFiles({
 		name: 'Bundle.zip',
 		mimeType: 'application/zip',
@@ -1399,7 +1415,8 @@ test('admin bundle deploy keeps errors visible and shows warnings after a succes
 	expect(listRequests).toBe(initialListRequests);
 	await deploy.click();
 	await expect(dialog).toHaveCount(0);
-	await expect(page.getByRole('status')).toHaveText('All projects were deployed.');
+	await expect(page.getByText('Loading', { exact: true })).toBeVisible();
+	await expect(page.getByRole('status')).toHaveText('The project was deployed.');
 	await expect(page.getByText(missingWarning, { exact: true })).toBeVisible();
 	await expect(page.getByText(excludedWarning, { exact: true })).toBeVisible();
 	await expect(page.getByText('Deployed', { exact: true })).toBeVisible();
@@ -1538,7 +1555,7 @@ test('admin deploy accepts archives after cancelling and choosing the same file 
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify({ admin: { message: 'Project deployed' } })
+			body: JSON.stringify({ admin: { deployment: { id: 'd3', state: 'preparing' } } })
 		});
 	});
 	await page.goto('/admin/projects/');
@@ -1585,15 +1602,15 @@ test('admin deploy accepts archives after cancelling and choosing the same file 
 	).toEqual({ name: 'Example.car', size: 41 * 1024 * 1024 });
 	await expect(dialog.getByText('Unsupported file type.', { exact: false })).toHaveCount(0);
 
-	await (
-		await openChooser()
-	).setFiles({
-		name: 'Another.car',
-		mimeType: '',
-		buffer: Buffer.from('synthetic archive')
-	});
-	await expect(items).toHaveText(['Another.car']);
-	await expect(dialog.getByText('Unsupported file type.', { exact: false })).toHaveCount(0);
+	// the selection is removed item by item, then another archive is chosen
+	await dialog
+		.locator('[data-scope="file-upload"][data-part="item"]')
+		.filter({ hasText: 'Example.car' })
+		.getByRole('button')
+		.click();
+	await expect(items).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
+	expect(uploads).toHaveLength(0);
 
 	await (
 		await openChooser()
@@ -1603,6 +1620,7 @@ test('admin deploy accepts archives after cancelling and choosing the same file 
 		buffer: Buffer.from('synthetic zip archive')
 	});
 	await expect(items).toHaveText(['Another.zip']);
+	await expect(dialog.getByText('Unsupported file type.', { exact: false })).toHaveCount(0);
 	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
 	await expect.poll(() => uploads).toEqual([{ name: 'Another.zip', size: 21 }]);
 	await expect(page.getByRole('status')).toHaveText('Project deployed');

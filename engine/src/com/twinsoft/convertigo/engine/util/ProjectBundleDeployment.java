@@ -39,10 +39,21 @@ public final class ProjectBundleDeployment {
 		default AutoCloseable openGroup(ProjectBundlePlan.Group group) throws Exception { return () -> {}; }
 	}
 
+	/** Told of each step, as it starts or ends. */
+	public interface Listener {
+		default void installing(String name) {}
+		default void loading(String name) {}
+		default void deployed(Result result) {}
+	}
+
 	private ProjectBundleDeployment() {
 	}
 
 	public static List<Result> apply(ProjectBundleImport prepared, Installer installer) {
+		return apply(prepared, installer, new Listener() {});
+	}
+
+	public static List<Result> apply(ProjectBundleImport prepared, Installer installer, Listener listener) {
 		var results = new java.util.LinkedHashMap<String, Result>();
 		boolean stopped = false;
 		for (var group : prepared.plan().groups()) {
@@ -52,14 +63,18 @@ public final class ProjectBundleDeployment {
 				try (var scope = installer.openGroup(group)) {
 					for (var project : group.projects()) {
 						current = project.name();
+						listener.installing(current);
 						var completion = installer.install(current, prepared.archive(current));
 						if (completion == null) throw new java.io.IOException("The project installation returned no loading action");
 						installed.put(current, completion);
 					}
 					for (var project : group.projects()) {
 						current = project.name();
+						listener.loading(current);
 						String warning = installed.get(current).finish();
-						results.put(current, new Result(current, project.version(), Status.DEPLOYED, warning == null ? "" : warning, ""));
+						var result = new Result(current, project.version(), Status.DEPLOYED, warning == null ? "" : warning, "");
+						results.put(current, result);
+						listener.deployed(result);
 					}
 				} catch (Exception failure) {
 					stopped = true;

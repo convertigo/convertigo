@@ -2279,13 +2279,14 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		}
 	}
 	
+	/** Reload asked by the engine side (MCP, CLI, referenced projects), not by the user: it opens no dialog. */
 	@Override
 	public void reloadProject(String name) throws EngineException {
 		EngineException[] ex = {null};
 		syncExec(() -> {
 			try {
 				var pev = getProjectExplorerView();
-				pev.reloadProject(pev.getProjectRootObject(name));
+				pev.reloadProject(pev.getProjectRootObject(name), false);
 			} catch (EngineException e) {
 				ex[0] = e;
 			}

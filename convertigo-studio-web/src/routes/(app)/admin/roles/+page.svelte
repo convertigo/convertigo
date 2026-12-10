@@ -12,7 +12,8 @@
 	import ModalDynamic from '#lib/common/components/ModalDynamic.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { addInArray, removeInArray } from '#lib/utils/service.js';
-	import { getContext } from 'svelte';
+	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
+	import { getContext, onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	let {
@@ -34,6 +35,7 @@
 	let actionImport = $state('on');
 
 	let exporting = $state(false);
+	onMount(() => guardUnsavedChanges(() => exporting && users.some((u) => u.export), modalYesNo));
 
 	/*** @type {any} */
 	let rowSelected = $state({});

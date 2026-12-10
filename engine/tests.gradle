@@ -129,6 +129,7 @@ tasks.named('check') {
 	dependsOn 'schedulerManagerLoadTest'
 	dependsOn 'getIconContentTypeTest'
 	dependsOn 'contextManagerPoolUnloadedProjectTest'
+	dependsOn 'sharedWorkspaceConcurrentUpdatesTest'
 }
 
 tasks.register('runtimeBytecodeTest', JavaExec) {
@@ -1306,13 +1307,15 @@ tasks.named('check') { dependsOn 'billingPassphraseTest' }
 
 tasks.register('projectBundleTest', JavaExec) {
 	group = 'verification'
-	description = 'Project bundle dependency planning, archive content and manifest checks.'
+	description = 'Project bundle dependency planning, archive content, manifest checks and recorded deployments.'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.util.ProjectBundleTest',
 		'com.twinsoft.convertigo.engine.util.ProjectBundleZipTest',
 		'com.twinsoft.convertigo.engine.util.ProjectBundleImportTest',
+		'com.twinsoft.convertigo.engine.util.ProjectDeploymentJobsTest',
+		'com.twinsoft.convertigo.engine.util.RemoteAdminDeployTest',
 		'com.twinsoft.convertigo.engine.admin.services.projects.ProjectBundleServicesTest'
 }
 
@@ -1421,4 +1424,13 @@ tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.ContextManagerPoolUnloadedProjectTest'
+}
+
+tasks.register('sharedWorkspaceConcurrentUpdatesTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: symbols, users and properties changed in a row on instances sharing a workspace are all kept.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.sync.SharedWorkspaceConcurrentUpdatesTest'
 }

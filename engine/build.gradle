@@ -100,7 +100,7 @@ configurations.compileFlat {
 		}
 		if (details.requested.group == 'io.netty' && details.requested.name.startsWith('netty-')) {
 			// Force Redisson transitive dependencies to the security-fixed Netty version.
-			details.useVersion '4.2.21.Final'
+			details.useVersion '4.2.22.Final'
 		}
 		if (details.requested.group == 'org.testng' && details.requested.name == 'testng') {
 			details.useVersion '7.5.1'
@@ -432,7 +432,7 @@ dependencies {
 	compileFlat    'org.javassist:javassist:3.33.0-GA'
 	compileFlat    'org.apache.commons:commons-lang3:' + commonsLang3
 	compileFlat    'org.apache.httpcomponents:httpclient:4.5.14'
-	compileFlat    'org.apache.james:apache-mime4j-core:0.8.15'
+	compileFlat    'org.apache.james:apache-mime4j-core:0.8.16'
 	compileFlat    'org.apache.pdfbox:pdfbox:3.0.8'
 	compileFlat    'org.apache.tika:tika-core:4.2.0'
 	compileFlat    'org.apache.ws.commons.axiom:axiom-api:1.4.0'

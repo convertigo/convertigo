@@ -263,8 +263,7 @@ public class RemoteAdministration {
 		}
 
 		try {
-			Engine.logEngine.debug("[RemoteAdministration] syncProperties() Received properties:\n"
-					+ sProperties);
+			Engine.logEngine.debug("[RemoteAdministration] syncProperties() Received properties");
 			EnginePropertiesManager.syncProperties(sProperties);
 			EnginePropertiesManager.saveProperties();
 		} catch (Exception e) {
@@ -280,8 +279,7 @@ public class RemoteAdministration {
 		}
 
 		try {
-			Engine.logEngine.debug("[RemoteAdministration] syncCertificates() Received properties:\n"
-					+ sProperties);
+			Engine.logEngine.debug("[RemoteAdministration] syncCertificates() Received properties");
 
 			File file = new File(Engine.CERTIFICATES_PATH + "/"
 					+ CertificateManager.STORES_PROPERTIES_FILE_NAME);

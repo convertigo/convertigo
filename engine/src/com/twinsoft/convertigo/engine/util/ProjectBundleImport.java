@@ -86,6 +86,44 @@ public final class ProjectBundleImport implements AutoCloseable {
 		}
 	}
 
+	/**
+	 * Whether a single archive holds projects to deploy together: a bundle manifest, or at least two project folders
+	 * or archives at its root, and no project descriptor at its root. Any other archive is a single project, as
+	 * before bundles.
+	 */
+	public static boolean isBundle(Path archive) {
+		List<ProjectBundleZip.Entry> entries;
+		try {
+			entries = ProjectBundleZip.inspect(archive, new Budget(Limits.configured()));
+		} catch (Exception notReadable) {
+			return false;
+		}
+		var names = new TreeSet<String>();
+		for (var entry : entries) if (!entry.directory() && !noise(entry.name())) names.add(entry.name());
+		try {
+			if (descriptor(names, "") != null) return false;
+		} catch (IOException e) {
+			return false;
+		}
+		if (names.contains("bundle.json")) return true;
+		int roots = 0;
+		var directories = new TreeSet<String>();
+		for (var name : names) {
+			int slash = name.indexOf('/');
+			if (slash >= 0) directories.add(name.substring(0, slash + 1));
+			else if (name.toLowerCase(java.util.Locale.ROOT).matches(".+\\.(car|zip)")) roots++;
+		}
+		for (var directory : directories) {
+			if (roots > 1) break;
+			try {
+				if (descriptor(names, directory) != null) roots++;
+			} catch (IOException e) {
+				// not a project folder
+			}
+		}
+		return roots > 1;
+	}
+
 	/** Reports missing references as warnings so that deployment can proceed. */
 	public List<String> checkDependencies(Predicate<String> available) {
 		var missing = new ArrayList<String>();

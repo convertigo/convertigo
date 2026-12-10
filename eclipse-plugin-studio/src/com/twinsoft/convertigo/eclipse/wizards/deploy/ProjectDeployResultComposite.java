@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.eclipse.wizards.deploy;
 
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
@@ -46,8 +47,12 @@ class ProjectDeployResultComposite extends Composite {
 		gl.verticalSpacing = 10;
 		setLayout(gl);
 		
-		label = new Label(this, SWT.NONE);
+		// wraps a long failure message to the width of the page
+		label = new Label(this, SWT.WRAP);
 		label.setText("");
+		GridData labelData = new GridData(SWT.FILL, SWT.TOP, true, false);
+		labelData.widthHint = 300;
+		label.setLayoutData(labelData);
 
 		link = new Link(this, SWT.NONE);
 		link.setText("");
@@ -59,6 +64,16 @@ class ProjectDeployResultComposite extends Composite {
 		});
 				
 		link.setSize(330, 150);
+	}
+
+	/** Clears the result of a previous deployment, on the UI thread. */
+	protected void reset() {
+		if (!label.isDisposed()) {
+			label.setText("");
+			link.setText("");
+			link.setVisible(false);
+			requestLayout();
+		}
 	}
 
 	protected void updateLabelText(String text) {

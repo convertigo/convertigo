@@ -1,4 +1,5 @@
 <script>
+	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getAdminPageDocHref } from '#lib/admin/AdminDocumentation.svelte.js';
 	import ActionBar from '#lib/admin/components/ActionBar.svelte';
 	import Button from '#lib/admin/components/Button.svelte';
@@ -9,6 +10,8 @@
 	import PropertyType from '#lib/admin/components/PropertyType.svelte';
 	import ResponsiveButtons from '#lib/admin/components/ResponsiveButtons.svelte';
 	import TableAutoCard from '#lib/admin/components/TableAutoCard.svelte';
+	import { deploymentLabels, deploymentLanes, uniqueTexts } from '#lib/admin/deploymentSummary.js';
+	import Authentication from '#lib/common/Authentication.svelte.js';
 	import InputGroup from '#lib/common/components/InputGroup.svelte';
 	import ModalDynamic from '#lib/common/components/ModalDynamic.svelte';
 	import Projects from '#lib/common/Projects.svelte.js';
@@ -17,13 +20,17 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getContext, onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
+	import { flip } from 'svelte/animate';
+	import { quintOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { crossfade } from 'svelte/transition';
 
 	let {
 		projects,
 		deploy,
-		deployBundle,
+		deploymentStatus,
 		exportBundle,
 		previewBundle,
 		exportProject,
@@ -71,15 +78,44 @@
 		);
 		bundlePreviewReady = true;
 	};
-	let bundleDeploy = $state('false');
-	/** @type {{success: boolean | string, project?: {name: string, version: string, status: string, warning?: string, detail?: string} | {name: string, version: string, status: string, warning?: string, detail?: string}[]} | null} */
-	let deploymentReport = $state(null);
-	let deploymentWarnings = $state([]);
-	let deploymentMessage = $state('');
+	/** The deployment followed by this page, its id kept across reloads until dismissed. */
+	const followedDeployment = persistedState('admin.projects.deployment', '', { syncTabs: false });
+	let deployment = $state(/** @type {Record<string, any> | null} */ (null));
 	let deploymentError = $state('');
-	let deploymentSucceeded = $derived(
-		deploymentReport?.success === true || deploymentReport?.success === 'true'
+	let deploymentEnded = $derived(
+		!!deployment && deployment.state !== 'preparing' && deployment.state !== 'running'
 	);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let deploymentTimer;
+	/** How long a project takes to change lane, none when a reduced motion is preferred. */
+	const laneMotion = (/** @type {number} */ ms) => (prefersReducedMotion.current ? 0 : ms);
+	const [sendProject, receiveProject] = crossfade({
+		duration: (distance) => laneMotion(Math.max(400, Math.sqrt(distance * 200))),
+		fallback: () => ({
+			duration: laneMotion(400),
+			easing: quintOut,
+			css: (t) => `opacity: ${t}; transform: scale(${t})`
+		})
+	});
+	/**
+	 * The chips of each lane: the ended ones in the strongest light and dark pairs of the theme.
+	 * @type {Record<string, string>}
+	 */
+	const laneChipClasses = {
+		pending: 'bg-surface-200-800',
+		running: 'preset-filled-primary-200-800',
+		success: 'preset-filled-success-800-200',
+		error: 'preset-filled-error-800-200'
+	};
+	const projectChipClass = (/** @type {string} */ lane, /** @type {string} */ status) =>
+		status === 'not_attempted'
+			? 'preset-outlined-error-800-200 text-error-800-200'
+			: (laneChipClasses[lane] ??
+				'border border-dashed border-surface-400-600 text-surface-600-400');
+	/** When the followed deployment was last told, 0 if not yet in this page. */
+	let deploymentToldAt = 0;
+	/** How long an unknown deployment is asked again, as in the Studio: the instance asked may not see it yet. */
+	const unknownDeploymentMs = 180000;
 	let selectedNames = $derived(
 		projects
 			.filter((project) => selectedProjects[project.name] === 'true')
@@ -98,6 +134,7 @@
 	};
 
 	onDestroy(Projects.stop);
+	onMount(() => Projects.poll(10000));
 
 	let modalYesNo = getContext('modalYesNo');
 	let modalExport = $state();
@@ -105,27 +142,131 @@
 	let modalDeployURL = $state();
 	let modalSymbols;
 
-	async function submitDeployment(event) {
-		deploymentReport = null;
-		deploymentWarnings = [];
-		deploymentMessage = '';
-		deploymentError = '';
-		const bundle = bundleDeploy === 'true';
-		const result = await (bundle ? deployBundle : deploy)(event);
-		const singleMessage = result?.admin?.message;
-		if (!result?.isError && bundle && result?.admin?.deployment) {
-			deploymentReport = result.admin.deployment;
-			deploymentWarnings = checkArray(result.admin.warning);
-		} else if (!result?.isError && !bundle && typeof singleMessage === 'string' && singleMessage) {
-			deploymentMessage = singleMessage;
+	const errorText = (result) => {
+		const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
+		return typeof error === 'string' ? error : (error?.message ?? error?.['#text'] ?? '');
+	};
+
+	/** Reads the followed deployment until its end, through instance restarts and lost answers. */
+	async function pollDeployment() {
+		clearTimeout(deploymentTimer);
+		const id = followedDeployment.current;
+		if (!id) return;
+		const result = await deploymentStatus(id);
+		if (followedDeployment.current !== id) return;
+		const status = result?.admin?.deployment;
+		const error = errorText(result);
+		if (status?.id) {
+			deploymentToldAt = Date.now();
+			const wasRunning = !deployment || !deploymentEnded;
+			deployment = status;
+			if (status.state === 'preparing' || status.state === 'running') {
+				deploymentTimer = setTimeout(pollDeployment, 1500);
+			} else if (wasRunning) {
+				await refresh();
+			}
+		} else if (/authentication failure/i.test(error)) {
+			// not allowed to follow the deployments: stop asking, the id is kept for a next visit
+		} else if (
+			/unknown deployment/i.test(error) &&
+			Date.now() - deploymentToldAt > unknownDeploymentMs
+		) {
+			if (deploymentToldAt) {
+				followedDeployment.current = '';
+				deployment = {
+					file: deployment?.file ?? [],
+					state: 'unknown',
+					reason: 'The server no longer knows this deployment: its end cannot be followed.'
+				};
+				await refresh();
+			} else {
+				// followed before this page and forgotten since
+				dismissDeployment();
+			}
 		} else {
-			const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
-			const message = typeof error === 'string' ? error : (error?.message ?? error?.['#text']);
-			deploymentError = message || 'Deployment failed. No deployment result was received.';
+			// the answer was lost or the instance asked does not see the deployment yet: ask again
+			deploymentTimer = setTimeout(pollDeployment, 3000);
+		}
+	}
+
+	function followDeployment(id) {
+		followedDeployment.current = id;
+		deployment = null;
+		deploymentToldAt = Date.now();
+		pollDeployment();
+	}
+
+	function dismissDeployment() {
+		clearTimeout(deploymentTimer);
+		followedDeployment.current = '';
+		deployment = null;
+	}
+
+	/**
+	 * A deployment running on the server: the one of these archives if named, else any, whoever
+	 * started it.
+	 * @param {string[]} [names]
+	 */
+	async function findDeployment(names) {
+		const recent = checkArray((await deploymentStatus(''))?.admin?.deployments?.deployment);
+		const running = recent.filter((item) => item.state === 'preparing' || item.state === 'running');
+		if (!names) return running[0]?.id;
+		return running.find((item) => {
+			const files = checkArray(item.file).map((file) => file.name);
+			return names.every((name) => files.includes(name));
+		})?.id;
+	}
+
+	async function submitDeployment(event) {
+		deploymentError = '';
+		const names = new FormData(event.currentTarget)
+			.getAll('file')
+			.filter((file) => file instanceof File && file.name)
+			.map((file) => /** @type {File} */ (file).name);
+		const result = await deploy(event);
+		const accepted = result?.admin?.deployment;
+		let id = !result?.isError && accepted?.id;
+		for (let attempt = 0; !id && result?.offline && attempt < 3; attempt++) {
+			// the answer was lost: the server may have received the archives
+			await new Promise((resolve) => setTimeout(resolve, 2000));
+			id = await findDeployment(names);
+		}
+		if (!id && !result?.isError && typeof result?.admin?.message === 'string') {
+			// deployed before the answer
+			dismissDeployment();
+			deployment = {
+				state: 'succeeded',
+				message: result.admin.message,
+				file: names.map((name) => ({ name }))
+			};
+			modalDeployUpload?.close();
+			await refresh();
 			return;
 		}
+		if (!id) {
+			deploymentError =
+				errorText(result) || 'Deployment failed. No deployment result was received.';
+			return;
+		}
+		followDeployment(id);
 		modalDeployUpload?.close();
 	}
+
+	onMount(() => {
+		// the deployments are told to the users allowed to deploy
+		if (!['WEB_ADMIN', 'TRIAL', 'PROJECTS_CONFIG'].some((role) => Authentication.hasRole(role))) {
+			return;
+		}
+		if (followedDeployment.current) {
+			pollDeployment();
+		} else {
+			findDeployment().then((id) => {
+				if (id && !followedDeployment.current) followDeployment(id);
+			});
+		}
+	});
+
+	onDestroy(() => clearTimeout(deploymentTimer));
 
 	const filterState = persistedState('admin.projects.filter', '', { syncTabs: false });
 
@@ -312,383 +453,28 @@
 </ModalDynamic>
 
 <ModalDynamic bind:this={modalDeployUpload}>
-	<Card title="Drop or choose a .car/.zip file and Deploy">
+	<Card title="Drop or choose .car/.zip files and Deploy">
 		<form onsubmit={submitDeployment}>
 			{#if deploymentError}
 				<p role="alert" class="rounded-sm preset-tonal-error p break-words">{deploymentError}</p>
 			{/if}
 			<fieldset disabled={waiting} class="layout-y-stretch">
-				<CheckState bind:value={bundleDeploy}>Deploy several projects or a bundle</CheckState>
-				{#if bundleDeploy === 'true'}
-					<p class="text-sm text-muted">
-						Choose CAR/ZIP files or one distribution ZIP. The complete selection is checked first.
-						Projects use the server's normal backup setting and automatic starts. All sources of a
-						cyclic group are installed before loading it. A failure stops the remaining projects;
-						already installed sources and deployed projects are kept.
-					</p>
-				{/if}
-				{#key bundleDeploy}
-					<FileUploadField
-						name="file"
-						maxFiles={bundleDeploy === 'true' ? 64 : 1}
-						accept={{ 'application/zip': ['.car', '.zip'] }}
-						required
-						allowDrop
-						dropIcon="mdi:application-outline"
-						title={bundleDeploy === 'true'
-							? 'Drop or choose .car/.zip files or a bundle'
-							: 'Drop or choose a .car/.zip file'}
-						hint={bundleDeploy === 'true'
-							? 'Up to 64 files and 1 GiB in total, then press Deploy'
-							: 'then press Deploy'}
-					/>
-				{/key}
-				<CheckState name="bAssembleXsl" value="false">
-					Assemble XSL files included in style sheets when deploying
-				</CheckState>
-				<ActionBar>
-					<Button
-						label="Deploy"
-						icon="mdi:application-outline"
-						type="submit"
-						class="button-primary w-fit!"
-					/>
-					<Button
-						label="Cancel"
-						icon="mdi:close-circle-outline"
-						class="button-secondary w-fit!"
-						onclick={modalDeployUpload?.close}
-					/>
-				</ActionBar>
-			</fieldset>
-		</form>
-	</Card>
-</ModalDynamic>
-
-<ModalDynamic bind:this={modalDeployURL}>
-	<Card title="Import from a Remote Project URL">
-		<form
-			onsubmit={async (event) => {
-				await importURL(event);
-				modalDeployURL?.close();
-			}}
-		>
-			<fieldset disabled={waiting} class="layout-y-stretch">
-				<p>Import a project from url like:</p>
-				<p class="font-medium">
-					<project name>
-						=<git or http URL>
-							[:path=<optional subpath>][:branch=<optional branch>]</optional></optional>
-						</git>
-					</project>
+				<p class="text-sm text-muted">
+					Choose one or several CAR/ZIP files, or one distribution ZIP. Several projects are
+					deployed in the order of their dependencies; a failure stops the remaining ones, and
+					installed sources and deployed projects are kept. The deployment goes on on the server
+					once the files are sent, even if this page is closed.
 				</p>
-				<p>Or a Convertigo Archive HTTP(S) URL.</p>
-				<PropertyType
-					name="url"
-					placeholder="<project name>=<git or http URL>[:path=<optional subpath>][:branch=<optional branch>]"
+				<FileUploadField
+					name="file"
+					maxFiles={64}
+					accept={{ 'application/zip': ['.car', '.zip'] }}
 					required
+					allowDrop
+					dropIcon="mdi:application-outline"
+					title="Drop or choose .car/.zip files or a bundle"
+					hint="Up to 64 files and 1 GiB in total, then press Deploy"
 				/>
-				<ActionBar>
-					<Button label="Import" icon="mdi:import" type="submit" class="button-primary w-fit!" />
-					<Button
-						label="Cancel"
-						icon="mdi:close-circle-outline"
-						class="button-secondary w-fit!"
-						onclick={modalDeployURL?.close}
-					/>
-				</ActionBar>
-			</fieldset>
-		</form>
-	</Card>
-</ModalDynamic>
-
-<ModalDynamic bind:this={modalSymbols} class="w-[800px]">
-	{#snippet children({ close, params: { symbols, project } })}
-		<Card title="Undefined Global Symbols" class="w-full">
-			<p>Find here the undefined Global Symbols for the project <b>{project}</b>:</p>
-			<div class="layout-x-wrap w-full">
-				{#each symbols as symbol (symbol)}
-					<div class="rounded-sm preset-filled-secondary-200-800 px-low">{symbol}</div>
-				{/each}
-			</div>
-			<ActionBar>
-				<Button
-					label="Create symbols"
-					icon="mdi:wrench"
-					class="button-primary w-fit!"
-					onclick={() => close(true)}
-				/>
-				<Button
-					label="Cancel"
-					icon="mdi:close-circle-outline"
-					class="button-secondary w-fit!"
-					onclick={() => close(false)}
-				/>
-			</ActionBar>
-		</Card>
-	{/snippet}
-</ModalDynamic>
-
-<Card title="Projects" docHref={projectsDocHref}>
-	{#snippet cornerOption()}
-		<ResponsiveButtons
-			buttons={selectingExport
-				? [
-						{
-							icon: 'mdi:check-all',
-							label: 'Select visible',
-							cls: 'button-secondary',
-							onclick: () => {
-								for (const project of fprojects)
-									if (project.name) selectedProjects[project.name] = 'true';
-							}
-						},
-						{
-							icon: 'mdi:export',
-							label: `Export [${selectedNames.length}]`,
-							cls: 'button-primary',
-							disabled: !selectedNames.length,
-							onclick: openBundleExport
-						},
-						{
-							icon: 'mdi:close-circle-outline',
-							label: 'Cancel',
-							cls: 'button-secondary',
-							onclick: () => {
-								selectingExport = false;
-								selectedProjects = {};
-							}
-						}
-					]
-				: [
-						{
-							icon: 'mdi:application-outline',
-							value: 'deploy',
-							cls: 'button-primary',
-							label: 'Deploy project',
-							onclick: () => {
-								bundleDeploy = 'false';
-								deploymentError = '';
-								modalDeployUpload?.open({});
-							}
-						},
-						{
-							icon: 'mdi:import',
-							value: 'export',
-							cls: 'button-secondary',
-							label: 'Import a Remote Project URL',
-							onclick: modalDeployURL?.open
-						},
-						{
-							icon: 'mdi:export',
-							cls: 'button-secondary',
-							label: 'Export projects',
-							onclick: () => {
-								selectingExport = true;
-								selectedProjects = {};
-							}
-						}
-					]}
-			class="max-w-4xl"
-			disabled={!init}
-		/>
-	{/snippet}
-	<InputGroup
-		id="projectsFilter"
-		type="search"
-		placeholder="Filter projects..."
-		autofocus
-		icon="mdi:magnify"
-		bind:value={filterState.current}
-	/>
-	{#each fprojects.filter((project) => project.migrationSaveError) as project (project.name)}
-		<p role="alert" class="rounded-sm preset-tonal-warning p break-words">
-			<strong>{project.name}</strong> is loaded, but its migrated version could not be saved:
-			{project.migrationSaveError}
-		</p>
-	{/each}
-	{#if bundleExportReport}
-		<Card title="Bundle export result">
-			<p role="status">Exported projects: {bundleExportReport.projects.join(', ')}.</p>
-			<p>Excluded dependencies: {bundleExportReport.excluded.join(', ') || 'none'}.</p>
-		</Card>
-	{/if}
-	{#if deploymentReport}
-		<Card title="Bundle deployment result">
-			<p role={deploymentSucceeded ? 'status' : 'alert'}>
-				{deploymentSucceeded
-					? 'All projects were deployed.'
-					: 'Deployment stopped. Installed sources and deployed projects were kept.'}
-			</p>
-			{#each deploymentWarnings as warning, index (index)}<p class="text-sm text-warning-700-300">
-					{typeof warning === 'string' ? warning : (warning['#text'] ?? '')}
-				</p>{/each}
-			<TableAutoCard
-				definition={[
-					{ name: 'Project', key: 'name' },
-					{ name: 'Version', key: 'version' },
-					{ name: 'Status', custom: true },
-					{ name: 'Details', custom: true }
-				]}
-				data={checkArray(deploymentReport.project)}
-			>
-				{#snippet children({ row, def })}
-					{#if def.name === 'Details'}
-						{[row.detail, row.warning].filter(Boolean).join(' ')}
-					{:else if def.name === 'Status'}
-						{{
-							deployed: 'Deployed',
-							failed: 'Failed',
-							installed: 'Installed, not finalized',
-							skipped: 'Skipped',
-							not_attempted: 'Not attempted'
-						}[row.status] ?? row.status}
-					{/if}
-				{/snippet}
-			</TableAutoCard>
-		</Card>
-	{:else if deploymentMessage}
-		<p role="status">{deploymentMessage}</p>
-	{/if}
-	<TableAutoCard
-		definition={[
-			...(selectingExport ? [{ name: 'Select', custom: true }] : []),
-			{ name: 'Project', key: 'name', class: 'font-normal w-80', sortable: true },
-			{ name: 'Comment', key: 'comment', sortable: true },
-			{
-				name: 'Version',
-				key: 'version',
-				class: 'break-words text-[12px] min-w-34',
-				sortable: true
-			},
-			{ name: 'Exported', key: 'exported', class: 'text-[12px] min-w-34', sortable: true },
-			{ name: 'Deployment', key: 'deployDate', class: 'text-[12px] min-w-34', sortable: true },
-			{ name: 'Actions', custom: true, class: 'w-56' }
-		]}
-		data={fprojects}
-		class="projects-table rounded-sm"
-	>
-		{#snippet children({ row: { name, undefined_symbols }, def })}
-			{@const project = name ? name : '_'}
-			{#if def?.name === 'Select'}
-				<CheckState
-					ariaLabel={`Select ${project} for export`}
-					bind:value={
-						() => selectedProjects[project] ?? 'false',
-						(value) => (selectedProjects[project] = value)
-					}
+				<CheckState name="bAssembleXsl" value="false"
+					>Assemble XSL files included in style sheets when deploying</CheckState
 				>
-					<span class="sr-only">Select {project} for export</span>
-				</CheckState>
-			{:else if def?.name == 'Actions'}
-				<ResponsiveButtons
-					buttons={[
-						{
-							icon: 'mdi:warning-outline',
-							title: 'Show undefined global symbols',
-							cls: undefined_symbols
-								? 'button-ico-warning'
-								: 'button-ico-warning opacity-0 pointer-events-none',
-							disabled: !undefined_symbols,
-							onclick: async (event) => {
-								if (!undefined_symbols) {
-									return;
-								}
-								event.currentTarget?.blur();
-								const symbols = await undefinedSymbols(project);
-								if (await modalSymbols.open({ project, symbols })) {
-									await createSymbols(project);
-									refresh();
-								}
-							}
-						},
-						{
-							icon: 'mdi:edit-outline',
-							title: 'Edit project configuration',
-							cls: `button-ico-primary ${editedProject == project ? 'opacity-50' : ''}`,
-							onclick: () => setEditedProject(project),
-							disabled: false
-						},
-						{
-							icon: 'mdi:reload',
-							title: 'Reload project',
-							cls: 'button-ico-primary',
-							onclick: () => {
-								reload(project);
-							}
-						},
-						{
-							icon: 'mdi:export',
-							title: 'Export project',
-							cls: 'button-ico-primary',
-							onclick: async (event) => {
-								event.currentTarget?.blur();
-								const options = await exportOptions(project);
-								exportChoices = options.reduce((acc, option) => {
-									acc[option.name] = 'true';
-									return acc;
-								}, {});
-								modalExport.open({ project, options });
-							}
-						},
-						{
-							icon: 'mdi:cog',
-							title: 'Open project dashboard',
-							cls: 'button-ico-primary',
-							href: resolve(`/dashboard/${project}/backend/`),
-							disabled: false
-						},
-						{
-							icon: 'mdi:delete-outline',
-							title: 'Delete project',
-							cls: 'button-ico-primary',
-							onclick: async (event) => {
-								if (
-									await modalYesNo.open({
-										event,
-										title: 'Delete project',
-										message: `${project}?`
-									})
-								) {
-									remove(project);
-								}
-							}
-						}
-					]}
-					size="6"
-					layout="layout-grid-low-6"
-					class="w-full min-w-56"
-					disabled={!init}
-				/>
-			{/if}
-		{/snippet}
-		{#snippet rowChildren({ row, definition, rowRender })}
-			{#if editedProject == row.name}
-				<td colspan={definition.length}>
-					<table class="w-full">
-						<tbody>
-							<tr>{@render rowRender()}</tr>
-						</tbody>
-					</table>
-					<div class="mt-low max-w-full overflow-x-auto">
-						<ProjectEditor project={row.name} class="!m-0 min-w-0" />
-					</div>
-				</td>
-			{:else}
-				{@render rowRender()}
-			{/if}
-		{/snippet}
-	</TableAutoCard>
-</Card>
-
-<style lang="postcss">
-	@reference "../../../../app.css";
-
-	:global(.projects-table tbody tr:has(> td[colspan]):hover) {
-		background-color: transparent !important;
-	}
-
-	:global(.projects-table.autocard td[data-label='Actions'] > div) {
-		min-width: 0 !important;
-	}
-</style>

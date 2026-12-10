@@ -332,7 +332,6 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 		dataSourceSetUsername.invoke(pool, user);
 
 		String password = connector.getRealJdbcUserPassword();
-		Engine.logEngine.trace("(JdbcConnectionManager) Password: " + password);
 		dataSourceSetPassword.invoke(pool, password);
 
 		int maxConnections = connector.getJdbcMaxConnection();
@@ -465,7 +464,6 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 				String user = connector.getRealJdbcUserName();
 				Engine.logEngine.debug("(JdbcConnectionManager) User: " + user);
 				String password = connector.getRealJdbcUserPassword();
-				Engine.logEngine.trace("(JdbcConnectionManager) Password: " + password);
 
 				connection = connectWithoutPool(projectDriver, jdbcURL, user, password);
 
