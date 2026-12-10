@@ -81,6 +81,10 @@
 	);
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let deploymentTimer;
+	/** When the followed deployment was last told, 0 if not yet in this page. */
+	let deploymentToldAt = 0;
+	/** How long an unknown deployment is asked again, as in the Studio: the instance asked may not see it yet. */
+	const unknownDeploymentMs = 180000;
 	let selectedNames = $derived(
 		projects
 			.filter((project) => selectedProjects[project.name] === 'true')
@@ -131,7 +135,9 @@
 		const result = await deploymentStatus(id);
 		if (followedDeployment.current !== id) return;
 		const status = result?.admin?.deployment;
+		const error = errorText(result);
 		if (status?.id) {
+			deploymentToldAt = Date.now();
 			const wasRunning = !deployment || !deploymentEnded;
 			deployment = status;
 			if (status.state === 'preparing' || status.state === 'running') {
@@ -139,12 +145,26 @@
 			} else if (wasRunning) {
 				await refresh();
 			}
-		} else if (/authentication failure/i.test(errorText(result))) {
+		} else if (/authentication failure/i.test(error)) {
 			// not allowed to follow the deployments: stop asking, the id is kept for a next visit
-		} else if (/unknown deployment/i.test(errorText(result))) {
-			dismissDeployment();
+		} else if (
+			/unknown deployment/i.test(error) &&
+			Date.now() - deploymentToldAt > unknownDeploymentMs
+		) {
+			if (deploymentToldAt) {
+				followedDeployment.current = '';
+				deployment = {
+					file: deployment?.file ?? [],
+					state: 'unknown',
+					reason: 'The server no longer knows this deployment: its end cannot be followed.'
+				};
+				await refresh();
+			} else {
+				// followed before this page and forgotten since
+				dismissDeployment();
+			}
 		} else {
-			// the answer was lost: ask again
+			// the answer was lost or the instance asked does not see the deployment yet: ask again
 			deploymentTimer = setTimeout(pollDeployment, 3000);
 		}
 	}
@@ -152,6 +172,7 @@
 	function followDeployment(id) {
 		followedDeployment.current = id;
 		deployment = null;
+		deploymentToldAt = Date.now();
 		pollDeployment();
 	}
 
@@ -602,11 +623,10 @@
 		{@const deploymentProjects = checkArray(deployment.project)}
 		{@const deploymentWarnings = checkArray(deployment.warning)}
 		{@const deploymentMessages = checkArray(deployment.message)}
-		<Card
-			title="Deployment of {checkArray(deployment.file)
-				.map((file) => file.name)
-				.join(', ')}"
-		>
+		{@const deploymentFiles = checkArray(deployment.file)
+			.map((file) => file.name)
+			.join(', ')}
+		<Card title={deploymentFiles ? `Deployment of ${deploymentFiles}` : 'Deployment'}>
 			{#if deployment.state === 'preparing'}
 				<p role="status">Checking the archives…</p>
 			{:else if deployment.state === 'running'}

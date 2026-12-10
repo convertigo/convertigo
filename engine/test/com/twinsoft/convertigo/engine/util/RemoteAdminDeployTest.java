@@ -164,16 +164,31 @@ public class RemoteAdminDeployTest {
 		}
 	}
 
-	@Test public void reportsAnErrorAnswerWithoutRetrying() throws Exception {
+	private static Answer error(String message) {
+		return new Answer(200, "<admin service=\"projects.Deploy\"><error><message>" + message + "</message>"
+				+ "<exception>java.lang.IllegalArgumentException</exception><stacktrace/></error></admin>");
+	}
+
+	@Test public void retriesAnErrorAnswer() throws Exception {
 		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"running\" attached=\"false\"/></admin>";
-		statusAnswers.add(new Answer(200, "<admin service=\"projects.Deploy\"><error><message>Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001</message>"
-				+ "<exception>java.lang.IllegalArgumentException</exception><stacktrace/></error></admin>"));
+		statusAnswers.add(error("Authentication failure: user has not sufficient rights!"));
+		statusAnswers.add(error("Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001"));
+		statusAnswers.add(deployment("succeeded", ">"));
+		deploy();
+		assertEquals(3, statusRequests().size());
+	}
+
+	@Test public void reportsAnErrorAnswerThatLasts() throws Exception {
+		RemoteAdmin.deploymentUnreachableMs = 200;
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"running\" attached=\"false\"/></admin>";
+		statusAnswers.add(error("Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001"));
 		try {
 			deploy();
-			fail("An error answer must be reported");
+			fail("An error answer that lasts must be reported");
 		} catch (RemoteAdminException failure) {
-			assertEquals("Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001", failure.getMessage());
+			assertTrue(failure.getMessage(), failure.getMessage().startsWith("Unable to get the state of the deployment 8a1d2c4e-0000-4000-8000-000000000001"));
+			assertTrue(failure.getMessage(), failure.getMessage().endsWith("Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001"));
 		}
-		assertEquals(1, statusRequests().size());
+		assertTrue(statusRequests().size() > 1);
 	}
 }

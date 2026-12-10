@@ -329,7 +329,8 @@ public class RemoteAdmin {
 
 	/**
 	 * Polls the deployment started after the upload until it ends. A temporary failure to get its state (another
-	 * instance restarting, a network cut) is retried, the deployment goes on on the server meanwhile.
+	 * instance restarting, a network cut, an error answer) is retried, the deployment goes on on the server
+	 * meanwhile.
 	 */
 	private void followDeployment(Element deployment) throws Exception {
 		String id = deployment.getAttribute("id");
@@ -355,7 +356,7 @@ public class RemoteAdmin {
 				}
 				deployment = current;
 				lastAnswer = System.currentTimeMillis();
-			} catch (IOException | SAXException e) {
+			} catch (IOException | SAXException | RemoteAdminException e) {
 				if (System.currentTimeMillis() - lastAnswer > deploymentUnreachableMs) {
 					throw new RemoteAdminException("Unable to get the state of the deployment " + id
 							+ " on the Convertigo server: \n" + e.getMessage(), e);
