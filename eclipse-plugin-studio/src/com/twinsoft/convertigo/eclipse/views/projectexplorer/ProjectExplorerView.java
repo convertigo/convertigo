@@ -3327,7 +3327,8 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		}
 		var treeObject = getProjectRootObject(projectName);
 		if (treeObject == null) {
-			importProjectTreeObject(projectName);
+			// loaded by the engine, not asked by the user: no dialog for its undefined global symbols
+			importProjectTreeObject(projectName, false);
 		} else if (treeObject instanceof ProjectTreeObject projectTreeObject) {
 			if (projectTreeObject.getObject() != project) {
 				// The Engine already discarded the old model. Do not save stale editors,
@@ -3339,7 +3340,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 				ConvertigoPlugin.getDefault().refreshPaletteView();
 			}
 		} else if (treeObject instanceof UnloadedProjectTreeObject unloaded) {
-			loadProject(unloaded);
+			loadProject(unloaded, false, false);
 		}
 	}
 
