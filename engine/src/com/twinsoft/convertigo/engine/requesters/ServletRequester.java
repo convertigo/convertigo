@@ -181,7 +181,9 @@ public abstract class ServletRequester extends GenericRequester {
 	public String getContextName() throws Exception {
 		HttpServletRequest request = (HttpServletRequest) inputData;
 
-		Engine.logContext.trace("(Servlet requester.getContextName) Query string: " + request.getQueryString());
+		if (Engine.logContext.isTraceEnabled()) {
+			Engine.logContext.trace("(Servlet requester.getContextName) Query string: " + Visibility.maskQueryValues(request.getQueryString()));
+		}
 		
 		// Find the context name
 		String contextName;
@@ -208,7 +210,9 @@ public abstract class ServletRequester extends GenericRequester {
 
 		boolean bConnectorGivenByUser = false;
 		
-		Engine.logContext.debug("(Servlet requester.initContext) Query string: " + request.getQueryString());
+		if (Engine.logContext.isDebugEnabled()) {
+			Engine.logContext.debug("(Servlet requester.initContext) Query string: " + Visibility.maskQueryValues(request.getQueryString()));
+		}
 		
 		// We transform the HTTP post data into XML data.
 		Enumeration<?> parameterNames = request.getParameterNames();

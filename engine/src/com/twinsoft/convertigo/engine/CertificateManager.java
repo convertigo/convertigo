@@ -300,7 +300,7 @@ public class CertificateManager {
 							}
 							else {
 								context.set(key, value);
-								Engine.logCertificateManager.debug("Adding user defined variable : "+key+"="+value);
+								Engine.logCertificateManager.debug("Adding user defined variable : "+key);
 							}
 						}
 					}
