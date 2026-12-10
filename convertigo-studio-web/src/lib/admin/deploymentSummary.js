@@ -4,7 +4,7 @@
  */
 export const deploymentLabels = {
 	skipped: 'Skipped',
-	pending: 'Waiting',
+	pending: 'Pending',
 	installing: 'Installing',
 	loading: 'Loading',
 	deployed: 'Deployed',
@@ -15,52 +15,47 @@ export const deploymentLabels = {
 };
 
 /**
- * The summary groups, in display order: the projects to look at first.
- * @type {{ key: string, label: string, statuses: string[], alert?: boolean }[]}
+ * The lanes of a deployment, top down: a project goes down them as it is deployed.
+ * @type {{ key: string, label: string, statuses: string[] }[]}
  */
-const groups = [
-	{
-		key: 'stopped',
-		label: 'Failed or stopped',
-		statuses: ['failed', 'installed', 'interrupted', 'not_attempted'],
-		alert: true
-	},
-	{ key: 'done', label: 'Done', statuses: ['deployed'] },
+const lanes = [
+	{ key: 'pending', label: 'Pending', statuses: ['pending'] },
 	{ key: 'running', label: 'In progress', statuses: ['installing', 'loading'] },
-	{ key: 'waiting', label: 'Waiting', statuses: ['pending'] },
-	{ key: 'skipped', label: 'Skipped', statuses: ['skipped'] }
+	{ key: 'success', label: 'Success', statuses: ['deployed'] },
+	{
+		key: 'error',
+		label: 'Error',
+		statuses: ['failed', 'installed', 'interrupted', 'not_attempted']
+	}
 ];
 
 /**
- * The projects of a deployment gathered by progress, empty groups left out. A group holding
- * several statuses tells the projects of each one.
- * @param {{ name: string, status: string }[]} projects
- * @returns {{ key: string, label: string, alert: boolean, count: number, text: string }[]}
+ * The projects of a deployment in its four lanes, each in the deployment order, empty lanes kept.
+ * A project of another status, skipped or unknown to this page, is told aside: in a lane of its
+ * status, after the four ones and only when it holds some.
+ * @template {{ name: string, status: string }} P
+ * @param {P[]} projects
+ * @returns {{ key: string, label: string, aside: boolean, projects: P[] }[]}
  */
-export function deploymentSummary(projects) {
-	/** @type {Record<string, string[]>} */
-	const byStatus = {};
-	for (const { name, status } of projects) (byStatus[status] ??= []).push(name);
-	const known = groups.flatMap((group) => group.statuses);
-	const others = Object.keys(byStatus)
-		.filter((status) => !known.includes(status))
-		.map((status) => ({
-			key: status,
+export function deploymentLanes(projects) {
+	const known = lanes.flatMap((lane) => lane.statuses);
+	const asides = [
+		...new Set(projects.map((project) => project.status).filter((s) => !known.includes(s)))
+	];
+	return [
+		...lanes.map(({ key, label, statuses }) => ({
+			key,
+			label,
+			aside: false,
+			projects: projects.filter((project) => statuses.includes(project.status))
+		})),
+		...asides.map((status) => ({
+			key: `aside-${status}`,
 			label: deploymentLabels[status] ?? status,
-			statuses: [status],
-			alert: false
-		}));
-	return [...groups, ...others].flatMap(({ key, label, statuses, alert = false }) => {
-		const found = statuses.filter((status) => byStatus[status]);
-		if (!found.length) return [];
-		const names = (status) => byStatus[status].join(', ');
-		const text =
-			found.length > 1
-				? found.map((status) => `${deploymentLabels[status]}: ${names(status)}`).join('; ')
-				: names(found[0]);
-		const count = found.reduce((total, status) => total + byStatus[status].length, 0);
-		return [{ key, label, alert, count, text }];
-	});
+			aside: true,
+			projects: projects.filter((project) => project.status === status)
+		}))
+	];
 }
 
 /**

@@ -1,9 +1,9 @@
 <script>
+	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getAdminPageDocHref } from '$lib/admin/AdminDocumentation.svelte';
-	import { deploymentLabels, deploymentSummary, uniqueTexts } from '$lib/admin/deploymentSummary';
 	import ActionBar from '$lib/admin/components/ActionBar.svelte';
 	import Button from '$lib/admin/components/Button.svelte';
 	import Card from '$lib/admin/components/Card.svelte';
@@ -13,15 +13,19 @@
 	import PropertyType from '$lib/admin/components/PropertyType.svelte';
 	import ResponsiveButtons from '$lib/admin/components/ResponsiveButtons.svelte';
 	import TableAutoCard from '$lib/admin/components/TableAutoCard.svelte';
+	import { deploymentLabels, deploymentLanes, uniqueTexts } from '$lib/admin/deploymentSummary';
 	import Authentication from '$lib/common/Authentication.svelte';
 	import InputGroup from '$lib/common/components/InputGroup.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
 	import Projects from '$lib/common/Projects.svelte';
 	import { resolve } from '$lib/utils/route';
 	import { checkArray } from '$lib/utils/service';
-	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
+	import { flip } from 'svelte/animate';
+	import { quintOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { crossfade } from 'svelte/transition';
 
 	let {
 		projects,
@@ -83,6 +87,31 @@
 	);
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let deploymentTimer;
+	/** How long a project takes to change lane, none when a reduced motion is preferred. */
+	const laneMotion = (/** @type {number} */ ms) => (prefersReducedMotion.current ? 0 : ms);
+	const [sendProject, receiveProject] = crossfade({
+		duration: (distance) => laneMotion(Math.max(400, Math.sqrt(distance * 200))),
+		fallback: () => ({
+			duration: laneMotion(400),
+			easing: quintOut,
+			css: (t) => `opacity: ${t}; transform: scale(${t})`
+		})
+	});
+	/**
+	 * The chips of each lane: the ended ones in the strongest light and dark pairs of the theme.
+	 * @type {Record<string, string>}
+	 */
+	const laneChipClasses = {
+		pending: 'bg-surface-200-800',
+		running: 'preset-filled-primary-200-800',
+		success: 'preset-filled-success-800-200',
+		error: 'preset-filled-error-800-200'
+	};
+	const projectChipClass = (/** @type {string} */ lane, /** @type {string} */ status) =>
+		status === 'not_attempted'
+			? 'preset-outlined-error-800-200 text-error-800-200'
+			: (laneChipClasses[lane] ??
+				'border border-dashed border-surface-400-600 text-surface-600-400');
 	/** When the followed deployment was last told, 0 if not yet in this page. */
 	let deploymentToldAt = 0;
 	/** How long an unknown deployment is asked again, as in the Studio: the instance asked may not see it yet. */
@@ -665,7 +694,7 @@
 					value={Number(deployment.deployed) || 0}
 				>
 					<Progress.Track class="bg-surface-200-800">
-						<Progress.Range class="bg-success-600-400" />
+						<Progress.Range class="bg-success-800-200" />
 					</Progress.Track>
 				</Progress>
 			{/if}
@@ -673,14 +702,39 @@
 					{warning}
 				</p>{/each}
 			{#if deploymentProjects.length > 1}
-				<ul class="text-sm break-words" aria-label="Projects by status">
-					{#each deploymentSummary(deploymentProjects) as group (group.key)}
-						<li class={group.alert ? 'text-error-700-300' : ''}>
-							<span class="font-medium">{group.label} ({group.count}):</span>
-							{group.text}
-						</li>
+				<div class="layout-y-stretch-low text-sm" role="group" aria-label="Projects by status">
+					{#each deploymentLanes(deploymentProjects) as lane (lane.key)}
+						<div class="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[8rem_1fr]">
+							<span
+								id="deployment-lane-{lane.key}"
+								class={['font-medium', !lane.projects.length && 'text-surface-600-400']}
+							>
+								{lane.label} ({lane.projects.length})
+							</span>
+							<ul
+								class="layout-x-wrap-none min-h-5 gap-1"
+								aria-labelledby="deployment-lane-{lane.key}"
+							>
+								{#each lane.projects as project (project.name)}
+									<li
+										class="rounded-full px-2 py-0.5 text-xs break-all {projectChipClass(
+											lane.key,
+											project.status
+										)}"
+										title={[deploymentLabels[project.status] ?? project.status, project.detail]
+											.filter(Boolean)
+											.join(': ')}
+										in:receiveProject={{ key: project.name }}
+										out:sendProject={{ key: project.name }}
+										animate:flip={{ duration: laneMotion(400) }}
+									>
+										{project.name}
+									</li>
+								{/each}
+							</ul>
+						</div>
 					{/each}
-				</ul>
+				</div>
 			{/if}
 			{#if deploymentProjects.length}
 				<TableAutoCard

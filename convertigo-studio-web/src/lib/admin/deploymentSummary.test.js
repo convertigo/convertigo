@@ -1,52 +1,65 @@
 import { describe, expect, it } from 'vitest';
-import { deploymentSummary, uniqueTexts } from './deploymentSummary';
+import { deploymentLanes, uniqueTexts } from './deploymentSummary';
 
 const projects = (statuses) =>
 	Object.entries(statuses).map(([name, status]) => ({ name, version: '1.0', status }));
 
-describe('deploymentSummary', () => {
-	it('tells the deployed, running and waiting projects, empty groups left out', () => {
-		const summary = deploymentSummary(
-			projects({ a: 'deployed', b: 'deployed', x: 'loading', c: 'pending', d: 'pending' })
-		);
-		expect(summary).toEqual([
-			{ key: 'done', label: 'Done', alert: false, count: 2, text: 'a, b' },
-			{ key: 'running', label: 'In progress', alert: false, count: 1, text: 'x' },
-			{ key: 'waiting', label: 'Waiting', alert: false, count: 2, text: 'c, d' }
+/** The lanes as `key: names`, to read them at a glance. */
+const lanesOf = (statuses) =>
+	deploymentLanes(projects(statuses)).map(
+		({ key, projects }) => `${key}: ${projects.map((project) => project.name).join(', ')}`
+	);
+
+describe('deploymentLanes', () => {
+	it('tells the four lanes top down, empty ones kept', () => {
+		expect(
+			lanesOf({ a: 'deployed', b: 'deployed', x: 'loading', c: 'pending', d: 'pending' })
+		).toEqual(['pending: c, d', 'running: x', 'success: a, b', 'error: ']);
+	});
+
+	it('labels the four lanes', () => {
+		expect(deploymentLanes([]).map(({ label, aside }) => ({ label, aside }))).toEqual([
+			{ label: 'Pending', aside: false },
+			{ label: 'In progress', aside: false },
+			{ label: 'Success', aside: false },
+			{ label: 'Error', aside: false }
 		]);
 	});
 
-	it('gathers the failed and stopped projects first, telling the status of each', () => {
-		const summary = deploymentSummary(
-			projects({ a: 'deployed', x: 'failed', c: 'not_attempted', d: 'not_attempted' })
+	it('gathers installing and loading as in progress, in the deployment order', () => {
+		expect(lanesOf({ b: 'loading', a: 'installing' })).toEqual([
+			'pending: ',
+			'running: b, a',
+			'success: ',
+			'error: '
+		]);
+	});
+
+	it('gathers the failed, unfinished, interrupted and not attempted projects as errors', () => {
+		expect(
+			lanesOf({ a: 'deployed', x: 'failed', y: 'installed', z: 'interrupted', c: 'not_attempted' })
+		).toEqual(['pending: ', 'running: ', 'success: a', 'error: x, y, z, c']);
+	});
+
+	it('keeps the projects of the given objects, their details with them', () => {
+		const failed = { name: 'x', version: '1.0', status: 'failed', detail: 'no space left' };
+		expect(deploymentLanes([failed])[3].projects).toEqual([failed]);
+	});
+
+	it('tells the skipped projects and those of an unknown status aside', () => {
+		const lanes = deploymentLanes(
+			projects({ a: 'deployed', s: 'skipped', z: 'paused', t: 'skipped' })
 		);
-		expect(summary).toEqual([
+		expect(lanes.slice(4)).toEqual([
 			{
-				key: 'stopped',
-				label: 'Failed or stopped',
-				alert: true,
-				count: 3,
-				text: 'Failed: x; Not attempted: c, d'
+				key: 'aside-skipped',
+				label: 'Skipped',
+				aside: true,
+				projects: projects({ s: 'skipped', t: 'skipped' })
 			},
-			{ key: 'done', label: 'Done', alert: false, count: 1, text: 'a' }
+			{ key: 'aside-paused', label: 'paused', aside: true, projects: projects({ z: 'paused' }) }
 		]);
-	});
-
-	it('lists a single failure status without repeating it', () => {
-		expect(deploymentSummary(projects({ x: 'interrupted', y: 'interrupted' }))).toEqual([
-			{ key: 'stopped', label: 'Failed or stopped', alert: true, count: 2, text: 'x, y' }
-		]);
-	});
-
-	it('keeps the projects of an unknown status in their own group', () => {
-		expect(deploymentSummary(projects({ a: 'deployed', z: 'paused' }))).toEqual([
-			{ key: 'done', label: 'Done', alert: false, count: 1, text: 'a' },
-			{ key: 'paused', label: 'paused', alert: false, count: 1, text: 'z' }
-		]);
-	});
-
-	it('is empty without projects', () => {
-		expect(deploymentSummary([])).toEqual([]);
+		expect(lanes[2].projects.map((project) => project.name)).toEqual(['a']);
 	});
 });
 
