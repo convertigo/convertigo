@@ -145,7 +145,7 @@ final class Deployments {
 					}
 				}
 			});
-		} catch (RuntimeException rejected) {
+		} catch (RuntimeException | Error rejected) {
 			job.end(ProjectDeploymentJobs.FAILED, "The deployment could not start");
 			throw rejected;
 		}
