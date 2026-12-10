@@ -1055,7 +1055,6 @@ jobs:
         command: |
           source /tmp/build.env
           openssl enc -aes-256-cbc -d -md md5 -in installers/convertigo.gpg.aes -out installers/convertigo.gpg -k $PFX_AES
-          cp installers/convertigo.gpg for_mac/
           cp installers/entitlements.plist installers/sign-pouchdb-macos.py installers/studio-dmg-macos.sh for_mac/
           mkdir -p ~/.gnupg
           tar -xvf installers/convertigo.gpg -C ~/.gnupg
