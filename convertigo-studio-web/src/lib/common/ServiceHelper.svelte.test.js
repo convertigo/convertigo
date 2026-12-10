@@ -3,7 +3,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/utils/service', () => ({
+vi.mock('#lib/utils/service.js', () => ({
 	call: vi.fn(),
 	abortPendingCalls: vi.fn(),
 	checkArray: (value) => (value == null ? [] : Array.isArray(value) ? value : [value]),
@@ -16,7 +16,7 @@ const {
 	guardRefresh,
 	guardUnsavedChanges,
 	refreshPage
-} = await import('./ServiceHelper.svelte');
+} = await import('./ServiceHelper.svelte.js');
 
 /** Lets the pending service answers and the effects run. */
 async function settle() {
