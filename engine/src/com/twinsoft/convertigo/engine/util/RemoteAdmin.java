@@ -60,6 +60,21 @@ public class RemoteAdmin {
 	static long deploymentPollMs = 2000;
 	static long deploymentUnreachableMs = 180000;
 
+	/** Told of the steps of {@link RemoteAdmin#deployArchive(File, boolean, DeploymentListener)}, on its thread. */
+	public interface DeploymentListener {
+		/** The archive is being sent to the server. */
+		default void uploading() {}
+
+		/**
+		 * The server deploys the archive after the upload: the state of the deployment, one of
+		 * {@link ProjectDeploymentJobs}, and the project being deployed, or null. Told at each change; an older
+		 * server, that deploys the archive before answering, tells none.
+		 */
+		default void deploying(String state, String project) {}
+	}
+
+	private static final DeploymentListener NO_LISTENER = new DeploymentListener() {};
+
 	private HostConfiguration hostConfiguration = null;
 
 	private String serverBaseUrl;
@@ -209,6 +224,13 @@ public class RemoteAdmin {
 	}
 
 	public void deployArchive(File archiveFile, boolean bAssembleXsl) throws RemoteAdminException {
+		deployArchive(archiveFile, bAssembleXsl, null);
+	}
+
+	public void deployArchive(File archiveFile, boolean bAssembleXsl, DeploymentListener listener) throws RemoteAdminException {
+		if (listener == null) {
+			listener = NO_LISTENER;
+		}
 
 		String deployServiceURL = (bHttps ? "https" : "http") + "://"
 				+ serverBaseUrl
@@ -234,6 +256,7 @@ public class RemoteAdmin {
 			Part[] parts = { new FilePart(archiveFile.getName(), archiveFile) };
 			deployMethod.setRequestEntity(new MultipartRequestEntity(parts, deployMethod.getParams()));
 
+			listener.uploading();
 			int returnCode = httpClient.executeMethod(deployMethod);
 			String httpResponse = deployMethod.getResponseBodyAsString();
 
@@ -282,7 +305,7 @@ public class RemoteAdmin {
 					// an older one has deployed the archive before answering
 					Element deployment = (Element) domResponse.getElementsByTagName("deployment").item(0);
 					if (deployment != null && !deployment.getAttribute("id").isEmpty()) {
-						followDeployment(deployment);
+						followDeployment(deployment, listener);
 					}
 				} catch (ParserConfigurationException e) {
 					throw new RemoteAdminException(
@@ -332,12 +355,13 @@ public class RemoteAdmin {
 	 * instance restarting, a network cut, an error answer) is retried, the deployment goes on on the server
 	 * meanwhile.
 	 */
-	private void followDeployment(Element deployment) throws Exception {
+	private void followDeployment(Element deployment, DeploymentListener listener) throws Exception {
 		String id = deployment.getAttribute("id");
 		String statusServiceURL = (bHttps ? "https" : "http") + "://" + serverBaseUrl
 				+ "/admin/services/projects.Deploy?status=" + URLEncoder.encode(id, StandardCharsets.UTF_8);
 		Engine.logEngine.info("(RemoteAdmin) The archive is being deployed by the deployment " + id);
 		long lastAnswer = System.currentTimeMillis();
+		String told = tell(listener, deployment, null);
 		while (!isDeploymentEnded(deployment.getAttribute("state"))) {
 			Thread.sleep(deploymentPollMs);
 			GetMethod statusMethod = new GetMethod(statusServiceURL);
@@ -356,6 +380,7 @@ public class RemoteAdmin {
 				}
 				deployment = current;
 				lastAnswer = System.currentTimeMillis();
+				told = tell(listener, deployment, told);
 			} catch (IOException | SAXException | RemoteAdminException e) {
 				if (System.currentTimeMillis() - lastAnswer > deploymentUnreachableMs) {
 					throw new RemoteAdminException("Unable to get the state of the deployment " + id
@@ -382,6 +407,25 @@ public class RemoteAdmin {
 			throw new RemoteAdminException(message.toString());
 		}
 		Engine.logEngine.info("(RemoteAdmin) The deployment " + id + " has succeeded");
+	}
+
+	/** Tells the state of the deployment and its project being deployed, unless already told; returns what is told. */
+	private static String tell(DeploymentListener listener, Element deployment, String told) {
+		String state = deployment.getAttribute("state");
+		String project = null;
+		NodeList projects = deployment.getElementsByTagName("project");
+		for (int i = 0; i < projects.getLength() && project == null; i++) {
+			Element element = (Element) projects.item(i);
+			String status = element.getAttribute("status");
+			if ("installing".equals(status) || "loading".equals(status)) {
+				project = element.getAttribute("name");
+			}
+		}
+		String step = state + "\n" + project;
+		if (!step.equals(told)) {
+			listener.deploying(state, project);
+		}
+		return step;
 	}
 
 	private static boolean isDeploymentEnded(String state) {

@@ -164,6 +164,61 @@ public class RemoteAdminDeployTest {
 		}
 	}
 
+	private synchronized int requestCount() {
+		return requests.size();
+	}
+
+	/** Records the steps told during a deployment, the upload with the number of requests already received. */
+	private List<String> deployTellingSteps() throws Exception {
+		var steps = new ArrayList<String>();
+		new RemoteAdmin("127.0.0.1:" + server.getAddress().getPort(), false, false).deployArchive(archive, false, new RemoteAdmin.DeploymentListener() {
+			@Override public void uploading() {
+				steps.add("uploading after " + requestCount() + " request");
+			}
+
+			@Override public void deploying(String state, String project) {
+				steps.add(state + (project == null ? "" : " " + project));
+			}
+		});
+		return steps;
+	}
+
+	@Test public void tellsTheStepsOfTheDeploymentOnceEach() throws Exception {
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"preparing\" attached=\"false\"/></admin>";
+		statusAnswers.add(deployment("running", "><project name=\"sample\" version=\"\" status=\"pending\"/>"));
+		statusAnswers.add(deployment("running", "><project name=\"sample\" version=\"\" status=\"installing\"/>"));
+		statusAnswers.add(new Answer(502, "<html><body>Bad gateway</body></html>"));
+		statusAnswers.add(deployment("running", "><project name=\"sample\" version=\"\" status=\"installing\"/>"));
+		statusAnswers.add(deployment("succeeded", "><project name=\"sample\" version=\"\" status=\"deployed\"/>"));
+		assertEquals(List.of("uploading after 0 request", "preparing", "running", "running sample", "succeeded"), deployTellingSteps());
+		assertEquals(5, statusRequests().size());
+	}
+
+	@Test public void tellsTheProjectBeingDeployedAmongSeveral() throws Exception {
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"running\" attached=\"false\"/></admin>";
+		statusAnswers.add(deployment("running", "><project name=\"first\" version=\"\" status=\"deployed\"/>"
+				+ "<project name=\"second\" version=\"\" status=\"loading\"/><project name=\"third\" version=\"\" status=\"pending\"/>"));
+		statusAnswers.add(deployment("failed", " reason=\"third failed\"><project name=\"first\" version=\"\" status=\"deployed\"/>"
+				+ "<project name=\"second\" version=\"\" status=\"deployed\"/><project name=\"third\" version=\"\" status=\"failed\"/>"));
+		var steps = new ArrayList<String>();
+		try {
+			new RemoteAdmin("127.0.0.1:" + server.getAddress().getPort(), false, false).deployArchive(archive, false, new RemoteAdmin.DeploymentListener() {
+				@Override public void deploying(String state, String project) {
+					steps.add(state + (project == null ? "" : " " + project));
+				}
+			});
+			fail("The failed deployment must be reported");
+		} catch (RemoteAdminException failure) {
+			assertTrue(failure.getMessage(), failure.getMessage().contains("has failed: third failed"));
+		}
+		assertEquals(List.of("running", "running second", "failed"), steps);
+	}
+
+	@Test public void tellsOnlyTheUploadToAnOlderServer() throws Exception {
+		deployAnswer = "<admin service=\"projects.Deploy\"><message>The project sample has been successfully deployed</message></admin>";
+		assertEquals(List.of("uploading after 0 request"), deployTellingSteps());
+	}
+
 	private static Answer error(String message) {
 		return new Answer(200, "<admin service=\"projects.Deploy\"><error><message>" + message + "</message>"
 				+ "<exception>java.lang.IllegalArgumentException</exception><stacktrace/></error></admin>");
