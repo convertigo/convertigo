@@ -1,5 +1,4 @@
 <script>
-	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getAdminPageDocHref } from '#lib/admin/AdminDocumentation.svelte.js';
 	import ActionBar from '#lib/admin/components/ActionBar.svelte';
 	import Button from '#lib/admin/components/Button.svelte';
@@ -20,6 +19,7 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
 	import { flip } from 'svelte/animate';
@@ -475,6 +475,433 @@
 					title="Drop or choose .car/.zip files or a bundle"
 					hint="Up to 64 files and 1 GiB in total, then press Deploy"
 				/>
-				<CheckState name="bAssembleXsl" value="false"
-					>Assemble XSL files included in style sheets when deploying</CheckState
+				<CheckState name="bAssembleXsl" value="false">
+					Assemble XSL files included in style sheets when deploying
+				</CheckState>
+				<ActionBar>
+					<Button
+						label="Deploy"
+						icon="mdi:application-outline"
+						type="submit"
+						class="button-primary w-fit!"
+					/>
+					<Button
+						label="Cancel"
+						icon="mdi:close-circle-outline"
+						class="button-secondary w-fit!"
+						onclick={modalDeployUpload?.close}
+					/>
+				</ActionBar>
+			</fieldset>
+		</form>
+	</Card>
+</ModalDynamic>
+
+<ModalDynamic bind:this={modalDeployURL}>
+	<Card title="Import from a Remote Project URL">
+		<form
+			onsubmit={async (event) => {
+				await importURL(event);
+				modalDeployURL?.close();
+			}}
+		>
+			<fieldset disabled={waiting} class="layout-y-stretch">
+				<p>Import a project from url like:</p>
+				<p class="font-medium">
+					<project name>
+						=<git or http URL>
+							[:path=<optional subpath>][:branch=<optional branch>]</optional></optional>
+						</git>
+					</project>
+				</p>
+				<p>Or a Convertigo Archive HTTP(S) URL.</p>
+				<PropertyType
+					name="url"
+					placeholder="<project name>=<git or http URL>[:path=<optional subpath>][:branch=<optional branch>]"
+					required
+				/>
+				<ActionBar>
+					<Button label="Import" icon="mdi:import" type="submit" class="button-primary w-fit!" />
+					<Button
+						label="Cancel"
+						icon="mdi:close-circle-outline"
+						class="button-secondary w-fit!"
+						onclick={modalDeployURL?.close}
+					/>
+				</ActionBar>
+			</fieldset>
+		</form>
+	</Card>
+</ModalDynamic>
+
+<ModalDynamic bind:this={modalSymbols} class="w-[800px]">
+	{#snippet children({ close, params: { symbols, project } })}
+		<Card title="Undefined Global Symbols" class="w-full">
+			<p>Find here the undefined Global Symbols for the project <b>{project}</b>:</p>
+			<div class="layout-x-wrap w-full">
+				{#each symbols as symbol (symbol)}
+					<div class="rounded-sm preset-filled-secondary-200-800 px-low">{symbol}</div>
+				{/each}
+			</div>
+			<ActionBar>
+				<Button
+					label="Create symbols"
+					icon="mdi:wrench"
+					class="button-primary w-fit!"
+					onclick={() => close(true)}
+				/>
+				<Button
+					label="Cancel"
+					icon="mdi:close-circle-outline"
+					class="button-secondary w-fit!"
+					onclick={() => close(false)}
+				/>
+			</ActionBar>
+		</Card>
+	{/snippet}
+</ModalDynamic>
+
+{#snippet dismissDeploymentButton()}
+	<Button
+		label="Dismiss"
+		icon="mdi:close-circle-outline"
+		class="button-secondary w-fit!"
+		onclick={dismissDeployment}
+	/>
+{/snippet}
+
+<Card title="Projects" docHref={projectsDocHref}>
+	{#snippet cornerOption()}
+		<ResponsiveButtons
+			buttons={selectingExport
+				? [
+						{
+							icon: 'mdi:check-all',
+							label: 'Select visible',
+							cls: 'button-secondary',
+							onclick: () => {
+								for (const project of fprojects)
+									if (project.name) selectedProjects[project.name] = 'true';
+							}
+						},
+						{
+							icon: 'mdi:export',
+							label: `Export [${selectedNames.length}]`,
+							cls: 'button-primary',
+							disabled: !selectedNames.length,
+							onclick: openBundleExport
+						},
+						{
+							icon: 'mdi:close-circle-outline',
+							label: 'Cancel',
+							cls: 'button-secondary',
+							onclick: () => {
+								selectingExport = false;
+								selectedProjects = {};
+							}
+						}
+					]
+				: [
+						{
+							icon: 'mdi:application-outline',
+							value: 'deploy',
+							cls: 'button-primary',
+							label: 'Deploy project',
+							onclick: () => {
+								deploymentError = '';
+								modalDeployUpload?.open({});
+							}
+						},
+						{
+							icon: 'mdi:import',
+							value: 'export',
+							cls: 'button-secondary',
+							label: 'Import a Remote Project URL',
+							onclick: modalDeployURL?.open
+						},
+						{
+							icon: 'mdi:export',
+							cls: 'button-secondary',
+							label: 'Export projects',
+							onclick: () => {
+								selectingExport = true;
+								selectedProjects = {};
+							}
+						}
+					]}
+			class="max-w-4xl"
+			disabled={!init}
+		/>
+	{/snippet}
+	<InputGroup
+		id="projectsFilter"
+		type="search"
+		placeholder="Filter projects..."
+		autofocus
+		icon="mdi:magnify"
+		bind:value={filterState.current}
+	/>
+	{#each fprojects.filter((project) => project.migrationSaveError) as project (project.name)}
+		<p role="alert" class="rounded-sm preset-tonal-warning p break-words">
+			<strong>{project.name}</strong> is loaded, but its migrated version could not be saved:
+			{project.migrationSaveError}
+		</p>
+	{/each}
+	{#if bundleExportReport}
+		<Card title="Bundle export result">
+			<p role="status">Exported projects: {bundleExportReport.projects.join(', ')}.</p>
+			<p>Excluded dependencies: {bundleExportReport.excluded.join(', ') || 'none'}.</p>
+		</Card>
+	{/if}
+	{#if deployment}
+		{@const deploymentProjects = checkArray(deployment.project)}
+		{@const deploymentWarnings = uniqueTexts(checkArray(deployment.warning))}
+		{@const deploymentMessages = checkArray(deployment.message)}
+		{@const deploymentFiles = checkArray(deployment.file)
+			.map((file) => file.name)
+			.join(', ')}
+		<Card
+			title={deploymentFiles ? `Deployment of ${deploymentFiles}` : 'Deployment'}
+			cornerOption={deploymentEnded ? dismissDeploymentButton : undefined}
+		>
+			{#if deployment.state === 'preparing'}
+				<p role="status">Checking the archives…</p>
+			{:else if deployment.state === 'running'}
+				<p role="status">
+					Deploying: {deployment.deployed} of {deployment.projects} project(s) deployed…
+				</p>
+			{:else if deployment.state === 'succeeded'}
+				<p role="status">
+					{deploymentMessages.length
+						? deploymentMessages.join(' ')
+						: deploymentProjects.length > 1
+							? 'All projects were deployed.'
+							: 'The project was deployed.'}
+				</p>
+			{:else if deployment.conflict}
+				<p role="alert">{deployment.reason}</p>
+				<div>
+					<Button
+						label="Follow that deployment"
+						icon="mdi:eye-outline"
+						class="button-secondary w-fit!"
+						onclick={() => followDeployment(deployment?.conflict)}
+					/>
+				</div>
+			{:else}
+				<p role="alert">
+					{deployment.reason ||
+						'Deployment stopped. Installed sources and deployed projects were kept.'}
+				</p>
+			{/if}
+			{#if !deploymentEnded}
+				<Progress
+					max={Math.max(Number(deployment.projects) || 0, 1)}
+					value={Number(deployment.deployed) || 0}
 				>
+					<Progress.Track class="bg-surface-200-800">
+						<Progress.Range class="bg-success-800-200" />
+					</Progress.Track>
+				</Progress>
+			{/if}
+			{#each deploymentWarnings as warning (warning)}<p class="text-sm text-warning-700-300">
+					{warning}
+				</p>{/each}
+			{#if deploymentProjects.length > 1}
+				<div class="layout-y-stretch-low text-sm" role="group" aria-label="Projects by status">
+					{#each deploymentLanes(deploymentProjects) as lane (lane.key)}
+						<div class="grid items-start gap-x-3 gap-y-1 sm:grid-cols-[8rem_1fr]">
+							<span
+								id="deployment-lane-{lane.key}"
+								class={['font-medium', !lane.projects.length && 'text-surface-600-400']}
+							>
+								{lane.label} ({lane.projects.length})
+							</span>
+							<ul
+								class="layout-x-wrap-none min-h-5 gap-1"
+								aria-labelledby="deployment-lane-{lane.key}"
+							>
+								{#each lane.projects as project (project.name)}
+									<li
+										class="rounded-full px-2 py-0.5 text-xs break-all {projectChipClass(
+											lane.key,
+											project.status
+										)}"
+										title={[deploymentLabels[project.status] ?? project.status, project.detail]
+											.filter(Boolean)
+											.join(': ')}
+										in:receiveProject={{ key: project.name }}
+										out:sendProject={{ key: project.name }}
+										animate:flip={{ duration: laneMotion(400) }}
+									>
+										{project.name}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if deploymentProjects.length}
+				<TableAutoCard
+					definition={[
+						{ name: 'Project', key: 'name' },
+						{ name: 'Version', key: 'version' },
+						{ name: 'Status', custom: true },
+						{ name: 'Details', custom: true }
+					]}
+					data={deploymentProjects}
+				>
+					{#snippet children({ row, def })}
+						{#if def.name === 'Details'}
+							{[row.detail, row.warning].filter(Boolean).join(' ')}
+						{:else if def.name === 'Status'}
+							{deploymentLabels[row.status] ?? row.status}
+						{/if}
+					{/snippet}
+				</TableAutoCard>
+			{/if}
+		</Card>
+	{/if}
+	<TableAutoCard
+		definition={[
+			...(selectingExport ? [{ name: 'Select', custom: true }] : []),
+			{ name: 'Project', key: 'name', class: 'font-normal w-80', sortable: true },
+			{ name: 'Comment', key: 'comment', sortable: true },
+			{
+				name: 'Version',
+				key: 'version',
+				class: 'break-words text-[12px] min-w-34',
+				sortable: true
+			},
+			{ name: 'Exported', key: 'exported', class: 'text-[12px] min-w-34', sortable: true },
+			{ name: 'Deployment', key: 'deployDate', class: 'text-[12px] min-w-34', sortable: true },
+			{ name: 'Actions', custom: true, class: 'w-56' }
+		]}
+		data={fprojects}
+		class="projects-table rounded-sm"
+	>
+		{#snippet children({ row: { name, undefined_symbols }, def })}
+			{@const project = name ? name : '_'}
+			{#if def?.name === 'Select'}
+				<CheckState
+					ariaLabel={`Select ${project} for export`}
+					bind:value={
+						() => selectedProjects[project] ?? 'false',
+						(value) => (selectedProjects[project] = value)
+					}
+				>
+					<span class="sr-only">Select {project} for export</span>
+				</CheckState>
+			{:else if def?.name == 'Actions'}
+				<ResponsiveButtons
+					buttons={[
+						{
+							icon: 'mdi:warning-outline',
+							title: 'Show undefined global symbols',
+							cls: undefined_symbols
+								? 'button-ico-warning'
+								: 'button-ico-warning opacity-0 pointer-events-none',
+							disabled: !undefined_symbols,
+							onclick: async (event) => {
+								if (!undefined_symbols) {
+									return;
+								}
+								event.currentTarget?.blur();
+								const symbols = await undefinedSymbols(project);
+								if (await modalSymbols.open({ project, symbols })) {
+									await createSymbols(project);
+									refresh();
+								}
+							}
+						},
+						{
+							icon: 'mdi:edit-outline',
+							title: 'Edit project configuration',
+							cls: `button-ico-primary ${editedProject == project ? 'opacity-50' : ''}`,
+							onclick: () => setEditedProject(project),
+							disabled: false
+						},
+						{
+							icon: 'mdi:reload',
+							title: 'Reload project',
+							cls: 'button-ico-primary',
+							onclick: () => {
+								reload(project);
+							}
+						},
+						{
+							icon: 'mdi:export',
+							title: 'Export project',
+							cls: 'button-ico-primary',
+							onclick: async (event) => {
+								event.currentTarget?.blur();
+								const options = await exportOptions(project);
+								exportChoices = options.reduce((acc, option) => {
+									acc[option.name] = 'true';
+									return acc;
+								}, {});
+								modalExport.open({ project, options });
+							}
+						},
+						{
+							icon: 'mdi:cog',
+							title: 'Open project dashboard',
+							cls: 'button-ico-primary',
+							href: resolve(`/dashboard/${project}/backend/`),
+							disabled: false
+						},
+						{
+							icon: 'mdi:delete-outline',
+							title: 'Delete project',
+							cls: 'button-ico-primary',
+							onclick: async (event) => {
+								if (
+									await modalYesNo.open({
+										event,
+										title: 'Delete project',
+										message: `${project}?`
+									})
+								) {
+									remove(project);
+								}
+							}
+						}
+					]}
+					size="6"
+					layout="layout-grid-low-6"
+					class="w-full min-w-56"
+					disabled={!init}
+				/>
+			{/if}
+		{/snippet}
+		{#snippet rowChildren({ row, definition, rowRender })}
+			{#if editedProject == row.name}
+				<td colspan={definition.length}>
+					<table class="w-full">
+						<tbody>
+							<tr>{@render rowRender()}</tr>
+						</tbody>
+					</table>
+					<div class="mt-low max-w-full overflow-x-auto">
+						<ProjectEditor project={row.name} class="!m-0 min-w-0" />
+					</div>
+				</td>
+			{:else}
+				{@render rowRender()}
+			{/if}
+		{/snippet}
+	</TableAutoCard>
+</Card>
+
+<style lang="postcss">
+	@reference "../../../../app.css";
+
+	:global(.projects-table tbody tr:has(> td[colspan]):hover) {
+		background-color: transparent !important;
+	}
+
+	:global(.projects-table.autocard td[data-label='Actions'] > div) {
+		min-width: 0 !important;
+	}
+</style>

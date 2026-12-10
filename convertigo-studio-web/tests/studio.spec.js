@@ -1266,22 +1266,38 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 }) => {
 	await mockStudioServices(page);
 	const uploads = [];
-	await page.route('**/admin/services/projects.DeployBundle*', async (route) => {
+	const followed = [];
+	await page.route('**/admin/services/projects.Deploy*', async (route) => {
 		const request = route.request();
+		if (!request.headers()['content-type']?.startsWith('multipart/')) {
+			const status = new URLSearchParams(request.postData() ?? '').get('status');
+			followed.push(status);
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/xml',
+				body: status
+					? '<admin><deployment id="d1" state="failed" success="false" projects="5" deployed="1"><file name="App.car" size="17"/><file name="Other.car" size="17"/><project name="App" version="1" status="deployed" warning="Migration save warning"/><project name="Other" version="2" status="failed" detail="simulated write failure"/><project name="Installed" version="3" status="installed" detail="Sources installed; loading and finalization were not completed"/><project name="Excluded" version="3" status="skipped"/><project name="Remaining" version="3" status="not_attempted"/></deployment></admin>'
+					: '<admin><deployments/></admin>'
+			});
+			return;
+		}
 		const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
 			headers: { 'Content-Type': request.headers()['content-type'] }
 		}).formData();
-		uploads.push(form.getAll('file').map((file) => (file instanceof File ? file.name : null)));
+		uploads.push([
+			new URL(request.url()).pathname.split('/').at(-1),
+			new URL(request.url()).searchParams.get('async'),
+			...form.getAll('file').map((file) => (file instanceof File ? file.name : null))
+		]);
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/xml',
-			body: '<admin><deployment success="false"><project name="App" version="1" status="deployed" warning="Migration save warning"/><project name="Other" version="2" status="failed" detail="simulated write failure"/><project name="Installed" version="3" status="installed" detail="Sources installed; loading and finalization were not completed"/><project name="Excluded" version="3" status="skipped"/><project name="Remaining" version="3" status="not_attempted"/></deployment></admin>'
+			body: '<admin><deployment id="d1" state="preparing" attached="false"/></admin>'
 		});
 	});
 	await page.goto('/admin/projects/');
 	await page.getByRole('button', { name: 'Deploy project', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByText('Deploy several projects or a bundle', { exact: true }).click();
 	const input = dialog.locator('input[type="file"]');
 	const items = dialog.locator('[data-scope="file-upload"][data-part="item-name"]');
 	const choose = dialog.getByRole('button', { name: 'Choose file', exact: true });
@@ -1539,13 +1555,35 @@ for (const excludeShared of [false, true]) {
 	});
 }
 
-test('admin deploy accepts archives after cancelling and choosing the same file or another', async ({
+test('admin deploy keeps the chosen archive after cancelling and deploys a single archive', async ({
 	page
 }) => {
 	await mockStudioServices(page);
 	const uploads = [];
 	await page.route('**/admin/services/projects.Deploy*', async (route) => {
 		const request = route.request();
+		if (!request.headers()['content-type']?.startsWith('multipart/')) {
+			const status = new URLSearchParams(request.postData() ?? '').get('status');
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					admin: status
+						? {
+								deployment: {
+									id: status,
+									state: 'succeeded',
+									success: 'true',
+									file: { name: 'Another.zip', size: '21' },
+									message: 'Project deployed',
+									project: { name: 'Another', status: 'deployed' }
+								}
+							}
+						: { deployments: '' }
+				})
+			});
+			return;
+		}
 		const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
 			headers: { 'Content-Type': request.headers()['content-type'] }
 		}).formData();
@@ -1582,14 +1620,6 @@ test('admin deploy accepts archives after cancelling and choosing the same file 
 	// Playwright dismisses the intercepted chooser with no files; also exercise the DOM cancel event.
 	await (await openChooser()).setFiles([]);
 	await input.dispatchEvent('cancel');
-	await expect(items).toHaveCount(0);
-	expect(
-		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.length)
-	).toBe(0);
-	await dialog.getByRole('button', { name: 'Deploy', exact: true }).click();
-	expect(uploads).toHaveLength(0);
-
-	await (await openChooser()).setFiles(archive);
 	await expect(items).toHaveText(['Example.car']);
 	expect(
 		await input.evaluate((element) => {
