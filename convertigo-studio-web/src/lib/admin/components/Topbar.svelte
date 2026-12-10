@@ -6,6 +6,7 @@
 	import Instances from '$lib/admin/Instances.svelte';
 	import Authentication from '$lib/common/Authentication.svelte';
 	import LightSwitch from '$lib/common/components/LightSwitch.svelte';
+	import { refreshPage } from '$lib/common/ServiceHelper.svelte';
 	import Time from '$lib/common/Time.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { onMount } from 'svelte';
@@ -19,6 +20,7 @@
 		hasSecondaryRail = false
 	} = $props();
 	let eclipseStudio = $state(false);
+	let refreshing = $state(false);
 
 	const computedTitle = $derived(
 		title ??
@@ -51,6 +53,16 @@
 		}
 		Instances.refresh();
 	});
+
+	/** Reloads the instances and the data of the displayed page, keeping its values meanwhile. */
+	async function refresh() {
+		refreshing = true;
+		try {
+			await refreshPage(() => Authentication.authenticated && Instances.refresh(true));
+		} finally {
+			refreshing = false;
+		}
+	}
 
 	const instanceOptions = $derived(Instances.options);
 	const isDashboardRoute = $derived(page.route.id?.includes('dashboard') ?? false);
@@ -123,17 +135,17 @@
 						class="select h-fit! input-common w-100 px-2 py-none text-sm"
 						bind:value={Instances.current}
 					/>
-					<Button
-						icon="mdi:refresh"
-						full={false}
-						disabled={Instances.loading}
-						cls="button-ico-primary h-fit! px-2 py-none"
-						title="Refresh instances"
-						ariaLabel="Refresh instances"
-						onclick={() => Instances.refresh(true)}
-					/>
 				</div>
 			{/if}
+			<Button
+				icon="mdi:refresh"
+				full={false}
+				disabled={refreshing}
+				cls="button-ico-primary h-fit! px-2 py-none"
+				title="Refresh this page"
+				ariaLabel="Refresh this page"
+				onclick={refresh}
+			/>
 			{#if Time.isSameTime}
 				<span class="monitor-time">{Time.browserTime}</span>
 			{:else}

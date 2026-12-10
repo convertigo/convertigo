@@ -10,8 +10,9 @@
 	import TableAutoCard from '$lib/admin/components/TableAutoCard.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
 	import Projects from '$lib/common/Projects.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import AutoPlaceholder from '$lib/utils/AutoPlaceholder.svelte';
-	import { onDestroy } from 'svelte';
+	import { getContext, onDestroy, onMount } from 'svelte';
 
 	let {
 		certificates,
@@ -56,6 +57,8 @@
 		exportRows.filter(({ row: { export: selected } }) => selected).length
 	);
 	let allExported = $derived(exportRows.length > 0 && selectedExportCount == exportRows.length);
+	const modalYesNo = getContext('modalYesNo');
+	onMount(() => guardUnsavedChanges(() => exporting && selectedExportCount > 0, modalYesNo));
 
 	function selectAllForExport(selected) {
 		for (const { category, row } of exportRows) {

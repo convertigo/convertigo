@@ -11,7 +11,8 @@
 	import Symbols from '$lib/admin/Symbols.svelte';
 	import InputGroup from '$lib/common/components/InputGroup.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
-	import { getContext } from 'svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
+	import { getContext, onMount } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
 	import { slide } from 'svelte/transition';
 
@@ -32,6 +33,7 @@
 	let filter = $derived(filterState.current);
 	let secretName = $state('');
 	let exporting = $state(false);
+	onMount(() => guardUnsavedChanges(() => exporting && symbols.some((s) => s.export), modalYesNo));
 	let modalImport = $state();
 	let modal = $state();
 	let actionImport = $state('on');

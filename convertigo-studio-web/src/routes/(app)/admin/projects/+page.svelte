@@ -134,6 +134,7 @@
 	};
 
 	onDestroy(Projects.stop);
+	onMount(() => Projects.poll(10000));
 
 	let modalYesNo = getContext('modalYesNo');
 	let modalExport = $state();

@@ -10,9 +10,10 @@
 	import PagesRail from '$lib/admin/PagesRail.svelte';
 	import Roles from '$lib/admin/Roles.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { addInArray, removeInArray } from '$lib/utils/service';
-	import { getContext } from 'svelte';
+	import { getContext, onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	let {
@@ -34,6 +35,7 @@
 	let actionImport = $state('on');
 
 	let exporting = $state(false);
+	onMount(() => guardUnsavedChanges(() => exporting && users.some((u) => u.export), modalYesNo));
 
 	/*** @type {any} */
 	let rowSelected = $state({});

@@ -6,11 +6,12 @@
 	import PropertyType from '$lib/admin/components/PropertyType.svelte';
 	import SaveCancelButtons from '$lib/admin/components/SaveCancelButtons.svelte';
 	import Configuration from '$lib/admin/Configuration.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import AccordionGroup from '$lib/common/components/AccordionGroup.svelte';
 	import AccordionSection from '$lib/common/components/AccordionSection.svelte';
 	import AutoPlaceholder from '$lib/utils/AutoPlaceholder.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
-	import { getContext, onDestroy } from 'svelte';
+	import { getContext, onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import RightPart from '../../RightPart.svelte';
 	import Last from '../Last.svelte';
@@ -39,6 +40,7 @@
 		RightPart.snippet = undefined;
 		Configuration.stop();
 	});
+	onMount(() => guardUnsavedChanges(() => hasChanges, modalYesNo));
 
 	beforeNavigate(async (nav) => {
 		if (nav.type == 'goto') {

@@ -61,6 +61,8 @@ export default function (projectName) {
 		projects[projectName] = ServiceHelper({
 			defValues,
 			needAuth: false,
+			// the values typed for the tests live in these requestables
+			pageRefresh: false,
 			service: 'projects.GetTestPlatform',
 			params: { projectName, lang },
 			mapping: { '': 'admin.project' },

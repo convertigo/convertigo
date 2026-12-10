@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import Icons from 'unplugin-icons/vite';
@@ -40,6 +41,17 @@ export default defineConfig(({ command }) => {
 						}
 					}
 				}
+			}
+		},
+		// Vitest resolves with the server conditions by default; its client environment, used by the
+		// svelte-client tests below, needs the browser build of Svelte and SvelteKit (not used by dev or build)
+		resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
+		test: {
+			// a test file runs Svelte and SvelteKit in their browser build with: @vitest-environment svelte-client
+			alias: {
+				'vitest-environment-svelte-client': fileURLToPath(
+					new URL('./src/lib/common/clientTestEnvironment.js', import.meta.url)
+				)
 			}
 		}
 	};

@@ -22,6 +22,7 @@
 	import TimePicker from '$lib/admin/components/TimePicker.svelte';
 	import Configuration from '$lib/admin/Configuration.svelte';
 	import LogsPurge from '$lib/admin/LogsPurge.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import {
 		maxLoadedLogLinesState,
 		normalizeMaxLoadedLogLines
@@ -64,6 +65,8 @@
 			LogsPurge.stop();
 		};
 	});
+
+	onMount(() => guardUnsavedChanges(() => hasChanges, modalYesNo));
 
 	let skip = false;
 	beforeNavigate(async (nav) => {
