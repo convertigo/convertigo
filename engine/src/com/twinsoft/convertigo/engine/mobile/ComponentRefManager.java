@@ -122,6 +122,23 @@ public class ComponentRefManager implements DatabaseObjectListener {
 		}
 	}
 	
+	/** Forgets the consumers inside a project, as before it was loaded: loading it again declares those it has. */
+	public void removeConsumersOf(final String projectName) {
+		synchronized (consumers) {
+			boolean changed = false;
+			for (var it = consumers.values().iterator(); it.hasNext();) {
+				var set = it.next();
+				changed |= set.removeIf(useQName -> projectName(useQName).equals(projectName));
+				if (set.isEmpty()) {
+					it.remove();
+				}
+			}
+			if (changed) {
+				consumersChanged();
+			}
+		}
+	}
+
 	public void copyKey(final String old_qname, final String new_qname) {
 		if (old_qname == null || old_qname.isBlank() || new_qname == null || new_qname.isBlank()) {
 			return;

@@ -21,9 +21,12 @@ package com.twinsoft.convertigo.engine;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -81,10 +84,20 @@ public class CLI {
 	
 	private static Pattern pRemoveEchap = Pattern.compile("\\x1b\\[\\d+m");
 	
+	/** A project as the CLI engine loaded it: the folder it was read from and the fingerprint of its files then */
+	private record LoadedProject(Project project, File dir, String fingerprint) {
+	}
+	
+	/**
+	 * The projects the CLI engine loaded, by name. A JVM that lives on (the Gradle daemon, the server mode) keeps
+	 * them in the projects cache: they are read again when their files changed, as a new JVM would read them.
+	 */
+	private static final Map<String, LoadedProject> loadedProjects = new HashMap<>();
+	
 	private CLI() {
 	}
 	
-	private synchronized void checkInit() throws EngineException {
+	synchronized void checkInit() throws EngineException {
 		if (Engine.bCliMode) {
 			return;
 		}
@@ -128,6 +141,12 @@ public class CLI {
 		Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager();
 		Engine.theApp.databaseObjectsManager.init();
 		Engine.theApp.databaseObjectsManager.addDatabaseObjectListener(ComponentRefManager.get(Mode.start));
+		// each project read, the reference or the template one included, with the fingerprint of its files
+		Engine.theApp.databaseObjectsManager.addDatabaseObjectListener(event -> {
+			if (event.getSource() instanceof Project p) {
+				recordLoadedProject(p, null, null);
+			}
+		});
 		Engine.theApp.proxyManager = new ProxyManager();
 		Engine.theApp.proxyManager.init();
 		
@@ -151,6 +170,8 @@ public class CLI {
 		
 		Project project;
 		Engine.PROJECTS_PATH = projectFile.getParentFile().getParent();
+		
+		String fingerprint = forgetChangedProjects(projectFile.getParentFile());
 		
 		File testFile;
 		boolean ok = false;
@@ -237,6 +258,11 @@ public class CLI {
 			project = Engine.theApp.databaseObjectsManager.importProject(projectFile, false);
 		}
 		
+		if (project != null) {
+			// the fingerprint taken before it was read
+			recordLoadedProject(project, projectFile.getParentFile(), fingerprint);
+		}
+		
 		if (version != null) {
 			project.setVersion(version);
 		}
@@ -304,6 +330,111 @@ public class CLI {
 		for (Project p: projects) {
 			MobileBuilder.releaseBuilder(p, true);
 		}
+	}
+	
+	private static File canonical(File file) {
+		try {
+			return file.getCanonicalFile();
+		} catch (IOException e) {
+			return file.getAbsoluteFile();
+		}
+	}
+	
+	/** @return the fingerprint of the project folder, one that matches none if its files cannot be read */
+	private static String fingerprint(File projectDir) {
+		try {
+			return ProjectFingerprint.of(projectDir);
+		} catch (IOException e) {
+			Engine.logConvertigo.warn("Cannot read the files of " + projectDir + " (" + e.getMessage() + "): the project will be read again");
+			return "unreadable:" + System.nanoTime();
+		}
+	}
+	
+	/**
+	 * Clears from the projects cache the projects whose files changed since they were loaded, those a new JVM
+	 * would now read from another folder (the requested project, a reference found in the projects folder), those
+	 * loaded without the CLI engine knowing, and the projects that reference any of them: the next import reads
+	 * them again from their files instead of returning them from the cache. The others stay loaded. In a new JVM,
+	 * nothing is loaded yet: nothing changes.
+	 * 
+	 * @param projectDir the folder of the requested project, whose parent is the projects folder
+	 * @return the fingerprint of the requested project, taken before it is read
+	 */
+	static synchronized String forgetChangedProjects(File projectDir) throws EngineException {
+		projectDir = canonical(projectDir);
+		String projectName = DatabaseObjectsManager.getProjectName(new File(projectDir, ProjectFingerprint.PROJECT_FILE));
+		String projectFingerprint = fingerprint(projectDir);
+		var dom = Engine.theApp.databaseObjectsManager;
+		Map<String, File> stale = new HashMap<>();
+		List<Project> loaded = dom.getLoadedProjects();
+		for (Project p: loaded) {
+			String name = p.getName();
+			File dir = canonical(p.getDirFile());
+			File expected = dir;
+			if (name.equals(projectName)) {
+				expected = projectDir;
+			} else {
+				File inProjects = canonical(new File(Engine.PROJECTS_PATH, name));
+				if (new File(inProjects, ProjectFingerprint.PROJECT_FILE).isFile()) {
+					expected = inProjects;
+				}
+			}
+			LoadedProject lp = loadedProjects.get(name);
+			String reason = null;
+			if (lp == null || lp.project() != p) {
+				reason = "loaded without its fingerprint";
+			} else if (!expected.equals(lp.dir())) {
+				reason = "now read from " + expected;
+			} else if (!lp.fingerprint().equals(name.equals(projectName) ? projectFingerprint : fingerprint(expected))) {
+				reason = "its files changed";
+			}
+			if (reason != null) {
+				Engine.logConvertigo.info("Project " + name + " is read again from " + expected + ": " + reason);
+				stale.put(name, expected);
+			}
+		}
+		// what a project references is part of it: one that references a project read again is read again
+		for (boolean added = !stale.isEmpty(); added;) {
+			added = false;
+			for (Project p: loaded) {
+				if (!stale.containsKey(p.getName())) {
+					for (Reference ref: p.getReferenceList()) {
+						if (ref instanceof ProjectSchemaReference pref && stale.containsKey(pref.getParser().getProjectName())) {
+							Engine.logConvertigo.info("Project " + p.getName() + " is read again: it references " + pref.getParser().getProjectName());
+							stale.put(p.getName(), canonical(p.getDirFile()));
+							added = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+		for (var entry: stale.entrySet()) {
+			String name = entry.getKey();
+			loadedProjects.remove(name);
+			dom.clearCache(name);
+			// its consumers of shared components are declared again by its import
+			ComponentRefManager.get(Mode.use).removeConsumersOf(name);
+			// resolved by name from this folder, as a new JVM resolves it
+			DatabaseObjectsManager.studioProjects.declareProject(name, new File(entry.getValue(), ProjectFingerprint.PROJECT_FILE));
+		}
+		return projectFingerprint;
+	}
+	
+	/**
+	 * Records the folder a project is read from and the fingerprint of its files.
+	 * 
+	 * @param dir its folder, null for its folder
+	 * @param fingerprint the fingerprint of its files taken before they were read, null to take it now
+	 */
+	static synchronized void recordLoadedProject(Project project, File dir, String fingerprint) {
+		dir = canonical(dir == null ? project.getDirFile() : dir);
+		loadedProjects.put(project.getName(), new LoadedProject(project, dir, fingerprint == null ? fingerprint(dir) : fingerprint));
+	}
+	
+	/** The project is read again from its files by the next load. */
+	static synchronized void forgetLoadedProject(String projectName) {
+		loadedProjects.remove(projectName);
 	}
 
 	/** @return the project, then the projects it references, imported when needed, each once */
@@ -721,6 +852,7 @@ public class CLI {
 			.addOption(Option.builder("xsl").longOpt("assembleXsl").desc("assemble XSL files on deploy.").get())
 			.addOption(Option.builder("v").longOpt("version").optionalArg(false).argName("version").hasArg().desc("change the 'version' property of the loaded <project>.").get())
 			.addOption(Option.builder("l").longOpt("log").optionalArg(true).argName("level").hasArg().desc("optional <level> (default debug): error, info, warn, debug, trace.").get())
+			.addOption(Option.builder("srv").longOpt("serve").desc("stay up and serve requests, one JSON object per line on stdin, each answered by one JSON object per line on stdout (the logs go to stderr): {\"cmd\":\"generate\",\"project\":\"<dir>\",\"mode\":\"production\"} generates the mobilebuilder code of the project in <dir>, the projects it references staying loaded for the next requests while their files do not change; {\"cmd\":\"quit\"} stops.").get())
 			.addOption(new Option("h", "help", false, "show this help"));
 		
 		CommandLine cmd = new DefaultParser().parse(opts, args, true);
@@ -728,6 +860,13 @@ public class CLI {
 			HelpFormatter help = HelpFormatter.builder().get();
 			help.printHelp("cli", "", opts, "", true);
 			return;
+		}
+		
+		PrintStream answers = null;
+		if (cmd.hasOption("serve")) {
+			// stdout carries the answers only: whatever prints to it, the logs first, prints to stderr
+			answers = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+			System.setOut(System.err);
 		}
 		
 		try {
@@ -738,6 +877,12 @@ public class CLI {
 			Logger.getRootLogger().setLevel(level);
 			Logger.getLogger("org").setLevel(Level.WARN);
 			Logger.getLogger("httpclient").setLevel(Level.WARN);
+			
+			if (answers != null) {
+				CLIServer.serve(new CLI(), new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8)), answers);
+				// the threads the requests started do not keep it up
+				System.exit(0);
+			}
 			
 			File projectDir = new File(cmd.hasOption("project") ? cmd.getOptionValue("project") : ".").getCanonicalFile();
 			
