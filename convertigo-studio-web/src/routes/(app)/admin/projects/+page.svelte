@@ -12,6 +12,7 @@
 	import PropertyType from '$lib/admin/components/PropertyType.svelte';
 	import ResponsiveButtons from '$lib/admin/components/ResponsiveButtons.svelte';
 	import TableAutoCard from '$lib/admin/components/TableAutoCard.svelte';
+	import Authentication from '$lib/common/Authentication.svelte';
 	import InputGroup from '$lib/common/components/InputGroup.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
 	import Projects from '$lib/common/Projects.svelte';
@@ -138,6 +139,8 @@
 			} else if (wasRunning) {
 				await refresh();
 			}
+		} else if (/authentication failure/i.test(errorText(result))) {
+			// not allowed to follow the deployments: stop asking, the id is kept for a next visit
 		} else if (/unknown deployment/i.test(errorText(result))) {
 			dismissDeployment();
 		} else {
@@ -209,6 +212,10 @@
 	}
 
 	onMount(() => {
+		// the deployments are told to the users allowed to deploy
+		if (!['WEB_ADMIN', 'TRIAL', 'PROJECTS_CONFIG'].some((role) => Authentication.hasRole(role))) {
+			return;
+		}
 		if (followedDeployment.current) {
 			pollDeployment();
 		} else {
