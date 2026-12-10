@@ -2929,8 +2929,12 @@ public class NgxBuilder extends MobileBuilder {
 						// no serve configuration
 					}
 					
+					// during the init, the file on disk is the angular.json of the template, copied back just before:
+					// it always differs, which is no change of the application and asks no package installation (the
+					// build checks the packages themselves, NpmInstallState); a change once initialized still serves the
+					// application again
 					boolean needUpdate = !jsonObject.toString().equals(wJsonObject.toString());
-					if (needUpdate) {
+					if (needUpdate && initDone) {
 						setNeedPkgUpdate(true);
 					}
 					
@@ -4088,6 +4092,7 @@ public class NgxBuilder extends MobileBuilder {
 		if (existingFiles != null) {
 			existingFiles.remove(file);
 		}
+		var changed = true;
 		
 		if (initDone && Engine.isStudioMode()) {
 			synchronized (writtenFiles) {
@@ -4147,6 +4152,10 @@ public class NgxBuilder extends MobileBuilder {
 				}
 			}
 		} else {
+			// an unchanged file is not written again (FileUtils.writeFile compares): it must not renew the generation
+			// time of the application either, which tells whether a build is up to date
+			changed = file.getPath().endsWith(FakeDeleted) ? file.getParentFile().exists()
+					: !file.exists() || !FileUtils.areFilesIdentical(file, str, charset);
 			var trackedSourceChanged = true;
 			if (generationPending) {
 				if (file.getPath().endsWith(FakeDeleted)) {
@@ -4168,7 +4177,9 @@ public class NgxBuilder extends MobileBuilder {
 			}
 		}
 		
-		writeWorker(file);
+		if (changed) {
+			writeWorker(file);
+		}
 	}
 	
 	@Override

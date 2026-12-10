@@ -54,6 +54,7 @@ import com.twinsoft.convertigo.engine.enums.MobileBuilderBuildMode;
 import com.twinsoft.convertigo.engine.enums.NgxBuilderBuildMode;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
 import com.twinsoft.convertigo.engine.mobile.MobileEventListener;
+import com.twinsoft.convertigo.engine.mobile.NpmInstallState;
 import com.twinsoft.convertigo.engine.process.ManagedProcess;
 import com.twinsoft.convertigo.engine.process.ProjectProcesses;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
@@ -92,6 +93,8 @@ public class WsBuilder extends WebSocketService {
 		private static final Pattern pServedWebpack = Pattern.compile(".*?open your browser on (http\\S*).*");
 		private static final Pattern pServedStandalone = Pattern.compile(".*?Local:\\s+(http\\S*).*");
 		private static final Pattern pPercent = Pattern.compile("(\\d+)% (.*)");
+		/** a package the build cannot find (a bare module name, not a relative file) */
+		private static final Pattern pMissingModule = Pattern.compile("(Could not resolve|Cannot find module|Can't resolve) [\"']([^./\"'][^\"']*)[\"']");
 
 		String projectName;
 		/** the Convertigo endpoint the application calls */
@@ -99,8 +102,10 @@ public class WsBuilder extends WebSocketService {
 		String projectEndpoint;
 		/** dev, or the NgxBuilderBuildMode of a local build */
 		String mode;
-		/** empty, update or reinstall */
+		/** empty, update, reinstall, or never (no npm install at all) */
 		String install;
+		/** an npm script of the application to run instead of the one of the mode (for instance the application only) */
+		String script = "";
 		Project project;
 		Thread thread;
 		volatile int portNode;
@@ -167,6 +172,16 @@ public class WsBuilder extends WebSocketService {
 			this.install = install;
 			this.endpoint = endpoint;
 			projectEndpoint = endpoint + "/projects/" + projectName + "/";
+		}
+
+		Build(String projectName, String endpoint, String mode, String install, String script) {
+			this(projectName, endpoint, mode, install);
+			this.script = StringUtils.defaultString(script);
+		}
+
+		/** generate: the sources of the application only, without npm nor build */
+		boolean isGenerateOnly() {
+			return "generate".equals(mode);
 		}
 
 		public void start() {
@@ -245,6 +260,13 @@ public class WsBuilder extends WebSocketService {
 				if (mb == null || !mb.isInitialized()) {
 					throw new Exception("The project " + projectName + " has no application to build");
 				}
+				if (isGenerateOnly()) {
+					// the builder, initialized, keeps the sources up to date: nothing else to do
+					appendOutput("The sources of the application are generated in _private/ionic/src.");
+					result = "success";
+					send("built", "success");
+					return;
+				}
 				setState(isDev() ? "serving" : "building:" + mode);
 
 				var ionicDir = new File(project.getDirPath(), "_private/ionic");
@@ -268,8 +290,23 @@ public class WsBuilder extends WebSocketService {
 				clearNode(!isDev());
 
 				var nodeModules = new File(ionicDir, "node_modules");
-				if (StringUtils.isNotBlank(install) || !nodeModules.exists() || mb.getNeedPkgUpdate()) {
-					installPackages(path, ionicDir, "reinstall".equals(install));
+				if ("never".equals(install)) {
+					if (!nodeModules.exists()) {
+						appendOutput("No node_modules and no package installation asked (install=never): the build will fail.");
+					}
+				} else {
+					// npm install only when asked, or when the packages are not installed as package.json asks
+					var reasons = StringUtils.isNotBlank(install) || mb.getNeedPkgUpdate() ? List.<String>of()
+							: NpmInstallState.reasonsToInstall(ionicDir);
+					if (StringUtils.isNotBlank(install) || !nodeModules.exists() || mb.getNeedPkgUpdate() || !reasons.isEmpty()) {
+						if (!reasons.isEmpty()) {
+							appendOutput("The packages are installed: " + String.join("; ", reasons.subList(0, Math.min(5, reasons.size())))
+									+ (reasons.size() > 5 ? " (and " + (reasons.size() - 5) + " more)" : ""));
+						}
+						installPackages(path, ionicDir, "reinstall".equals(install));
+					} else {
+						appendOutput("The packages are installed as package.json asks: no npm install.");
+					}
 				}
 				mb.setNeedPkgUpdate(false);
 
@@ -338,6 +375,9 @@ public class WsBuilder extends WebSocketService {
 			var code = p.waitFor();
 			if (code == 0) {
 				LocalWorkDirectory.endWork(nodeModules);
+				NpmInstallState.markInstalled(ionicDir);
+			} else {
+				NpmInstallState.forget(ionicDir);
 			}
 			appendOutput(code == 0 ? "Packages installed." : "npm install ended with the code " + code + ".");
 		}
@@ -498,7 +538,16 @@ public class WsBuilder extends WebSocketService {
 			}
 
 			var standalone = mb.isStandalone();
-			var pb = ProcessUtils.getNpmProcessBuilder(path, ionicDir, "npm", "run", buildMode.command());
+			var npmScript = buildMode.command();
+			if (StringUtils.isNotBlank(script)) {
+				// a script of the application (for instance the application without its PWA), which must exist
+				var scripts = new JSONObject(FileUtils.readFileToString(new File(ionicDir, "package.json"), "UTF-8")).optJSONObject("scripts");
+				if (!script.matches("[A-Za-z0-9:._-]+") || scripts == null || !scripts.has(script)) {
+					throw new Exception("No script \"" + script + "\" in the package.json of " + projectName);
+				}
+				npmScript = script;
+			}
+			var pb = ProcessUtils.getNpmProcessBuilder(path, ionicDir, "npm", "run", npmScript);
 			List<String> cmd = pb.command();
 			cmd.add("--");
 			if (!standalone) {
@@ -510,6 +559,7 @@ public class WsBuilder extends WebSocketService {
 
 			var p = start(buildMode == NgxBuilderBuildMode.watch ? ProjectProcesses.WATCH : ProjectProcesses.BUILD, pb);
 			var failed = false;
+			var missingModule = false;
 			try (var br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
 				String line;
 				while ((line = br.readLine()) != null) {
@@ -537,6 +587,9 @@ public class WsBuilder extends WebSocketService {
 							|| line.contains("Failed to compile.")) {
 						failed = true;
 					}
+					if (pMissingModule.matcher(line).find()) {
+						missingModule = true;
+					}
 					if (lower.contains("application bundle generation complete") || line.contains("- Hash:")) {
 						progress(100);
 						if (buildMode == NgxBuilderBuildMode.watch) {
@@ -557,6 +610,11 @@ public class WsBuilder extends WebSocketService {
 				send("built", code == 0 && !failed ? "success" : "failed");
 				appendOutput(code == 0 && !failed ? "The application is built in DisplayObjects/mobile."
 						: "The build failed.");
+			}
+			if ((code != 0 || failed) && missingModule) {
+				// a package seems missing although recorded as installed: the next build installs the packages
+				NpmInstallState.forget(ionicDir);
+				appendOutput("A package seems missing: the next build installs the packages.");
 			}
 		}
 
@@ -836,6 +894,7 @@ public class WsBuilder extends WebSocketService {
 			case "attach" -> onAttach();
 			case "build_dev" -> onBuild(params, "dev");
 			case "build_local" -> onBuild(params, NgxBuilderBuildMode.get(params.optString("mode", "fast")).name());
+			case "generate" -> launch(new Build(project, params.optString("endpoint", ""), "generate", "never"));
 			case "kill" -> onKill(params.optString("target", ""));
 			case "auto_build" -> onAutoBuild(params.optBoolean("value", true));
 			default -> send("log", "Unknown action " + action);
@@ -919,7 +978,7 @@ public class WsBuilder extends WebSocketService {
 	}
 
 	private void onBuild(JSONObject params, String mode) throws Exception {
-		launch(new Build(project, params.getString("endpoint"), mode, params.optString("install", "")));
+		launch(new Build(project, params.getString("endpoint"), mode, params.optString("install", ""), params.optString("script", "")));
 	}
 
 	/**
