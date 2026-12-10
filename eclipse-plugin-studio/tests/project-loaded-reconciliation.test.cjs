@@ -61,8 +61,8 @@ public class ProjectLoadedTest {
   }
   TreeObject root;
   TreeObject getProjectRootObject(String name) { return root; }
-  void importProjectTreeObject(String name) { calls.add("import"); }
-  void loadProject(UnloadedProjectTreeObject tree) { calls.add("loadTree"); }
+  void importProjectTreeObject(String name, boolean interactive) { calls.add("import:" + interactive); }
+  void loadProject(UnloadedProjectTreeObject tree, boolean select, boolean interactive) { calls.add("loadTree:" + select + ":" + interactive); }
   void reload(ProjectTreeObject tree, Project model, boolean force) {
     if (tree.getObject() != model || model != Engine.theApp.databaseObjectsManager.loaded || !force)
       throw new AssertionError("Rebuild must use the already loaded, bound model");
@@ -93,10 +93,10 @@ public class ProjectLoadedTest {
     Engine.theApp.databaseObjectsManager.loaded = current;
     view.root = null;
     view.reconcileLoadedProject(current);
-    expect("import");
+    expect("import:false"); // Loaded by the engine: no dialog.
     view.root = new UnloadedProjectTreeObject();
     view.reconcileLoadedProject(current);
-    expect("loadTree");
+    expect("loadTree:false:false");
     System.out.println("6 loaded-project lifecycle scenarios passed; callback routing checked");
   }
 }
