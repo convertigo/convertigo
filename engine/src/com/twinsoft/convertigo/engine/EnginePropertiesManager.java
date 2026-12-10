@@ -95,7 +95,7 @@ public class EnginePropertiesManager {
 	/**
 	 * The propertEnginePropertiesManagerr the Convertigo engine.
 	 */
-	static final String PROPERTIES_FILE_NAME = "/engine.properties";
+	public static final String PROPERTIES_FILE_NAME = "/engine.properties";
 
 	private static final String SYSTEM_PROP_PREFIX = "convertigo.engine.";
 
@@ -1261,6 +1261,7 @@ public class EnginePropertiesManager {
 	public static synchronized List<PropertyName> syncPropertiesFromFile() throws IOException {
 		Properties reloadedProperties = new Properties();
 		String enginePropertiesFile = Engine.CONFIGURATION_PATH + PROPERTIES_FILE_NAME;
+		SharedWorkspaceSyncManager.refreshConfigurationFile(new File(enginePropertiesFile));
 		try {
 			PropertiesUtils.load(reloadedProperties, enginePropertiesFile);
 		} catch (FileNotFoundException e) {

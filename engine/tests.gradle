@@ -76,6 +76,7 @@ tasks.named('check') {
 	dependsOn 'getIconContentTypeTest'
 	dependsOn 'contextManagerPoolUnloadedProjectTest'
 	dependsOn 'sharedWorkspaceConcurrentUpdatesTest'
+	dependsOn 'sharedWorkspaceDelayedFilesTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -943,4 +944,13 @@ tasks.register('sharedWorkspaceConcurrentUpdatesTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.sync.SharedWorkspaceConcurrentUpdatesTest'
+}
+
+tasks.register('sharedWorkspaceDelayedFilesTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a file of the shared workspace shown late by the storage is waited for, and a change marker is applied once the announced version is read.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.util.SharedFileUtilsTest', 'com.twinsoft.convertigo.engine.sync.SharedWorkspaceDelayedFilesTest'
 }

@@ -2278,6 +2278,10 @@ public class DatabaseObjectsManager implements AbstractManager {
 		}
 	}
 
+	public String symbolsGetFilePath() {
+		return globalSymbolsFilePath;
+	}
+
 	public void reloadSymbolsFromFile() throws IOException {
 		synchronized (symbolsMutex) {
 			symbolsReadFile();
@@ -2291,6 +2295,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 	 */
 	private void symbolsReadFile() throws IOException {
 		Properties prop = new Properties();
+		SharedWorkspaceSyncManager.refreshConfigurationFile(new File(globalSymbolsFilePath));
 		try {
 			PropertiesUtils.load(prop, globalSymbolsFilePath);
 		} catch (FileNotFoundException e) {
