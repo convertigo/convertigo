@@ -57,6 +57,7 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.InstanceIdentity;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
+import com.twinsoft.convertigo.engine.util.SharedFileUtils;
 import com.twinsoft.tas.Key;
 import com.twinsoft.tas.KeyManager;
 import com.twinsoft.util.DESKey;
@@ -103,8 +104,9 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 		private final String eventId;
 		private final String updatedAt;
 		private final String instanceId;
+		private final String sha256;
 
-		private Marker(Path path, MarkerKind kind, String target, String operation, String eventId, String updatedAt, String instanceId) {
+		private Marker(Path path, MarkerKind kind, String target, String operation, String eventId, String updatedAt, String instanceId, String sha256) {
 			this.path = path;
 			this.kind = kind;
 			this.target = target;
@@ -112,11 +114,19 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 			this.eventId = eventId;
 			this.updatedAt = updatedAt;
 			this.instanceId = instanceId;
+			this.sha256 = sha256;
 		}
 
 		private String fingerprint() {
 			return eventId + "|" + updatedAt + "|" + instanceId + "|" + operation;
 		}
+	}
+
+	private record Waiting(String fingerprint, long since) {
+	}
+
+	private enum AnnouncedVersion {
+		read, awaited, missed
 	}
 
 	private static final long POLL_INTERVAL_MS = 5000L;
@@ -128,9 +138,16 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 	private static final String MARKER_EXTENSION = ".marker";
 	private static final String OPERATION_DELETE = "delete";
 	private static final String OPERATION_RELOAD = "reload";
+	private static final String SHA256 = "sha256";
 	private static final String INSTANCE_ID = InstanceIdentity.getLocalInstanceId();
+	private static final MarkerKind[] CONFIGURATION_KINDS = { MarkerKind.properties, MarkerKind.roles, MarkerKind.symbols, MarkerKind.keys, MarkerKind.cacheConfig, MarkerKind.cacheClear };
 
 	private final Map<String, String> markerStates = new HashMap<>();
+	private final Map<String, Waiting> waitings = new HashMap<>();
+
+	/** Delay after which a change is applied even if the announced version of its file is still not read here. */
+	long announcedVersionTimeout = 60000L;
+
 	/** The projects whose marker of changed files is about to be written. */
 	private static final Set<String> pendingFilesMarkers = ConcurrentHashMap.newKeySet();
 	/** Writes them, its thread ending once idle. */
@@ -210,6 +227,13 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 
 	public void init() {
 		isRunning = true;
+		try {
+			// created now rather than with the first marker: looked up here while missing, the directory could then
+			// be reported missing for a while by some shared storages
+			Files.createDirectories(projectsMarkerDirectory());
+		} catch (IOException e) {
+			Engine.logEngine.warn("Unable to create the shared workspace sync marker directory " + projectsMarkerDirectory(), e);
+		}
 		initializeMarkersState();
 		var thread = new Thread(this);
 		executionThread = thread;
@@ -250,13 +274,13 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 		}
 	}
 
-	private void pollMarkers() {
-		processMarker(readMarker(markerPath(MarkerKind.properties)));
-		processMarker(readMarker(markerPath(MarkerKind.roles)));
-		processMarker(readMarker(markerPath(MarkerKind.symbols)));
-		processMarker(readMarker(markerPath(MarkerKind.keys)));
-		processMarker(readMarker(markerPath(MarkerKind.cacheConfig)));
-		processMarker(readMarker(markerPath(MarkerKind.cacheClear)));
+	void pollMarkers() {
+		// the directory is listed first: looked up by its name only, a marker just created by another instance can be
+		// reported missing for a while by some shared storages
+		SharedFileUtils.refreshDirectory(rootDirectory().toString());
+		for (var kind : CONFIGURATION_KINDS) {
+			processMarker(readMarker(markerPath(kind)));
+		}
 
 		for (Marker marker : listProjectMarkers()) {
 			processMarker(marker);
@@ -275,15 +299,82 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 		}
 
 		if (INSTANCE_ID.equals(marker.instanceId)) {
-			markerStates.put(key, fingerprint);
+			markProcessed(key, fingerprint);
 			return;
 		}
 
+		var version = AnnouncedVersion.read;
 		try {
+			version = announcedVersion(marker, key, fingerprint);
+			if (version == AnnouncedVersion.awaited) {
+				// checked again at the next poll
+				return;
+			}
 			applyMarker(marker);
-			markerStates.put(key, fingerprint);
+			if (version == AnnouncedVersion.missed) {
+				Engine.logEngine.warn("Shared workspace sync applied " + marker.path + " without the announced version of its file, still not read after " + announcedVersionTimeout + " ms");
+			}
+			markProcessed(key, fingerprint);
 		} catch (Exception e) {
-			Engine.logEngine.warn("Shared workspace sync failed for " + marker.path + ", will retry on next poll", e);
+			if (version == AnnouncedVersion.missed) {
+				// not retried at each poll: the next marker of the same change is applied again
+				Engine.logEngine.warn("Shared workspace sync failed for " + marker.path + " without the announced version of its file, still not read after " + announcedVersionTimeout + " ms; not retried before its next marker", e);
+				markProcessed(key, fingerprint);
+			} else {
+				Engine.logEngine.warn("Shared workspace sync failed for " + marker.path + ", will retry on next poll", e);
+			}
+		}
+	}
+
+	private void markProcessed(String key, String fingerprint) {
+		markerStates.put(key, fingerprint);
+		waitings.remove(key);
+	}
+
+	/**
+	 * The marker records the SHA-256 of the file it announces: the change is applied once this version of the file
+	 * is read here, as a shared storage can show the previous state of the file for a while. It is checked again at
+	 * each poll, without waiting in between. A marker without it, written by a previous version, is applied at once.
+	 * <p>
+	 * The announced version can also never come, the file written again since without a new marker: by another
+	 * instance, on loading a project, or by hand. The change is then applied anyway after
+	 * {@link #announcedVersionTimeout}, counted from the first poll that saw the marker here: unlike the time written
+	 * in the marker, it does not depend on the clock of another instance. It is then tried once, not at each poll.
+	 */
+	private AnnouncedVersion announcedVersion(Marker marker, String key, String fingerprint) {
+		if (marker.sha256 == null) {
+			return AnnouncedVersion.read;
+		}
+		var file = announcedFile(marker.kind, marker.target, marker.operation);
+		if (file == null || SharedFileUtils.awaitVisible(file.getPath(), 0L, -1L, marker.sha256, 0L)) {
+			return AnnouncedVersion.read;
+		}
+
+		var waiting = waitings.get(key);
+		if (waiting == null || !waiting.fingerprint().equals(fingerprint)) {
+			waiting = new Waiting(fingerprint, System.nanoTime());
+			waitings.put(key, waiting);
+		}
+		return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waiting.since()) < announcedVersionTimeout
+				? AnnouncedVersion.awaited
+				: AnnouncedVersion.missed;
+	}
+
+	private static File announcedFile(MarkerKind kind, String target, String operation) {
+		switch (kind) {
+		case properties:
+		case cacheConfig:
+			return new File(Engine.CONFIGURATION_PATH + EnginePropertiesManager.PROPERTIES_FILE_NAME);
+		case roles:
+			return new File(Engine.CONFIGURATION_PATH + "/user_roles.db");
+		case symbols:
+			return new File(Engine.theApp.databaseObjectsManager.symbolsGetFilePath());
+		case keys:
+			return new File(EnginePropertiesManager.getProperty(PropertyName.CARIOCA_URL) + "/Java/keys.txt");
+		case project:
+			return OPERATION_DELETE.equals(operation) ? null : Engine.projectYamlFile(target);
+		default:
+			return null;
 		}
 	}
 
@@ -350,7 +441,7 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 
 	private List<Marker> listMarkers() {
 		var markers = new ArrayList<Marker>();
-		for (var kind : new MarkerKind[] { MarkerKind.properties, MarkerKind.roles, MarkerKind.symbols, MarkerKind.keys, MarkerKind.cacheConfig, MarkerKind.cacheClear }) {
+		for (var kind : CONFIGURATION_KINDS) {
 			var marker = readMarker(markerPath(kind));
 			if (marker != null) {
 				markers.add(marker);
@@ -420,7 +511,8 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 		var operation = properties.getProperty("operation", kind == MarkerKind.project ? OPERATION_RELOAD : "");
 		var updatedAt = properties.getProperty("updatedAt", "0");
 		var instanceId = properties.getProperty("instanceId", "");
-		return new Marker(path, kind, target, operation, eventId, updatedAt, instanceId);
+		var sha256 = properties.getProperty(SHA256);
+		return new Marker(path, kind, target, operation, eventId, updatedAt, instanceId, sha256 == null || sha256.isBlank() ? null : sha256);
 	}
 
 	private static void writeMarker(MarkerKind kind, String target, String operation) {
@@ -442,6 +534,11 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 		}
 
 		try {
+			var file = announcedFile(kind, target, operation);
+			var sha256 = file == null ? null : SharedFileUtils.sha256(file.getPath());
+			if (sha256 != null) {
+				properties.setProperty(SHA256, sha256);
+			}
 			writeMarkerFile(path, properties);
 		} catch (IOException e) {
 			Engine.logEngine.warn("Unable to write shared workspace sync marker " + path, e);
@@ -464,6 +561,16 @@ public class SharedWorkspaceSyncManager extends AbstractRunnableManager {
 			replaceFile(file.toPath(), content);
 		} else {
 			FileUtils.writeByteArrayToFile(file, content);
+		}
+	}
+
+	/**
+	 * Before reading a configuration file of the workspace: when the instances share it, a file just created by
+	 * another instance can be reported missing for a while by the storage, and is looked for again.
+	 */
+	public static void refreshConfigurationFile(File file) {
+		if (isEnabled()) {
+			SharedFileUtils.awaitVisible(file.getPath(), 0L);
 		}
 	}
 

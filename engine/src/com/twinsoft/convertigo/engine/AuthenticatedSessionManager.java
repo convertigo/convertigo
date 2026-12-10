@@ -218,8 +218,10 @@ public class AuthenticatedSessionManager implements AbstractManager {
 	
 	private JSONObject load() throws IOException, JSONException {
 		if (cache == null) {
+			File file = new File(Engine.CONFIGURATION_PATH + "/user_roles.db");
+			SharedWorkspaceSyncManager.refreshConfigurationFile(file);
 			try {
-				byte[] data = FileUtils.readFileToByteArray(new File(Engine.CONFIGURATION_PATH + "/user_roles.db"));
+				byte[] data = FileUtils.readFileToByteArray(file);
 				data = Crypto2.decodeFromByteArray(EnginePropertiesManager.getProperty(PropertyName.CRYPTO_PASSPHRASE), data);
 				String json = new String(data, "UTF-8");
 				cache = new JSONObject(json);
