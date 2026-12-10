@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getAdminPageDocHref } from '$lib/admin/AdminDocumentation.svelte';
+	import { deploymentLabels, deploymentSummary, uniqueTexts } from '$lib/admin/deploymentSummary';
 	import ActionBar from '$lib/admin/components/ActionBar.svelte';
 	import Button from '$lib/admin/components/Button.svelte';
 	import Card from '$lib/admin/components/Card.svelte';
@@ -18,6 +19,7 @@
 	import Projects from '$lib/common/Projects.svelte';
 	import { resolve } from '$lib/utils/route';
 	import { checkArray } from '$lib/utils/service';
+	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
 
@@ -109,18 +111,6 @@
 	let modalDeployUpload = $state();
 	let modalDeployURL = $state();
 	let modalSymbols;
-
-	const deploymentLabels = {
-		skipped: 'Skipped',
-		pending: 'Waiting',
-		installing: 'Installing',
-		loading: 'Loading',
-		deployed: 'Deployed',
-		failed: 'Failed',
-		installed: 'Installed, not finalized',
-		interrupted: 'Interrupted',
-		not_attempted: 'Not attempted'
-	};
 
 	const errorText = (result) => {
 		const error = result?.error ?? result?.admin?.error ?? result?.errorMessage;
@@ -536,6 +526,15 @@
 	{/snippet}
 </ModalDynamic>
 
+{#snippet dismissDeploymentButton()}
+	<Button
+		label="Dismiss"
+		icon="mdi:close-circle-outline"
+		class="button-secondary w-fit!"
+		onclick={dismissDeployment}
+	/>
+{/snippet}
+
 <Card title="Projects" docHref={projectsDocHref}>
 	{#snippet cornerOption()}
 		<ResponsiveButtons
@@ -621,12 +620,15 @@
 	{/if}
 	{#if deployment}
 		{@const deploymentProjects = checkArray(deployment.project)}
-		{@const deploymentWarnings = checkArray(deployment.warning)}
+		{@const deploymentWarnings = uniqueTexts(checkArray(deployment.warning))}
 		{@const deploymentMessages = checkArray(deployment.message)}
 		{@const deploymentFiles = checkArray(deployment.file)
 			.map((file) => file.name)
 			.join(', ')}
-		<Card title={deploymentFiles ? `Deployment of ${deploymentFiles}` : 'Deployment'}>
+		<Card
+			title={deploymentFiles ? `Deployment of ${deploymentFiles}` : 'Deployment'}
+			cornerOption={deploymentEnded ? dismissDeploymentButton : undefined}
+		>
 			{#if deployment.state === 'preparing'}
 				<p role="status">Checking the archives…</p>
 			{:else if deployment.state === 'running'}
@@ -658,15 +660,28 @@
 				</p>
 			{/if}
 			{#if !deploymentEnded}
-				<progress
-					class="w-full"
+				<Progress
 					max={Math.max(Number(deployment.projects) || 0, 1)}
 					value={Number(deployment.deployed) || 0}
-				></progress>
+				>
+					<Progress.Track class="bg-surface-200-800">
+						<Progress.Range class="bg-success-600-400" />
+					</Progress.Track>
+				</Progress>
 			{/if}
-			{#each deploymentWarnings as warning, index (index)}<p class="text-sm text-warning-700-300">
-					{typeof warning === 'string' ? warning : (warning['#text'] ?? '')}
+			{#each deploymentWarnings as warning (warning)}<p class="text-sm text-warning-700-300">
+					{warning}
 				</p>{/each}
+			{#if deploymentProjects.length > 1}
+				<ul class="text-sm break-words" aria-label="Projects by status">
+					{#each deploymentSummary(deploymentProjects) as group (group.key)}
+						<li class={group.alert ? 'text-error-700-300' : ''}>
+							<span class="font-medium">{group.label} ({group.count}):</span>
+							{group.text}
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			{#if deploymentProjects.length}
 				<TableAutoCard
 					definition={[
@@ -685,16 +700,6 @@
 						{/if}
 					{/snippet}
 				</TableAutoCard>
-			{/if}
-			{#if deploymentEnded}
-				<div>
-					<Button
-						label="Dismiss"
-						icon="mdi:close-circle-outline"
-						class="button-secondary w-fit!"
-						onclick={dismissDeployment}
-					/>
-				</div>
 			{/if}
 		</Card>
 	{/if}
