@@ -39,7 +39,10 @@
 		},
 		"svelte-tiny-virtual-list": {
 			"@types/svelte": "^5.0.0",
-			"svelte": "^5.59.2"
+			"svelte": "^5.60.2"
+		},
+		"monaco-editor": {
+			"dompurify": "3.5.1"
 		}
 	},
 	"devDependencies": {
@@ -48,7 +51,7 @@
 		"@ianvs/prettier-plugin-sort-imports": "^4.7.1",
 		"@iconify-json/mdi": "^1.2.3",
 		"@iconify/svelte": "^5.2.5",
-		"@playwright/test": "^1.65.2",
+		"@playwright/test": "^1.66.0",
 		"@skeletonlabs/skeleton": "^4.15.2",
 		"@skeletonlabs/skeleton-svelte": "^4.15.2",
 		"@sveltejs/adapter-auto": "^7.0.1",
@@ -57,10 +60,10 @@
 		"@sveltejs/vite-plugin-svelte": "^6.2.4",
 		"@tailwindcss/forms": "0.5.11",
 		"@tailwindcss/typography": "0.5.20",
-		"@types/node": "^25.9.12",
-		"@typescript-eslint/parser": "^8.74.0",
+		"@types/node": "^25.9.13",
+		"@typescript-eslint/parser": "^8.75.0",
 		"eslint": "^9.39.2",
-		"eslint-config-prettier": "^10.1.9",
+		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.15.0",
 		"postcss-nesting": "^14.0.3",
@@ -68,7 +71,7 @@
 		"prettier-plugin-svelte": "^3.5.2",
 		"prettier-plugin-tailwindcss": "^0.8.1",
 		"sharp": "^0.35.6",
-		"svelte": "^5.59.2",
+		"svelte": "^5.60.2",
 		"svelte-check": "^4.7.9",
 		"svelte-eslint-parser": "^1.13.0",
 		"tailwindcss": "^4.3.5",
@@ -84,9 +87,9 @@
 		"@internationalized/date": "^3.12.4",
 		"@tailwindcss/vite": "^4.3.5",
 		"@xyflow/svelte": "^1.7.1",
-		"@zag-js/tree-view": "^1.49.1",
+		"@zag-js/tree-view": "^1.49.2",
 		"apexcharts": "^5.16.0",
-		"bits-ui": "^2.22.0",
+		"bits-ui": "^2.24.0",
 		"caniuse-lite": "^1.0.30001832",
 		"chart.js": "^4.6.3",
 		"fast-xml-parser": "^5.12.1",
