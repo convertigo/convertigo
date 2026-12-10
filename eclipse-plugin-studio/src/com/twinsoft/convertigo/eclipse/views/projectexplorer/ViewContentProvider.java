@@ -189,11 +189,12 @@ public class ViewContentProvider implements IStructuredContentProvider, ITreeCon
 		return invisibleRoot;
 	}
 	
-	void reloadProject(TreeObject projectTreeObject) {
-		reloadProject(projectTreeObject, false, null);
+	/** @param interactive false for a reload the user did not ask for: it opens no dialog */
+	void reloadProject(TreeObject projectTreeObject, boolean interactive) {
+		reloadProject(projectTreeObject, false, null, interactive);
 	}
 	
-	private void reloadProject(TreeObject projectTreeObject, boolean isCopy, String originalName) {
+	private void reloadProject(TreeObject projectTreeObject, boolean isCopy, String originalName, boolean interactive) {
 		if (!Engine.isStarted)
 			return;
 		
@@ -207,17 +208,17 @@ public class ViewContentProvider implements IStructuredContentProvider, ITreeCon
 			else {
 				try {
 					if (projectTreeObject instanceof UnloadedProjectTreeObject) {
-						ProjectLoadingJob job = new ProjectLoadingJob(projectExplorerView.viewer, (UnloadedProjectTreeObject) projectTreeObject, true);
+						ProjectLoadingJob job = new ProjectLoadingJob(projectExplorerView.viewer, (UnloadedProjectTreeObject) projectTreeObject, true, false, null, interactive);
 						job.setUser(true);
 						job.schedule();
 					}
-					else if (ProjectLoadingJob.deferReload(projectName)) {
+					else if (ProjectLoadingJob.deferReload(projectName, interactive)) {
 						Engine.logStudio.info("[reloadProject] Project '" + projectName + "' is still loading in the Projects view: reloaded once loaded");
 					}
 					else {
 						UnloadedProjectTreeObject treeObject = projectExplorerView.unloadProjectTreeObject((ProjectTreeObject) projectTreeObject);
 						if (treeObject != null) {
-							ProjectLoadingJob job = new ProjectLoadingJob(projectExplorerView.viewer, treeObject, true, isCopy, originalName);
+							ProjectLoadingJob job = new ProjectLoadingJob(projectExplorerView.viewer, treeObject, true, isCopy, originalName, interactive);
 							job.setUser(true);
 							job.schedule();
 						}

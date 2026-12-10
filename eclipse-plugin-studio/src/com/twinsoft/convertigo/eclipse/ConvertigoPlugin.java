@@ -2241,9 +2241,10 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 				return;
 			}
 			try {
+				// loaded by the engine (deployment, admin service, MCP, CLI, a request): nobody may be there to answer a dialog
 				TreeObject treeProject = pew.getProjectRootObject(projectName);
 				if (treeProject == null) {
-					pew.importProjectTreeObject(projectName);
+					pew.importProjectTreeObject(projectName, false);
 				} else if (!project.equals(treeProject.getObject())) {
 					if (treeProject instanceof ProjectTreeObject) {
 						// should not happened
@@ -2252,7 +2253,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 						// case of standard ProjectLoadingJob in progress or case of unloaded project which part of another project dependencies
 						Engine.logStudio.info("[projectLoaded] Unloaded project '" + projectName + "' needs to be loaded or reloaded in TreeView");
 					}
-					pew.reloadProject(treeProject);
+					pew.reloadProject(treeProject, false);
 				}
 			} catch (Exception e) {
 			}
@@ -2274,13 +2275,14 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		}
 	}
 	
+	/** Reload asked by the engine side (MCP, CLI, referenced projects), not by the user: it opens no dialog. */
 	@Override
 	public void reloadProject(String name) throws EngineException {
 		EngineException[] ex = {null};
 		syncExec(() -> {
 			try {
 				var pev = getProjectExplorerView();
-				pev.reloadProject(pev.getProjectRootObject(name));
+				pev.reloadProject(pev.getProjectRootObject(name), false);
 			} catch (EngineException e) {
 				ex[0] = e;
 			}

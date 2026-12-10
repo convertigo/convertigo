@@ -1120,14 +1120,19 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 	}
 
 	public void loadProject(UnloadedProjectTreeObject unloadedProjectTreeObject) {
-		loadProject(unloadedProjectTreeObject, false, false, null);
+		loadProject(unloadedProjectTreeObject, false, false, null, true);
 	}
 
 	public void loadProject(UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select) {
-		loadProject(unloadedProjectTreeObject, select, false, null);
+		loadProject(unloadedProjectTreeObject, select, false, null, true);
 	}
 
-	private synchronized void loadProject(UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select, boolean isCopy, String originalName) {
+	/** @param interactive false for a project the user did not ask to open: its loading opens no dialog */
+	public void loadProject(UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select, boolean interactive) {
+		loadProject(unloadedProjectTreeObject, select, false, null, interactive);
+	}
+
+	private synchronized void loadProject(UnloadedProjectTreeObject unloadedProjectTreeObject, boolean select, boolean isCopy, String originalName, boolean interactive) {
 		String projectName = unloadedProjectTreeObject.toString();
 		if (!MigrationManager.isProjectMigrated(projectName)) {
 			String message = "Could not load the project \"" + projectName + "\" while it is still migrating.";
@@ -1135,7 +1140,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 			ConvertigoPlugin.logError(message, Boolean.TRUE);
 		} else {
 			try {
-				ProjectLoadingJob job = new ProjectLoadingJob(viewer, unloadedProjectTreeObject, select, isCopy, originalName);
+				ProjectLoadingJob job = new ProjectLoadingJob(viewer, unloadedProjectTreeObject, select, isCopy, originalName, interactive);
 				job.setUser(true);
 				job.schedule();
 			} catch(Exception e) {
@@ -2483,15 +2488,20 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		return null;
 	}
 
-	public void importProjectTreeObject(String projectName) throws CoreException {
-		importProjectTreeObject(projectName, false, null);
+	/** @param interactive false for a project the user did not ask to open: its loading opens no dialog */
+	public void importProjectTreeObject(String projectName, boolean interactive) throws CoreException {
+		importProjectTreeObject(projectName, false, null, interactive);
 	}
 
 	public void importProjectTreeObject(String projectName, boolean isCopy, String originalName) throws CoreException {
+		importProjectTreeObject(projectName, isCopy, originalName, true);
+	}
+
+	private void importProjectTreeObject(String projectName, boolean isCopy, String originalName, boolean interactive) throws CoreException {
 		TreeParent invisibleRoot = ((ViewContentProvider)viewer.getContentProvider()).getTreeRoot();
 		UnloadedProjectTreeObject unloadedProjectTreeObject = new UnloadedProjectTreeObject(viewer, projectName);
 		invisibleRoot.addChild(unloadedProjectTreeObject);
-		loadProject(unloadedProjectTreeObject, true, isCopy, originalName);
+		loadProject(unloadedProjectTreeObject, true, isCopy, originalName, interactive);
 	}
 
 	public boolean isProjectLoaded(String projectName) {
@@ -2537,14 +2547,19 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 	}
 
 	public void reloadProject(TreeObject projectTreeObject) {
+		reloadProject(projectTreeObject, true);
+	}
+
+	/** @param interactive false for a reload the user did not ask for (engine load, MCP, CLI, deployment): it opens no dialog */
+	public void reloadProject(TreeObject projectTreeObject, boolean interactive) {
 		ConvertigoPlugin.syncExec(() -> {
-			((ViewContentProvider) viewer.getContentProvider()).reloadProject(projectTreeObject);
+			((ViewContentProvider) viewer.getContentProvider()).reloadProject(projectTreeObject, interactive);
 		});
 	}
 
 	public void reloadProjectAndDeleteNodeModules(ProjectTreeObject projectTreeObject) {
 		// reload project
-		((ViewContentProvider) viewer.getContentProvider()).reloadProject(projectTreeObject);
+		((ViewContentProvider) viewer.getContentProvider()).reloadProject(projectTreeObject, true);
 
 		// delete node modules and alert user
 		final File nodeModules = new File(projectTreeObject.getObject().getProject().getDirPath(), "/_private/ionic/node_modules");

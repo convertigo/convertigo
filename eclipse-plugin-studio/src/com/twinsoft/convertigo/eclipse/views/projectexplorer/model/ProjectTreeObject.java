@@ -882,7 +882,8 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 									ProjectExplorerView pev = getProjectExplorerView();
 									TreeObject obj = pev.getProjectRootObject(targetProjectName);
 									if (obj != null && obj instanceof UnloadedProjectTreeObject) {
-										pev.loadProject(((UnloadedProjectTreeObject) obj));
+										// opened for a project that needs it, maybe loaded from outside: no dialog
+										pev.loadProject(((UnloadedProjectTreeObject) obj), false, false);
 										i.remove();
 									}
 								} catch (Exception e) {
