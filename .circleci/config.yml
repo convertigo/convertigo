@@ -656,11 +656,16 @@ jobs:
         platforms: linux/amd64
 
     - run:
-        name: Stop the beta environment after a develop build
+        name: Stop the beta or hotfix environment after a develop or hotfix build
         command: |
           source /tmp/build.env
           if [ "$CONVERTIGO_BRANCH" = "develop" ]; then
             docker run --rm -d alpine/curl -m 10 "$BETA_KILL_URL" || true
+          elif [ "$CONVERTIGO_BRANCH" = "hotfix" ]; then
+            HOTFIX_KILL_URL=$(printf '%s' "$BETA_KILL_URL" | sed 's#//beta\.#//hotfix.#')
+            if [ "$HOTFIX_KILL_URL" != "$BETA_KILL_URL" ]; then
+              docker run --rm -d alpine/curl -m 10 "$HOTFIX_KILL_URL" || true
+            fi
           fi
 
   qualif_sources:
