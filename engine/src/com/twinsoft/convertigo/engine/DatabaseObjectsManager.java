@@ -392,9 +392,12 @@ public class DatabaseObjectsManager implements AbstractManager {
 		return new ArrayList<String>(projectNames);
 	}
 
+	/** How long a request waits for a project still loading at the engine start before "in migration process". */
+	static final long MIGRATION_WAIT_MILLIS = 60_000;
+
 	private void checkForEngineMigrationProcess(String projectName) throws ProjectInMigrationProcessException {
 		if (!(Thread.currentThread() instanceof MigrationJob)) {
-			if (!MigrationManager.isProjectMigrated(projectName)) {
+			if (!MigrationManager.waitProjectMigrated(projectName, MIGRATION_WAIT_MILLIS)) {
 				throw new ProjectInMigrationProcessException();
 			}
 		}
@@ -2821,6 +2824,16 @@ public class DatabaseObjectsManager implements AbstractManager {
 		return studioProjects;
 	}
 
+	/** The lock of a project could not be taken in time: the operation did not happen. */
+	public static class ProjectLockTimeoutException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+
+		ProjectLockTimeoutException(String projectName) {
+			super("The project \"" + projectName + "\" stayed locked by another operation (loading, reloading or clearing"
+					+ " its cache): this operation did not happen, try again");
+		}
+	}
+
 	private <T> T lockAndRun(String projectName, Function<Lock, T> function) {
 		var lock = importLocks.computeIfAbsent(projectName, k -> new Lock());
 		T ret = null;
@@ -2829,6 +2842,10 @@ public class DatabaseObjectsManager implements AbstractManager {
 		if (threadLocks.contains(lock)) {
 			return null;
 		}
+		var interrupted = false;
+		// an operation that holds no other project lock (a reload, a load asked by a request): when the lock of its
+		// project cannot be taken, it gets an error; a nested one keeps getting null, which breaks lock cycles
+		var topLevel = threadLocks.isEmpty();
 		try {
 			for (var i = 0; i < 10 && !locked; i++) {
 				if (locked = lock.lock.tryLock(lockWait.nextInt(3, 10), TimeUnit.SECONDS)) {
@@ -2860,6 +2877,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 				}
 			}
 		} catch (InterruptedException e) {
+			interrupted = true;
 			Engine.logDatabaseObjectManager
 			.debug("[lockAndRun] InterruptedException occurs for project: " + projectName, e);
 		} catch (Exception e) {
@@ -2875,6 +2893,10 @@ public class DatabaseObjectsManager implements AbstractManager {
 				Engine.logDatabaseObjectManager
 				.warn("[lockAndRun] Failed to lock project: " + projectName);
 			}
+		}
+		// the lock was never taken: the caller must know that nothing happened, rather than get null as "nothing to do"
+		if (!locked && !interrupted && topLevel) {
+			throw new ProjectLockTimeoutException(projectName);
 		}
 		return ret;
 	}

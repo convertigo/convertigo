@@ -68,7 +68,7 @@ public class MigrationManager {
 							}
 							MigrationJob job = new MigrationJob(projectName);
 							jobs.put(projectName, job);
-							job.start();
+							start(job);
 						} 
 					}
 					
@@ -98,7 +98,7 @@ public class MigrationManager {
 								Thread.sleep(100);
 							}
 							jobs.put(projectName, job);
-							job.start();
+							start(job);
 						}
 					}
 					
@@ -132,6 +132,42 @@ public class MigrationManager {
 		t.start();
 	}
 	
+	/**
+	 * Starts a job already in the map. A job that cannot start (no thread available, for instance) is marked finished:
+	 * otherwise its project would be reported "in migration process" until the engine restarts.
+	 */
+	private static void start(MigrationJob job) {
+		try {
+			job.start();
+		} catch (Throwable t) {
+			job.isFinished = true;
+			Engine.logEngine.error("The migration of the project \"" + job.getProjectName() + "\" could not start", t);
+		}
+	}
+
+	/**
+	 * Waits, at most maxWaitMillis, for a project to be migrated (loaded by the migration at the engine start). A request
+	 * that comes right after the start then waits for the project instead of failing with "the project is in migration
+	 * process".
+	 *
+	 * @return whether the project is migrated
+	 */
+	public static boolean waitProjectMigrated(String projectName, long maxWaitMillis) {
+		long end = System.currentTimeMillis() + maxWaitMillis;
+		while (!isProjectMigrated(projectName)) {
+			if (System.currentTimeMillis() >= end || Engine.theApp == null) {
+				return false;
+			}
+			try {
+				Thread.sleep(100);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return isProjectMigrated(projectName);
+			}
+		}
+		return true;
+	}
+
 	public static boolean isProjectMigrated(String projectName) {
 		MigrationJob job = jobs.get(projectName);
 		if (job != null) return job.isFinished;
