@@ -2585,7 +2585,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 	}
 
 	/**
-	 * Replaces the symbols by those of the file. A symbol present before and after stays readable meanwhile.
+	 * Replaces the symbols by those of the file. A symbol present before and after stays readable meanwhile. A new
+	 * symbols generation starts only if the file brings a change, so that reading it before a local change does not
+	 * count twice.
 	 */
 	private void symbolsReadFile() throws IOException {
 		Properties prop = new Properties();
@@ -2597,6 +2599,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 		}
 
 		synchronized (symbolsProperties) {
+			Map<Object, Object> previous = new HashMap<>(symbolsProperties);
 			symbolsProperties.keySet().retainAll(prop.keySet());
 			for (String propertyName : prop.stringPropertyNames()) {
 				try {
@@ -2605,6 +2608,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 				} catch (Exception e) {
 					Engine.logEngine.info("Don't add invalid symbol '" + propertyName + "'", e);
 				}
+			}
+			if (!previous.equals(symbolsProperties)) {
+				symbolsGeneration.incrementAndGet();
 			}
 		}
 	}

@@ -308,9 +308,11 @@ public class SharedWorkspaceDelayedFilesTest {
 
 	@Test
 	public void symbolsShownWithTheirPreviousContentAreReloadedOnceUpToDate() throws Exception {
-		var symbolsFile = Path.of(Engine.theApp.databaseObjectsManager.symbolsGetFilePath());
+		var manager = Engine.theApp.databaseObjectsManager;
+		var symbolsFile = Path.of(manager.symbolsGetFilePath());
 		Files.writeString(symbolsFile, "s1=v1\n");
-		Engine.theApp.databaseObjectsManager.reloadSymbolsFromFile();
+		manager.reloadSymbolsFromFile();
+		var generation = manager.getSymbolsGeneration();
 
 		// the other instance writes a new version, this instance still reads the previous one
 		var previous = Files.readString(symbolsFile);
@@ -319,11 +321,18 @@ public class SharedWorkspaceDelayedFilesTest {
 		Files.writeString(symbolsFile, previous);
 
 		syncManager.pollMarkers();
-		assertNull(Engine.theApp.databaseObjectsManager.symbolsGetValue("s2"));
+		assertNull(manager.symbolsGetValue("s2"));
+		assertEquals(generation, manager.getSymbolsGeneration());
 
 		Files.writeString(symbolsFile, "s1=v1\ns2=v2\n");
 		syncManager.pollMarkers();
-		assertEquals("v2", Engine.theApp.databaseObjectsManager.symbolsGetValue("s2"));
+		assertEquals("v2", manager.symbolsGetValue("s2"));
+
+		// what was compiled from the previous symbols is no longer used, and reading the same file again changes nothing
+		assertTrue(manager.getSymbolsGeneration() > generation);
+		generation = manager.getSymbolsGeneration();
+		manager.reloadSymbolsFromFile();
+		assertEquals(generation, manager.getSymbolsGeneration());
 	}
 
 	@Test
