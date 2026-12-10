@@ -28,6 +28,8 @@
 	let assembleXsl = $state(false);
 	let busy = $state(false);
 	let error = $state('');
+	/** the step of the deployment in progress, told by the engine as the Eclipse Studio wizard does */
+	let progress = $state('');
 	/** @type {{ dashboard?: string, application?: string } | null} */
 	let deployed = $state(null);
 	/** the servers of the PSC, as the deployment configurations the Eclipse Studio reads from it */
@@ -83,6 +85,52 @@
 		}
 	}
 
+	/**
+	 * The text of a step told by the engine: the archive sent to the server, then the deployment the server
+	 * follows after the upload.
+	 *
+	 * @param {{ deploying?: boolean, state?: string, project?: string } | undefined} step
+	 */
+	function describeStep(step) {
+		if (!step?.deploying) {
+			return '';
+		}
+		if (step.state === 'uploading') {
+			return 'Sending the archive to the Convertigo server';
+		}
+		return `Deployment on the Convertigo server: ${step.state}${step.project ? ` (project ${step.project})` : ''}`;
+	}
+
+	/** Follows the steps of the deployment in progress until it ends. */
+	function followSteps() {
+		let following = true;
+		const poll = async () => {
+			while (following) {
+				await new Promise((resolve) => setTimeout(resolve, 1000));
+				if (!following) {
+					break;
+				}
+				try {
+					const step = await call(
+						'studio.project.Deploy',
+						{ projectName, status: 'true' },
+						{ silentError: () => true }
+					);
+					const text = describeStep(step);
+					if (following && text) {
+						progress = text;
+					}
+				} catch {
+					// the steps are an indication only, the deployment answer tells its result
+				}
+			}
+		};
+		void poll();
+		return () => {
+			following = false;
+		};
+	}
+
 	async function submit(/** @type {SubmitEvent} */ event) {
 		event.preventDefault();
 		if (busy || (!chosenPscServer && (!server.trim() || !user.trim() || !password))) {
@@ -90,6 +138,8 @@
 		}
 		busy = true;
 		error = '';
+		progress = 'Sending the archive to the Convertigo server';
+		const stopFollowing = followSteps();
 		try {
 			const result = await call(
 				'studio.project.Deploy',
@@ -121,7 +171,9 @@
 				error = String(result?.error?.message ?? result?.message ?? 'The deployment failed.');
 			}
 		} finally {
+			stopFollowing();
 			busy = false;
+			progress = '';
 			password = '';
 		}
 	}
@@ -230,6 +282,9 @@
 						<input type="checkbox" bind:checked={assembleXsl} /> Assemble the XSL sheets (legacy web clipping
 						projects)
 					</label>
+					{#if progress}
+						<p class="studio-dialog__hint" role="status">{progress}</p>
+					{/if}
 					{#if error}
 						<p class="studio-dialog__error" role="alert">{error}</p>
 					{/if}

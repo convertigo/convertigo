@@ -20,6 +20,8 @@
 package com.twinsoft.convertigo.engine.admin.services.studio.project;
 
 import java.io.File;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -50,6 +52,8 @@ import com.twinsoft.convertigo.engine.util.RemoteAdmin;
  * <li>pscServer: rather than the server and its administrator, the server N of the PSC of a desktop Studio, as the
  * deployment configurations the Eclipse Studio reads from it: its credentials stay in the engine</li>
  * <li>assembleXsl: true to assemble the XSL sheets, for the legacy web clipping projects</li>
+ * <li>status: true to only tell the step reached by the deployment of the project in progress, state (uploading
+ * or the state of the deployment on the server) and project (the one being deployed on the server)</li>
  * </ul>
  */
 @ServiceDefinition(
@@ -93,16 +97,34 @@ import com.twinsoft.convertigo.engine.util.RemoteAdmin;
 						name = "pscServer",
 						description = "the number of the server of the personal studio configuration to use instead of the server and its credentials",
 						type = Type.INTEGER
+					),
+				@ServiceParameterDefinition(
+						name = "status",
+						description = "true to only tell the step reached by the deployment in progress of the project",
+						type = Type.BOOLEAN
 					)
 		},
 		returnValue = "the result of the deployment",
 		description = "Deploys a project on a remote Convertigo server."
 	)
 public class Deploy extends JSonService {
+	/** The step reached by the deployments in progress, as {state, deployed project}, by project name. */
+	private static final Map<String, String[]> steps = new ConcurrentHashMap<>();
 
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {
 		var projectName = request.getParameter("projectName");
+		if ("true".equals(request.getParameter("status"))) {
+			var step = projectName == null ? null : steps.get(projectName);
+			response.put("deploying", step != null);
+			if (step != null) {
+				response.put("state", step[0]);
+				if (step[1] != null) {
+					response.put("project", step[1]);
+				}
+			}
+			return;
+		}
 		var server = request.getParameter("server");
 		var user = request.getParameter("user");
 		var password = request.getParameter("password");
@@ -142,9 +164,21 @@ public class Deploy extends JSonService {
 		try {
 			var remoteAdmin = new RemoteAdmin(server, https, trustAllCertificates);
 			remoteAdmin.login(user, password);
-			remoteAdmin.deployArchive(archive, assembleXsl);
+			remoteAdmin.deployArchive(archive, assembleXsl, new RemoteAdmin.DeploymentListener() {
+				@Override
+				public void uploading() {
+					steps.put(projectName, new String[] { "uploading", null });
+				}
+
+				@Override
+				public void deploying(String state, String deployingProject) {
+					steps.put(projectName, new String[] { state, deployingProject });
+				}
+			});
 		} catch (Exception e) {
 			throw new ServiceException("The deployment of " + projectName + " on " + server + " failed: " + e.getMessage(), e);
+		} finally {
+			steps.remove(projectName);
 		}
 
 		var base = (https ? "https://" : "http://") + server;

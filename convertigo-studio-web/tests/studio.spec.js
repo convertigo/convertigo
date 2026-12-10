@@ -4772,6 +4772,53 @@ test('studio deploys to a server of its PSC with the credentials the engine keep
 	);
 });
 
+test('studio follows the steps of a deployment, shows its error and starts the next one clean', async ({
+	page
+}) => {
+	const registration = {
+		desktop: true,
+		registered: true,
+		owner: 'me@example.com',
+		saves: [],
+		deployServers: [
+			{ index: 1, server: 'cloud.example.com/convertigo', https: true, user: 'me@example.com' }
+		]
+	};
+	await mockStudioServices(page, { registration });
+	/** @type {(value?: unknown) => void} */
+	let release = () => {};
+	const held = new Promise((resolve) => (release = resolve));
+	let deployments = 0;
+	await page.route('**/admin/services/studio.project.Deploy*', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		const answer = (/** @type {object} */ body) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+		if (params.get('status') === 'true') {
+			return answer({ deploying: true, state: 'running', project: 'Shared' });
+		}
+		if (++deployments === 1) {
+			await held;
+			return answer({ error: { message: 'The deployment of the project failed' } });
+		}
+		return answer({ done: true, dashboard: 'https://cloud.example.com/convertigo/dashboard/' });
+	});
+	await page.goto('/studio/');
+	await selectTreeNode(page, projectName);
+	await page.getByRole('button', { name: `Actions for ${projectName}` }).click();
+	await page.getByRole('menuitem', { name: 'Deploy to a server…' }).click();
+	await page.locator('form button[type="submit"]').last().click();
+	const dialog = page.getByRole('dialog', { name: `Deploy ${projectName}` });
+	await dialog.getByRole('button', { name: 'Deploy' }).click();
+	await expect(dialog.getByRole('status')).toHaveText(
+		'Deployment on the Convertigo server: running (project Shared)'
+	);
+	release();
+	await expect(dialog.getByRole('alert')).toHaveText('The deployment of the project failed');
+	await expect(dialog.getByRole('status')).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Deploy' }).click();
+	await expect(dialog).toContainText(`${projectName} is deployed on cloud.example.com/convertigo.`);
+});
+
 test('studio copies objects to the system clipboard and pastes the ones of another Studio', async ({
 	page
 }) => {
@@ -5776,6 +5823,9 @@ function responseForService(service, params, options = {}) {
 		case 'studio.project.ArchiveOptions':
 			return { options: [], version: '1.0' };
 		case 'studio.project.Deploy':
+			if (params.get('status') === 'true') {
+				return { deploying: false };
+			}
 			options.deployRequests?.push(params);
 			return { done: true, dashboard: 'https://cloud.example.com/convertigo/dashboard/' };
 		case 'studio.project.MissingReferences':
