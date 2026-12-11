@@ -526,7 +526,8 @@
 				const children = openProjectsFirst(shown(node.children ?? []));
 				return children.length ? [{ ...node, children, count: children.length }] : [];
 			});
-		tagRoots = shown(decorate(response.children));
+		// without any tag, the engine lists the projects directly: the open ones come first there too
+		tagRoots = openProjectsFirst(shown(decorate(response.children)));
 		dataSerial += 1;
 	}
 	$effect(() => {
