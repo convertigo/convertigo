@@ -43,6 +43,7 @@ import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.SchemaManager;
 import com.twinsoft.convertigo.engine.cache.CacheEntry;
 import com.twinsoft.convertigo.engine.cache.CacheManager;
@@ -71,6 +72,7 @@ public class SharedWorkspaceDelayedFilesTest {
 	private Logger previousAdminLogger;
 	private Logger previousDatabaseObjectManagerLogger;
 	private Hashtable<Object, Object> previousKeys;
+	private boolean previousJobsAdded;
 	private SharedWorkspaceSyncManager syncManager;
 
 	@Before
@@ -100,7 +102,18 @@ public class SharedWorkspaceDelayedFilesTest {
 		Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager();
 		Engine.theApp.databaseObjectsManager.init();
 		Engine.authenticatedSessionManager = new AuthenticatedSessionManager();
+		// as in a started engine whose projects are loaded: a project is then loaded at once, without waiting for
+		// the loading of the engine start
+		previousJobsAdded = jobsAdded(true);
 		syncManager = new SharedWorkspaceSyncManager();
+	}
+
+	private static boolean jobsAdded(boolean value) throws Exception {
+		var field = MigrationManager.class.getDeclaredField("jobsAdded");
+		field.setAccessible(true);
+		var previous = field.getBoolean(null);
+		field.setBoolean(null, value);
+		return previous;
 	}
 
 	@After
@@ -117,6 +130,7 @@ public class SharedWorkspaceDelayedFilesTest {
 		Engine.logAdmin = previousAdminLogger;
 		Engine.logDatabaseObjectManager = previousDatabaseObjectManagerLogger;
 		KeyManager.keys = previousKeys;
+		jobsAdded(previousJobsAdded);
 		try (var paths = Files.walk(workspace)) {
 			for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
 				Files.deleteIfExists(path);

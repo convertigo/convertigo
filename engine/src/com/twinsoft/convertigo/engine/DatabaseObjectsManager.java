@@ -757,8 +757,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 				}
 			}
 
+			// unloads the project before touching its files: when its lock cannot be taken, nothing is deleted
+			clearCache(projectName);
 			if (bUnloadOnly) {
-				clearCache(projectName);
 				return;
 			}
 

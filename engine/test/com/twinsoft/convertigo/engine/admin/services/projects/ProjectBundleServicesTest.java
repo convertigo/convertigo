@@ -495,7 +495,10 @@ public class ProjectBundleServicesTest {
 	private static byte[] car(String name, String dependency) throws IOException {
 		var bytes = new ByteArrayOutputStream();
 		try (var zip = new ZipOutputStream(bytes)) {
-			zip.putNextEntry(new ZipEntry(name + "/c8oProject.yaml"));
+			var entry = new ZipEntry(name + "/c8oProject.yaml");
+			// the same bytes whenever the archive is built: a running deployment is found again by the digest of its archives
+			entry.setTimeLocal(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+			zip.putNextEntry(entry);
 			zip.write(text("↑convertigo: 8.0.0.m006\n↓" + name + " [core.Project]: \n  version: 1\n"
 					+ (dependency == null ? "" : "  ↓Reference [references.ProjectSchemaReference]: \n    projectName: " + dependency + "\n")));
 			zip.closeEntry();

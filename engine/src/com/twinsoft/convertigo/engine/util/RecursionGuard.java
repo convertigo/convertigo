@@ -21,7 +21,21 @@ public final class RecursionGuard {
 
 	/** Read once at the start of a protected operation. Non-positive values disable the guard. */
 	public static long getLimit() {
-		return EnginePropertiesManager.getPropertyAsLong(PropertyName.STACK_LIMIT_PROTECTION);
+		long limit = EnginePropertiesManager.getPropertyAsLong(PropertyName.STACK_LIMIT_PROTECTION);
+		int jettisonLimit = jettisonLimit(limit);
+		if (JSONObject.getGlobalRecursionDepthLimit() != jettisonLimit) {
+			JSONObject.setGlobalRecursionDepthLimit(jettisonLimit);
+		}
+		return limit;
+	}
+
+	/**
+	 * Jettison has its own depth limit, global, for the JSON it reads and writes: none when the guard is disabled.
+	 * Jettison counts the top level as 0, and the JSON of an XML document adds the document key on top and the attr
+	 * object of the deepest element: the JSON of an XML at the limit must still be written.
+	 */
+	static int jettisonLimit(long limit) {
+		return limit <= 0 || limit >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) limit + 1;
 	}
 
 	static String limitMessage(String operation, long limit) {

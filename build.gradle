@@ -351,7 +351,7 @@ publishing {
 						'org.apache.commons:commons-lang3:' + commonsLang3,
 						'org.apache.httpcomponents:httpclient:4.5.14',
 						'org.apache.ws.commons.schema:XmlSchema:' + xmlSchemaVersion,
-						'org.codehaus.jettison:jettison:1.5.7'
+						'org.codehaus.jettison:jettison:1.5.8'
 					].each {
 						def values = it.split(':')
 						def dependency = dependencies.appendNode('dependency')
