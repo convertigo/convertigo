@@ -50,6 +50,7 @@
 	 *  onShowInFrontend?: () => void | Promise<void>,
 	 *  onRevealInPalette?: () => void | Promise<void>,
 	 *  onRevealDefinition?: () => void | Promise<void>,
+	 *  onRevealTarget?: (targetId: string) => void | Promise<void>,
 	 *  onOpenSource?: () => void | Promise<void>,
 	 *  onContextAction?: (event: { nodeId: string, action: StudioContextMenuItem, result: any }) => void | Promise<void>,
 	 *  onTreeAction?: (action: string) => void | Promise<void>
@@ -88,6 +89,7 @@
 		onShowInFrontend,
 		onRevealInPalette,
 		onRevealDefinition,
+		onRevealTarget,
 		onOpenSource,
 		onContextAction,
 		onTreeAction
@@ -278,7 +280,7 @@
 		actionBusy = action.id;
 		try {
 			if (action.clientAction) {
-				await runClientAction(action.clientAction);
+				await runClientAction(action.clientAction, action.payload);
 				return;
 			}
 			const result = await runStudioContextAction(nodeId, action);
@@ -299,14 +301,18 @@
 
 	/**
 	 * @param {string} clientAction
+	 * @param {any} [payload]
 	 */
-	async function runClientAction(clientAction) {
+	async function runClientAction(clientAction, payload) {
 		if (clientAction === 'frontend.reveal') {
 			await onShowInFrontend?.();
 		} else if (clientAction === 'palette.reveal') {
 			await onRevealInPalette?.();
 		} else if (clientAction === 'definition.reveal') {
 			await onRevealDefinition?.();
+		} else if (clientAction === 'target.reveal') {
+			// the requestable or the Flow the node names
+			if (payload?.targetId) await onRevealTarget?.(String(payload.targetId));
 		} else if (clientAction === 'source.open') {
 			await onOpenSource?.();
 		} else if (/^(dialog|code|picker|execution)\.|^frontend\.execute/.test(clientAction)) {

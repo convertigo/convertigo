@@ -1767,6 +1767,7 @@ public class FlowEngineBridge {
 		}
 		return """
 				const _meta = {
+				  "sourceVersion": 3,
 				  "version": 1,
 				  "runtime": "flow",
 				  "icon": "mdi:source-branch",
@@ -1777,6 +1778,8 @@ public class FlowEngineBridge {
 				    "out": { "type": "unknown" }
 				  }
 				}
+
+				const _flow = { sourceVersion: 3 }
 
 				function %s({ input, config, result }) {
 				  return result

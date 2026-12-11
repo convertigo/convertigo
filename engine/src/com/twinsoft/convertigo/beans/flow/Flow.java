@@ -83,7 +83,9 @@ import com.twinsoft.convertigo.engine.util.XmlSchemaUtils;
 public class Flow extends Sequence {
 
 	private static final long serialVersionUID = 1258757999474893551L;
-	private static final String DEFAULT_FLOW_SOURCE = "function Flow({ input, config, result }) {\n"
+	// A new Flow is born in FlowScript v3; a source already written keeps its own version.
+	private static final String DEFAULT_FLOW_SOURCE = "const _flow = { sourceVersion: 3 }\n"
+			+ "function Flow({ input, config, result }) {\n"
 			+ "  return result\n"
 			+ "}\n";
 

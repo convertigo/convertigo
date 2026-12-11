@@ -1,0 +1,116 @@
+/*
+ * Copyright (c) 2001-2026 Convertigo SA.
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Affero General Public License
+ * as published by the Free Software Foundation; either version 3
+ * of the License, or (at your option) any later version.
+ */
+
+package com.twinsoft.convertigo.beans.flow;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+
+import org.junit.Test;
+
+import com.twinsoft.convertigo.beans.core.Connector;
+import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.Sequence;
+import com.twinsoft.convertigo.beans.core.Transaction;
+import com.twinsoft.convertigo.beans.transactions.HttpTransaction;
+import com.twinsoft.convertigo.beans.connectors.HttpConnector;
+import com.twinsoft.convertigo.engine.EngineException;
+import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
+
+public class FlowStudioTargetTest {
+	// a project holding a Flow Customers and a connector Orders with a transaction List: a sequence and a connector
+	// of the same name are read by their kind
+	private static final Sequence CUSTOMERS = new Flow() {
+		@Override
+		public String getFullQName() {
+			return "Shop.sq:Customers";
+		}
+	};
+	private static final Transaction LIST = new HttpTransaction() {
+		@Override
+		public String getFullQName() {
+			return "Shop.cn:Orders.tr:List";
+		}
+	};
+	private static final Connector ORDERS = new HttpConnector() {
+		@Override
+		public Transaction getTransactionByName(String name) {
+			return "List".equals(name) ? LIST : null;
+		}
+	};
+
+	private static FlowVirtualObject node(String definition) {
+		var project = new Project() {
+			@Override
+			public String getName() {
+				return "Shop";
+			}
+
+			@Override
+			public Sequence getSequenceByName(String name) throws EngineException {
+				if ("Customers".equals(name)) {
+					return CUSTOMERS;
+				}
+				throw new EngineException("There is no sequence named " + name);
+			}
+
+			@Override
+			public Connector getConnectorByName(String name) throws EngineException {
+				if ("Orders".equals(name)) {
+					return ORDERS;
+				}
+				throw new EngineException("There is no connector named " + name);
+			}
+		};
+		return new FlowVirtualObject(project, "node", "node", "flow.call", "nodes[0]", "", definition) {
+			@Override
+			public Project getProject() {
+				return project;
+			}
+		};
+	}
+
+	@Test public void aRequestableOfTheProjectIsQualified() {
+		assertEquals("Shop.Orders", FlowStudioSupport.targetName(node("{\"block\":\"sequence.call\",\"props\":{\"requestable\":\".Orders\"}}")));
+		assertEquals("Shop.Orders.List", FlowStudioSupport.targetName(node("{\"props\":{\"requestable\":\".Orders.List\"}}")));
+	}
+
+	@Test public void aRequestableOfAnotherProjectIsKept() {
+		assertEquals("lib_Auth.Login", FlowStudioSupport.targetName(node("{\"props\":{\"requestable\":\"lib_Auth.Login\"}}")));
+	}
+
+	@Test public void aCalledFlowIsAFlowOfTheProject() {
+		assertEquals("Shop.Customers", FlowStudioSupport.targetName(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"Customers\"}}")));
+	}
+
+	@Test public void aComputedOrMissingNameLeadsNowhere() {
+		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"${input.name}\"}}")));
+		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"set\",\"props\":{\"flow\":\"Customers\"}}")));
+		assertEquals("", FlowStudioSupport.targetName(node("{\"props\":{\"requestable\":{\"mode\":\"source\"}}}")));
+		assertEquals("", FlowStudioSupport.targetName(node("")));
+	}
+
+	@Test public void theTargetIsReadByItsKindAndNamedByTheIdOfTheTree() {
+		var flow = node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"Customers\"}}");
+		assertSame(CUSTOMERS, FlowStudioSupport.targetObject(flow));
+		assertEquals("Shop.sq:Customers", FlowStudioSupport.targetObjectId(flow));
+		var transaction = node("{\"props\":{\"requestable\":\".Orders.List\"}}");
+		assertSame(LIST, FlowStudioSupport.targetObject(transaction));
+		assertEquals("Shop.cn:Orders.tr:List", FlowStudioSupport.targetObjectId(transaction));
+	}
+
+	@Test public void aTargetThatDoesNotExistOffersNothing() {
+		// the connector Orders is not a sequence: .Orders names no sequence of the project
+		assertNull(FlowStudioSupport.targetObject(node("{\"props\":{\"requestable\":\".Orders\"}}")));
+		assertEquals("", FlowStudioSupport.targetObjectId(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"Removed\"}}")));
+		// a project that is not loaded is not loaded for a menu
+		assertEquals("", FlowStudioSupport.targetObjectId(node("{\"props\":{\"requestable\":\"lib_Auth.Login\"}}")));
+	}
+}

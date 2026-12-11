@@ -621,6 +621,10 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 		}
 		if (possibleValues.hasChildNodes()) {
 			property.appendChild(possibleValues);
+			// proposed values: a typed text (an expression, a name written later) is taken as well
+			if (Boolean.TRUE.equals(definition.opt("freeText"))) {
+				property.setAttribute("freeText", "true");
+			}
 		}
 	}
 

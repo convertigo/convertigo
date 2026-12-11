@@ -660,6 +660,18 @@ public class FlowStudioSupport {
 					"Edit the code of this definition.", "Source", "source.open", "mdi:file-code-outline",
 					"icons/studio/beans/steps/jsource_16x16.png");
 		}
+		var target = targetObjectId(targetDbo);
+		if (!target.isEmpty()) {
+			var targetLabel = targetName(targetDbo);
+			var targetItems = menu.optJSONArray("items");
+			if (targetItems == null) {
+				targetItems = new JSONArray();
+				menu.put("items", targetItems);
+			}
+			appendStudioClientAction(targetItems, "studio.target.reveal", "Go to target",
+					"Select " + targetLabel + ", the requestable or the Flow this node names.", "Flow", "target.reveal",
+					"mdi:arrow-right-bold-outline", "", new JSONObject().put("targetId", target));
+		}
 		if (authoringReference(targetDbo) == null) {
 			// Backend Flow node: the palette can still reveal its block type.
 			if (targetDbo instanceof FlowVirtualObject fvo && "node".equals(fvo.getVirtualKind())
@@ -703,6 +715,11 @@ public class FlowStudioSupport {
 
 	private static void appendStudioClientAction(JSONArray items, String id, String label, String description,
 			String group, String clientAction, String icon, String iconFile16) throws Exception {
+		appendStudioClientAction(items, id, label, description, group, clientAction, icon, iconFile16, new JSONObject());
+	}
+
+	private static void appendStudioClientAction(JSONArray items, String id, String label, String description,
+			String group, String clientAction, String icon, String iconFile16, JSONObject payload) throws Exception {
 		for (int i = 0; i < items.length(); i++) {
 			var item = items.optJSONObject(i);
 			if (item != null && id.equals(item.optString("id", ""))) {
@@ -715,12 +732,74 @@ public class FlowStudioSupport {
 				.put("description", description)
 				.put("group", group)
 				.put("enabled", true)
-				.put("payload", new JSONObject())
+				.put("payload", payload)
 				.put("confirm", "")
 				.put("icon", icon)
 				.put("iconFile16", iconFile16)
 				.put("placement", "")
 				.put("clientAction", clientAction));
+	}
+
+	/**
+	 * The name of the object a node names: its requestable (".Seq" in its own project, "other.Seq", "other.Conn.Tx"),
+	 * or the Flow of its project that a flow.call runs. Empty when it names none, or with a computed value.
+	 */
+	public static String targetName(DatabaseObject targetDbo) {
+		if (!(targetDbo instanceof FlowVirtualObject fvo) || fvo.getProject() == null) {
+			return "";
+		}
+		try {
+			var definition = fvo.getDefinitionObject();
+			var props = definition == null ? null : definition.optJSONObject("props");
+			if (props == null) {
+				return "";
+			}
+			var project = fvo.getProject().getName();
+			var requestable = props.opt("requestable") instanceof String value ? value.strip() : "";
+			if (!requestable.isEmpty()) {
+				var qname = requestable.startsWith(".") ? project + requestable : requestable;
+				return qname.matches("[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+){1,2}") ? qname : "";
+			}
+			var flow = "flow.call".equals(definition.optString("block", fvo.getVirtualType())) && props.opt("flow") instanceof String value
+					? value.strip() : "";
+			return flow.matches("[A-Za-z0-9_$-]+") ? project + "." + flow : "";
+		} catch (Exception e) {
+			return "";
+		}
+	}
+
+	/**
+	 * The object a node names, read by its kind (a sequence or a Flow, a transaction of a connector) in its own project
+	 * or in a project already loaded; null when it does not exist: there is nothing to go to.
+	 */
+	public static DatabaseObject targetObject(DatabaseObject targetDbo) {
+		var name = targetName(targetDbo);
+		if (name.isEmpty()) {
+			return null;
+		}
+		var parts = name.split("\\.");
+		try {
+			var own = targetDbo.getProject();
+			var project = own != null && own.getName().equals(parts[0]) ? own
+					: Engine.theApp == null || Engine.theApp.databaseObjectsManager == null ? null
+					: Engine.theApp.databaseObjectsManager.getLoadedProjectByName(parts[0]);
+			if (project == null) {
+				return null;
+			}
+			if (parts.length == 2) {
+				return project.getSequenceByName(parts[1]);
+			}
+			var connector = project.getConnectorByName(parts[1]);
+			return connector == null ? null : connector.getTransactionByName(parts[2]);
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** The object a node names, as an id of the tree (its full qname); empty when there is nothing to go to. */
+	public static String targetObjectId(DatabaseObject targetDbo) {
+		var target = targetObject(targetDbo);
+		return target == null ? "" : target.getFullQName();
 	}
 
 	public static String frontendBlockDefinitionId(DatabaseObject targetDbo) throws Exception {

@@ -1217,8 +1217,41 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 				flowTreeObject.launchEditor("source");
 			}
 		}
+		case "target.reveal" -> {
+			var targetId = FlowStudioSupport.targetName(targetDbo);
+			var job = new Job("Go to " + targetId) {
+				@Override
+				protected IStatus run(IProgressMonitor monitor) {
+					try {
+						// read by its kind: a connector and a Flow of the same name are not confused
+						var target = FlowStudioSupport.targetObject(targetDbo);
+						Display.getDefault().asyncExec(() -> revealTarget(target, targetId));
+						return Status.OK_STATUS;
+					} catch (Exception e) {
+						ConvertigoPlugin.logException(e, "Unable to resolve " + targetId + ".");
+						Display.getDefault().asyncExec(() -> setFlowStatusMessage("Unable to resolve " + targetId + "."));
+						return new Status(IStatus.ERROR, ConvertigoPlugin.PLUGIN_UNIQUE_ID, e.getMessage(), e);
+					}
+				}
+			};
+			job.setUser(true);
+			job.schedule();
+		}
 		default -> setFlowStatusMessage("Unsupported Studio action: " + clientAction);
 		}
+	}
+
+	// The requestable or the Flow a node names is selected in the tree; a name that leads nowhere says so
+	private void revealTarget(DatabaseObject target, String targetId) {
+		if (viewer == null || viewer.getControl() == null || viewer.getControl().isDisposed()) {
+			return;
+		}
+		var treeObject = target == null ? null : findTreeObjectByUserObject(target);
+		if (treeObject == null) {
+			setFlowStatusMessage(targetId + " was not found.");
+			return;
+		}
+		setSelectedTreeObject(treeObject, true);
 	}
 
 	private void revealFlowBlockDefinition(DatabaseObject definition) {

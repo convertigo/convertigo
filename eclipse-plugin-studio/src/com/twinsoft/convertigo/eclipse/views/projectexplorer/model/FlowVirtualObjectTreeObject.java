@@ -358,7 +358,8 @@ public class FlowVirtualObjectTreeObject extends DatabaseObjectTreeObject implem
 		PropertyDescriptor descriptor = readOnly
 				? new InfoPropertyDescriptor(id, propertyLabel(key, definition))
 				: usesNativeEnum(definition)
-						? new FlowEnumPropertyDescriptor(id, propertyLabel(key, definition), enumValues(definition))
+						? new FlowEnumPropertyDescriptor(id, propertyLabel(key, definition), enumValues(definition),
+								Boolean.TRUE.equals(definition.opt("freeText")))
 				: usesFlowEditor(key, definition)
 						? new FlowPropertyDescriptor(id, propertyLabel(key, definition), this, key, definition)
 						: new TextPropertyDescriptor(id, propertyLabel(key, definition));

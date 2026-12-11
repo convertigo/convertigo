@@ -62,7 +62,8 @@ class FlowVirtualProjector {
 			var error = response.optJSONObject("error");
 			var message = error == null ? response.toString() : error.optString("message", error.toString());
 			Engine.logBeans.warn("Flow virtual tree response failed for " + parent.getQName() + ": " + message);
-			children.add(new FlowVirtualObject(parent, "error", "error", "error", "error", "Flow tree error", message));
+			children.add(new FlowVirtualObject(parent, "error", "error", "error", "error",
+					errorSummary("Flow tree error", message, errorLine(error)), message));
 			return children;
 		}
 		var array = response.optJSONArray("children");
@@ -142,7 +143,40 @@ class FlowVirtualProjector {
 	private static List<DatabaseObject> errorChildren(DatabaseObject parent, String target, Exception e) {
 		var children = new ArrayList<DatabaseObject>();
 		children.add(new FlowVirtualObject(parent, "error", "error", target, target + ".error",
-				"Unable to describe " + target + " tree", e.getMessage()));
+				errorSummary("Unable to describe " + target + " tree", e.getMessage(), 0), e.getMessage()));
 		return children;
+	}
+
+	// The line of a refused source: on the error, else on its first diagnostic
+	static int errorLine(JSONObject error) {
+		if (error == null) {
+			return 0;
+		}
+		var line = error.optInt("line", 0);
+		if (line > 0) {
+			return line;
+		}
+		// describeTree answers details as the list of diagnostics; flowCode as an object holding it
+		var diagnostics = error.optJSONArray("details");
+		if (diagnostics == null) {
+			var details = error.optJSONObject("details");
+			diagnostics = details == null ? null : details.optJSONArray("diagnostics");
+		}
+		var first = diagnostics == null ? null : diagnostics.optJSONObject(0);
+		return first == null ? 0 : first.optInt("line", 0);
+	}
+
+	// The label of the error node says why, with its line: the reason was only in the engine log
+	static String errorSummary(String title, String message, int line) {
+		var reason = message == null ? "" : message.strip();
+		var end = reason.indexOf('\n');
+		if (end >= 0) {
+			reason = reason.substring(0, end).strip();
+		}
+		if (reason.length() > 200) {
+			reason = reason.substring(0, 199) + "\u2026";
+		}
+		var at = line > 0 && !java.util.regex.Pattern.compile("\\bline " + line + "\\b").matcher(reason).find() ? " at line " + line : "";
+		return reason.isEmpty() ? title + at : title + at + ": " + reason;
 	}
 }

@@ -83,6 +83,7 @@
 	 *  onRevealInPalette?: (nodeId: string) => void | Promise<void>,
 	 *  canRevealBlockDefinition?: (nodeId: string) => boolean,
 	 *  onRevealBlockDefinition?: (nodeId: string) => void | Promise<void>,
+	 *  onRevealTarget?: (targetId: string) => void | Promise<void>,
 	 *  onOpenSource?: (nodeId: string) => void | Promise<void>,
 	 *  onSourceDrop?: (targetId: string, payload: import('./sourcePickerDnd').SourcePickerDragPayload) => void | Promise<void>,
 	 *  onTreeAction?: (action: string, nodeId: string) => void | Promise<void>,
@@ -125,6 +126,7 @@
 		onRevealInPalette,
 		canRevealBlockDefinition,
 		onRevealBlockDefinition,
+		onRevealTarget,
 		onOpenSource,
 		onSourceDrop,
 		onTreeAction,
@@ -1683,6 +1685,7 @@
 						onShowInFrontend={() => onShowInFrontend?.(node.id)}
 						onRevealInPalette={() => onRevealInPalette?.(node.id)}
 						onRevealDefinition={() => onRevealBlockDefinition?.(node.id)}
+						{onRevealTarget}
 						onOpenSource={() => onOpenSource?.(node.id)}
 						{onContextAction}
 						onTreeAction={(action) => onTreeAction?.(action, node.id)}
@@ -1741,6 +1744,7 @@
 						{onRevealInPalette}
 						{canRevealBlockDefinition}
 						{onRevealBlockDefinition}
+						{onRevealTarget}
 						{onOpenSource}
 						{onSourceDrop}
 						{onTreeAction}

@@ -28,15 +28,24 @@ import org.eclipse.ui.views.properties.PropertyDescriptor;
 public class FlowEnumPropertyDescriptor extends PropertyDescriptor {
 
 	private final String[] values;
+	private final boolean freeText;
 
 	public FlowEnumPropertyDescriptor(Object id, String displayName, String[] values) {
+		this(id, displayName, values, false);
+	}
+
+	/**
+	 * @param freeText the values are proposed: a typed text is taken as well
+	 */
+	public FlowEnumPropertyDescriptor(Object id, String displayName, String[] values, boolean freeText) {
 		super(id, displayName);
 		this.values = values == null ? new String[0] : Arrays.copyOf(values, values.length);
+		this.freeText = freeText;
 	}
 
 	@Override
 	public CellEditor createPropertyEditor(Composite parent) {
-		var editor = new FlowEnumCellEditor(parent, values);
+		var editor = new FlowEnumCellEditor(parent, values, freeText);
 		if (getValidator() != null) {
 			editor.setValidator(getValidator());
 		}
@@ -48,8 +57,8 @@ public class FlowEnumPropertyDescriptor extends PropertyDescriptor {
 		private final String[] values;
 		private CCombo combo;
 
-		FlowEnumCellEditor(Composite parent, String[] values) {
-			super(parent, SWT.READ_ONLY);
+		FlowEnumCellEditor(Composite parent, String[] values, boolean freeText) {
+			super(parent, freeText ? SWT.NONE : SWT.READ_ONLY);
 			this.values = Arrays.copyOf(values, values.length);
 			combo.setItems(this.values);
 		}
@@ -57,6 +66,10 @@ public class FlowEnumPropertyDescriptor extends PropertyDescriptor {
 		@Override
 		public void activate(ColumnViewerEditorActivationEvent event) {
 			super.activate(event);
+			if ((getStyle() & SWT.READ_ONLY) == 0) {
+				// proposed values: the field takes the typing, its arrow opens the list
+				return;
+			}
 			combo.getDisplay().asyncExec(() -> {
 				if (!combo.isDisposed()) {
 					combo.setListVisible(true);
@@ -74,6 +87,14 @@ public class FlowEnumPropertyDescriptor extends PropertyDescriptor {
 					applyEditorValueAndDeactivate();
 				}
 			});
+			if ((getStyle() & SWT.READ_ONLY) == 0) {
+				// a typed text is checked as it is typed, as a text cell editor checks it
+				combo.addModifyListener(event -> {
+					var oldValid = isValueValid();
+					var newValid = isCorrect(combo.getText());
+					valueChanged(oldValid, newValid);
+				});
+			}
 			combo.addKeyListener(new KeyAdapter() {
 				@Override
 				public void keyPressed(KeyEvent event) {

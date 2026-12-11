@@ -258,6 +258,17 @@ public class Get extends JSonService {
 				.put("isDisabled", true));
 	}
 
+	/** The values of a possibleValues element: an empty value (no text) is a value of the list too, not its end. */
+	static JSONArray possibleValues(Element possibleValues) {
+		var values = new JSONArray();
+		for (Node v = possibleValues.getFirstChild(); v != null; v = v.getNextSibling()) {
+			if (v instanceof Element value && value.getTagName().equals("value")) {
+				values.put(value.getTextContent());
+			}
+		}
+		return values;
+	}
+
 	protected void addDboProperties(DatabaseObject dbo, JSONObject props, Element elt) throws Exception {
 		JSONObject property = new JSONObject();
 
@@ -297,13 +308,7 @@ public class Get extends JSonService {
 
 			Node next = fc.getNextSibling();
 			if (next != null && next instanceof Element n && n.getTagName().equals("possibleValues")) {
-				JSONArray values = new JSONArray();
-				Node v = n.getFirstChild();
-				while (v != null && v.getFirstChild() != null) {
-					values.put(v.getFirstChild().getNodeValue());
-					v = v.getNextSibling();
-				}
-				property.put("values", values);
+				property.put("values", possibleValues(n));
 			}
 		} else if ("xmlizable".equals(nodeName) && fc instanceof Element c && c.hasAttribute("classname")) {
 			var classname = c.getAttribute("classname");

@@ -2125,6 +2125,15 @@
 		});
 	});
 
+	// Go to target: the requestable or the Flow a node names is selected in the tree
+	/**
+	 * @param {string} targetId
+	 */
+	function revealTarget(targetId) {
+		selectedId = targetId;
+		setSidePanel('properties');
+	}
+
 	async function revealBlockDefinition(id) {
 		const item = await resolveSelectedTreeDocumentation(id);
 		const sourceId = blockDefinitionSourceId(item);
@@ -4031,6 +4040,7 @@
 		onRevealInPalette={revealInPalette}
 		{canRevealBlockDefinition}
 		onRevealBlockDefinition={revealBlockDefinition}
+		onRevealTarget={revealTarget}
 		onOpenSource={openSource}
 		onSourceDrop={applySourceDrop}
 		onTreeAction={runTreeAction}
