@@ -38,6 +38,7 @@
 	 *  showTestcaseEdit?: boolean,
 	 *  testcaseValue?: string,
 	 *  stickyActions?: boolean,
+	 *  freshContext?: boolean,
 	 *  disabled?: boolean,
 	 *  class?: string
 	 * }}
@@ -54,6 +55,7 @@
 		showTestcaseEdit = true,
 		testcaseValue = 'testcases',
 		stickyActions = false,
+		freshContext = false,
 		disabled = false,
 		class: cls = ''
 	} = $props();
@@ -182,6 +184,10 @@
 						['__transaction', requestable.name ?? '']
 					]
 				: [['__sequence', requestable.name ?? '']];
+		if (freshContext) {
+			entries.push(['__context', 'studio-web-execution-*']);
+			entries.push(['__removeContext', 'true']);
+		}
 		const testcaseName = testcaseNameFromSource(source);
 		if (testcaseName) {
 			entries.push(['__testcase', testcaseName]);
@@ -502,6 +508,10 @@ console.log(await response.text());`;
 			<input type="hidden" name="__transaction" value={requestable.name} />
 		{:else}
 			<input type="hidden" name="__sequence" value={requestable.name} />
+		{/if}
+		{#if freshContext}
+			<input type="hidden" name="__context" value="studio-web-execution-*" />
+			<input type="hidden" name="__removeContext" value="true" />
 		{/if}
 		<!-- First submit button of the form: Enter in a field runs the requestable, never a test case -->
 		<button

@@ -600,7 +600,7 @@ for (const executionView of ['studio', 'dashboard']) {
 			await selectTreeNode(page, sequenceId);
 			await page.getByRole('tab', { name: 'Execution', exact: true }).click();
 		} else {
-			await page.goto(`/dashboard/${projectName}/backend/`);
+			await openDashboardBackend(page);
 			await ensureButtonExpanded(page, sequenceName);
 		}
 
@@ -631,6 +631,13 @@ for (const executionView of ['studio', 'dashboard']) {
 		await expect.poll(() => executionRequests.length).toBe(1);
 		expect(executionRequests[0]).toContain('__sequence=TestSequence');
 		expect(executionRequests[0]).toContain('input=from-testcase');
+		if (executionView === 'dashboard') {
+			// a sequence of the dashboard runs in a context of its own, removed at its end
+			expect(executionRequests[0]).toContain('__context=studio-web-execution-*');
+			expect(executionRequests[0]).toContain('__removeContext=true');
+		} else {
+			expect(executionRequests[0]).not.toContain('__context=');
+		}
 
 		await ensureButtonExpanded(page, /Test cases \(1\)/);
 		await page
@@ -640,9 +647,51 @@ for (const executionView of ['studio', 'dashboard']) {
 		await expect.poll(() => executionRequests.length).toBe(2);
 		expect(executionRequests[1]).toContain('__sequence=TestSequence');
 		expect(executionRequests[1]).toContain('__testcase=PresetInput');
+		if (executionView === 'dashboard') {
+			expect(executionRequests[1]).toContain('__context=studio-web-execution-*');
+		} else {
+			expect(executionRequests[1]).not.toContain('__context=');
+		}
 		expect(executionRequests[1]).not.toContain('input=');
 	});
 }
+
+test('dashboard runs a transaction in the context of its connector', async ({ page }) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		connectors: [
+			{
+				name: 'TestConnector',
+				comment: '',
+				transaction: [
+					{
+						name: 'TestTransaction',
+						comment: '',
+						accessibility: 'Public',
+						variable: [],
+						testcase: []
+					}
+				]
+			}
+		]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, 'TestConnector');
+	await ensureButtonExpanded(page, 'TestTransaction');
+
+	await page
+		.locator('.requestable-execution')
+		.filter({ has: page.locator('input[name="__transaction"][value="TestTransaction"]') })
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	expect(executionRequests[0]).toContain('__connector=TestConnector');
+	expect(executionRequests[0]).toContain('__transaction=TestTransaction');
+	expect(executionRequests[0]).not.toContain('__context=');
+	expect(executionRequests[0]).not.toContain('__removeContext=');
+});
 
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
@@ -1129,6 +1178,15 @@ async function ensureTreeNodeExpanded(page, nodeId) {
 	) {
 		await toggle.click();
 	}
+}
+
+/**
+ * Opens the backend page of the project from the dashboard list: the preview server only serves the prerendered pages.
+ * @param {import('@playwright/test').Page} page
+ */
+async function openDashboardBackend(page) {
+	await page.goto('/dashboard/');
+	await page.getByRole('link', { name: `Open ${projectName} backend`, exact: true }).click();
 }
 
 /**
@@ -1630,7 +1688,7 @@ function createStudioState(overrides = {}) {
  */
 function testPlatformResponse(state) {
 	const executionState =
-		/** @type {{ variables?: any[], testcases?: any[], projectComment?: string, sequenceComment?: string }} */ (
+		/** @type {{ variables?: any[], testcases?: any[], projectComment?: string, sequenceComment?: string, connectors?: any[] }} */ (
 			state
 		);
 	return {
@@ -1638,7 +1696,7 @@ function testPlatformResponse(state) {
 			project: {
 				name: projectName,
 				comment: executionState.projectComment ?? '',
-				connector: [],
+				connector: executionState.connectors ?? [],
 				sequence: [
 					{
 						name: sequenceName,
