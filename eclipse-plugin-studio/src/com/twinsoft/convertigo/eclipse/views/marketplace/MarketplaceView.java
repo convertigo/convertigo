@@ -95,7 +95,7 @@ public class MarketplaceView extends ViewPart {
 		var ti = new ToolItem(tb, SWT.NONE);
 		ti.setText("Home");
 		try {
-			ti.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/retail_store_color_16x16.png"));
+			ti.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/retail_store_color_16x16.svg"));
 		} catch (IOException e1) {
 		}
 		ti.addSelectionListener(new SelectionAdapter() {

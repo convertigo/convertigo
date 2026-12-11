@@ -25,7 +25,7 @@ import java.util.Locale;
 
 public class DatabaseObjectPickerNode {
 
-	public static final String FOLDER_ICON = "icons/studio/folder.png";
+	public static final String FOLDER_ICON = "icons/studio/folder.svg";
 
 	private final String name;
 	private final String label;

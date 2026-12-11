@@ -1102,7 +1102,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	public void earlyStartup() {
 		final IWorkbench workbench = PlatformUI.getWorkbench();
 		asyncExec(() -> {
-			updateGifIconURIs(workbench);
+			updateRasterIconURIs(workbench);
 			IWorkbenchWindow window = workbench.getActiveWorkbenchWindow();
 			if (window != null) {
 				if (perspectiveListener == null) {
@@ -1175,18 +1175,18 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	}
 
 	/**
-	 * Most GIF icons of the Studio are now SVG ones: the workbench model of a workspace
+	 * Most GIF and PNG icons of the Studio are now SVG ones: the workbench model of a workspace
 	 * keeps the former icon URI of its views, replaced here by the SVG one when it exists.
 	 */
-	private void updateGifIconURIs(IWorkbench workbench) {
+	private void updateRasterIconURIs(IWorkbench workbench) {
 		try {
 			var application = workbench.getService(MApplication.class);
 			var modelService = workbench.getService(EModelService.class);
 			var prefix = "platform:/plugin/" + getBundle().getSymbolicName() + "/";
 			Consumer<MUILabel> update = label -> {
 				var uri = label.getIconURI();
-				if (uri != null && uri.startsWith(prefix) && uri.endsWith(".gif")) {
-					var svg = uri.substring(prefix.length(), uri.length() - ".gif".length()) + ".svg";
+				if (uri != null && uri.startsWith(prefix) && (uri.endsWith(".gif") || uri.endsWith(".png"))) {
+					var svg = uri.substring(prefix.length(), uri.lastIndexOf('.')) + ".svg";
 					if (FileLocator.find(getBundle(), new Path(svg), null) != null) {
 						label.setIconURI(prefix + svg);
 					}

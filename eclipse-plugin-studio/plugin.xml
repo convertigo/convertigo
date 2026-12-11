@@ -7,13 +7,13 @@
 		<editor
 			class="com.twinsoft.convertigo.eclipse.editors.connector.ConnectorEditor"
 			default="false"
-			icon="icons/connector_color_16x16.gif"
+			icon="icons/connector_color_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.editors.connector.ConnectorEditor"
 			name="Connector Editor" />
 		<editor
 			class="com.twinsoft.convertigo.eclipse.editors.sequence.SequenceEditor"
 			default="false"
-			icon="icons/connector_color_16x16.gif"
+			icon="icons/connector_color_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.editors.sequence.SequenceEditor"
 			name="Sequence Editor">
 		</editor>
@@ -41,7 +41,7 @@
 		<editor
 			class="com.twinsoft.convertigo.eclipse.editors.flow.FlowEngineEditor"
 			default="false"
-			icon="icons/studio/web_color_16x16.png"
+			icon="icons/studio/web_color_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.editors.flow.FlowEngineEditor"
 			name="Flow Browser">
 		</editor>
@@ -67,14 +67,14 @@
 			</action>
 			<action
 				class="com.twinsoft.convertigo.eclipse.actions.OpenStartupPage"
-				icon="icons/studio/menu/statement_color_16x16.png"
+				icon="icons/studio/menu/statement_color_16x16.svg"
 				id="com.twinsoft.convertigo.OpenStartupPage"
 				label="&amp;Open the Startup page"
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator">
 			</action>
 			<action
 				class="com.twinsoft.convertigo.eclipse.actions.OpenMarketplace"
-				icon="icons/studio/retail_store_color_16x16.png"
+				icon="icons/studio/retail_store_color_16x16.svg"
 				id="com.twinsoft.convertigo.OpenMarketplace"
 				label="&amp;Open the Marketplace"
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator">
@@ -95,7 +95,7 @@
 			</action>
 			<action
 				class="com.twinsoft.convertigo.eclipse.actions.OpenBaserowView"
-				icon="icons/studio/br_16x16.png"
+				icon="icons/studio/br_16x16.svg"
 				id="com.twinsoft.convertigo.OpenBaserowView"
 				label="&amp;Open the NoCode Databases view"
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator">
@@ -114,7 +114,7 @@
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.actions.OpenSwaggerConsoleAction"
-				icon="icons/studio/swagger_16x16.png"
+				icon="icons/studio/swagger_16x16.svg"
 				id="com.twinsoft.convertigo.OpenSwaggerConsole"
 				label="&amp;Open Swagger console"
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator" />
@@ -146,7 +146,7 @@
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.actions.OpenPreferencesAction"
-				icon="icons/studio/declare_global_symbols_16x16.png"
+				icon="icons/studio/declare_global_symbols_16x16.svg"
 				id="com.twinsoft.convertigo.StudioPreference"
 				label="&amp;Studio Preferences"
 				menubarPath="com.twinsoft.convertigo.menu/com.twinsoft.convertigo.separator" />
@@ -182,7 +182,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigofrontend"
 			class="com.twinsoft.convertigo.eclipse.wizards.marketplace.MarketplaceWizard"
-			icon="icons/studio/retail_store_color_32x32.png"
+			icon="icons/studio/retail_store_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.MarketplaceStartersWizard"
 			name="Convertigo App Starters from Marketplace"
 			preferredPerspectives="convertigo"
@@ -192,7 +192,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigofrontend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/web_color_32x32.png"
+			icon="icons/studio/web_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewNgxBuilderWizard"
 			name="Convertigo Low Code FullStack Web/Desktop or Mobile app project"
 			preferredPerspectives="convertigo"
@@ -209,7 +209,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/sequence_color_32x32.gif"
+			icon="icons/studio/sequence_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewSequencerWizard"
 			name="Convertigo Low Code Back-End project"
 			preferredPerspectives="convertigo"
@@ -223,7 +223,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyweb"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/panel_color_32x32.gif"
+			icon="icons/studio/panel_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.New3270WebWizard"
 			name="3270 Web Style"
 			preferredPerspectives="convertigo"
@@ -235,7 +235,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyweb"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/panel_color_32x32.gif"
+			icon="icons/studio/panel_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.New5250WebWizard"
 			name="5250 Web Style"
 			preferredPerspectives="convertigo"
@@ -247,7 +247,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyweb"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/panel_color_32x32.gif"
+			icon="icons/studio/panel_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewDKUWebWizard"
 			name="DKU7xxx Web Style"
 			preferredPerspectives="convertigo"
@@ -260,7 +260,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyintegration"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/javelinconnector_color_32x32.gif"
+			icon="icons/studio/javelinconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.New3270ConnectorWizard"
 			name="3270 Screen"
 			preferredPerspectives="convertigo"
@@ -272,7 +272,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyintegration"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/javelinconnector_color_32x32.gif"
+			icon="icons/studio/javelinconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.New5250ConnectorWizard"
 			name="5250 Screen"
 			preferredPerspectives="convertigo"
@@ -284,7 +284,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyintegration"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/javelinconnector_color_32x32.gif"
+			icon="icons/studio/javelinconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewDKUConnectorWizard"
 			name="Bull DKUxxx Screen"
 			preferredPerspectives="convertigo"
@@ -296,7 +296,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyintegration"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/javelinconnector_color_32x32.gif"
+			icon="icons/studio/javelinconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewVT220ConnectorWizard"
 			name="Unix VTxxx Screen"
 			preferredPerspectives="convertigo"
@@ -308,7 +308,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolegacyintegration"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/cicsconnector_color_32x32.gif"
+			icon="icons/studio/cicsconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewCicsConnectorWizard"
 			name="CICS COMMAREA"
 			preferredPerspectives="convertigo"
@@ -321,7 +321,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/sqlconnector_color_32x32.gif"
+			icon="icons/studio/sqlconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewSQLProjectWizard"
 			name="SQL project"
 			preferredPerspectives="convertigo"
@@ -334,7 +334,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/sapconnector_color_32x32.gif"
+			icon="icons/studio/sapconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewSAPProjectWizard"
 			name="SAP BAPI JCO project"
 			preferredPerspectives="convertigo"
@@ -347,7 +347,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/siteclipperconnector_color_32x32.gif"
+			icon="icons/studio/siteclipperconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewSiteClipperProjectWizard"
 			name="Site Clipper project"
 			preferredPerspectives="convertigo"
@@ -360,7 +360,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/httpconnector_color_32x32.gif"
+			icon="icons/studio/httpconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewWebServiceRestReferenceWizard"
 			name="REST Empty Web service"
 			preferredPerspectives="convertigo"
@@ -372,7 +372,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/httpconnector_color_32x32.gif"
+			icon="icons/studio/httpconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewWebServiceSwaggerReferenceWizard"
 			name="REST Swagger Web service"
 			preferredPerspectives="convertigo"
@@ -385,7 +385,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigobackend"
 			class="com.twinsoft.convertigo.eclipse.wizards.new_project.NewProjectWizard"
-			icon="icons/studio/httpconnector_color_32x32.gif"
+			icon="icons/studio/httpconnector_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.NewWebServiceSoapReferenceWizard"
 			name="SOAP Web service"
 			preferredPerspectives="convertigo"
@@ -399,7 +399,7 @@
 		<wizard
 			category="org.eclipse.ui.Examples"
 			class="com.twinsoft.convertigo.eclipse.wizards.marketplace.MarketplaceWizard"
-			icon="icons/studio/retail_store_color_32x32.png"
+			icon="icons/studio/retail_store_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.MarketplaceSamplesWizard"
 			name="Convertigo Samples from Marketplace"
 			preferredPerspectives="convertigo"
@@ -409,7 +409,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.convertigolibraries"
 			class="com.twinsoft.convertigo.eclipse.wizards.marketplace.MarketplaceWizard"
-			icon="icons/studio/retail_store_color_32x32.png"
+			icon="icons/studio/retail_store_color_32x32.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.MarketplaceLibrariesWizard"
 			name="Convertigo Libraries from Marketplace"
 			preferredPerspectives="convertigo"
@@ -583,35 +583,35 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.BuildLocallyAction"
 				enablesFor="1"
-				icon="icons/studio/build_locally_release_16x16.png"
+				icon="icons/studio/build_locally_release_16x16.svg"
 				id="convertigo.action.buildLocallyRelease"
 				label="Local build(Release)"
 				menubarPath="convertigo.menu.action.cordova/build" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.BuildLocallyAction"
 				enablesFor="1"
-				icon="icons/studio/build_locally_debug_16x16.png"
+				icon="icons/studio/build_locally_debug_16x16.svg"
 				id="convertigo.action.buildLocallyDebug"
 				label="Local build(Debug)"
 				menubarPath="convertigo.menu.action.cordova/build" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.BuildLocallyAction"
 				enablesFor="1"
-				icon="icons/studio/run_locally_16x16.png"
+				icon="icons/studio/run_locally_16x16.svg"
 				id="convertigo.action.runLocally"
 				label="Run on Device"
 				menubarPath="convertigo.menu.action.cordova/run" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.BuildLocallyAction"
 				enablesFor="1"
-				icon="icons/studio/emulate_locally_16x16.png"
+				icon="icons/studio/emulate_locally_16x16.svg"
 				id="convertigo.action.emulateLocally"
 				label="Run on Emulator"
 				menubarPath="convertigo.menu.action.cordova/run" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.BuildLocallyAction"
 				enablesFor="1"
-				icon="icons/studio/remove_cordova_dir_16x16.png"
+				icon="icons/studio/remove_cordova_dir_16x16.svg"
 				id="convertigo.action.removeCordovaDirectory"
 				label="Clear Cordova"
 				menubarPath="convertigo.menu.action.cordova/clean" />
@@ -622,7 +622,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectFrontendDashboardAction"
 				enablesFor="1"
-				icon="icons/studio/launch_test_platform_16x16.png"
+				icon="icons/studio/launch_test_platform_16x16.svg"
 				id="convertigo.action.openMobileApplicationFrontendDashboard"
 				label="Open Frontend Dashboard"
 				menubarPath="run">
@@ -636,7 +636,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectBuiltApplicationAction"
 				enablesFor="1"
-				icon="icons/studio/launch_fullscreen_16x16.png"
+				icon="icons/studio/launch_fullscreen_16x16.svg"
 				id="convertigo.action.openMobileApplicationBuiltApplication"
 				label="Open Built Application"
 				menubarPath="run">
@@ -696,7 +696,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobilePlatformAction"
 				enablesFor="1"
-				icon="icons/studio/menu/mobileplatform_color_16x16.png"
+				icon="icons/studio/menu/mobileplatform_color_16x16.svg"
 				id="convertigo.action.newMobilePlatform"
 				label="Mobile platform"
 				menubarPath="convertigo.menu.new/content">
@@ -704,7 +704,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobileApplicationComponentAction"
 				enablesFor="1"
-				icon="icons/studio/menu/applicationcomponent_color_16x16.png"
+				icon="icons/studio/menu/applicationcomponent_color_16x16.svg"
 				id="convertigo.action.newMobileApplicationComponent"
 				label="Ionic3 Application"
 				menubarPath="convertigo.menu.new/content">
@@ -712,7 +712,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateNgxApplicationComponentAction"
 				enablesFor="1"
-				icon="icons/studio/menu/applicationcomponent_color_16x16.png"
+				icon="icons/studio/menu/applicationcomponent_color_16x16.svg"
 				id="convertigo.action.newNgxApplicationComponent"
 				label="Ngx Application"
 				menubarPath="convertigo.menu.new/content">
@@ -762,7 +762,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectFrontendDashboardAction"
 				enablesFor="1"
-				icon="icons/studio/launch_test_platform_16x16.png"
+				icon="icons/studio/launch_test_platform_16x16.svg"
 				id="convertigo.action.openMobileApplicationComponentFrontendDashboard"
 				label="Open Frontend Dashboard"
 				menubarPath="run">
@@ -770,7 +770,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectBuiltApplicationAction"
 				enablesFor="1"
-				icon="icons/studio/launch_fullscreen_16x16.png"
+				icon="icons/studio/launch_fullscreen_16x16.svg"
 				id="convertigo.action.openMobileApplicationComponentBuiltApplication"
 				label="Open Built Application"
 				menubarPath="run">
@@ -828,7 +828,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectFrontendDashboardAction"
 				enablesFor="1"
-				icon="icons/studio/launch_test_platform_16x16.png"
+				icon="icons/studio/launch_test_platform_16x16.svg"
 				id="convertigo.action.openNgxApplicationComponentFrontendDashboard"
 				label="Open Frontend Dashboard"
 				menubarPath="run">
@@ -836,7 +836,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectBuiltApplicationAction"
 				enablesFor="1"
-				icon="icons/studio/launch_fullscreen_16x16.png"
+				icon="icons/studio/launch_fullscreen_16x16.svg"
 				id="convertigo.action.openNgxApplicationComponentBuiltApplication"
 				label="Open Built Application"
 				menubarPath="run">
@@ -1271,21 +1271,21 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateInheritedScreenClassAction"
 				enablesFor="1"
-				icon="icons/studio/menu/screenclass_color_16x16.png"
+				icon="icons/studio/menu/screenclass_color_16x16.svg"
 				id="convertigo.action.newScreenclass"
 				label="Screen class"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSheetAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sheet_color_16x16.png"
+				icon="icons/studio/menu/sheet_color_16x16.svg"
 				id="convertigo.action.newScreenclassSheet"
 				label="Sheet"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateCriteriaAction"
 				enablesFor="1"
-				icon="icons/studio/menu/criteria_color_16x16.png"
+				icon="icons/studio/menu/criteria_color_16x16.svg"
 				id="convertigo.action.newCriteria"
 				label="Criteria"
 				menubarPath="convertigo.menu.new/content">
@@ -1298,7 +1298,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateExtractionRuleAction"
 				enablesFor="1"
-				icon="icons/studio/menu/extractionrule_color_16x16.png"
+				icon="icons/studio/menu/extractionrule_color_16x16.svg"
 				id="convertigo.action.newExtractionRule"
 				label="Extraction rule"
 				menubarPath="convertigo.menu.new/content" />
@@ -1457,28 +1457,28 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.TransactionCreateHandlerAction"
 				enablesFor="1"
-				icon="icons/studio/menu/handler_color_16x16.png"
+				icon="icons/studio/menu/handler_color_16x16.svg"
 				id="convertigo.action.createHandler"
 				label="Handler"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSheetAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sheet_color_16x16.png"
+				icon="icons/studio/menu/sheet_color_16x16.svg"
 				id="convertigo.action.newTransactionSheet"
 				label="Sheet"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/variable_color_16x16.png"
+				icon="icons/studio/menu/variable_color_16x16.svg"
 				id="convertigo.action.newTransactionVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateTestCaseAction"
 				enablesFor="1"
-				icon="icons/studio/menu/testcase_color_16x16.png"
+				icon="icons/studio/menu/testcase_color_16x16.svg"
 				id="convertigo.action.newTransactionTestCase"
 				label="Test case"
 				menubarPath="convertigo.menu.new/content" />
@@ -1560,7 +1560,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ConvertMobileUIApplicationToNgxAction"
 				enablesFor="1"
-				icon="icons/studio/menu/extractionrule_color_16x16.png"
+				icon="icons/studio/menu/extractionrule_color_16x16.svg"
 				id="convertigo.action.ConvertMobileUIApplicationToNgx"
 				label="Convert Mobile Application Ngx"
 				menubarPath="convert">
@@ -1612,28 +1612,28 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectContinuousIntegrationGradle"
 				enablesFor="1"
-				icon="icons/studio/gitlab_16x16.png"
+				icon="icons/studio/gitlab_16x16.svg"
 				id="convertigo.action.upgradeCI.gitlab"
 				label="Update GitLab and Gradle"
 				menubarPath="convertigo.menu.ci/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectContinuousIntegrationGradle"
 				enablesFor="1"
-				icon="icons/studio/circleci_16x16.png"
+				icon="icons/studio/circleci_16x16.svg"
 				id="convertigo.action.upgradeCI.circleci"
 				label="Update CircleCI and Gradle"
 				menubarPath="convertigo.menu.ci/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectContinuousIntegrationGradle"
 				enablesFor="1"
-				icon="icons/studio/ghactions_16x16.png"
+				icon="icons/studio/ghactions_16x16.svg"
 				id="convertigo.action.upgradeCI.github-actions"
 				label="Update GitHub Actions and Gradle"
 				menubarPath="convertigo.menu.ci/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectContinuousIntegrationGradle"
 				enablesFor="1"
-				icon="icons/studio/gradle_16x16.png"
+				icon="icons/studio/gradle_16x16.svg"
 				id="convertigo.action.upgradeCI.gradle"
 				label="Update Gradle only"
 				menubarPath="convertigo.menu.ci/content" />
@@ -1686,7 +1686,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.DeclareGlobalSymbolsFromThisProjectAction"
 				enablesFor="1"
-				icon="icons/studio/declare_global_symbols_16x16.png"
+				icon="icons/studio/declare_global_symbols_16x16.svg"
 				id="convertigo.action.declareGlobalSymbolsFromThisProject"
 				label="Create Global Symbols"
 				menubarPath="project" />
@@ -1705,35 +1705,35 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobileApplicationAction"
 				enablesFor="1"
-				icon="icons/studio/menu/mobileapplication_color_16x16.png"
+				icon="icons/studio/menu/mobileapplication_color_16x16.svg"
 				id="convertigo.action.newMobileApplication"
 				label="Mobile application"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMapperAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmapper_color_16x16.png"
+				icon="icons/studio/menu/urlmapper_color_16x16.svg"
 				id="convertigo.action.newUrlMapper"
 				label="URL mapper"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateReferenceAction"
 				enablesFor="1"
-				icon="icons/studio/menu/reference_color_16x16.gif"
+				icon="icons/studio/menu/reference_color_16x16.svg"
 				id="convertigo.action.newReference"
 				label="Reference"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateConnectorAction"
 				enablesFor="1"
-				icon="icons/studio/menu/connector_color_16x16.png"
+				icon="icons/studio/menu/connector_color_16x16.svg"
 				id="convertigo.action.newConnector"
 				label="Connector"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSequenceAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sequence_color_16x16.png"
+				icon="icons/studio/menu/sequence_color_16x16.svg"
 				id="convertigo.action.newSequence"
 				label="Sequence"
 				menubarPath="convertigo.menu.new/content" />
@@ -1780,7 +1780,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectTestPlatformAction"
 				enablesFor="1"
-				icon="icons/studio/open_test_platform_16x16.png"
+				icon="icons/studio/open_test_platform_16x16.svg"
 				id="convertigo.action.openProjectTestPlatform"
 				label="Open Backend Dashboard"
 				menubarPath="tools">
@@ -1792,7 +1792,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectSwaggerConsoleAction"
 				enablesFor="1"
-				icon="icons/studio/swagger_16x16.png"
+				icon="icons/studio/swagger_16x16.svg"
 				id="convertigo.action.openProjectSwaggerConsole"
 				label="Open Swagger Console"
 				menubarPath="tools">
@@ -1804,7 +1804,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectFrontendDashboardAction"
 				enablesFor="1"
-				icon="icons/studio/launch_test_platform_16x16.png"
+				icon="icons/studio/launch_test_platform_16x16.svg"
 				id="convertigo.action.openProjectFrontendDashboard"
 				label="Open Frontend Dashboard"
 				menubarPath="tools">
@@ -1822,7 +1822,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.OpenProjectBuiltApplicationAction"
 				enablesFor="1"
-				icon="icons/studio/launch_fullscreen_16x16.png"
+				icon="icons/studio/launch_fullscreen_16x16.svg"
 				id="convertigo.action.openProjectBuiltApplication"
 				label="Open Built Application"
 				menubarPath="tools">
@@ -1886,35 +1886,35 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreatePoolAction"
 				enablesFor="1"
-				icon="icons/studio/menu/pool_color_16x16.png"
+				icon="icons/studio/menu/pool_color_16x16.svg"
 				id="convertigo.action.newPool"
 				label="Pool"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateTransactionAction"
 				enablesFor="1"
-				icon="icons/studio/menu/transaction_color_16x16.png"
+				icon="icons/studio/menu/transaction_color_16x16.svg"
 				id="convertigo.action.newTransaction"
 				label="Transaction"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateIndexAction"
 				enablesFor="1"
-				icon="icons/studio/menu/index_color_16x16.png"
+				icon="icons/studio/menu/index_color_16x16.svg"
 				id="convertigo.action.newIndex"
 				label="Index"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateDocumentAction"
 				enablesFor="1"
-				icon="icons/studio/menu/document_color_16x16.png"
+				icon="icons/studio/menu/document_color_16x16.svg"
 				id="convertigo.action.newDocument"
 				label="Document"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateListenerAction"
 				enablesFor="1"
-				icon="icons/studio/menu/listener_color_16x16.png"
+				icon="icons/studio/menu/listener_color_16x16.svg"
 				id="convertigo.action.newListener"
 				label="Listener"
 				menubarPath="convertigo.menu.new/content" />
@@ -1997,7 +1997,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateListenerAction"
 				enablesFor="1"
-				icon="icons/studio/menu/listener_color_16x16.png"
+				icon="icons/studio/menu/listener_color_16x16.svg"
 				id="convertigo.action.newListener"
 				label="Listener"
 				menubarPath="convertigo.menu.new/content">
@@ -2010,7 +2010,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateIndexAction"
 				enablesFor="1"
-				icon="icons/studio/menu/index_color_16x16.png"
+				icon="icons/studio/menu/index_color_16x16.svg"
 				id="convertigo.action.newIndex"
 				label="Index"
 				menubarPath="convertigo.menu.new/content">
@@ -2023,7 +2023,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateTransactionAction"
 				enablesFor="1"
-				icon="icons/studio/menu/transaction_color_16x16.png"
+				icon="icons/studio/menu/transaction_color_16x16.svg"
 				id="convertigo.action.newTransaction"
 				label="Transaction"
 				menubarPath="convertigo.menu.new/content">
@@ -2036,7 +2036,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.TransactionCreateHandlerAction"
 				enablesFor="1"
-				icon="icons/studio/menu/handler_color_16x16.png"
+				icon="icons/studio/menu/handler_color_16x16.svg"
 				id="convertigo.action.createHandler"
 				label="Handler"
 				menubarPath="convertigo.menu.new/content">
@@ -2049,7 +2049,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateInheritedScreenClassAction"
 				enablesFor="1"
-				icon="icons/studio/menu/screenclass_color_16x16.png"
+				icon="icons/studio/menu/screenclass_color_16x16.svg"
 				id="convertigo.action.newScreenclass"
 				label="Screen class"
 				menubarPath="convertigo.menu.new/content">
@@ -2062,7 +2062,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSheetAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sheet_color_16x16.png"
+				icon="icons/studio/menu/sheet_color_16x16.svg"
 				id="convertigo.action.newSheet"
 				label="Sheet"
 				menubarPath="convertigo.menu.new/content">
@@ -2075,7 +2075,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreatePoolAction"
 				enablesFor="1"
-				icon="icons/studio/menu/pool_color_16x16.png"
+				icon="icons/studio/menu/pool_color_16x16.svg"
 				id="convertigo.action.newPool"
 				label="Pool"
 				menubarPath="convertigo.menu.new/content">
@@ -2088,7 +2088,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateExtractionRuleAction"
 				enablesFor="1"
-				icon="icons/studio/menu/extractionrule_color_16x16.png"
+				icon="icons/studio/menu/extractionrule_color_16x16.svg"
 				id="convertigo.action.newExtractionRule"
 				label="Extraction rule"
 				menubarPath="convertigo.menu.new/content">
@@ -2101,7 +2101,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateCriteriaAction"
 				enablesFor="1"
-				icon="icons/studio/menu/criteria_color_16x16.png"
+				icon="icons/studio/menu/criteria_color_16x16.svg"
 				id="convertigo.action.newCriteria"
 				label="Criteria"
 				menubarPath="convertigo.menu.new/content">
@@ -2114,7 +2114,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateConnectorAction"
 				enablesFor="1"
-				icon="icons/studio/menu/connector_color_16x16.png"
+				icon="icons/studio/menu/connector_color_16x16.svg"
 				id="convertigo.action.newConnector"
 				label="Connector"
 				menubarPath="convertigo.menu.new/content">
@@ -2127,7 +2127,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSequenceAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sequence_color_16x16.png"
+				icon="icons/studio/menu/sequence_color_16x16.svg"
 				id="convertigo.action.newSequence"
 				label="Sequence"
 				menubarPath="convertigo.menu.new/content">
@@ -2155,7 +2155,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateStepAction"
 				enablesFor="1"
-				icon="icons/studio/menu/step_color_16x16.png"
+				icon="icons/studio/menu/step_color_16x16.svg"
 				id="convertigo.action.newStep"
 				label="Step"
 				menubarPath="convertigo.menu.new/content">
@@ -2169,7 +2169,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateTestCaseAction"
 				enablesFor="1"
-				icon="icons/studio/menu/testcase_color_16x16.png"
+				icon="icons/studio/menu/testcase_color_16x16.svg"
 				id="convertigo.action.newTestCase"
 				label="Test case"
 				menubarPath="convertigo.menu.new/content">
@@ -2183,7 +2183,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/variable_color_16x16.png"
+				icon="icons/studio/menu/variable_color_16x16.svg"
 				id="convertigo.action.newVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content">
@@ -2197,7 +2197,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateReferenceAction"
 				enablesFor="1"
-				icon="icons/studio/menu/reference_color_16x16.gif"
+				icon="icons/studio/menu/reference_color_16x16.svg"
 				id="convertigo.action.newReference"
 				label="Reference"
 				menubarPath="convertigo.menu.new/content">
@@ -2211,7 +2211,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateDocumentAction"
 				enablesFor="1"
-				icon="icons/studio/menu/document_color_16x16.png"
+				icon="icons/studio/menu/document_color_16x16.svg"
 				id="convertigo.action.newDocument"
 				label="Document"
 				menubarPath="convertigo.menu.new/content">
@@ -2225,7 +2225,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlAuthenticationAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlauthentication_color_16x16.png"
+				icon="icons/studio/menu/urlauthentication_color_16x16.svg"
 				id="convertigo.action.newUrlAuthentication"
 				label="Authentication"
 				menubarPath="convertigo.menu.new/content">
@@ -2239,7 +2239,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmapping_color_16x16.png"
+				icon="icons/studio/menu/urlmapping_color_16x16.svg"
 				id="convertigo.action.newUrlMapping"
 				label="Mapping"
 				menubarPath="convertigo.menu.new/content">
@@ -2253,7 +2253,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingOperationAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingoperation_color_16x16.png"
+				icon="icons/studio/menu/urlmappingoperation_color_16x16.svg"
 				id="convertigo.action.newUrlMappingOperation"
 				label="Operation"
 				menubarPath="convertigo.menu.new/content">
@@ -2267,7 +2267,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingParameterAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingparameter_color_16x16.png"
+				icon="icons/studio/menu/urlmappingparameter_color_16x16.svg"
 				id="convertigo.action.newUrlMappingParameter"
 				label="Parameter"
 				menubarPath="convertigo.menu.new/content">
@@ -2281,7 +2281,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingResponseAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingresponse_color_16x16.png"
+				icon="icons/studio/menu/urlmappingresponse_color_16x16.svg"
 				id="convertigo.action.newUrlMappingResponse"
 				label="Response"
 				menubarPath="convertigo.menu.new/content">
@@ -2295,7 +2295,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobilePlatformAction"
 				enablesFor="1"
-				icon="icons/studio/menu/mobileplatform_color_16x16.png"
+				icon="icons/studio/menu/mobileplatform_color_16x16.svg"
 				id="convertigo.action.newMobilePlatform"
 				label="Mobile platform"
 				menubarPath="convertigo.menu.new/content">
@@ -2466,7 +2466,7 @@
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ChangeToMultiValuedVariableAction"
 				enablesFor="1"
 				id="convertigo.action.changeToMultiValuedVariable"
-				icon="icons/studio/beans/variables/multivaluedvariable_color_16x16.png"
+				icon="icons/studio/beans/variables/multivaluedvariable_color_16x16.svg"
 				label="MultiValued Variable"
 				menubarPath="convertigo.menu.variable.changeTo/content">
 				<enablement>
@@ -2480,7 +2480,7 @@
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ChangeToSingleValuedVariableAction"
 				enablesFor="1"
 				id="convertigo.action.changeToSingleValuedVariable"
-				icon="icons/studio/beans/variables/variable_color_16x16.png"
+				icon="icons/studio/beans/variables/variable_color_16x16.svg"
 				label="SingleValued Variable"
 				menubarPath="convertigo.menu.variable.changeTo/content">
 				<enablement>
@@ -2642,7 +2642,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.ShowStepInJsonPickerAction"
 				enablesFor="1"
-				icon="icons/studio/beans/steps/jsonarray_16x16.png"
+				icon="icons/studio/beans/steps/jsonarray_16x16.svg"
 				id="convertigo.action.showInJsonPicker"
 				label="Show in JSON Picker"
 				menubarPath="picker">
@@ -2660,7 +2660,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateStepAction"
 				enablesFor="1"
-				icon="icons/studio/menu/step_color_16x16.png"
+				icon="icons/studio/menu/step_color_16x16.svg"
 				id="convertigo.action.newStep"
 				label="Step"
 				menubarPath="convertigo.menu.new/content">
@@ -2768,7 +2768,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToArray"
 				label="Array"
-				icon="icons/studio/beans/steps/jsonarray_16x16.png"
+				icon="icons/studio/beans/steps/jsonarray_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2782,7 +2782,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToObject"
 				label="Object"
-				icon="icons/studio/beans/steps/jsonobject_16x16.png"
+				icon="icons/studio/beans/steps/jsonobject_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2796,7 +2796,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToComplex"
 				label="XML Complex"
-				icon="icons/studio/beans/steps/complex_16x16.png"
+				icon="icons/studio/beans/steps/complex_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2810,7 +2810,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToField"
 				label="Field"
-				icon="icons/studio/beans/steps/jsonfield_16x16.png"
+				icon="icons/studio/beans/steps/jsonfield_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2824,7 +2824,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIf"
 				label="jSimpleSource"
-				icon="icons/studio/beans/steps/jsimplesource_16x16.png"
+				icon="icons/studio/beans/steps/jsimplesource_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2838,7 +2838,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIf"
 				label="jSource"
-				icon="icons/studio/beans/steps/jsource_16x16.png"
+				icon="icons/studio/beans/steps/jsource_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2852,7 +2852,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIf"
 				label="jIf"
-				icon="icons/studio/beans/steps/jif_16x16.png"
+				icon="icons/studio/beans/steps/jif_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2866,7 +2866,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIfThenElse"
 				label="jIfThenElse"
-				icon="icons/studio/beans/steps/jif_16x16.png"
+				icon="icons/studio/beans/steps/jif_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2880,7 +2880,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIsIn"
 				label="IsIn"
-				icon="icons/studio/beans/steps/ifIsIn_16x16.png"
+				icon="icons/studio/beans/steps/ifIsIn_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2893,7 +2893,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIsInThenElse"
 				label="IsInThenElse"
-				icon="icons/studio/beans/steps/ifIsIn_16x16.png"
+				icon="icons/studio/beans/steps/ifIsIn_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2907,7 +2907,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIfExist"
 				label="IfExist"
-				icon="icons/studio/beans/steps/if_16x16.png"
+				icon="icons/studio/beans/steps/if_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2920,7 +2920,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIfExistThenElse"
 				label="IfExistThenElse"
-				icon="icons/studio/beans/steps/if_16x16.png"
+				icon="icons/studio/beans/steps/if_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2933,7 +2933,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIfFileExist"
 				label="IfFileExists"
-				icon="icons/studio/beans/steps/ifFileExists_16x16.png"
+				icon="icons/studio/beans/steps/ifFileExists_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2947,7 +2947,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToIfFileExistThenElse"
 				label="IfFileExistsThenElse"
-				icon="icons/studio/beans/steps/ifFileExists_16x16.png"
+				icon="icons/studio/beans/steps/ifFileExists_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2961,7 +2961,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToXMLConcat"
 				label="XML Concat"
-				icon="icons/studio/beans/steps/concatstep_16x16.png"
+				icon="icons/studio/beans/steps/concatstep_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2975,7 +2975,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToXMLElement"
 				label="XML Element"
-				icon="icons/studio/beans/steps/element_16x16.png"
+				icon="icons/studio/beans/steps/element_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -2989,7 +2989,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToXMLAttribute"
 				label="XML Attribute"
-				icon="icons/studio/beans/steps/attrib_16x16.png"
+				icon="icons/studio/beans/steps/attrib_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -3003,7 +3003,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToAttribute"
 				label="jAttribute"
-				icon="icons/studio/beans/steps/jattrib_16x16.png"
+				icon="icons/studio/beans/steps/jattrib_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -3017,7 +3017,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToElement"
 				label="jElement"
-				icon="icons/studio/beans/steps/jelement_16x16.png"
+				icon="icons/studio/beans/steps/jelement_16x16.svg"
 				menubarPath="convertigo.menu.step.changeTo/content">
 				<enablement>
 					<objectState
@@ -3032,7 +3032,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateStepAction"
 				enablesFor="1"
-				icon="icons/studio/menu/step_color_16x16.png"
+				icon="icons/studio/menu/step_color_16x16.svg"
 				id="convertigo.action.newStep"
 				label="Step"
 				menubarPath="convertigo.menu.new/content">
@@ -3040,7 +3040,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateSheetAction"
 				enablesFor="1"
-				icon="icons/studio/menu/sheet_color_16x16.png"
+				icon="icons/studio/menu/sheet_color_16x16.svg"
 				id="convertigo.action.newSequenceSheet"
 				label="Sheet"
 				menubarPath="convertigo.menu.new/content">
@@ -3048,7 +3048,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/variable_color_16x16.png"
+				icon="icons/studio/menu/variable_color_16x16.svg"
 				id="convertigo.action.newSequenceVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content">
@@ -3056,7 +3056,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateTestCaseAction"
 				enablesFor="1"
-				icon="icons/studio/menu/testcase_color_16x16.png"
+				icon="icons/studio/menu/testcase_color_16x16.svg"
 				id="convertigo.action.newTestCase"
 				label="Test case"
 				menubarPath="convertigo.menu.new/content">
@@ -3108,7 +3108,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/call_variable_color_16x16.png"
+				icon="icons/studio/menu/call_variable_color_16x16.svg"
 				id="convertigo.action.newTransactionStepVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content">
@@ -3140,7 +3140,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/call_variable_color_16x16.png"
+				icon="icons/studio/menu/call_variable_color_16x16.svg"
 				id="convertigo.action.newSequenceStepVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content">
@@ -3547,7 +3547,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateVariableAction"
 				enablesFor="1"
-				icon="icons/studio/menu/testcasevariable_color_16x16.png"
+				icon="icons/studio/menu/testcasevariable_color_16x16.svg"
 				id="convertigo.action.newTestCaseVariable"
 				label="Variable"
 				menubarPath="convertigo.menu.new/content">
@@ -3666,14 +3666,14 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmapping_color_16x16.png"
+				icon="icons/studio/menu/urlmapping_color_16x16.svg"
 				id="convertigo.action.newUrlMapping"
 				label="Mapping"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlAuthenticationAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlauthentication_color_16x16.png"
+				icon="icons/studio/menu/urlauthentication_color_16x16.svg"
 				id="convertigo.action.newUrlAuthentication"
 				label="Authentication"
 				menubarPath="convertigo.menu.new/content" />
@@ -3684,7 +3684,7 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingOperationAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingoperation_color_16x16.png"
+				icon="icons/studio/menu/urlmappingoperation_color_16x16.svg"
 				id="convertigo.action.newUrlMappingOperation"
 				label="Operation"
 				menubarPath="convertigo.menu.new/content" />
@@ -3695,14 +3695,14 @@
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingParameterAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingparameter_color_16x16.png"
+				icon="icons/studio/menu/urlmappingparameter_color_16x16.svg"
 				id="convertigo.action.newUrlMappingParameter"
 				label="Parameter"
 				menubarPath="convertigo.menu.new/content" />
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateUrlMappingResponseAction"
 				enablesFor="1"
-				icon="icons/studio/menu/urlmappingresponse_color_16x16.png"
+				icon="icons/studio/menu/urlmappingresponse_color_16x16.svg"
 				id="convertigo.action.newUrlMappingResponse"
 				label="Response"
 				menubarPath="convertigo.menu.new/content" />
@@ -3727,7 +3727,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToFormParameter"
 				label="Form parameter"
-				icon="icons/studio/beans/mappings/formparameter_16x16.png"
+				icon="icons/studio/beans/mappings/formparameter_16x16.svg"
 				menubarPath="convertigo.menu.mappings.changeTo/content">
 				<!--enablement>
                      <objectState
@@ -3740,7 +3740,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToQueryParameter"
 				label="Query parameter"
-				icon="icons/studio/beans/mappings/queryparameter_16x16.png"
+				icon="icons/studio/beans/mappings/queryparameter_16x16.svg"
 				menubarPath="convertigo.menu.mappings.changeTo/content">
 				<!--enablement>
                      <objectState
@@ -3753,7 +3753,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToHeaderParameter"
 				label="Header parameter"
-				icon="icons/studio/beans/mappings/headerparameter_16x16.png"
+				icon="icons/studio/beans/mappings/headerparameter_16x16.svg"
 				menubarPath="convertigo.menu.mappings.changeTo/content">
 				<!--enablement>
                      <objectState
@@ -3766,7 +3766,7 @@
 				enablesFor="1"
 				id="convertigo.action.changeToBodyParameter"
 				label="Body parameter"
-				icon="icons/studio/beans/mappings/bodyparameter_16x16.png"
+				icon="icons/studio/beans/mappings/bodyparameter_16x16.svg"
 				menubarPath="convertigo.menu.mappings.changeTo/content">
 				<!--enablement>
                      <objectState
@@ -3783,7 +3783,7 @@
 				enablesFor="1"
 				id="convertigo.action.importXmlContribution"
 				label="Import as Convertigo project"
-				icon="icons/studio/beans/mappings/formparameter_16x16.png">
+				icon="icons/studio/beans/mappings/formparameter_16x16.svg">
 			</action>
 		</objectContribution>
 	</extension>
@@ -3870,7 +3870,7 @@
 		<view
 			category="convertigo"
 			class="com.twinsoft.convertigo.eclipse.views.palette.PaletteView"
-			icon="icons/palette_16x16.png"
+			icon="icons/palette_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.views.palette.PaletteView"
 			name="Palette"
 			restorable="true">
@@ -3886,7 +3886,7 @@
 		<view
 			category="convertigo"
 			class="com.twinsoft.convertigo.eclipse.views.baserow.BaserowView"
-			icon="icons/studio/br_16x16.png"
+			icon="icons/studio/br_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.views.baserow.BaserowView"
 			name="NoCode Databases"
 			restorable="true">
@@ -3894,7 +3894,7 @@
 		<view
 			category="convertigo"
 			class="com.twinsoft.convertigo.eclipse.views.marketplace.MarketplaceView"
-			icon="icons/studio/retail_store_color_16x16.png"
+			icon="icons/studio/retail_store_color_16x16.svg"
 			id="com.twinsoft.convertigo.eclipse.views.marketplace.MarketplaceView"
 			name="Convertigo Marketplace"
 			restorable="true">
@@ -3932,7 +3932,7 @@
 		<!--view
             category="convertigo"
             class="com.twinsoft.convertigo.eclipse.views.propertysheet.PropertySheetView"
-            icon="icons/sample.gif"
+            icon="icons/sample.svg"
             id="com.twinsoft.convertigo.eclipse.views.propertysheet.PropertySheetView"
             name="PropertySheet View"/-->
 	</extension>
@@ -4192,7 +4192,7 @@
 		<wizard
 			category="com.twinsoft.convertigo.eclipse.wizards.ConvertigoCategory"
 			class="com.twinsoft.convertigo.eclipse.wizards.import_export.ExportWizard"
-			icon="icons/sample.gif"
+			icon="icons/sample.svg"
 			id="com.twinsoft.convertigo.eclipse.wizards.ExportWizard"
 			name="Convertigo project">
 			<description>

@@ -506,9 +506,9 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		toolbar.setLayoutData(new GridData(GridData.CENTER, GridData.CENTER, true, true));
 
 		String[][] defs = {
-				{"Start Low Code FullStack Web/Desktop or Mobile app project", "web_color_32x32.png", "NewNgxBuilderWizard"},
-				{"Start Low Code Back End project", "sequence_color_32x32.gif", "NewSequencerWizard"},
-				{"Start a sample project from Marketplace", "retail_store_color_32x32.png", "MarketplaceSamplesWizard"},
+				{"Start Low Code FullStack Web/Desktop or Mobile app project", "web_color_32x32.svg", "NewNgxBuilderWizard"},
+				{"Start Low Code Back End project", "sequence_color_32x32.svg", "NewSequencerWizard"},
+				{"Start a sample project from Marketplace", "retail_store_color_32x32.svg", "MarketplaceSamplesWizard"},
 				{"Start another type of project", "convertigo_logo_32x32.png", null}
 		};
 

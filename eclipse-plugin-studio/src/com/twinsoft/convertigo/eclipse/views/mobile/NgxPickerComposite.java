@@ -1173,7 +1173,7 @@ public class NgxPickerComposite extends Composite {
 				public Image getImage(Object element) {
 					File file = (File) element;
 					try {
-						return ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/" + (file.isDirectory() ? "folder.png" : "file.svg"));
+						return ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/" + (file.isDirectory() ? "folder.svg" : "file.svg"));
 					} catch (IOException e) {
 						return super.getImage(element);
 					}

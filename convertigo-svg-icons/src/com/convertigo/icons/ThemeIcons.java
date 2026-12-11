@@ -8,9 +8,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -22,11 +24,12 @@ import java.util.regex.Pattern;
  * the direction of the drawing and its colors: a change of direction or of colors only touches
  * palette.properties and this generator, the Studios read the generated files.
  * <ul>
- * <li>An object gets name.svg for the light theme and name_dark.svg for the dark theme, of which
- * MakeIcons makes the 16x16 and 32x32 png, and, in the engine, name_web.svg for the web Studio,
- * colored by the CSS variable --c8o-icon-&lt;family&gt;.</li>
- * <li>An action, drawn by Eclipse with the light and the dark themes, gets name.svg in a mid tone
- * readable on both.</li>
+ * <li>An object of the engine gets name.svg for the light theme and name_dark.svg for the dark
+ * theme, of which MakeIcons makes the 16x16 and 32x32 png, and name_web.svg for the web Studio,
+ * colored by the CSS variable --c8o-icon-&lt;family&gt;, or by --c8o-icon-color when it is set
+ * (currentColor to follow the text, for a disabled object for instance).</li>
+ * <li>An action, or a Studio copy of an object icon, drawn by Eclipse with the light and the dark
+ * themes, gets name.svg in a mid tone readable on both.</li>
  * <li>The web Studio gets the CSS variables of the families in studioIcons.css.</li>
  * </ul>
  * Arguments: the root of the repository (default ..).
@@ -36,6 +39,7 @@ public class ThemeIcons {
 			"beans", "engine/src/com/twinsoft/convertigo/beans",
 			"studio", "eclipse-plugin-studio");
 	static final String MDI_JSON = "convertigo-studio-web/node_modules/@iconify-json/mdi/icons.json";
+	static final Pattern SIZE = Pattern.compile("_(\\d+)x\\1$");
 	static final String WEB_CSS = "convertigo-studio-web/src/lib/studio/studioIcons.css";
 	static final List<String> FAMILIES = List.of("c8o", "conn", "logic", "data", "ui", "neutral");
 
@@ -45,6 +49,7 @@ public class ThemeIcons {
 	final Path home;
 	final Properties palette = new Properties();
 	final Map<String, String> glyphs = new HashMap<>();
+	Set<Path> targets = new HashSet<>();
 	int written = 0;
 	int unchanged = 0;
 
@@ -69,10 +74,13 @@ public class ThemeIcons {
 		}
 		for (var row: readRows("objects.tsv")) {
 			var base = target(row);
-			write(base + ".svg", object(direction, row, "light"));
-			write(base + "_dark.svg", object(direction, row, "dark"));
 			if (row.target.startsWith("beans/")) {
+				write(base + ".svg", object(direction, row, "light"));
+				write(base + "_dark.svg", object(direction, row, "dark"));
 				write(base.replaceFirst("_color$", "") + "_web.svg", web(direction, row));
+			} else {
+				// a Studio copy of an object icon is drawn by Eclipse with any theme, like an action
+				write(base + ".svg", object(direction, row, "mid"));
 			}
 		}
 		for (var row: readRows("actions.tsv")) {
@@ -85,19 +93,19 @@ public class ThemeIcons {
 	/** An object, for the light or the dark theme of the Eclipse Studio. */
 	String object(String direction, Row row, String theme) {
 		return switch (direction) {
-		case "A" -> svg(16, glyph(row.outline, color("glyph." + theme)));
+		case "A" -> svg(size(row), glyph(row.outline, color("glyph." + theme)));
 		case "B" -> {
 			var color = color("object." + row.family + "." + theme);
 			var duotone = row.filled == null ? "" : "<g opacity=\"" + number("object.duotone." + theme) + "\">" + glyph(row.filled, color) + "</g>";
-			yield svg(16, duotone + glyph(row.outline, color));
+			yield svg(size(row), duotone + glyph(row.outline, color));
 		}
-		default -> svg(16, glyph(filledOrOutline(row), color("object." + row.family + ".mid")));
+		default -> svg(size(row), glyph(filledOrOutline(row), color("object." + row.family + ".mid")));
 		};
 	}
 
 	/** An object for the web Studio, which draws it in currentColor, tinted by the CSS variable of its family. */
 	String web(String direction, Row row) {
-		var family = "color:var(--c8o-icon-" + row.family + ",currentColor)";
+		var family = "color:var(--c8o-icon-color,var(--c8o-icon-" + row.family + ",currentColor))";
 		return switch (direction) {
 		case "A" -> svg(0, glyph(row.outline, "currentColor"));
 		case "B" -> {
@@ -127,11 +135,17 @@ public class ThemeIcons {
 	/** An action, in one mid tone for the light and dark themes. */
 	String action(String direction, Row row) {
 		var glyph = "C".equals(direction) ? filledOrOutline(row) : row.outline;
-		return svg(16, glyph(glyph, color("action." + row.family)));
+		return svg(size(row), glyph(glyph, color("action." + row.family)));
 	}
 
 	static String filledOrOutline(Row row) {
 		return row.filled == null ? row.outline : row.filled;
+	}
+
+	/** The size of the icon in pixels: the NNxNN of its name, 16 otherwise. */
+	static int size(Row row) {
+		var matcher = SIZE.matcher(row.target);
+		return matcher.find() ? Integer.parseInt(matcher.group(1)) : 16;
 	}
 
 	static String svg(int size, String content) {
@@ -177,6 +191,9 @@ public class ThemeIcons {
 	}
 
 	void write(Path path, String content) throws IOException {
+		if (!targets.add(path.toAbsolutePath().normalize())) {
+			throw new IllegalArgumentException(path + " is listed twice");
+		}
 		if (Files.isRegularFile(path) && Files.readString(path, StandardCharsets.UTF_8).equals(content)) {
 			unchanged++;
 			return;

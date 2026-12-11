@@ -861,7 +861,7 @@ public class PaletteView extends ViewPart implements IPartListener2, ISelectionL
 					if (favorites.contains(item)) {
 						fav.setToolTipText("Remove from favorite");
 						try {
-							fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/star_16x16.png"));
+							fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/star_16x16.svg"));
 						} catch (IOException e1) {
 						}
 						return;
@@ -871,7 +871,7 @@ public class PaletteView extends ViewPart implements IPartListener2, ISelectionL
 
 			fav.setToolTipText("Add to favorite");
 			try {
-				fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/unstar_16x16.png"));
+				fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/unstar_16x16.svg"));
 			} catch (IOException e1) {
 			}
 		};
@@ -898,7 +898,7 @@ public class PaletteView extends ViewPart implements IPartListener2, ISelectionL
 				}
 				fav.setToolTipText("Remove from favorite");
 				try {
-					fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/star_16x16.png"));
+					fav.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/star_16x16.svg"));
 				} catch (IOException e1) {
 				}
 				updateFav.run();

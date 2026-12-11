@@ -20,8 +20,9 @@ the web Studio, and its svg files are committed:
 
 - `objects.tsv` gives, for each object, its outline glyph, its filled glyph and its family
   (Convertigo, connectors and transactions, logic, data, user interface, neutral). An object
-  gets `name.svg` for the light theme, `name_dark.svg` for the dark theme and, in the engine,
-  `name_web.svg` for the web Studio.
+  of the engine gets `name.svg` for the light theme, `name_dark.svg` for the dark theme and
+  `name_web.svg` for the web Studio. A Studio copy of an object icon (menus, editors) is drawn
+  by Eclipse with any theme: it gets one `name.svg`, in the mid tone of its family.
 - `actions.tsv` gives, for each action of the Studio, its glyphs and its family (neutral,
   Convertigo, run, debug, stop). Eclipse draws an action with the light and dark themes:
   it gets one `name.svg`, in a mid tone readable on both.
@@ -36,7 +37,9 @@ the web Studio, and its svg files are committed:
   perspective, Save and Save All (`EclipseIcons`).
 - The web Studio draws `name_web.svg` in `currentColor`. With the B and C directions, the
   family of the object sets the color with the CSS variable `--c8o-icon-<family>`, and the
-  opacity of the filled glyph with `--c8o-icon-duotone`.
+  opacity of the filled glyph with `--c8o-icon-duotone`. An element that sets
+  `--c8o-icon-color` (for instance to `currentColor`, on a disabled object) gives that color to
+  every object icon it contains.
 - `database_objects.GetIcon` serves the png of the light theme, for the older Studios.
 
 ## Origin of the other icons

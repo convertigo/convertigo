@@ -701,21 +701,21 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 
 		tb = new ToolBar(deviceBar, SWT.NONE);
 		ToolItem button = new ToolItem(tb, SWT.PUSH);
-		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_out.png", "Zoom out", "Zoom out");
+		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_out.svg", "Zoom out", "Zoom out");
 		button.addSelectionListener((SelectionListener) e -> {
 			zoomFactor = zoomFactor.out();
 			updateBrowserSize();
 		});
 
 		button = new ToolItem(tb, SWT.PUSH);
-		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_reset.png", "Zoom reset", "Zoom reset");
+		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_reset.svg", "Zoom reset", "Zoom reset");
 		button.addSelectionListener((SelectionListener) e -> {
 			zoomFactor = ZoomFactor.z100;
 			updateBrowserSize();
 		});
 
 		button = new ToolItem(tb, SWT.PUSH);
-		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_in.png", "Zoom in", "Zoom in");
+		SwtUtils.setToolItemIcon(button, "icons/studio/zoom_in.svg", "Zoom in", "Zoom in");
 		button.addSelectionListener((SelectionListener) e -> {
 			zoomFactor = zoomFactor.in();
 			updateBrowserSize();
@@ -878,7 +878,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		new ToolItem(toolbar, SWT.SEPARATOR);
 
 		item = new ToolItem(toolbar, SWT.PUSH);
-		SwtUtils.setToolItemIcon(item, "icons/studio/capture_16x16.png", "Capture as thumbnail", "Capture as thumbnail");
+		SwtUtils.setToolItemIcon(item, "icons/studio/capture_16x16.svg", "Capture as thumbnail", "Capture as thumbnail");
 		item.addSelectionListener((SelectionListener) e -> {
 			createThumbnail();
 		});
@@ -892,7 +892,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		});
 
 		item = new ToolItem(toolbar, SWT.PUSH);
-		SwtUtils.setToolItemIcon(item, "icons/studio/ContinueWithSiteClipperStatement_color_16x16.png", "Open in default browser", "Open in default browser");
+		SwtUtils.setToolItemIcon(item, "icons/studio/ContinueWithSiteClipperStatement_color_16x16.svg", "Open in default browser", "Open in default browser");
 		item.addSelectionListener((SelectionListener) e -> {
 			C8oBrowser.run(() -> {
 				String url = headlessBuild ? getPageUrl() : c8oBrowser.getURL();
@@ -903,7 +903,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		});
 
 		item = new ToolItem(toolbar, SWT.PUSH);
-		SwtUtils.setToolItemIcon(item, "icons/studio/qrcode_16x16.png", "Show QR Code", "Show QR Code");
+		SwtUtils.setToolItemIcon(item, "icons/studio/qrcode_16x16.svg", "Show QR Code", "Show QR Code");
 		item.addSelectionListener((SelectionListener) e -> {
 			C8oBrowser.run(() -> {
 				String url = headlessBuild ? getPageUrl() : c8oBrowser.getURL();
@@ -985,7 +985,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		});
 
 		item = new ToolItem(toolbar, SWT.CHECK);
-		SwtUtils.setToolItemIcon(item, "icons/studio/invokebrowserjs_16x16.png", "Headless build", "Headless build");
+		SwtUtils.setToolItemIcon(item, "icons/studio/invokebrowserjs_16x16.svg", "Headless build", "Headless build");
 		item.addSelectionListener((SelectionListener) e -> {
 			headlessBuild = ((ToolItem) e.widget).getSelection();
 			try {
@@ -1178,7 +1178,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		});
 
 		showGrids = item = new ToolItem(toolbar, SWT.CHECK);
-		SwtUtils.setToolItemIcon(item, "icons/studio/grid_color_16x16.png", "Show", "Show all grids or current selected");
+		SwtUtils.setToolItemIcon(item, "icons/studio/grid_color_16x16.svg", "Show", "Show all grids or current selected");
 		item.addSelectionListener((SelectionListener) e -> {
 			boolean showGrid = ((ToolItem) e.widget).getSelection();
 			C8oBrowser.run(() -> c8oBrowser.executeJavaScriptAndReturnValue("_c8o_showGrids(" + (showGrid ? "true":"false") +")")); 

@@ -578,7 +578,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		tb = new ToolBar(deviceBar, SWT.NONE);
 		ToolItem button = new ToolItem(tb, SWT.PUSH);
 		try {
-			button.setImage(plugin.getStudioIcon("icons/studio/zoom_out.png"));
+			button.setImage(plugin.getStudioIcon("icons/studio/zoom_out.svg"));
 		} catch (Exception e) {
 		}
 		button.setToolTipText("Zoom out");
@@ -593,7 +593,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 
 		button = new ToolItem(tb, SWT.PUSH);
 		try {
-			button.setImage(plugin.getStudioIcon("icons/studio/zoom_reset.png"));
+			button.setImage(plugin.getStudioIcon("icons/studio/zoom_reset.svg"));
 		} catch (Exception e) {
 		}
 		button.setToolTipText("Zoom reset");
@@ -608,7 +608,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 
 		button = new ToolItem(tb, SWT.PUSH);
 		try {
-			button.setImage(plugin.getStudioIcon("icons/studio/zoom_in.png"));
+			button.setImage(plugin.getStudioIcon("icons/studio/zoom_in.svg"));
 		} catch (Exception e) {
 		}
 		button.setToolTipText("Zoom in");
@@ -835,7 +835,7 @@ public final class ApplicationComponentEditor extends EditorPart implements Mobi
 		item = new ToolItem(toolbar, SWT.PUSH);
 		item.setToolTipText("Open in default browser");
 		try {
-			item.setImage(plugin.getStudioIcon("icons/studio/ContinueWithSiteClipperStatement_color_16x16.png"));
+			item.setImage(plugin.getStudioIcon("icons/studio/ContinueWithSiteClipperStatement_color_16x16.svg"));
 		} catch (Exception e) {
 		}
 		item.addSelectionListener(new SelectionAdapter() {
