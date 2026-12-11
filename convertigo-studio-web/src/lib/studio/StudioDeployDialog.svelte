@@ -157,7 +157,12 @@
 							user: user.trim(),
 							password,
 							assembleXsl: String(assembleXsl)
-						}
+						},
+				// the dialog shows the error itself, a lost Studio session keeps the common handling
+				{
+					silentError: (error, response) =>
+						!/^authentication failure/i.test(String(response?.error?.message ?? ''))
+				}
 			);
 			if (result?.done) {
 				if (chosenPscServer) {
@@ -168,7 +173,9 @@
 				deployed = { dashboard: result.dashboard, application: result.application };
 				studioActivity.lastDeployment = projectName;
 			} else {
-				error = String(result?.error?.message ?? result?.message ?? 'The deployment failed.');
+				error = String(
+					result?.error?.message ?? result?.message ?? result?.error ?? 'The deployment failed.'
+				);
 			}
 		} finally {
 			stopFollowing();
@@ -407,6 +414,8 @@
 		margin: 0;
 		color: var(--color-error-600-400);
 		font-size: 0.75rem;
+		/* a failed deployment tells each of its projects on a line of its own */
+		white-space: pre-line;
 	}
 
 	.studio-dialog__footer button {

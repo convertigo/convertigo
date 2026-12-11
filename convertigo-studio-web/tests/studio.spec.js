@@ -4798,7 +4798,12 @@ test('studio follows the steps of a deployment, shows its error and starts the n
 		}
 		if (++deployments === 1) {
 			await held;
-			return answer({ error: { message: 'The deployment of the project failed' } });
+			// as the engine answers a failed deployment
+			return route.fulfill({
+				status: 500,
+				contentType: 'text/xml',
+				body: '<?xml version="1.0" encoding="UTF-8"?><error><message>The deployment of the project failed:\n- Shared: deployed\n- Other: failed</message><exception>com.twinsoft.convertigo.engine.admin.services.ServiceException</exception><stacktrace><![CDATA[com.twinsoft.convertigo.engine.admin.services.ServiceException: The deployment of the project failed]]></stacktrace></error>'
+			});
 		}
 		return answer({ done: true, dashboard: 'https://cloud.example.com/convertigo/dashboard/' });
 	});
@@ -4813,10 +4818,57 @@ test('studio follows the steps of a deployment, shows its error and starts the n
 		'Deployment on the Convertigo server: running (project Shared)'
 	);
 	release();
-	await expect(dialog.getByRole('alert')).toHaveText('The deployment of the project failed');
+	const alert = dialog.getByRole('alert');
+	await expect(alert).toHaveText(
+		'The deployment of the project failed: - Shared: deployed - Other: failed'
+	);
+	// one line per project, as the engine tells them
+	expect(await alert.innerText()).toBe(
+		'The deployment of the project failed:\n- Shared: deployed\n- Other: failed'
+	);
+	// no window of the common errors over the dialog
+	await expect(page.getByText('ServiceException')).toHaveCount(0);
 	await expect(dialog.getByRole('status')).toHaveCount(0);
 	await dialog.getByRole('button', { name: 'Deploy' }).click();
 	await expect(dialog).toContainText(`${projectName} is deployed on cloud.example.com/convertigo.`);
+});
+
+test('studio leaves a deployment for the login when its own session is lost', async ({ page }) => {
+	await mockStudioServices(page, {
+		registration: {
+			desktop: true,
+			registered: true,
+			owner: 'me@example.com',
+			saves: [],
+			deployServers: [
+				{ index: 1, server: 'cloud.example.com/convertigo', https: true, user: 'me@example.com' }
+			]
+		}
+	});
+	let expired = false;
+	await page.route('**/admin/services/engine.CheckAuthentication*', (route) =>
+		expired ? route.fulfill({ json: { admin: { authenticated: false } } }) : route.fallback()
+	);
+	await page.route('**/admin/services/studio.project.Deploy*', (route) => {
+		if (new URLSearchParams(route.request().postData() ?? '').get('status') === 'true') {
+			return route.fulfill({ json: { deploying: true, state: 'running' } });
+		}
+		// as the engine answers a request of an expired session
+		return route.fulfill({
+			status: 500,
+			contentType: 'text/xml',
+			body: '<error><message>Authentication failure: no role defined</message></error>'
+		});
+	});
+	await page.goto('/studio/');
+	await selectTreeNode(page, projectName);
+	await page.getByRole('button', { name: `Actions for ${projectName}` }).click();
+	await page.getByRole('menuitem', { name: 'Deploy to a server…' }).click();
+	await page.locator('form button[type="submit"]').last().click();
+	const dialog = page.getByRole('dialog', { name: `Deploy ${projectName}` });
+	expired = true;
+	await dialog.getByRole('button', { name: 'Deploy' }).click();
+	await expect(page).toHaveURL(/\/login\//);
 });
 
 test('studio copies objects to the system clipboard and pastes the ones of another Studio', async ({
