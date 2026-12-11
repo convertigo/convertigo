@@ -2079,6 +2079,11 @@ public class ContextManager extends AbstractRunnableManager {
 							for (int i = 1 ; i <= pool.getNumberOfContexts() ; i++) {
 								if (!isRunning) return;
 								Project localProject = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName);
+								if (localProject == null) {
+									// unloaded since its pools were listed
+									Engine.logContextManager.debug("Project '" + projectName + "' is not loaded anymore; skipping its pool '" + poolName + "'");
+									break;
+								}
 								Connector localConnector = localProject.getConnectorByName(connector.getName());
 								Pool localPool = localConnector.getPoolByName(pool.getName());
 								String servCode = localPool.getServiceCode();
