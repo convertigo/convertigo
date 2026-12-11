@@ -22,3 +22,10 @@ binaries, which include LevelDB and Snappy. Their licenses (Apache-2.0, MIT,
 BSD-3-Clause, ISC and others) and the list of the bundled packages are shipped in
 WEB-INF/pouchdb/THIRD-PARTY-NOTICES.txt; the changes made by Convertigo are listed
 at the top of pouchdb-server.cjs.
+
+Material Design Icons (https://pictogrammers.com/library/mdi/)
+
+The icons of the Convertigo objects and of the actions of the Studios are drawn with
+glyphs of Material Design Icons by Pictogrammers, licensed under the Apache License 2.0
+(https://github.com/Templarian/MaterialDesign/blob/master/LICENSE). Convertigo recolors
+and combines the glyphs (convertigo-svg-icons/ThemeIcons).

@@ -29,3 +29,11 @@ run {
 	outputs.file '../engine/src/com/twinsoft/convertigo/beans/ngx/components/images/uiappevent_32x32.png'
 	args '../engine/src/com/twinsoft/convertigo/beans'
 }
+
+task generateThemeIcons(type: JavaExec) {
+	group = 'convertigo'
+	description = 'Generates the svg icons of the Studios listed in objects.tsv and actions.tsv with the direction and colors of palette.properties.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'com.convertigo.icons.ThemeIcons'
+	args file('..').path
+}
