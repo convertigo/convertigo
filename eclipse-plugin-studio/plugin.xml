@@ -4280,5 +4280,35 @@
 			icon="icons/studio/convertigo_logo_16x16.png">
 		</viewPage>
 	</extension>
+	<!-- Icons of the Studio for the folders, the common files and the Convertigo projects of the Project Explorer -->
+	<extension
+		point="org.eclipse.ui.navigator.navigatorContent">
+		<navigatorContent
+			id="com.twinsoft.convertigo.eclipse.projectExplorerIcons"
+			name="Convertigo Icons"
+			priority="highest"
+			appearsBefore="org.eclipse.ui.navigator.resourceContent"
+			activeByDefault="true"
+			contentProvider="com.twinsoft.convertigo.eclipse.ProjectExplorerIcons$NoContent"
+			labelProvider="com.twinsoft.convertigo.eclipse.ProjectExplorerIcons">
+			<triggerPoints>
+				<not>
+					<instanceof value="java.lang.Object" />
+				</not>
+			</triggerPoints>
+			<possibleChildren>
+				<instanceof value="org.eclipse.core.resources.IResource" />
+			</possibleChildren>
+		</navigatorContent>
+	</extension>
+	<extension
+		point="org.eclipse.ui.navigator.viewer">
+		<viewerContentBinding
+			viewerId="org.eclipse.ui.navigator.ProjectExplorer">
+			<includes>
+				<contentExtension pattern="com.twinsoft.convertigo.eclipse.projectExplorerIcons" />
+			</includes>
+		</viewerContentBinding>
+	</extension>
 	
 </plugin>

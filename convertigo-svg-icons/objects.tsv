@@ -418,6 +418,11 @@ studio/icons/tree/folder_ui	folder-open-outline	folder-open	ui
 studio/icons/tree/folder_neutral	folder-open-outline	folder-open	neutral
 # studio/icons/tree/project_closed: the Convertigo cloud in grey for an unloaded project, drawn by hand
 studio/icons/tree/file	file-document-outline	file-document	neutral
+# Project Explorer of Eclipse (ProjectExplorerIcons): folders and common files, like the files of the web Studio
+studio/icons/tree/folder	folder-outline	folder	neutral
+studio/icons/tree/file_code	file-code-outline	file-code	neutral
+studio/icons/tree/file_image	file-image-outline	file-image	neutral
+studio/icons/tree/file_archive	zip-box-outline	zip-box	neutral
 studio/icons/tree/handlers	script-text-outline	script-text	logic
 studio/icons/tree/trace	file-chart-outline	file-chart	data
 studio/icons/tree/info	information-outline	information	neutral
