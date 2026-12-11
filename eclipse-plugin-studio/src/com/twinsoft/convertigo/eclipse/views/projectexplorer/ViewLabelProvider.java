@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.eclipse.views.projectexplorer;
 
 import java.beans.BeanInfo;
+import java.io.IOException;
 import java.util.List;
 
 import org.eclipse.jface.viewers.IColorProvider;
@@ -51,6 +52,7 @@ import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.DesignDocumen
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.FolderTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.FlowVirtualObjectTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.HandlersDeclarationTreeObject;
+import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.ObjectsFolderTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.PropertyTableColumnTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.PropertyTableRowTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.PropertyTableTreeObject;
@@ -186,11 +188,11 @@ public class ViewLabelProvider extends LabelProvider implements IFontProvider, I
 
 	@Override
 	public Image getImage(Object obj) {
-		if (obj instanceof TagTreeObject occurrence) {
-			if (occurrence.target == null) return PlatformUI.getWorkbench().getSharedImages().getImage(ISharedImages.IMG_OBJ_FOLDER);
-			obj = occurrence.target;
-		}
 		try {
+			if (obj instanceof TagTreeObject occurrence) {
+				if (occurrence.target == null) return treeIcon("folder_neutral");
+				obj = occurrence.target;
+			}
 			String iconName = "/com/twinsoft/convertigo/beans/core/images/default_color_16x16.png";
 			Image image = null;
 			
@@ -198,16 +200,15 @@ public class ViewLabelProvider extends LabelProvider implements IFontProvider, I
 				iconName = MySimpleBeanInfo.getIconName(dbo, BeanInfo.ICON_COLOR_16x16);
 				image = ViewImageProvider.getImageFromCache(iconName, dbo);
 			} else if (obj instanceof UnloadedProjectTreeObject) {
-				String imageKey = org.eclipse.ui.ide.IDE.SharedImages.IMG_OBJ_PROJECT_CLOSED;
-				image = PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
+				image = treeIcon("project_closed");
 			}
 			else if (obj instanceof ResourceTreeObject) {
 				ILabelProvider workbenchLabelProvider = WorkbenchLabelProvider.getDecoratingWorkbenchLabelProvider();
 				image = workbenchLabelProvider.getImage(obj);
 			}
 			else if (obj instanceof FolderTreeObject) {
-				String imageKey = ISharedImages.IMG_OBJ_FOLDER;
-				image = PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
+				String imageKey = "folder_" + folderFamily(obj);
+				image = treeIcon(imageKey);
 				FolderTreeObject t_folder = (FolderTreeObject)obj;
 				if(t_folder.getParent() instanceof DatabaseObjectTreeObject){
 					DatabaseObjectTreeObject parent = (DatabaseObjectTreeObject) t_folder.getParent();
@@ -218,16 +219,13 @@ public class ViewLabelProvider extends LabelProvider implements IFontProvider, I
 				}	
 			}
 			else if (obj instanceof TemplateTreeObject) {
-				String imageKey = ISharedImages.IMG_OBJ_FILE;
-				image = PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
+				image = treeIcon("file");
 			}
 			else if (obj instanceof HandlersDeclarationTreeObject) {
-				String imageKey = ISharedImages.IMG_OBJ_ELEMENT;
-				image = PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
+				image = treeIcon("handlers");
 			}
 			else if (obj instanceof TraceTreeObject) {
-				String imageKey = ISharedImages.IMG_OBJ_ELEMENT;
-				image = PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
+				image = treeIcon("trace");
 			}
 			else if (obj instanceof VariableTreeObject2) {
 				VariableTreeObject2 variableTreeObject = (VariableTreeObject2) obj;
@@ -288,6 +286,55 @@ public class ViewLabelProvider extends LabelProvider implements IFontProvider, I
 			}
 			return PlatformUI.getWorkbench().getSharedImages().getImage(imageKey);
 		}
+	}
+
+	/** An icon of the tree that is not an object, drawn like the objects (icons/tree, light and dark variants). */
+	private static Image treeIcon(String name) throws IOException {
+		return ConvertigoPlugin.getDefault().getStudioIcon("icons/tree/" + name + ".svg");
+	}
+
+	/** The family of the objects of a virtual folder, whose color its icon takes: neutral for the other folders. */
+	private static String folderFamily(Object folder) {
+		if (!(folder instanceof ObjectsFolderTreeObject objects)) {
+			return "neutral";
+		}
+		return switch (objects.folderType) {
+		case ObjectsFolderTreeObject.FOLDER_TYPE_TRANSACTIONS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_SCREEN_CLASSES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_INHERITED_SCREEN_CLASSES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_CRITERIAS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_EXTRACTION_RULES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_POOLS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_CONNECTORS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_MAPPINGS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_OPERATIONS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_PARAMETERS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_RESPONSES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_AUTHENTICATIONS -> "conn";
+		case ObjectsFolderTreeObject.FOLDER_TYPE_SEQUENCES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_STEPS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_TESTCASES -> "logic";
+		case ObjectsFolderTreeObject.FOLDER_TYPE_FUNCTIONS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_VARIABLES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_DOCUMENTS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_LISTENERS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_INDEXES -> "data";
+		case ObjectsFolderTreeObject.FOLDER_TYPE_PLATFORMS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_EVENTS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_ROUTES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_PAGES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_ACTIONS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_CONTROLS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_SOURCES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_STYLES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_ATTRIBUTES,
+			ObjectsFolderTreeObject.FOLDER_TYPE_VALIDATORS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_MENUS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_SHARED_ACTIONS,
+			ObjectsFolderTreeObject.FOLDER_TYPE_SHARED_COMPONENTS -> "ui";
+		case ObjectsFolderTreeObject.FOLDER_TYPE_REFERENCES -> "c8o";
+		default -> "neutral";
+		};
 	}
 
 	public Font getFont(Object element) {

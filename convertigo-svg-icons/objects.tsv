@@ -409,6 +409,17 @@ beans/variables/images/testcasemultivaluedvariable_color	code-brackets	-	data
 beans/variables/images/testcasevariable_color	alpha-x-box-outline	alpha-x-box	data
 beans/variables/images/variable_color	alpha-x-box-outline	alpha-x-box	data
 
+# Studio tree nodes that are not objects (ViewLabelProvider): folders by the family of their content
+studio/icons/tree/folder_c8o	folder-open-outline	folder-open	c8o
+studio/icons/tree/folder_conn	folder-open-outline	folder-open	conn
+studio/icons/tree/folder_logic	folder-open-outline	folder-open	logic
+studio/icons/tree/folder_data	folder-open-outline	folder-open	data
+studio/icons/tree/folder_ui	folder-open-outline	folder-open	ui
+studio/icons/tree/folder_neutral	folder-open-outline	folder-open	neutral
+studio/icons/tree/project_closed	folder-outline	folder	neutral
+studio/icons/tree/file	file-document-outline	file-document	neutral
+studio/icons/tree/handlers	script-text-outline	script-text	logic
+studio/icons/tree/trace	file-chart-outline	file-chart	data
 # Studio copies of object icons (menus, editors), drawn in gif or png before 8.5.0
 studio/icons/studio/beans/mappings/bodyparameter_16x16	alpha-b-circle-outline	alpha-b-circle	conn
 studio/icons/studio/beans/mappings/formparameter_16x16	alpha-f-circle-outline	alpha-f-circle	conn
