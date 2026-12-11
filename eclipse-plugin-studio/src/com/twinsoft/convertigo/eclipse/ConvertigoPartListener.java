@@ -248,6 +248,7 @@ class ConvertigoPartListener implements IPartListener {
 	 * @see org.eclipse.ui.IPartListener#partOpened(org.eclipse.ui.IWorkbenchPart)
 	 */
 	public void partOpened(IWorkbenchPart part) {
+		EclipseIcons.apply(part);
 		if (part instanceof PropertySheet) {
 			PropertySheet view = (PropertySheet)part;
 			if (view != null) {

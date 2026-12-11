@@ -1104,6 +1104,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		asyncExec(() -> {
 			updateRasterIconURIs(workbench);
 			IWorkbenchWindow window = workbench.getActiveWorkbenchWindow();
+			EclipseIcons.apply(window);
 			if (window != null) {
 				if (perspectiveListener == null) {
 					perspectiveListener = new ConvertigoPerspectiveListener();
@@ -1525,13 +1526,13 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		ConsolePlugin consolePlugin = ConsolePlugin.getDefault();
 		IConsoleManager consoleManager = consolePlugin.getConsoleManager();
 
-		stdoutConsole = new MessageConsole("Stdout", ImageDescriptor.createFromFile(getClass(), "/consoles/stdout.gif"));
+		stdoutConsole = new MessageConsole("Stdout", ImageDescriptor.createFromFile(getClass(), "/consoles/stdout.svg"));
 		stdoutConsole.setTabWidth(TAB_WIDTH);
 		stdoutConsoleStream = stdoutConsole.newMessageStream();
 		stderrConsoleStream = stdoutConsole.newMessageStream();
 		stderrConsoleStream.setColor(stderrConsoleStreamColor);
 
-		engineConsole = new MessageConsole("Engine", ImageDescriptor.createFromFile(getClass(), "/consoles/engine.gif"));
+		engineConsole = new MessageConsole("Engine", ImageDescriptor.createFromFile(getClass(), "/consoles/engine.svg"));
 		engineConsole.setTabWidth(TAB_WIDTH);
 		engineConsoleStream = engineConsole.newMessageStream();
 
