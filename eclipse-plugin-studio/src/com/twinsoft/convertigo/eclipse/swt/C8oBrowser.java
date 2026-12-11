@@ -66,7 +66,6 @@ import com.teamdev.jxbrowser.view.swt.BrowserView;
 import com.teamdev.jxbrowser.zoom.ZoomLevel;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.eclipse.ConvertigoPlugin;
-import com.twinsoft.convertigo.eclipse.views.projectexplorer.ViewImageProvider;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 import com.twinsoft.convertigo.engine.util.NetworkUtils;
 
@@ -434,10 +433,19 @@ public class C8oBrowser extends Composite {
 		)));
 	}
 
+	/** Draws a button that opens the page in the web browser of the system, the same way in every view. */
+	public static void setOpenExternalLook(ToolItem ti) {
+		try {
+			ti.setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/open_external.svg"));
+		} catch (IOException e) {
+		}
+		ti.setText("Open in browser");
+		ti.setToolTipText("Open this page in your web browser");
+	}
+
 	public void addToolItemOpenExternal(ToolBar toolbar) {
 		var ti = new ToolItem(toolbar, SWT.NONE);
-		ti.setImage(ViewImageProvider.getImageFromCache("/com/twinsoft/convertigo/eclipse/editors/images/statement.png"));
-		ti.setText("View with your external browser");
+		setOpenExternalLook(ti);
 		ti.addSelectionListener(new SelectionAdapter() {
 
 			@Override

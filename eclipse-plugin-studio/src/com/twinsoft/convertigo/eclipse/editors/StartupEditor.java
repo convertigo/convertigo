@@ -139,8 +139,7 @@ public class StartupEditor extends EditorPart {
 		});
 		
 		ToolItem ti = new ToolItem(tb, SWT.NONE);
-		ti.setImage(ViewImageProvider.getImageFromCache("/com/twinsoft/convertigo/eclipse/editors/images/statement.png"));
-		ti.setText("View with your external browser");
+		C8oBrowser.setOpenExternalLook(ti);
 		ti.addSelectionListener(new SelectionAdapter() {
 
 			@Override

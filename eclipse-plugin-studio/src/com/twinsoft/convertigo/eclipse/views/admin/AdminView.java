@@ -43,7 +43,6 @@ import com.twinsoft.convertigo.eclipse.ConvertigoPlugin;
 import com.twinsoft.convertigo.eclipse.swt.C8oBrowser;
 import com.twinsoft.convertigo.eclipse.swt.C8oBrowserPostMessageHelper;
 import com.twinsoft.convertigo.eclipse.swt.SwtUtils;
-import com.twinsoft.convertigo.eclipse.views.projectexplorer.ViewImageProvider;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 
@@ -85,8 +84,7 @@ public class AdminView extends ViewPart {
 		ConvertigoPlugin.logDebug("Admin debug : "+ browser.getDebugUrl());
 		
 		var ti = new ToolItem(tb, SWT.NONE);
-		ti.setImage(ViewImageProvider.getImageFromCache("/com/twinsoft/convertigo/eclipse/editors/images/statement.png"));
-		ti.setText("View with your external browser");
+		C8oBrowser.setOpenExternalLook(ti);
 		ti.addSelectionListener(new SelectionAdapter() {
 
 			@Override
