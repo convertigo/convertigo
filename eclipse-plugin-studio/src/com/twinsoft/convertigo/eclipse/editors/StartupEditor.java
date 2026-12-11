@@ -19,6 +19,8 @@
 
 package com.twinsoft.convertigo.eclipse.editors;
 
+import java.io.IOException;
+
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.resource.ImageDescriptor;
 import org.eclipse.swt.SWT;
@@ -47,7 +49,6 @@ import com.twinsoft.convertigo.eclipse.actions.OpenMarketplace;
 import com.twinsoft.convertigo.eclipse.actions.OpenTutorialView;
 import com.twinsoft.convertigo.eclipse.swt.C8oBrowser;
 import com.twinsoft.convertigo.eclipse.swt.SwtUtils;
-import com.twinsoft.convertigo.eclipse.views.projectexplorer.ViewImageProvider;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.ProductVersion;
 import com.twinsoft.convertigo.engine.util.URLUtils;
@@ -152,7 +153,10 @@ public class StartupEditor extends EditorPart {
 		ToolItem[] tic = {null};
 		if (si.autoClose) {
 			tic[0] = new ToolItem(tb, SWT.CHECK);
-			tic[0].setImage(ViewImageProvider.getImageFromCache("/com/twinsoft/convertigo/eclipse/editors/images/stop.png"));
+			try {
+				tic[0].setImage(ConvertigoPlugin.getDefault().getStudioIcon("icons/studio/auto_close.svg"));
+			} catch (IOException e) {
+			}
 			tic[0].setText("Auto close");
 			tic[0].addSelectionListener(new SelectionAdapter() {
 

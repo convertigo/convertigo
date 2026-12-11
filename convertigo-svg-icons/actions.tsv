@@ -8,6 +8,7 @@ studio/icons/references_16x16	sitemap-outline	sitemap	c8o
 studio/icons/schema_16x16	file-code-outline	file-code	c8o
 studio/icons/setupwizard_16x16	auto-fix	-	c8o
 studio/icons/studio/accumulate	autorenew	-	neutral
+studio/icons/studio/auto_close	timer-outline	-	neutral
 studio/icons/studio/break_exception	alert-octagon-outline	alert-octagon	debug
 studio/icons/studio/clipboard_copy	content-copy	-	neutral
 studio/icons/studio/clipboard_cut	content-cut	-	neutral
