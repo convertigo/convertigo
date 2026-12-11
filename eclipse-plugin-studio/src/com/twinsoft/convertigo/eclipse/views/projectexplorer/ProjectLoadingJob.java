@@ -268,6 +268,9 @@ class ProjectLoadingJob extends Job implements DatabaseObjectListener {
 									Engine.logStudio.info("(ProjectLoadingJob) Reloading project '" + projectName + "' as requested while it was loading");
 									ConvertigoPlugin.projectManager.getProjectExplorerView().reloadProject(projectTreeObject, reloadInteractive);
 								}
+							} else if (!unloadedProjectTreeObject.isLoadable) {
+								// the project that failed to load shows its mark, also when the closed projects are hidden
+								viewer.refresh();
 							}
 						}
 					});

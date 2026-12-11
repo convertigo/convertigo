@@ -22,7 +22,7 @@ final class TagTreeProjection {
 	Object[] children(TreeParent presentation, TreeParent real, boolean workspace) {
 		var children = real.getChildren();
 		if (workspace && "true".equals(ConvertigoPlugin.getProperty(ConvertigoPlugin.PREFERENCE_HIDE_LIB_PROJECTS))) children.removeIf(child -> child.getName().startsWith("lib_"));
-		if (workspace && "true".equals(ConvertigoPlugin.getProperty(ConvertigoPlugin.PREFERENCE_HIDE_CLOSED_PROJECTS))) children.removeIf(child -> child instanceof UnloadedProjectTreeObject);
+		if (workspace && "true".equals(ConvertigoPlugin.getProperty(ConvertigoPlugin.PREFERENCE_HIDE_CLOSED_PROJECTS))) children.removeIf(child -> child instanceof UnloadedProjectTreeObject unloaded && unloaded.isLoadable); // a project that cannot be loaded stays visible, with its mark
 		if (!enabled) { rows.clear(); childrenByParent.clear(); return children.toArray(); }
 		Map<String, TreeObject> targets = new LinkedHashMap<>(); List<TreeObject> others = new ArrayList<>();
 		for (TreeObject child : children) {
