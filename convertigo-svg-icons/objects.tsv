@@ -49,7 +49,7 @@ beans/core/images/default_color	shape-outline	shape	neutral
 beans/core/images/mobileapplication_color	cellphone	-	c8o
 beans/core/images/mobileobject_color	cube-outline	cube	neutral
 beans/core/images/pool_color	layers-triple-outline	layers-triple	conn
-# beans/core/images/project_color: the Convertigo cloud, drawn by hand (project_color.svg, _dark.svg, project_web.svg)
+# beans/core/images/project_color: the original png of the Convertigo logo, kept as it is (project_color_16x16.png, _32x32.png); project_web.svg drawn by hand
 beans/core/images/screenclass_color	application-outline	application	conn
 beans/core/images/sheet_color	palette-outline	palette	neutral
 beans/core/images/testcase_color	flask-outline	flask	logic
