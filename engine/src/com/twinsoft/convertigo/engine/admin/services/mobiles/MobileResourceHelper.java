@@ -225,6 +225,8 @@ public class MobileResourceHelper {
 											}
 										}
 									}
+								} else {
+									Engine.logEngine.warn("(MobileResourceHelper) '" + file + "' is not provided by the engine, copy it into the project and load it with a local path: " + htmlFile);
 								}
 							}
 						} else {
