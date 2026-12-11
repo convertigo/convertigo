@@ -1,21 +1,73 @@
-/* Convertigo additions to the Eclipse light and classic themes, the Convertigo accent is rgb(0, 200, 247) */
+/* Convertigo additions to the Eclipse light and classic themes, the Convertigo accent is
+   rgb(0, 200, 247), darkened to rgb(0, 134, 196) on the light backgrounds to stay readable */
 
-/* The selected tab of the active view is underlined with the accent */
-.MPartStack.active {
-  swt-selected-tab-highlight: rgb(0, 200, 247);
+#com-twinsoft-convertigo-eclipse-views-mobile-MobilePaletteView * {
+  background-color: #f8f8f8;
+}
+
+#com-twinsoft-convertigo-eclipse-views-projectexplorer-ProjectExplorerViewMStack Tree {
+  background-color: #ffffff;
+}
+
+/* Flat tabs without frame, the selected tab of the active view is underlined with the accent */
+.MPartStack,
+#com-twinsoft-convertigo-eclipse-views-projectexplorer-ProjectExplorerViewMStack,
+#com-twinsoft-convertigo-eclipse-views-sourcepicker-SourcePickerViewMStack,
+#com-twinsoft-convertigo-eclipse-views-assistant-AssistantViewMStack,
+#org-eclipse-ui-views-PropertySheetMStack,
+#com-twinsoft-convertigo-eclipse-views-loggers-EngineLogViewMStack {
+  swt-selected-tab-fill: #f8f8f8;
+  swt-selected-tabs-color: #f8f8f8;
+  swt-unselected-tabs-color: #eceef1;
+  swt-outer-keyline-color: #eceef1;
+  swt-tab-outline: #eceef1;
+  swt-selected-tab-highlight: #c3c8cf;
   swt-selected-highlight-top: false;
+}
+
+.MPartStack.active,
+#com-twinsoft-convertigo-eclipse-views-projectexplorer-ProjectExplorerViewMStack.active,
+#com-twinsoft-convertigo-eclipse-views-sourcepicker-SourcePickerViewMStack.active,
+#com-twinsoft-convertigo-eclipse-views-assistant-AssistantViewMStack.active,
+#org-eclipse-ui-views-PropertySheetMStack.active,
+#com-twinsoft-convertigo-eclipse-views-loggers-EngineLogViewMStack.active {
+  swt-selected-tab-highlight: rgb(0, 134, 196);
+}
+
+.View Tree {
+  color: #1f2328;
+  swt-selection-background-color: #cfe9f6;
+  swt-selection-foreground-color: #1f2328;
+  background-color: #ffffff;
+}
+
+NewProjectWizardComposite1, NewProjectWizardComposite2, NewProjectWizardComposite3,
+NewProjectWizardComposite4, NewProjectWizardComposite5, NewProjectWizardComposite6,
+NewProjectWizardComposite7, NewProjectWizardComposite8, NewProjectWizardComposite9,
+NewProjectWizardComposite10, NewProjectWizardComposite11, ConfigureSAPConnectorComposite,
+ConfigureSQLConnectorComposite, StatementGeneratorComposite, LearnScreenClassWizardComposite1,
+LearnScreenClassWizardComposite2, NewProjectWizardCompositeSummarySampleProject,
+ProjectReferenceComposite,
+ComponentExplorerComposite, ComponentExplorerComposite *,
+ObjectsExplorerComposite, ObjectsExplorerComposite * {
+	background-color: inherit;
+}
+
+#com-twinsoft-convertigo-eclipse-views-loggers-EngineLogView Table {
+  color: unset;
+  background-color: unset;
 }
 
 /* Palette */
 .MPart .c8oPaletteCategory {
   color: #333333;
-  background-color: #dfe3e8;
+  background-color: #e4e7eb;
   font-weight: bold;
 }
 
 .MPart .c8oPaletteSelected {
   color: black;
-  background-color: #d2f1fc;
+  background-color: #cfe9f6;
 }
 
 .MPart Composite.c8oPaletteBorder {
