@@ -62,6 +62,7 @@ tasks.named('check') {
 	dependsOn 'crypto2Test'
 	dependsOn 'maskedPropertiesTest'
 	dependsOn 'certificatePasswordMaskTest'
+	dependsOn 'pageComponentOrderTest'
 	dependsOn 'redisSessionRewriteTest'
 	dependsOn 'redisSessionReadTest'
 	dependsOn 'redisSessionStoreLiveTest'
@@ -269,6 +270,15 @@ tasks.register('projectArchiveTest', JavaExec) {
 	dependsOn sessionTestClasses
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'com.twinsoft.convertigo.engine.ProjectArchiveTest'
+}
+
+tasks.register('pageComponentOrderTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a component of a page moves among the components of the page, whatever its events and styles.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.ngx.components.PageComponentOrderTest'
 }
 
 tasks.register('ionBeanTest', JavaExec) {
