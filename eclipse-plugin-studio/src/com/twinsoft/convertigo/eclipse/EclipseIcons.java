@@ -159,7 +159,8 @@ public class EclipseIcons {
 					"org.eclipse.ui.internal.console.OpenConsoleAction", "console_open"),
 			"org.eclipse.ui.navigator.ProjectExplorer", Map.of(
 					"org.eclipse.ui.internal.navigator.actions.CollapseAllAction", "collapse_all",
-					"org.eclipse.ui.internal.navigator.actions.LinkEditorAction", "link_editor"));
+					"org.eclipse.ui.internal.navigator.actions.LinkEditorAction", "link_editor",
+					"org.eclipse.ui.internal.navigator.filters.SelectFiltersAction", "advanced"));
 
 	/** The icons of the actions of the Studio declared in plugin.xml, by action id. */
 	private static Map<String, String> studioActionIcons;
