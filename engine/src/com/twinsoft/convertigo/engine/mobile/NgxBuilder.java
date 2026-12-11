@@ -881,14 +881,18 @@ public class NgxBuilder extends MobileBuilder {
 		};
 	}
 	
-	private static void invokeAll(List<Callable<String>> list) {
+	private static void invokeAll(List<Callable<String>> list) throws Exception {
 		if (list != null) {
 			for (var c : list) {
 				try {
 					var out = c.call();
 					Engine.logEngine.trace(out);
 				} catch (Exception e) {
-					e.printStackTrace();
+					// a build without Studio must not go on with sources left from the template
+					if (Engine.isCliMode()) {
+						throw e;
+					}
+					Engine.logEngine.error("Unable to write the NGX application sources", e);
 				}
 			}
 		}
