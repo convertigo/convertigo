@@ -17,6 +17,7 @@
 	import PropertyType from '#lib/admin/components/PropertyType.svelte';
 	import RequestableTestCases from '#lib/admin/components/RequestableTestCases.svelte';
 	import RequestableVariables from '#lib/admin/components/RequestableVariables.svelte';
+	import Authentication from '#lib/common/Authentication.svelte.js';
 	import RichText from '#lib/common/components/RichText.svelte';
 	import { commentSummary } from '#lib/common/docBlocks.js';
 	import LightSvelte from '#lib/common/Light.svelte.js';
@@ -1047,7 +1048,7 @@ console.log(await response.text());`;
 						{disabled}
 					/>
 				{/if}
-				{#if stubbable && runningContext && responseView.loading}
+				{#if (stubbable || Authentication.hasRole('WEB_ADMIN')) && runningContext && responseView.loading}
 					<Button
 						label="Stop"
 						full={false}

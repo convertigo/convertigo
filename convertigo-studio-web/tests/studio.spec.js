@@ -1966,6 +1966,10 @@ for (const executionView of ['studio', 'dashboard']) {
 		await expect(
 			page.locator('.requestable-execution__actions button').filter({ hasText: 'Clear' })
 		).toBeDisabled();
+		// an administrator can stop the running sequence, from the Studio and from the dashboard
+		await expect(
+			page.locator('.requestable-execution__actions button').filter({ hasText: 'Stop' })
+		).toBeVisible();
 		if (executionView === 'studio') {
 			await page
 				.locator(`button.studio-tree-node__content[data-node-id="${sequenceId}"]`)
@@ -1990,13 +1994,49 @@ for (const executionView of ['studio', 'dashboard']) {
 		await expect.poll(() => executionRequests.length).toBe(executionView === 'studio' ? 3 : 2);
 		expect(executionRequests.at(-1)).toContain('__testcase=PresetInput');
 		expect(executionRequests.at(-1)).not.toContain('input=');
-		if (executionView === 'studio') {
-			expect(executionRequests[0]).toContain('__nocache=true');
-			expect(executionRequests[0]).toMatch(/__context=studio-web-execution-[0-9a-f-]{36}&/);
-			expect(executionRequests[0]).toContain('__removeContext=true');
-		}
+		// a sequence runs in a context of its own, removed at its end, from the Studio and from the dashboard
+		expect(executionRequests[0]).toContain('__nocache=true');
+		expect(executionRequests[0]).toMatch(/__context=studio-web-execution-[0-9a-f-]{36}&/);
+		expect(executionRequests[0]).toContain('__removeContext=true');
 	});
 }
+
+test('dashboard runs a transaction in the context of its connector', async ({ page }) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		connectors: [
+			{
+				name: 'TestConnector',
+				comment: '',
+				transaction: [
+					{
+						name: 'TestTransaction',
+						comment: '',
+						accessibility: 'Public',
+						variable: [],
+						testcase: []
+					}
+				]
+			}
+		]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, 'TestConnector');
+	await ensureButtonExpanded(page, 'TestTransaction');
+
+	await page
+		.locator('.requestable-execution')
+		.filter({ has: page.locator('input[name="__transaction"][value="TestTransaction"]') })
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	expect(executionRequests[0]).toContain('__connector=TestConnector');
+	expect(executionRequests[0]).toContain('__transaction=TestTransaction');
+	expect(executionRequests[0]).not.toContain('__context=');
+	expect(executionRequests[0]).not.toContain('__removeContext=');
+});
 
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
@@ -6250,7 +6290,7 @@ function createStudioState(overrides = {}) {
  */
 function testPlatformResponse(state) {
 	const executionState =
-		/** @type {{ variables?: any[], testcases?: any[], projectComment?: string, sequenceComment?: string }} */ (
+		/** @type {{ variables?: any[], testcases?: any[], projectComment?: string, sequenceComment?: string, connectors?: any[] }} */ (
 			state
 		);
 	return {
@@ -6258,7 +6298,7 @@ function testPlatformResponse(state) {
 			project: {
 				name: projectName,
 				comment: executionState.projectComment ?? '',
-				connector: [],
+				connector: executionState.connectors ?? [],
 				sequence: [
 					{
 						name: sequenceName,
