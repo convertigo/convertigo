@@ -1127,6 +1127,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 				} catch (WorkbenchException e) {
 					studioLog.error("Could not open Convertigo perspective.\n" + e.getMessage());
 				}
+				ConvertigoPerspectiveListener.hideIdeItems(window.getActivePage());
 			}
 			applyLoadedFonts();
 		});

@@ -22,9 +22,30 @@ package com.twinsoft.convertigo.eclipse;
 import org.eclipse.ui.IPerspectiveDescriptor;
 import org.eclipse.ui.IPerspectiveListener;
 import org.eclipse.ui.IViewReference;
+import org.eclipse.ui.IWorkbenchCommandConstants;
 import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.internal.WorkbenchPage;
+import org.eclipse.ui.internal.e4.compatibility.ModeledPageLayout;
 
 class ConvertigoPerspectiveListener implements IPerspectiveListener {
+
+	/** The build of the workspace by the Eclipse IDE has no meaning for Convertigo projects */
+	private static final String HIDDEN_BUILD_ALL = ModeledPageLayout.HIDDEN_TOOLBAR_PREFIX + IWorkbenchCommandConstants.PROJECT_BUILD_ALL;
+
+	/**
+	 * Hides the Build All button of the Eclipse IDE in the Convertigo and Tigo perspectives,
+	 * like Window &gt; Perspective &gt; Customize Perspective does, also for a perspective of an older workspace.
+	 */
+	static void hideIdeItems(IWorkbenchPage page) {
+		IPerspectiveDescriptor descriptor = page == null ? null : page.getPerspective();
+		if (page instanceof WorkbenchPage workbenchPage && descriptor != null
+				&& (ConvertigoPlugin.PLUGIN_PERSPECTIVE_ID.equals(descriptor.getId()) || TigoPerspective.ID.equals(descriptor.getId()))
+				&& workbenchPage.getCurrentPerspective() != null
+				&& !workbenchPage.getHiddenItems().contains(HIDDEN_BUILD_ALL + ",")) {
+			workbenchPage.addHiddenItems(workbenchPage.getCurrentPerspective(), HIDDEN_BUILD_ALL);
+			workbenchPage.resetToolBarLayout();
+		}
+	}
 
 	public void perspectiveActivated(IWorkbenchPage page, IPerspectiveDescriptor perspective) {
 
@@ -32,6 +53,7 @@ class ConvertigoPerspectiveListener implements IPerspectiveListener {
 				+ page.toString() + ")");
 		// the action sets of the perspective add their items to the menus and toolbars
 		EclipseIcons.apply(page.getWorkbenchWindow());
+		hideIdeItems(page);
 		if (!perspective.getId().equalsIgnoreCase(ConvertigoPlugin.PLUGIN_PERSPECTIVE_ID)) {
 		} else {
 		}
@@ -40,6 +62,8 @@ class ConvertigoPerspectiveListener implements IPerspectiveListener {
 	public void perspectiveChanged(IWorkbenchPage page, IPerspectiveDescriptor perspective, String changeId) {
 		ConvertigoPlugin.logDebug3("IWorkbenchPage perspectiveChanged : " + page.getLabel() + "("
 				+ perspective.getLabel() + " - " + changeId + ")");
+		// a reset of the perspective comes back to its layout
+		hideIdeItems(page);
 
 		IViewReference introView = page.findViewReference("org.eclipse.ui.internal.introview");
 		// Maximize the intro view if present
