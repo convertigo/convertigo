@@ -202,13 +202,13 @@
 												</div>
 											{/snippet}
 											{#snippet panel()}
-												<!-- a sequence runs in a context of its own, removed at its end: sequences started together never wait for each other in the default context of the session; a transaction keeps the context of its connector -->
+												<!-- a sequence runs in a new context, removed at its end: sequences started together never wait for each other; a transaction runs in the context of its connector, kept between runs -->
 												<RequestableExecution
 													projectName={project.name}
 													requestable={parts[partIdx].requestables[requestableIdx]}
 													kind={part.name == 'Sequences' ? 'sequence' : 'transaction'}
 													connectorName={part.name == 'Sequences' ? '' : part.name}
-													freshContext={part.name == 'Sequences'}
+													ownContext={true}
 													bind:mode
 													{modes}
 													showComment={true}

@@ -656,7 +656,9 @@ for (const executionView of ['studio', 'dashboard']) {
 	});
 }
 
-test('dashboard runs a transaction in the context of its connector', async ({ page }) => {
+test('dashboard runs a transaction in the context of its connector, kept between runs', async ({
+	page
+}) => {
 	const executionRequests = [];
 	const state = createStudioState({
 		connectors: [
@@ -680,17 +682,24 @@ test('dashboard runs a transaction in the context of its connector', async ({ pa
 	await ensureButtonExpanded(page, 'TestConnector');
 	await ensureButtonExpanded(page, 'TestTransaction');
 
-	await page
+	const execute = page
 		.locator('.requestable-execution')
 		.filter({ has: page.locator('input[name="__transaction"][value="TestTransaction"]') })
 		.locator('.requestable-execution__actions button')
-		.filter({ hasText: 'Execute' })
-		.click();
+		.filter({ hasText: 'Execute' });
+	await execute.click();
 	await expect.poll(() => executionRequests.length).toBe(1);
-	expect(executionRequests[0]).toContain('__connector=TestConnector');
-	expect(executionRequests[0]).toContain('__transaction=TestTransaction');
-	expect(executionRequests[0]).not.toContain('__context=');
-	expect(executionRequests[0]).not.toContain('__removeContext=');
+	await expect(execute).toBeEnabled();
+	await execute.click();
+	await expect.poll(() => executionRequests.length).toBe(2);
+	for (const body of executionRequests) {
+		const params = new URLSearchParams(body);
+		expect(params.get('__connector')).toBe('TestConnector');
+		expect(params.get('__transaction')).toBe('TestTransaction');
+		// the same context for each run, kept with the state of the connector
+		expect(params.get('__context')).toBe(`studio-web-connector:${projectName}:TestConnector`);
+		expect(params.has('__removeContext')).toBe(false);
+	}
 });
 
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {

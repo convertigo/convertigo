@@ -38,7 +38,7 @@
 	 *  showTestcaseEdit?: boolean,
 	 *  testcaseValue?: string,
 	 *  stickyActions?: boolean,
-	 *  freshContext?: boolean,
+	 *  ownContext?: boolean,
 	 *  disabled?: boolean,
 	 *  class?: string
 	 * }}
@@ -55,12 +55,23 @@
 		showTestcaseEdit = true,
 		testcaseValue = 'testcases',
 		stickyActions = false,
-		freshContext = false,
+		ownContext = false,
 		disabled = false,
 		class: cls = ''
 	} = $props();
 	const componentId = $props.id();
 	const downloadTarget = componentId + '-download';
+	// With ownContext, a run never uses the default context of the session. A sequence runs in a new context, removed at
+	// its end: runs started together never wait for each other. A transaction runs in the context of its connector, kept
+	// between runs with the state of the connector (cookies, remote session), as in the Studio.
+	let executionContext = $derived(
+		!ownContext
+			? ''
+			: kind === 'transaction'
+				? `studio-web-connector:${projectName}:${connectorName}`
+				: 'studio-web-execution-*'
+	);
+	let removeContext = $derived(executionContext === 'studio-web-execution-*');
 
 	let requestableKey = $derived(
 		requestable
@@ -184,9 +195,11 @@
 						['__transaction', requestable.name ?? '']
 					]
 				: [['__sequence', requestable.name ?? '']];
-		if (freshContext) {
-			entries.push(['__context', 'studio-web-execution-*']);
-			entries.push(['__removeContext', 'true']);
+		if (executionContext) {
+			entries.push(['__context', executionContext]);
+			if (removeContext) {
+				entries.push(['__removeContext', 'true']);
+			}
 		}
 		const testcaseName = testcaseNameFromSource(source);
 		if (testcaseName) {
@@ -509,9 +522,11 @@ console.log(await response.text());`;
 		{:else}
 			<input type="hidden" name="__sequence" value={requestable.name} />
 		{/if}
-		{#if freshContext}
-			<input type="hidden" name="__context" value="studio-web-execution-*" />
-			<input type="hidden" name="__removeContext" value="true" />
+		{#if executionContext}
+			<input type="hidden" name="__context" value={executionContext} />
+			{#if removeContext}
+				<input type="hidden" name="__removeContext" value="true" />
+			{/if}
 		{/if}
 		<!-- First submit button of the form: Enter in a field runs the requestable, never a test case -->
 		<button
