@@ -219,9 +219,36 @@ public class SwtUtils {
 	 * variant exists: name_32x32.png for name_16x16.png, or name@2x.png for name.png.
 	 * Without it, the variant of an svg image is drawn at double size, and the one of
 	 * name_NNxNN.png is drawn from its name.svg source.
+	 * With the dark theme, the name_dark variant of the image is used when it exists.
 	 * Returns null when the image cannot be read.
 	 */
 	public static Image createImage(Device device, String path, ImageOpener opener, UnaryOperator<ImageData> filter) {
+		if (isDark()) {
+			var image = createThemeImage(device, getDarkPath(path), opener, filter);
+			if (image != null) {
+				return image;
+			}
+		}
+		return createThemeImage(device, path, opener, filter);
+	}
+
+	/**
+	 * Returns the variant of an image for the dark theme, generated next to it:
+	 * name_dark_16x16.png for name_16x16.png, name_dark.svg for name.svg.
+	 */
+	private static String getDarkPath(String path) {
+		if (path == null) {
+			return null;
+		}
+		var matcher = sizePattern.matcher(path);
+		if (matcher.find()) {
+			return path.substring(0, matcher.start()) + "_dark" + path.substring(matcher.start());
+		}
+		var dot = path.lastIndexOf('.');
+		return dot > path.lastIndexOf('/') ? path.substring(0, dot) + "_dark" + path.substring(dot) : null;
+	}
+
+	private static Image createThemeImage(Device device, String path, ImageOpener opener, UnaryOperator<ImageData> filter) {
 		var data = readImageData(path, opener);
 		if (data == null) {
 			return null;
