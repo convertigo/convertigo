@@ -108,6 +108,7 @@
 	import MdiFilterCog from '~icons/mdi/filter-cog';
 	import MdiFilterCogOutline from '~icons/mdi/filter-cog-outline';
 	import MdiFitToPageOutline from '~icons/mdi/fit-to-page-outline';
+	import MdiFolderHidden from '~icons/mdi/folder-hidden';
 	import MdiFolderLockOutline from '~icons/mdi/folder-lock-outline';
 	import MdiFolderOpenOutline from '~icons/mdi/folder-open-outline';
 	import MdiFolderOutline from '~icons/mdi/folder-outline';
@@ -343,6 +344,7 @@
 		'mdi:filter': MdiFilter,
 		'mdi:folder-outline': MdiFolderOutline,
 		'mdi:cursor-default-click-outline': MdiCursorDefaultClickOutline,
+		'mdi:folder-hidden': MdiFolderHidden,
 		'mdi:folder-lock-outline': MdiFolderLockOutline,
 		'mdi:folder-open-outline': MdiFolderOpenOutline,
 		'mdi:format-text': MdiFormatText,

@@ -57,6 +57,7 @@
 	 *  selectedId?: string,
 	 *  selectedTrail?: { id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, flowType?: string }[],
 	 *  hideLibs?: boolean,
+	 *  hideClosed?: boolean,
 	 *  renameTargetId?: string,
 	 *  autoSelectFirst?: boolean,
 	 *  refreshSerial?: number,
@@ -88,6 +89,7 @@
 		selectedId = $bindable(''),
 		selectedTrail = $bindable([]),
 		hideLibs = false,
+		hideClosed = false,
 		renameTargetId = $bindable(''),
 		autoSelectFirst = true,
 		refreshSerial = 0,
@@ -422,16 +424,30 @@
 		if (!Projects.init) return;
 		untrack(() => void refreshClosedProjects());
 	});
+	/**
+	 * @param {any} node a project of the root of the tree
+	 * @returns {boolean} whether the tree shows it, as the "Toggle libs" and "Toggle closed" of the Eclipse Studio
+	 */
+	function projectShown(node) {
+		const name = String(node?.id ?? '');
+		return !(hideLibs && name.startsWith('lib_')) && !(hideClosed && node?.closed === true);
+	}
+	/**
+	 * @param {any[]} nodes
+	 * @returns {any[]} the open projects first, then the closed ones, each block in its order
+	 */
+	function openProjectsFirst(nodes) {
+		return [...nodes].sort((a, b) => Number(a?.closed === true) - Number(b?.closed === true));
+	}
 	let normalRootChildren = $derived.by(() => {
 		dataSerial;
-		return (
+		return openProjectsFirst(
 			[
 				...(Projects.projects ?? [])
 					.map((project) => project?.name)
 					.filter((name) => name && !closedProjects.names.includes(name)),
 				...closedProjects.names
 			]
-				.filter((name) => !(hideLibs && name.startsWith('lib_')))
 				// the order of the engine, which ignores the case
 				.sort((left, right) => {
 					const [a, b] = [left.toLowerCase(), right.toLowerCase()];
@@ -452,6 +468,7 @@
 					}
 					return rootNodeCache[name];
 				})
+				.filter(projectShown)
 		);
 	});
 	let rootChildren = $derived(tagsGrouped ? tagRoots : normalRootChildren);
@@ -502,13 +519,22 @@
 				}
 				return node;
 			});
-		tagRoots = decorate(response.children);
+		// the projects the toolbar hides leave their groups, the open ones come first in each group
+		const shown = (nodes) =>
+			nodes.flatMap((node) => {
+				if (!node.tagGroup) return projectShown(node) ? [node] : [];
+				const children = openProjectsFirst(shown(node.children ?? []));
+				return children.length ? [{ ...node, children, count: children.length }] : [];
+			});
+		tagRoots = shown(decorate(response.children));
 		dataSerial += 1;
 	}
 	$effect(() => {
 		void tagsGrouped;
 		void Projects.projects?.length;
 		void closedProjects.names.length;
+		void hideLibs;
+		void hideClosed;
 		// a save, even of a project without changes, can change its marks, as its YAML format
 		void refreshSerial;
 		if (!Projects.init) return;

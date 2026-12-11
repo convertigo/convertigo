@@ -395,6 +395,8 @@
 	let addFileProjectName = $state('');
 	/** the lib_* projects hidden from the tree, as the "Toggle libs" of the Eclipse Studio */
 	let hideLibs = $state(false);
+	/** the closed projects hidden from the tree, as the "Toggle closed" of the Eclipse Studio */
+	let hideClosed = $state(false);
 	let marketplaceOpen = $state(false);
 	let tutorialsOpen = $state(false);
 	/** @type {PaletteItem | null} */
@@ -1408,7 +1410,7 @@
 	 */
 	function studioLayoutPreferences() {
 		// the layout of the views is kept by the dock, for each profile
-		return { profile, hideLibs };
+		return { profile, hideLibs, hideClosed };
 	}
 
 	function persistStudioLayoutPreferences() {
@@ -1429,6 +1431,7 @@
 		}
 		profile = storedChoice(preferences.profile, PROFILE_IDS, profile);
 		hideLibs = Boolean(preferences.hideLibs);
+		hideClosed = Boolean(preferences.hideClosed);
 		dock?.setProfile(profile);
 	}
 
@@ -3968,6 +3971,16 @@
 		}}
 	/>
 	<StudioIconButton
+		icon="mdi:folder-hidden"
+		active={hideClosed}
+		title={hideClosed ? 'Show the closed projects' : 'Hide the closed projects'}
+		ariaLabel={hideClosed ? 'Show the closed projects' : 'Hide the closed projects'}
+		onclick={() => {
+			hideClosed = !hideClosed;
+			persistStudioLayoutPreferences();
+		}}
+	/>
+	<StudioIconButton
 		icon={projectActionBusy === 'reload' ? 'mdi:sync' : 'mdi:reload'}
 		title="Reload project"
 		ariaLabel="Reload project"
@@ -4024,6 +4037,7 @@
 			propertiesTagChange = { ...result, serial: Date.now() };
 		}}
 		{hideLibs}
+		{hideClosed}
 		bind:selectedId
 		bind:selectedTrail
 		bind:renameTargetId
