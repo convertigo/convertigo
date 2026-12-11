@@ -153,7 +153,7 @@
 			showComment={true}
 			showTestcaseEdit={true}
 			stickyActions={true}
-			freshContext={true}
+			ownContext={true}
 			stubbable={true}
 			bind:stub
 			{runTestcase}

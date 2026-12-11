@@ -54,7 +54,7 @@
 	 *  showTestcaseEdit?: boolean,
 	 *  testcaseValue?: string,
 	 *  stickyActions?: boolean,
-	 *  freshContext?: boolean,
+	 *  ownContext?: boolean,
 	 *  stubbable?: boolean,
 	 *  stub?: boolean,
 	 *  runTestcase?: string,
@@ -78,7 +78,7 @@
 		showTestcaseEdit = true,
 		testcaseValue = 'testcases',
 		stickyActions = false,
-		freshContext = false,
+		ownContext = false,
 		stubbable = false,
 		stub = $bindable(false),
 		runTestcase = '',
@@ -91,6 +91,17 @@
 	} = $props();
 	const componentId = $props.id();
 	const downloadTarget = componentId + '-download';
+	// With ownContext, a run never uses the default context of the session. A sequence runs in a new context, removed at
+	// its end: runs started together never wait for each other. A transaction runs in the context of its connector, kept
+	// between runs with the state of the connector (cookies, remote session), as in the Studio.
+	let executionContext = $derived(
+		!ownContext
+			? ''
+			: kind === 'transaction'
+				? `studio-web-connector:${projectName}:${connectorName}`
+				: 'studio-web-execution-*'
+	);
+	let removeContext = $derived(executionContext === 'studio-web-execution-*');
 
 	let requestableKey = $derived(
 		requestable
@@ -500,9 +511,11 @@
 				entries.push(['__stub_filename', stubFile]);
 			}
 		}
-		if (freshContext) {
-			entries.push(['__context', 'studio-web-execution-*']);
-			entries.push(['__removeContext', 'true']);
+		if (executionContext) {
+			entries.push(['__context', executionContext]);
+			if (removeContext) {
+				entries.push(['__removeContext', 'true']);
+			}
 		}
 		const testcaseName = testcaseNameFromSource(source);
 		if (testcaseName) {
@@ -802,13 +815,14 @@ console.log(await response.text());`;
 				connector: connectorName
 			});
 		}
-		let context = '';
-		if (fd.get('__context') === 'studio-web-execution-*') {
-			// a context of its own, which Stop aborts
+		let context = String(fd.get('__context') ?? '');
+		if (context === 'studio-web-execution-*') {
+			// a new context, named here so that Stop can abort it
 			context = `studio-web-execution-${crypto.randomUUID()}`;
 			fd.set('__context', context);
-			runningContext = context;
 		}
+		// Stop aborts the run in its context: the new one of a sequence or the one of the connector of a transaction
+		runningContext = context;
 		let nativeToken = '';
 		let nativeRunning = true;
 		if (nativeTracked && requestableKey) {
@@ -935,9 +949,11 @@ console.log(await response.text());`;
 				<input type="hidden" name="__stub_filename" value={stubFile} />
 			{/if}
 		{/if}
-		{#if freshContext}
-			<input type="hidden" name="__context" value="studio-web-execution-*" />
-			<input type="hidden" name="__removeContext" value="true" />
+		{#if executionContext}
+			<input type="hidden" name="__context" value={executionContext} />
+			{#if removeContext}
+				<input type="hidden" name="__removeContext" value="true" />
+			{/if}
 		{/if}
 		<!-- First submit button of the form: Enter in a field runs the requestable, never a test case -->
 		<button
