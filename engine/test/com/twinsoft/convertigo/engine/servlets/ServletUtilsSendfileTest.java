@@ -209,7 +209,7 @@ public class ServletUtilsSendfileTest {
 		corpus.put("sample.unknown", new byte[] {0, (byte) 255, 0, (byte) 254, 16, 17});
 		var expected = Map.of("sample.html", "text/html", "sample.js", "text/javascript",
 				"sample.css", "text/css", "sample.json", "application/json", "sample.svg", "image/svg+xml",
-				"sample.png", "image/png", "sample.pdf", "application/pdf", "sample.woff2", "application/octet-stream",
+				"sample.png", "image/png", "sample.pdf", "application/pdf", "sample.woff2", "font/woff2",
 				"sample.unknown", "application/octet-stream");
 		for (var entry : corpus.entrySet()) {
 			assertMimeFallback(entry.getKey(), entry.getValue(), expected.get(entry.getKey()));
