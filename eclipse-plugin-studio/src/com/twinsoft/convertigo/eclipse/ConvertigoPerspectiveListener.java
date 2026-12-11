@@ -32,18 +32,31 @@ class ConvertigoPerspectiveListener implements IPerspectiveListener {
 	/** The build of the workspace by the Eclipse IDE has no meaning for Convertigo projects */
 	private static final String HIDDEN_BUILD_ALL = ModeledPageLayout.HIDDEN_TOOLBAR_PREFIX + IWorkbenchCommandConstants.PROJECT_BUILD_ALL;
 
+	/** Kept in the state of a perspective once its Build All button has been hidden */
+	private static final String BUILD_ALL_HIDDEN_ONCE = "convertigo.hiddenOnce." + IWorkbenchCommandConstants.PROJECT_BUILD_ALL;
+
 	/**
 	 * Hides the Build All button of the Eclipse IDE in the Convertigo and Tigo perspectives,
 	 * like Window &gt; Perspective &gt; Customize Perspective does, also for a perspective of an older workspace.
+	 * It is hidden once: the user can show it again with Customize Perspective, until a reset of the perspective.
 	 */
 	static void hideIdeItems(IWorkbenchPage page) {
+		hideIdeItems(page, false);
+	}
+
+	private static void hideIdeItems(IWorkbenchPage page, boolean reset) {
 		IPerspectiveDescriptor descriptor = page == null ? null : page.getPerspective();
 		if (page instanceof WorkbenchPage workbenchPage && descriptor != null
 				&& (ConvertigoPlugin.PLUGIN_PERSPECTIVE_ID.equals(descriptor.getId()) || TigoPerspective.ID.equals(descriptor.getId()))
-				&& workbenchPage.getCurrentPerspective() != null
-				&& !workbenchPage.getHiddenItems().contains(HIDDEN_BUILD_ALL + ",")) {
-			workbenchPage.addHiddenItems(workbenchPage.getCurrentPerspective(), HIDDEN_BUILD_ALL);
-			workbenchPage.resetToolBarLayout();
+				&& workbenchPage.getCurrentPerspective() != null) {
+			var state = workbenchPage.getCurrentPerspective().getPersistedState();
+			if (reset || !state.containsKey(BUILD_ALL_HIDDEN_ONCE)) {
+				if (!workbenchPage.getHiddenItems().contains(HIDDEN_BUILD_ALL + ",")) {
+					workbenchPage.addHiddenItems(workbenchPage.getCurrentPerspective(), HIDDEN_BUILD_ALL);
+					workbenchPage.resetToolBarLayout();
+				}
+				state.put(BUILD_ALL_HIDDEN_ONCE, "true");
+			}
 		}
 	}
 
@@ -62,8 +75,8 @@ class ConvertigoPerspectiveListener implements IPerspectiveListener {
 	public void perspectiveChanged(IWorkbenchPage page, IPerspectiveDescriptor perspective, String changeId) {
 		ConvertigoPlugin.logDebug3("IWorkbenchPage perspectiveChanged : " + page.getLabel() + "("
 				+ perspective.getLabel() + " - " + changeId + ")");
-		// a reset of the perspective comes back to its layout
-		hideIdeItems(page);
+		// a reset of the perspective comes back to its layout, where the button is hidden
+		hideIdeItems(page, IWorkbenchPage.CHANGE_RESET_COMPLETE.equals(changeId));
 
 		IViewReference introView = page.findViewReference("org.eclipse.ui.internal.introview");
 		// Maximize the intro view if present
