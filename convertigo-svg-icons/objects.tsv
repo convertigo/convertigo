@@ -49,7 +49,7 @@ beans/core/images/default_color	shape-outline	shape	neutral
 beans/core/images/mobileapplication_color	cellphone	-	c8o
 beans/core/images/mobileobject_color	cube-outline	cube	neutral
 beans/core/images/pool_color	layers-triple-outline	layers-triple	conn
-beans/core/images/project_color	folder-outline	folder	c8o
+# beans/core/images/project_color: the Convertigo cloud, drawn by hand (project_color.svg, _dark.svg, project_web.svg)
 beans/core/images/screenclass_color	application-outline	application	conn
 beans/core/images/sheet_color	palette-outline	palette	neutral
 beans/core/images/testcase_color	flask-outline	flask	logic
@@ -416,7 +416,7 @@ studio/icons/tree/folder_logic	folder-open-outline	folder-open	logic
 studio/icons/tree/folder_data	folder-open-outline	folder-open	data
 studio/icons/tree/folder_ui	folder-open-outline	folder-open	ui
 studio/icons/tree/folder_neutral	folder-open-outline	folder-open	neutral
-studio/icons/tree/project_closed	folder-outline	folder	neutral
+# studio/icons/tree/project_closed: the Convertigo cloud in grey for an unloaded project, drawn by hand
 studio/icons/tree/file	file-document-outline	file-document	neutral
 studio/icons/tree/handlers	script-text-outline	script-text	logic
 studio/icons/tree/trace	file-chart-outline	file-chart	data
