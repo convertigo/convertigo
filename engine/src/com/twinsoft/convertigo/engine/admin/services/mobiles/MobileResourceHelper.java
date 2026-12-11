@@ -170,6 +170,7 @@ public class MobileResourceHelper {
 							line = "  <base href=\"./\">";
 						} else if (includeChar == null && line.contains("\"../../../../")) {
 							String file = line.replaceFirst(".*\"\\.\\./\\.\\./\\.\\./\\.\\./(.*?)\".*", "$1");
+							String requestedFile = file;
 
 							if (file.endsWith("c8o.cordova.js")) {
 								file = file.replace("c8o.cordova.js", "c8o.cordova.device.js");
@@ -226,7 +227,7 @@ public class MobileResourceHelper {
 										}
 									}
 								} else {
-									Engine.logEngine.warn("(MobileResourceHelper) '" + file + "' is not provided by the engine, copy it into the project and load it with a local path: " + htmlFile);
+									Engine.logEngine.warn("(MobileResourceHelper) '" + requestedFile + "' is not provided by the engine, copy it into the project and load it with a local path: " + htmlFile);
 								}
 							}
 						} else {
