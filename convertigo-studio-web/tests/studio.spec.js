@@ -4794,7 +4794,12 @@ test('studio follows the steps of a deployment, shows its error and starts the n
 		const answer = (/** @type {object} */ body) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 		if (params.get('status') === 'true') {
-			return answer({ deploying: true, state: 'running', project: 'Shared' });
+			return answer({
+				deploying: true,
+				state: 'running',
+				project: 'Shared',
+				text: 'Deploying on the Convertigo server: 1 of 2 project(s) deployed, Shared in progress\u2026'
+			});
 		}
 		if (++deployments === 1) {
 			await held;
@@ -4815,7 +4820,7 @@ test('studio follows the steps of a deployment, shows its error and starts the n
 	const dialog = page.getByRole('dialog', { name: `Deploy ${projectName}` });
 	await dialog.getByRole('button', { name: 'Deploy' }).click();
 	await expect(dialog.getByRole('status')).toHaveText(
-		'Deployment on the Convertigo server: running (project Shared)'
+		'Deploying on the Convertigo server: 1 of 2 project(s) deployed, Shared in progress\u2026'
 	);
 	release();
 	const alert = dialog.getByRole('alert');

@@ -100,7 +100,7 @@ import com.twinsoft.convertigo.engine.util.RemoteAdmin;
 					),
 				@ServiceParameterDefinition(
 						name = "status",
-						description = "true to only tell the step reached by the deployment in progress of the project",
+						description = "true to only tell the step reached by the deployment in progress of the project, with its text",
 						type = Type.BOOLEAN
 					)
 		},
@@ -108,7 +108,7 @@ import com.twinsoft.convertigo.engine.util.RemoteAdmin;
 		description = "Deploys a project on a remote Convertigo server."
 	)
 public class Deploy extends JSonService {
-	/** The step reached by the deployments in progress, as {state, deployed project}, by project name. */
+	/** The step reached by the deployments in progress, as {state, deployed project, text}, by project name. */
 	private static final Map<String, String[]> steps = new ConcurrentHashMap<>();
 
 	@Override
@@ -122,6 +122,7 @@ public class Deploy extends JSonService {
 				if (step[1] != null) {
 					response.put("project", step[1]);
 				}
+				response.put("text", step[2]);
 			}
 			return;
 		}
@@ -167,12 +168,12 @@ public class Deploy extends JSonService {
 			remoteAdmin.deployArchive(archive, assembleXsl, new RemoteAdmin.DeploymentListener() {
 				@Override
 				public void uploading() {
-					steps.put(projectName, new String[] { "uploading", null });
+					steps.put(projectName, new String[] { "uploading", null, "Sending the archive to the Convertigo server" });
 				}
 
 				@Override
-				public void deploying(String state, String deployingProject) {
-					steps.put(projectName, new String[] { state, deployingProject });
+				public void deploying(String state, String deployingProject, int deployed, int projects) {
+					steps.put(projectName, new String[] { state, deployingProject, RemoteAdmin.describeDeployment(state, deployingProject, deployed, projects) });
 				}
 			});
 		} catch (Exception e) {

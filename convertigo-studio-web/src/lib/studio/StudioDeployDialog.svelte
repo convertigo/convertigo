@@ -86,19 +86,13 @@
 	}
 
 	/**
-	 * The text of a step told by the engine: the archive sent to the server, then the deployment the server
-	 * follows after the upload.
+	 * The text of a step told by the engine, as the Studio Eclipse tells it: the archive sent to the server, then
+	 * the deployment the server follows after the upload.
 	 *
-	 * @param {{ deploying?: boolean, state?: string, project?: string } | undefined} step
+	 * @param {{ deploying?: boolean, text?: string } | undefined} step
 	 */
 	function describeStep(step) {
-		if (!step?.deploying) {
-			return '';
-		}
-		if (step.state === 'uploading') {
-			return 'Sending the archive to the Convertigo server';
-		}
-		return `Deployment on the Convertigo server: ${step.state}${step.project ? ` (project ${step.project})` : ''}`;
+		return step?.deploying ? (step.text ?? '') : '';
 	}
 
 	/** Follows the steps of the deployment in progress until it ends. */
