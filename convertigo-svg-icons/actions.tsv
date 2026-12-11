@@ -69,6 +69,40 @@ studio/icons/eclipse/git_staging	source-commit	-	neutral
 studio/icons/eclipse/save	content-save-outline	content-save	neutral
 studio/icons/eclipse/save_all	content-save-all-outline	content-save-all	neutral
 
+# Eclipse commands and actions of the Eclipse views drawn by the Studio (EclipseIcons)
+studio/icons/eclipse/new	plus-box-outline	plus-box	neutral
+studio/icons/eclipse/save_as	content-save-edit-outline	content-save-edit	neutral
+studio/icons/eclipse/print	printer-outline	printer	neutral
+studio/icons/eclipse/undo	undo-variant	-	neutral
+studio/icons/eclipse/redo	redo-variant	-	neutral
+studio/icons/eclipse/cut	content-cut	-	neutral
+studio/icons/eclipse/copy	content-copy	-	neutral
+studio/icons/eclipse/paste	content-paste	-	neutral
+studio/icons/eclipse/delete	delete-outline	delete	stop
+studio/icons/eclipse/search	text-search	-	neutral
+studio/icons/eclipse/refresh	refresh	-	neutral
+studio/icons/eclipse/import	import	-	neutral
+studio/icons/eclipse/export	export	-	neutral
+studio/icons/eclipse/back	arrow-left	-	neutral
+studio/icons/eclipse/forward	arrow-right	-	neutral
+studio/icons/eclipse/last_edit	page-previous-outline	page-previous	neutral
+studio/icons/eclipse/next_edit	page-next-outline	page-next	neutral
+studio/icons/eclipse/next	arrow-down-circle-outline	arrow-down-circle	neutral
+studio/icons/eclipse/previous	arrow-up-circle-outline	arrow-up-circle	neutral
+studio/icons/eclipse/collapse_all	collapse-all-outline	collapse-all	neutral
+studio/icons/eclipse/expand_all	expand-all-outline	expand-all	neutral
+studio/icons/eclipse/link_editor	link-variant	-	neutral
+studio/icons/eclipse/open_task	clipboard-check-outline	clipboard-check	neutral
+studio/icons/eclipse/properties_new	open-in-new	-	neutral
+studio/icons/eclipse/categories	file-tree-outline	file-tree	neutral
+studio/icons/eclipse/advanced	filter-outline	filter	neutral
+studio/icons/eclipse/defaults	restore	-	neutral
+studio/icons/eclipse/pin	pin-outline	pin	neutral
+studio/icons/eclipse/clear	notification-clear-all	-	neutral
+studio/icons/eclipse/scroll_lock	lock-outline	lock	neutral
+studio/icons/eclipse/word_wrap	wrap	-	neutral
+studio/icons/eclipse/console_select	monitor-multiple	-	neutral
+studio/icons/eclipse/console_open	open-in-app	-	neutral
 # Studio actions drawn in gif or png before 8.5.0
 studio/icons/connector_color_16x16	power-plug-outline	power-plug	c8o
 studio/icons/consoles/stdout	console	-	neutral

@@ -30,6 +30,8 @@ class ConvertigoPerspectiveListener implements IPerspectiveListener {
 
 		ConvertigoPlugin.logDebug3("IWorkbenchPage perspectiveActivated : " + page.getLabel() + "("
 				+ page.toString() + ")");
+		// the action sets of the perspective add their items to the menus and toolbars
+		EclipseIcons.apply(page.getWorkbenchWindow());
 		if (!perspective.getId().equalsIgnoreCase(ConvertigoPlugin.PLUGIN_PERSPECTIVE_ID)) {
 		} else {
 		}

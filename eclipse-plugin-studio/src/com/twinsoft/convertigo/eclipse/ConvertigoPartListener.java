@@ -64,6 +64,9 @@ class ConvertigoPartListener implements IPartListener {
 	 * @see org.eclipse.ui.IPartListener#partActivated(org.eclipse.ui.IWorkbenchPart)
 	 */
 	public void partActivated(IWorkbenchPart part) {
+		// views like Properties and Console fill their toolbar again for the activated part
+		var page = part.getSite().getPage();
+		part.getSite().getShell().getDisplay().asyncExec(() -> EclipseIcons.applyToolBars(page));
 		if (part instanceof PropertySheet) {
 			PropertySheet view = (PropertySheet)part;
 			if (view != null) {

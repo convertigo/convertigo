@@ -236,7 +236,7 @@ public class SwtUtils {
 	 * Returns the variant of an image for the dark theme, generated next to it:
 	 * name_dark_16x16.png for name_16x16.png, name_dark.svg for name.svg.
 	 */
-	private static String getDarkPath(String path) {
+	public static String getDarkPath(String path) {
 		if (path == null) {
 			return null;
 		}

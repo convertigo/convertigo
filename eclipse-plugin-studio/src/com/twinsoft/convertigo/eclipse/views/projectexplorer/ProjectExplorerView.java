@@ -185,6 +185,7 @@ import com.twinsoft.convertigo.beans.transactions.JavelinTransaction;
 import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.beans.variables.StepVariable;
 import com.twinsoft.convertigo.eclipse.ConvertigoPlugin;
+import com.twinsoft.convertigo.eclipse.EclipseIcons;
 import com.twinsoft.convertigo.eclipse.actions.ProjectExplorerSaveAllAction;
 import com.twinsoft.convertigo.eclipse.dialogs.ButtonSpec;
 import com.twinsoft.convertigo.eclipse.dialogs.CustomDialog;
@@ -717,6 +718,8 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		Menu menu = menuMgr.createContextMenu(viewer.getControl());
 		viewer.getControl().setMenu(menu);
 		getSite().registerContextMenu(menuMgr, new TagSelectionProvider(viewer));
+		// after the listener of registerContextMenu, which adds the actions of plugin.xml
+		menuMgr.addMenuListener(EclipseIcons::applyMenu);
 	}
 
 	private void hookKeyboardActions() {

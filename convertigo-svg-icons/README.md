@@ -39,7 +39,9 @@ the web Studio, and its svg files are committed:
 
 - The Eclipse Studio uses the `name_dark` variant of an image with the dark theme
   (`SwtUtils.createImage`), and the icons of `icons/eclipse` for the Eclipse views of its
-  perspective, Save and Save All (`EclipseIcons`).
+  perspective, the common commands of the menus and toolbars (by command id) and the toolbars
+  of the Properties, Console and Project Explorer views; with the dark theme, it also gives the
+  actions of `plugin.xml` their `name_dark` variant in the menus and toolbars (`EclipseIcons`).
 - The web Studio draws `name_web.svg` in `currentColor`. With the B and C directions, the
   family of the object sets the color with the CSS variable `--c8o-icon-<family>`, and the
   opacity of the filled glyph with `--c8o-icon-duotone`. An element that sets
