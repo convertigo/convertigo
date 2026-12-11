@@ -59,6 +59,8 @@ public class RemoteAdminDeployTest {
 	/** When set, the server reads the uploads slowly, as through a slow network, and never answers them. */
 	private volatile CountDownLatch slowUpload;
 	private final AtomicLong slowlyReceived = new AtomicLong();
+	/** When set, the server keeps the requests for the state of a deployment without answering them. */
+	private volatile CountDownLatch silentStatus;
 
 	private record Answer(int code, String body) {}
 
@@ -87,6 +89,16 @@ public class RemoteAdminDeployTest {
 				exchange.close();
 				return;
 			}
+			var silent = silentStatus;
+			if (silent != null && "GET".equals(exchange.getRequestMethod())) {
+				try {
+					silent.await(20, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					// the test is over
+				}
+				exchange.close();
+				return;
+			}
 			handle(exchange);
 		});
 		server.start();
@@ -97,6 +109,7 @@ public class RemoteAdminDeployTest {
 		RemoteAdmin.deploymentPollMs = 2000;
 		RemoteAdmin.deploymentUnreachableMs = 180000;
 		RemoteAdmin.cancelCheckMs = 200;
+		RemoteAdmin.deploymentStateTimeoutMs = 30000;
 	}
 
 	private synchronized void handle(HttpExchange exchange) throws IOException {
@@ -187,6 +200,21 @@ public class RemoteAdminDeployTest {
 			fail("A deployment whose state stays unavailable must be reported");
 		} catch (RemoteAdminException failure) {
 			assertTrue(failure.getMessage(), failure.getMessage().startsWith("Unable to get the state of the deployment 8a1d2c4e-0000-4000-8000-000000000001"));
+		}
+	}
+
+	@Test(timeout = 15000) public void stopsFollowingWhenTheServerNoLongerAnswers() throws Exception {
+		RemoteAdmin.deploymentStateTimeoutMs = 100;
+		RemoteAdmin.deploymentUnreachableMs = 300;
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"running\" attached=\"false\"/></admin>";
+		silentStatus = new CountDownLatch(1);
+		try {
+			deploy();
+			fail("A deployment whose state is no longer answered must be reported");
+		} catch (RemoteAdminException failure) {
+			assertTrue(failure.getMessage(), failure.getMessage().startsWith("Unable to get the state of the deployment 8a1d2c4e-0000-4000-8000-000000000001"));
+		} finally {
+			silentStatus.countDown();
 		}
 	}
 
