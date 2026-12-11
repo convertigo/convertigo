@@ -39,7 +39,7 @@ import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 
 /**
- * Draws the folders, the common files and the Convertigo projects of the Project Explorer of Eclipse
+ * Draws the projects, the folders and the common files of the Project Explorer of Eclipse
  * with the flat icons of the Studio, like the files of the web Studio. It only gives the images:
  * the texts and the decorations (Git, problems) stay those of Eclipse.
  */
@@ -64,9 +64,13 @@ public class ProjectExplorerIcons extends LabelProvider implements ICommonLabelP
 						: archives.contains(extension) ? "file_archive" : "file";
 				return plugin.getStudioIcon("icons/tree/" + name + ".svg");
 			}
-			if (element instanceof IProject project && isConvertigoProject(project)) {
-				return project.isOpen() ? plugin.getBeanIcon(CachedIntrospector.getBeanInfo(Project.class), BeanInfo.ICON_COLOR_16x16)
-						: plugin.getStudioIcon("icons/tree/project_closed.svg");
+			if (element instanceof IProject project) {
+				if (isConvertigoProject(project)) {
+					return project.isOpen() ? plugin.getBeanIcon(CachedIntrospector.getBeanInfo(Project.class), BeanInfo.ICON_COLOR_16x16)
+							: plugin.getStudioIcon("icons/tree/project_closed.svg");
+				}
+				// another Eclipse project: the folder of the Studio, open or closed like the project
+				return plugin.getStudioIcon(project.isOpen() ? "icons/tree/folder_neutral.svg" : "icons/tree/folder.svg");
 			}
 		} catch (Exception e) {
 			ConvertigoPlugin.logWarning(e, "Cannot draw the icon of " + element + " in the Project Explorer");
