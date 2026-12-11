@@ -614,7 +614,11 @@ task copyLicense(type: Copy, dependsOn: [':checkLicenseDate']) {
 task copyFlashUpdateDependencies(type: Copy) {
 	group = 'convertigo'
 	
-	from '../eclipse-plugin-studio/tomcat/webapps/convertigo/scripts/jquery2.min.js'
+	// the scripts of the flash update page, for the projects whose copy of the page still loads them from ../../../../scripts/
+	from('../eclipse-plugin-studio/tomcat/webapps/convertigo/templates/base/Flashupdate') {
+		include 'jquery2.min.js'
+		include 'flashupdate.js'
+	}
 	from('../eclipse-plugin-studio/tomcat/webapps/convertigo/css') {
 		include 'flashupdate.css'
 		include 'flashupdate_android.css'
