@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.eclipse;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -36,8 +37,10 @@ import org.eclipse.e4.ui.model.application.MApplicationElement;
 import org.eclipse.e4.ui.model.application.ui.MElementContainer;
 import org.eclipse.e4.ui.model.application.ui.MUIElement;
 import org.eclipse.e4.ui.model.application.ui.MUILabel;
+import org.eclipse.e4.ui.model.application.ui.advanced.MPerspective;
 import org.eclipse.e4.ui.model.application.ui.basic.MPart;
 import org.eclipse.e4.ui.model.application.ui.menu.MHandledItem;
+import org.eclipse.e4.ui.model.application.ui.menu.MToolControl;
 import org.eclipse.e4.ui.workbench.modeling.EModelService;
 import org.eclipse.jface.action.ActionContributionItem;
 import org.eclipse.jface.action.IAction;
@@ -45,7 +48,12 @@ import org.eclipse.jface.action.IContributionManager;
 import org.eclipse.jface.action.SubContributionItem;
 import org.eclipse.jface.action.ToolBarContributionItem;
 import org.eclipse.jface.resource.ImageDescriptor;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.ToolBar;
+import org.eclipse.swt.widgets.ToolItem;
 import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.IViewReference;
 import org.eclipse.ui.IWorkbenchPage;
@@ -58,21 +66,50 @@ import org.eclipse.ui.part.WorkbenchPart;
 import com.twinsoft.convertigo.eclipse.swt.SwtUtils;
 
 /**
- * Draws the Eclipse views of the Convertigo perspective, the common commands of the menus and
- * toolbars and the actions of the most visible Eclipse views with icons in the style of the Studio
- * ones, generated in icons/eclipse, in their dark variant with the dark theme. With the dark
- * theme, it also draws the actions of the Studio declared in plugin.xml, which Eclipse draws
- * with the icon of the light theme, in their dark variant when it exists.
+ * Draws the common Eclipse views, the perspectives of the perspective switcher, the common
+ * commands of the menus and toolbars and the actions of the most visible Eclipse views with icons
+ * in the style of the Studio ones, generated in icons/eclipse, in their dark variant with the dark
+ * theme. With the dark theme, it also draws the actions of the Studio declared in plugin.xml,
+ * which Eclipse draws with the icon of the light theme, in their dark variant when it exists.
  * <p>
  * A command keeps its icon where it is not listed here, in a dialog or a wizard for instance.
  */
 public class EclipseIcons {
-	private static final Map<String, String> viewIcons = Map.of(
-			"org.eclipse.ui.navigator.ProjectExplorer", "project_explorer",
-			"org.eclipse.ui.views.PropertySheet", "properties",
-			"org.eclipse.ui.console.ConsoleView", "console",
-			"org.eclipse.egit.ui.RepositoriesView", "git_repositories",
-			"org.eclipse.egit.ui.StagingView", "git_staging");
+	private static final Map<String, String> viewIcons = Map.ofEntries(
+			Map.entry("org.eclipse.ui.navigator.ProjectExplorer", "project_explorer"),
+			Map.entry("org.eclipse.ui.views.PropertySheet", "properties"),
+			Map.entry("org.eclipse.ui.console.ConsoleView", "console"),
+			Map.entry("org.eclipse.egit.ui.RepositoriesView", "git_repositories"),
+			Map.entry("org.eclipse.egit.ui.StagingView", "git_staging"),
+			Map.entry("org.eclipse.team.ui.GenericHistoryView", "history"),
+			Map.entry("org.eclipse.search.ui.views.SearchView", "search_results"),
+			Map.entry("org.eclipse.pde.runtime.LogView", "error_log"),
+			Map.entry("org.eclipse.ui.views.ProblemView", "problems"),
+			Map.entry("org.eclipse.ui.views.AllMarkersView", "problems"),
+			Map.entry("org.eclipse.ui.views.ContentOutline", "outline"),
+			Map.entry("org.eclipse.ui.views.ProgressView", "progress"),
+			Map.entry("org.eclipse.ui.views.TaskList", "tasks"),
+			Map.entry("org.eclipse.mylyn.tasks.ui.views.tasks", "tasks"),
+			Map.entry("org.eclipse.ui.views.BookmarkView", "bookmarks"),
+			Map.entry("org.eclipse.ui.browser.view", "browser"),
+			Map.entry("org.eclipse.team.sync.views.SynchronizeView", "synchronize"),
+			Map.entry("org.eclipse.terminal.view.ui.TerminalsView", "terminal"),
+			Map.entry("org.eclipse.debug.ui.DebugView", "debug"),
+			Map.entry("org.eclipse.debug.ui.BreakpointView", "breakpoints"),
+			Map.entry("org.eclipse.debug.ui.VariableView", "variables"),
+			Map.entry("org.eclipse.debug.ui.ExpressionView", "expressions"));
+
+	/** The icons of the perspectives of the perspective switcher, by perspective id. */
+	private static final Map<String, String> perspectiveIcons = Map.of(
+			"org.eclipse.debug.ui.DebugPerspective", "debug",
+			"org.eclipse.team.ui.TeamSynchronizingPerspective", "synchronize",
+			"org.eclipse.ui.resourcePerspective", "project_explorer",
+			"org.eclipse.egit.ui.GitRepositoryExploring", "git_repositories",
+			"org.eclipse.wst.xml.ui.perspective", "xml",
+			"org.eclipse.jdt.ui.JavaPerspective", "java");
+
+	/** The key of the data of a button of the window which records the path of the icon it shows. */
+	private static final String iconKey = EclipseIcons.class.getName();
 
 	/** The icons of the commands, by command id, for the menus and toolbars of the workbench and of the views. */
 	private static final Map<String, String> commandIcons = Map.ofEntries(
@@ -102,6 +139,8 @@ public class EclipseIcons {
 			Map.entry("org.eclipse.ui.navigate.collapseAll", "collapse_all"),
 			Map.entry("org.eclipse.ui.navigate.expandAll", "expand_all"),
 			Map.entry("org.eclipse.mylyn.tasks.ui.command.openTask", "open_task"),
+			Map.entry("org.eclipse.terminal.view.ui.command.launchToolbar", "terminal"),
+			Map.entry("org.eclipse.ui.window.quickAccess", "quick_access"),
 			Map.entry("org.eclipse.ui.views.properties.NewPropertySheetCommand", "properties_new"));
 
 	/** The icons of the actions of the toolbars of Eclipse views, by action id or class, for each view. */
@@ -210,6 +249,8 @@ public class EclipseIcons {
 			// items added later to the menus and toolbars are copies of the contributions
 			application.getMenuContributions().forEach(contribution -> applyAll(contribution, prefix));
 			application.getToolBarContributions().forEach(contribution -> applyAll(contribution, prefix));
+			// after the perspective switcher adds the button of a perspective being opened
+			Display.getCurrent().asyncExec(() -> applyTrim(application, modelService));
 		} catch (Exception e) {
 			ConvertigoPlugin.logDebug("Could not set the icons of the views and commands in the model: " + e);
 		}
@@ -225,6 +266,70 @@ public class EclipseIcons {
 			for (var reference: page.getViewReferences()) {
 				apply(reference.getPart(false));
 			}
+		}
+	}
+
+	/**
+	 * Sets the icons of the buttons of the perspective switcher and of the quick access field,
+	 * which Eclipse draws from the declaration of the perspectives and from the command images.
+	 */
+	private static void applyTrim(MApplication application, EModelService modelService) {
+		try {
+			var flags = EModelService.ANYWHERE | EModelService.IN_TRIM;
+			for (var control: modelService.findElements(application, null, MToolControl.class, null, flags)) {
+				var id = control.getElementId();
+				if (!"PerspectiveSwitcher".equals(id) && !"SearchField".equals(id)) {
+					continue;
+				}
+				for (var item: toolItems(control.getWidget())) {
+					String icon = null;
+					if (item.getData() instanceof MPerspective perspective) {
+						icon = perspectiveIcons.get(perspective.getElementId());
+					} else if ((item.getStyle() & SWT.SEPARATOR) == 0 && item.getImage() != null) {
+						icon = "PerspectiveSwitcher".equals(id) ? "open_perspective" : "quick_access";
+					}
+					if (icon != null) {
+						setImage(item, icon);
+					}
+				}
+			}
+		} catch (Exception e) {
+			ConvertigoPlugin.logDebug("Could not set the icons of the perspective switcher: " + e);
+		}
+	}
+
+	private static List<ToolItem> toolItems(Object widget) {
+		var items = new ArrayList<ToolItem>();
+		if (widget instanceof ToolBar toolBar && !toolBar.isDisposed()) {
+			items.addAll(List.of(toolBar.getItems()));
+		} else if (widget instanceof Composite composite && !composite.isDisposed()) {
+			for (var child: composite.getChildren()) {
+				items.addAll(toolItems(child));
+			}
+		}
+		return items;
+	}
+
+	/**
+	 * Sets the icon of a button of the window, with an image of its own like the one Eclipse
+	 * created for it and disposes with the button.
+	 */
+	private static void setImage(ToolItem item, String icon) {
+		var path = path(icon);
+		if (item.isDisposed() || path.equals(item.getData(iconKey))) {
+			return;
+		}
+		var descriptor = descriptor(path);
+		var image = descriptor == null ? null : descriptor.createImage(false);
+		if (image == null) {
+			return;
+		}
+		var previous = item.getImage();
+		item.setImage(image);
+		item.setData(iconKey, path);
+		item.addDisposeListener(e -> image.dispose());
+		if (previous != null && previous != image) {
+			previous.dispose();
 		}
 	}
 
@@ -343,8 +448,8 @@ public class EclipseIcons {
 	}
 
 	/**
-	 * Sets the icon of an Eclipse view of the Convertigo perspective, which tab shows its title
-	 * image, taken from its declaration, and the icons of its toolbar.
+	 * Sets the icon of a common Eclipse view, which tab shows its title image, taken from its
+	 * declaration, and the icons of its toolbar.
 	 */
 	public static void apply(IWorkbenchPart part) {
 		try {

@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.eclipse.views.references;
 
 import java.beans.BeanInfo;
+import java.io.IOException;
 
 import org.eclipse.jface.viewers.DelegatingStyledCellLabelProvider.IStyledLabelProvider;
 import org.eclipse.jface.viewers.ILabelProvider;
@@ -29,6 +30,7 @@ import org.eclipse.swt.graphics.Image;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.MySimpleBeanInfo;
+import com.twinsoft.convertigo.eclipse.ConvertigoPlugin;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.ViewImageProvider;
 import com.twinsoft.convertigo.eclipse.views.references.model.AbstractNode;
 import com.twinsoft.convertigo.eclipse.views.references.model.DboNode;
@@ -90,13 +92,13 @@ class ViewRefLabelProvider implements IStyledLabelProvider, ILabelProvider {
 		else if (isTarget) {
 			return null;
 		} else {
-			if (element instanceof InformationNode) {
-				iconName = "/com/twinsoft/convertigo/eclipse/views/references/images/information_color_16x16.png";
-			} else if (element instanceof IsUsedByNode) {
-				iconName = "/com/twinsoft/convertigo/eclipse/views/references/images/isusedby_16x16.png";
-			} else if (element instanceof RequiresNode) {
-				iconName = "/com/twinsoft/convertigo/eclipse/views/references/images/requires_16x16.png";
-			} else {
+			// drawn like the nodes of the projects tree that are not objects
+			String treeIcon = element instanceof InformationNode ? "info"
+					: element instanceof IsUsedByNode ? "is_used_by"
+					: element instanceof RequiresNode ? "requires" : null;
+			try {
+				return treeIcon == null ? null : ConvertigoPlugin.getDefault().getStudioIcon("icons/tree/" + treeIcon + ".svg");
+			} catch (IOException e) {
 				return null;
 			}
 		}

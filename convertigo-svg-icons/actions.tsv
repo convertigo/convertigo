@@ -103,6 +103,27 @@ studio/icons/eclipse/scroll_lock	lock-outline	lock	neutral
 studio/icons/eclipse/word_wrap	wrap	-	neutral
 studio/icons/eclipse/console_select	monitor-multiple	-	neutral
 studio/icons/eclipse/console_open	open-in-app	-	neutral
+
+# Eclipse views, perspectives and buttons of the window drawn by the Studio (EclipseIcons)
+studio/icons/eclipse/history	history	-	neutral
+studio/icons/eclipse/search_results	text-box-search-outline	text-box-search	neutral
+studio/icons/eclipse/error_log	alert-circle-outline	alert-circle	neutral
+studio/icons/eclipse/problems	alert-outline	alert	neutral
+studio/icons/eclipse/outline	format-list-bulleted	-	neutral
+studio/icons/eclipse/progress	progress-clock	-	neutral
+studio/icons/eclipse/tasks	clipboard-list-outline	clipboard-list	neutral
+studio/icons/eclipse/bookmarks	bookmark-outline	bookmark	neutral
+studio/icons/eclipse/browser	web	-	neutral
+studio/icons/eclipse/synchronize	sync	-	neutral
+studio/icons/eclipse/terminal	console	-	neutral
+studio/icons/eclipse/debug	bug-outline	bug	debug
+studio/icons/eclipse/breakpoints	record-circle-outline	record-circle	debug
+studio/icons/eclipse/variables	variable	-	debug
+studio/icons/eclipse/expressions	eye-outline	eye	debug
+studio/icons/eclipse/xml	xml	-	neutral
+studio/icons/eclipse/java	language-java	-	neutral
+studio/icons/eclipse/open_perspective	view-grid-plus-outline	view-grid-plus	neutral
+studio/icons/eclipse/quick_access	magnify	-	neutral
 # Studio actions drawn in gif or png before 8.5.0
 studio/icons/connector_color_16x16	power-plug-outline	power-plug	c8o
 studio/icons/consoles/stdout	console	-	neutral
