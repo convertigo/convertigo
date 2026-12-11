@@ -31,6 +31,8 @@ import javax.servlet.http.HttpSession;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.apache.log4j.Logger;
+import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -141,6 +143,27 @@ public class SharedWorkspaceConcurrentUpdatesTest {
 			assertEquals("success", ((Element) result.getElementsByTagName("response").item(0)).getAttribute("state"));
 		}
 		assertEquals(Set.of("u1", "u2", "u3", "u4"), new AuthenticatedSessionManager().getUsers());
+	}
+
+	@Test
+	public void usersImportedOnAnInstanceAreMergedWithThoseOfTheFile() throws Exception {
+		new AuthenticatedSessionManager().setUser("u1", "Passw0rd1", Set.of(Role.WEB_ADMIN));
+
+		// the import is received by an instance that has not read the file since the change
+		var imported = new JSONObject();
+		imported.put("u2", new JSONObject().put("password", "Passw0rd2").put("roles", new JSONArray().put(Role.WEB_ADMIN.name())));
+		new AuthenticatedSessionManager().updateUsers(imported, "priority-server");
+		assertEquals(Set.of("u1", "u2"), new AuthenticatedSessionManager().getUsers());
+
+		imported = new JSONObject();
+		imported.put("u3", new JSONObject().put("password", "Passw0rd3").put("roles", new JSONArray()));
+		new AuthenticatedSessionManager().updateUsers(imported, "priority-import");
+		assertEquals(Set.of("u1", "u2", "u3"), new AuthenticatedSessionManager().getUsers());
+
+		imported = new JSONObject();
+		imported.put("u4", new JSONObject().put("password", "Passw0rd4").put("roles", new JSONArray()));
+		new AuthenticatedSessionManager().updateUsers(imported, "clear-import");
+		assertEquals(Set.of("u4"), new AuthenticatedSessionManager().getUsers());
 	}
 
 	@Test

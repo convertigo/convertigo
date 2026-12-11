@@ -391,32 +391,32 @@ public class AuthenticatedSessionManager implements AbstractManager {
 			
 			File f = new File(Engine.CONFIGURATION_PATH + "/user_roles.db");
 			
-			File oldFile = null;
-			if (f.exists()) {
-				Date date = new Date();
-				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
-				
-				File parentFile = f.getParentFile();
-				oldFile = new File(parentFile, f.getName().replaceAll(".db", "_" + dateFormat.format(date) + ".db"));
-				
-				int i = 1;
-				while (oldFile.exists()) {
-					oldFile = new File(parentFile, f.getName().replaceAll(".db", "_" + dateFormat.format(date) + "_" + i + ".db"));
-					i++;
-				}
-				f.renameTo(oldFile);
-			}
 			synchronized (this) {
-				if (!importAction.equals("clear-import")) {
+				// The users to merge with are read before the file is renamed, as it is the copy kept of the previous
+				// users: read afterwards, they were lost whenever they were not in memory yet.
+				JSONObject oldUsers = importAction.equals("clear-import") ? null : loadForUpdate();
+				if (f.exists()) {
+					Date date = new Date();
+					DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
+					
+					File parentFile = f.getParentFile();
+					File oldFile = new File(parentFile, f.getName().replaceAll(".db", "_" + dateFormat.format(date) + ".db"));
+					
+					int i = 1;
+					while (oldFile.exists()) {
+						oldFile = new File(parentFile, f.getName().replaceAll(".db", "_" + dateFormat.format(date) + "_" + i + ".db"));
+						i++;
+					}
+					f.renameTo(oldFile);
+				}
+				if (oldUsers != null) {
 					boolean priorityServer = importAction.equals("priority-server");
-					JSONObject oldUsers = load();
 					for (Iterator<String> i = GenericUtils.cast(oldUsers.keys()); i.hasNext();) {
 						String name = i.next();
 						if (priorityServer || !users.has(name)) {
 							users.put(name, oldUsers.get(name));
 						}
 					}
-					
 				}
 				save(users);
 			}
