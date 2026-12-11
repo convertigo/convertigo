@@ -205,6 +205,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	public static final String PREFERENCE_USE_SYSTEM_FLOWVIEWER = "useSystem.flowViewer";
 	public static final String PREFERENCE_EDITOR_OUTPUT_MODE = "editor.output.mode";
 	public static final String PREFERENCE_HIDE_LIB_PROJECTS = "hide.lib.projects";
+	public static final String PREFERENCE_HIDE_CLOSED_PROJECTS = "hide.closed.projects";
 	public static final String PREFERENCE_BROWSER_OFFSCREEN = "browser.offscreen";
 	public static final String PREFERENCE_ASSISTANT_URL = "assistant.url";
 	public static final String PREFERENCE_MARKETPLACE_URL = "marketplace.url";

@@ -37,7 +37,8 @@ class TreeObjectSorter extends ViewerSorter {
 	@Override
 	public int category(Object element) {
 		if (element instanceof TagTreeObject occurrence) return occurrence.target == null ? 10 : category(occurrence.target);
-		if (element instanceof UnloadedProjectTreeObject) return 10;
+		// a closed project comes after the open ones of its group
+		if (element instanceof UnloadedProjectTreeObject) return 11;
 		if (element instanceof DatabaseObjectTreeObject) return 10;
 		if (element instanceof ObjectsFolderTreeObject) {
 			if (((ObjectsFolderTreeObject)element).folderType == ObjectsFolderTreeObject.FOLDER_TYPE_ACTIONS) {

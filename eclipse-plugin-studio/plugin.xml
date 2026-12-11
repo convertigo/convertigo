@@ -4039,6 +4039,16 @@
 				tooltip="Toggle libs Projects visibility">
 			</action>
 			<action
+				class="com.twinsoft.convertigo.eclipse.actions.ProjectExplorerToggleClosedAction"
+				icon="icons/studio/project_hide_closed.svg"
+				id="com.twinsoft.convertigo.eclipse.views.projectexplorer.viewContribution.toggleClosed"
+				label="ToggleClosed"
+				menubarPath="additions"
+				style="toggle"
+				toolbarPath="additions"
+				tooltip="Toggle closed Projects visibility">
+			</action>
+			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.DatabaseObjectIncreasePriorityAction"
 				enablesFor="+"
 				hoverIcon="icons/studio/dbo_increase_priority.svg"

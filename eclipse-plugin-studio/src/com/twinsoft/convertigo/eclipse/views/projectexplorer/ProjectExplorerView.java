@@ -701,6 +701,10 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 			if (item != null) {
 				item.getAction().setChecked(bHide);
 			}
+			item = (ActionContributionItem) getViewSite().getActionBars().getToolBarManager().find("com.twinsoft.convertigo.eclipse.views.projectexplorer.viewContribution.toggleClosed");
+			if (item != null) {
+				item.getAction().setChecked("true".equals(ConvertigoPlugin.getProperty(ConvertigoPlugin.PREFERENCE_HIDE_CLOSED_PROJECTS)));
+			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}

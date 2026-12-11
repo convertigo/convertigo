@@ -41,6 +41,7 @@ studio/icons/studio/pretty_print	code-tags	-	neutral
 studio/icons/studio/project_delete	delete-outline	delete	stop
 studio/icons/studio/project_deploy	cloud-upload-outline	cloud-upload	c8o
 studio/icons/studio/project_explorer	file-tree-outline	file-tree	neutral
+studio/icons/studio/project_hide_closed	folder-hidden	-	neutral
 studio/icons/studio/project_export	export	-	neutral
 studio/icons/studio/open_external	open-in-new	-	neutral
 studio/icons/studio/project_import	import	-	neutral
