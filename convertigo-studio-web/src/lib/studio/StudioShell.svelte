@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import './studioTheme.css';
+	import './studioIcons.css';
 
 	/** @type {{
 	 * profile: string;

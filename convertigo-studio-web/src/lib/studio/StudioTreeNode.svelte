@@ -1988,6 +1988,13 @@
 		color: var(--color-warning-500, #ff8c00);
 	}
 
+	/* their icons and the ones of the folders follow that color instead of the color of their family */
+	.studio-tree-node__row--folder:not(.studio-tree-node__row--selected),
+	.studio-tree-node__row--disabled,
+	.studio-tree-node__row--unreachable {
+		--c8o-icon-color: currentColor;
+	}
+
 	.studio-tree-node__row--closed {
 		color: color-mix(in oklab, currentColor 55%, transparent);
 	}
