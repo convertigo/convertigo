@@ -180,6 +180,8 @@
 	}
 
 	/**
+	 * The parameters of a copied request: as sent by an application, without the execution context of this page,
+	 * which only its own runs send with the form.
 	 * @param {string} source
 	 * @returns {[string, string][]}
 	 */
@@ -195,12 +197,6 @@
 						['__transaction', requestable.name ?? '']
 					]
 				: [['__sequence', requestable.name ?? '']];
-		if (executionContext) {
-			entries.push(['__context', executionContext]);
-			if (removeContext) {
-				entries.push(['__removeContext', 'true']);
-			}
-		}
 		const testcaseName = testcaseNameFromSource(source);
 		if (testcaseName) {
 			entries.push(['__testcase', testcaseName]);
