@@ -63,6 +63,13 @@ final class AuthoringKeyClock {
 		}
 	}
 
+	/** Asks for the verification of a scope or of the file of a request, as a caller that read its state a moment before. */
+	static void verifyLater(Object what) throws Exception {
+		var method = FlowAuthoringKeys.class.getDeclaredMethod("verifyLater", Object.class);
+		method.setAccessible(true);
+		method.invoke(null, what);
+	}
+
 	/** @return the threads of the verifications in the background */
 	static int verificationThreads() throws Exception {
 		return ((ThreadPoolExecutor) field(FlowAuthoringKeys.class, "verifications", null)).getPoolSize();

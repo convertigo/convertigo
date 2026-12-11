@@ -337,6 +337,35 @@ public class FlowAuthoringKeyReuseTest {
 	}
 
 	@Test
+	public void aVerificationAskedOnceAnotherOneEndedDoesNothing() throws Exception {
+		var page = new File(app, "_flow/blocks/page.block.js");
+		var scope = new FlowAuthoringKeys.Scope(engineFile.getPath(), app.getPath(), true);
+		key("authoringPalette", flowRequest(app));
+		write(page, "page 4");
+		AuthoringKeyClock.elapse(FlowAuthoringKeys.recheckAge());
+		// past the delay: the scope and the file of the request verified in the background
+		key("authoringPalette", flowRequest(app));
+		AuthoringKeyClock.awaitVerifications();
+
+		// callers that read the states before these verifications ended, asking for theirs afterwards: nothing to verify
+		var walks = walks();
+		var refreshes = FlowAuthoringKeys.statistics.refreshes.sum();
+		AuthoringKeyClock.verifyLater(scope);
+		AuthoringKeyClock.verifyLater(page.getPath());
+		AuthoringKeyClock.awaitVerifications();
+		assertEquals("verified a moment ago", refreshes, FlowAuthoringKeys.statistics.refreshes.sum());
+		assertEquals(walks, walks());
+		assertEquals(reference("authoringPalette", flowRequest(app)), key("authoringPalette", flowRequest(app)));
+
+		// past the delay again: verified
+		AuthoringKeyClock.elapse(FlowAuthoringKeys.recheckAge());
+		AuthoringKeyClock.verifyLater(scope);
+		AuthoringKeyClock.verifyLater(page.getPath());
+		AuthoringKeyClock.awaitVerifications();
+		assertEquals(refreshes + 2, FlowAuthoringKeys.statistics.refreshes.sum());
+	}
+
+	@Test
 	public void aRootIsWalkedOnceForConcurrentKeys() throws Exception {
 		// a provider long enough to walk for the callers to meet
 		for (int i = 0; i < 1500; i++) {

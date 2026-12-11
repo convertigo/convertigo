@@ -236,17 +236,20 @@ final class FlowAuthoringKeys {
 				request.optString("engineSource", "").contains("frontbuilder"));
 		var dependencies = scopes.get(scope);
 		var verified = dependencies == null ? null : dependencies.verified();
-		var verifying = verified == null && dependencies != null ? refreshing.get(scope) : null;
-		if (verifying != null) {
-			// changed under a verification of the background, which is about to keep the new state: its result
-			try {
-				verifying.get(JOIN_SECONDS, TimeUnit.SECONDS);
-			} catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
-				// walked by this caller
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				return null;
+		if (verified == null && dependencies != null) {
+			var verifying = refreshing.get(scope);
+			if (verifying != null) {
+				// changed under a verification of the background, which is about to keep the new state: its result
+				try {
+					verifying.get(JOIN_SECONDS, TimeUnit.SECONDS);
+				} catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+					// walked by this caller
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return null;
+				}
 			}
+			// the state kept meanwhile, by that verification even if it ended before it was looked for
 			dependencies = scopes.get(scope);
 			verified = dependencies == null ? null : dependencies.verified();
 		}
@@ -262,7 +265,7 @@ final class FlowAuthoringKeys {
 		} else {
 			statistics.reuses.increment();
 		}
-		if (now - verified.at() >= recheckAge() || !verified.settled() && now >= verified.settles()) {
+		if (due(verified, now)) {
 			verifyLater(scope);
 		}
 		if (!verified.settled()) {
@@ -273,6 +276,11 @@ final class FlowAuthoringKeys {
 		update(digest, fileLine("sourcePath", request.optString("sourcePath", "")));
 		update(digest, FlowEngineBridge.canonicalJson(FlowEngineBridge.persistentRequest(request)));
 		return HexFormat.of().formatHex(digest.digest());
+	}
+
+	/** @return whether a state is verified again: older than {@link #recheckAge}, or showing a recent file that no longer is */
+	private static boolean due(Verified verified, long now) {
+		return now - verified.at() >= recheckAge() || !verified.settled() && now >= verified.settles();
 	}
 
 	/**
@@ -356,7 +364,10 @@ final class FlowAuthoringKeys {
 		}
 	}
 
-	/** Verifies again in the background, once at a time, a scope ({@link Scope}) or the file of a request (its path). */
+	/**
+	 * Verifies again in the background, once at a time, a scope ({@link Scope}) or the file of a request (its path): not
+	 * when it was verified meanwhile, for a caller that read its state just before another verification ended.
+	 */
 	private static void verifyLater(Object what) {
 		var verification = new CompletableFuture<Void>();
 		if (refreshing.putIfAbsent(what, verification) != null) {
@@ -365,9 +376,19 @@ final class FlowAuthoringKeys {
 		try {
 			verifications.execute(() -> {
 				try {
+					var now = System.currentTimeMillis();
 					if (what instanceof Scope scope) {
+						var dependencies = scopes.get(scope);
+						var verified = dependencies == null ? null : dependencies.verified();
+						if (verified != null && !due(verified, now)) {
+							return;
+						}
 						resolve(scope, recheckAge(), true);
 					} else {
+						var line = files.get(what);
+						if (line != null && now - line.verifiedAt < recheckAge()) {
+							return;
+						}
 						readFileLine((String) what);
 					}
 					statistics.refreshes.increment();
