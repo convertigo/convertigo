@@ -10,9 +10,11 @@ package com.twinsoft.convertigo.engine.sync;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -180,6 +182,51 @@ public class SharedWorkspaceConcurrentUpdatesTest {
 		var stored = PropertiesUtils.load(file);
 		assertEquals("1303", stored.getProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS.getKey()));
 		assertEquals("2202", stored.getProperty(PropertyName.DOCUMENT_THREADING_MAX_WORKER_THREADS.getKey()));
+	}
+
+	/**
+	 * A file that is there and cannot be opened (access denied, too many open files...) is not a missing file: the
+	 * change fails and nothing is lost. A directory stands here for such a file, whoever runs the test.
+	 */
+	@Test
+	public void aChangeFailsWhenTheFileCannotBeOpened() throws Exception {
+		var instance = symbolsInstance();
+		Engine.theApp.databaseObjectsManager = instance;
+		assertEquals("success", symbols("Add", Map.of("symbolName", "kept", "symbolValue", "v")));
+		updateProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS, "1101");
+
+		var symbolsFile = Path.of(Engine.CONFIGURATION_PATH, "global_symbols.properties");
+		var symbolsContent = replaceByDirectory(symbolsFile);
+		assertEquals("error", symbols("Add", Map.of("symbolName", "other", "symbolValue", "v")));
+		assertEquals("v", instance.symbolsGetValue("kept"));
+		restore(symbolsFile, symbolsContent);
+		assertEquals("success", symbols("Add", Map.of("symbolName", "other", "symbolValue", "v")));
+		assertEquals(Set.of("kept", "other"), symbolsInFile());
+
+		var propertiesFile = Path.of(Engine.CONFIGURATION_PATH, "engine.properties");
+		var propertiesContent = replaceByDirectory(propertiesFile);
+		try {
+			updateProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS, "1303");
+			fail("The properties were changed without their file");
+		} catch (InvocationTargetException expected) {
+			// the change is refused
+		}
+		assertEquals("1101", EnginePropertiesManager.getProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS));
+		restore(propertiesFile, propertiesContent);
+		updateProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS, "1303");
+		assertEquals("1303", PropertiesUtils.load(propertiesFile.toFile()).getProperty(PropertyName.CONVERTIGO_MAX_CONTEXTS.getKey()));
+	}
+
+	private static byte[] replaceByDirectory(Path file) throws Exception {
+		var content = Files.readAllBytes(file);
+		Files.delete(file);
+		Files.createDirectory(file);
+		return content;
+	}
+
+	private static void restore(Path file, byte[] content) throws Exception {
+		Files.delete(file);
+		Files.write(file, content);
 	}
 
 	private static DatabaseObjectsManager symbolsInstance() throws Exception {

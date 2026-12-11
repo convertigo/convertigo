@@ -27,6 +27,8 @@ import java.io.OutputStream;
 import java.io.StringReader;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -1265,7 +1267,11 @@ public class EnginePropertiesManager {
 		try {
 			PropertiesUtils.load(reloadedProperties, enginePropertiesFile);
 		} catch (FileNotFoundException e) {
-			// Missing file means defaults apply.
+			// Missing file means defaults apply. A file that is there and cannot be opened is not missing: the
+			// properties are kept, rather than reset and then saved so by the change that follows.
+			if (!Files.notExists(Path.of(enginePropertiesFile))) {
+				throw e;
+			}
 		}
 		return syncProperties(reloadedProperties);
 	}

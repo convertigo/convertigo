@@ -2303,6 +2303,11 @@ public class DatabaseObjectsManager implements AbstractManager {
 		try {
 			PropertiesUtils.load(prop, globalSymbolsFilePath);
 		} catch (FileNotFoundException e) {
+			// A file that is there and cannot be opened is not missing: the symbols are kept, rather than dropped
+			// and then saved so by the change that follows.
+			if (!Files.notExists(Path.of(globalSymbolsFilePath))) {
+				throw e;
+			}
 			Engine.logDatabaseObjectManager.warn("Symbols file '" + globalSymbolsFilePath + "' is missing during shared workspace sync, using an empty symbol set.");
 		}
 
