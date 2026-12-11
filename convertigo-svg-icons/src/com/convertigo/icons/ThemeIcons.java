@@ -28,8 +28,13 @@ import java.util.regex.Pattern;
  * theme, of which MakeIcons makes the 16x16 and 32x32 png, and name_web.svg for the web Studio,
  * colored by the CSS variable --c8o-icon-&lt;family&gt;, or by --c8o-icon-color when it is set
  * (currentColor to follow the text, for a disabled object for instance).</li>
- * <li>An action, or a Studio copy of an object icon, drawn by Eclipse with the light and the dark
- * themes, gets name.svg in a mid tone readable on both.</li>
+ * <li>An icon of the tree of the Eclipse Studio (studio/icons/tree), drawn by the Studio itself,
+ * gets name.svg for the light theme and name_dark.svg for the dark theme, like an object.</li>
+ * <li>A Studio copy of an object icon, drawn by Eclipse with the light and the dark themes, gets
+ * name.svg in a mid tone readable on both.</li>
+ * <li>An action gets name.svg in a mid tone readable on both themes, used where Eclipse draws it,
+ * and its dark variant (name_dark.svg, or name_dark_NNxNN.svg for name_NNxNN.svg), brighter, used
+ * where the Studio sets the icon itself with the dark theme.</li>
  * <li>The web Studio gets the CSS variables of the families in studioIcons.css.</li>
  * </ul>
  * Arguments: the root of the repository (default ..).
@@ -78,13 +83,17 @@ public class ThemeIcons {
 				write(base + ".svg", object(direction, row, "light"));
 				write(base + "_dark.svg", object(direction, row, "dark"));
 				write(base.replaceFirst("_color$", "") + "_web.svg", web(direction, row));
+			} else if (row.target.startsWith("studio/icons/tree/")) {
+				write(base + ".svg", object(direction, row, "light"));
+				write(dark(base) + ".svg", object(direction, row, "dark"));
 			} else {
 				// a Studio copy of an object icon is drawn by Eclipse with any theme, like an action
 				write(base + ".svg", object(direction, row, "mid"));
 			}
 		}
 		for (var row: readRows("actions.tsv")) {
-			write(target(row) + ".svg", action(direction, row));
+			write(target(row) + ".svg", action(direction, row, ""));
+			write(dark(target(row)) + ".svg", action(direction, row, ".dark"));
 		}
 		write(repo.resolve(WEB_CSS), webVariables(direction));
 		System.out.println("Direction " + direction + ": " + written + " icons written, " + unchanged + " unchanged");
@@ -132,10 +141,16 @@ public class ThemeIcons {
 		return css.append("\t--c8o-icon-duotone: ").append(number("object.duotone.web")).append(";\n}\n").toString();
 	}
 
-	/** An action, in one mid tone for the light and dark themes. */
-	String action(String direction, Row row) {
+	/** An action, in the mid tone of its family (theme "") or in its tone for the dark theme (".dark"). */
+	String action(String direction, Row row, String theme) {
 		var glyph = "C".equals(direction) ? filledOrOutline(row) : row.outline;
-		return svg(size(row), glyph(glyph, color("action." + row.family)));
+		return svg(size(row), glyph(glyph, color("action." + row.family + theme)));
+	}
+
+	/** The path of the dark variant, as the Studio looks for it: name_dark, or name_dark_NNxNN. */
+	static String dark(String base) {
+		var matcher = SIZE.matcher(base);
+		return matcher.find() ? base.substring(0, matcher.start()) + "_dark" + base.substring(matcher.start()) : base + "_dark";
 	}
 
 	static String filledOrOutline(Row row) {

@@ -21,11 +21,16 @@ the web Studio, and its svg files are committed:
 - `objects.tsv` gives, for each object, its outline glyph, its filled glyph and its family
   (Convertigo, connectors and transactions, logic, data, user interface, neutral). An object
   of the engine gets `name.svg` for the light theme, `name_dark.svg` for the dark theme and
-  `name_web.svg` for the web Studio. A Studio copy of an object icon (menus, editors) is drawn
-  by Eclipse with any theme: it gets one `name.svg`, in the mid tone of its family.
+  `name_web.svg` for the web Studio. A node of the Studio tree that is not an object
+  (`studio/icons/tree`: virtual folders, colored by the family of their content) gets
+  `name.svg` and `name_dark.svg` like an object of the engine. A Studio copy of an object icon
+  (menus, editors) is drawn by Eclipse with any theme: it gets one `name.svg`, in the mid tone
+  of its family.
 - `actions.tsv` gives, for each action of the Studio, its glyphs and its family (neutral,
-  Convertigo, run, debug, stop). Eclipse draws an action with the light and dark themes:
-  it gets one `name.svg`, in a mid tone readable on both.
+  Convertigo, run, debug, stop): blue for the first three, orange for debug and stop (delete).
+  An action gets `name.svg`, in a mid tone readable on the light and dark themes, which Eclipse
+  draws with both, and `name_dark.svg` (`name_dark_NNxNN.svg` for `name_NNxNN.svg`), in the
+  neon tone of the dark theme, used where the Studio sets the icon itself.
 - `palette.properties` chooses the direction of the drawing (A outline, B duotone by family,
   C filled) and its colors. Changing the direction or a color is a change of this file and a
   new generation: the Studios read the generated files.
