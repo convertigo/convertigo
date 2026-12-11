@@ -30,6 +30,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.log4j.Logger;
 import org.junit.After;
@@ -52,6 +56,9 @@ public class RemoteAdminDeployTest {
 	private final Deque<Answer> statusAnswers = new ArrayDeque<>();
 	private final List<String> requests = new ArrayList<>();
 	private File archive;
+	/** When set, the server reads the uploads slowly, as through a slow network, and never answers them. */
+	private volatile CountDownLatch slowUpload;
+	private final AtomicLong slowlyReceived = new AtomicLong();
 
 	private record Answer(int code, String body) {}
 
@@ -61,16 +68,35 @@ public class RemoteAdminDeployTest {
 
 	@Before public void start() throws IOException {
 		RemoteAdmin.deploymentPollMs = 20;
+		RemoteAdmin.cancelCheckMs = 10;
 		RemoteAdmin.deploymentUnreachableMs = 180_000;
 		archive = folder.newFile("sample.car");
 		Files.writeString(archive.toPath(), "archive");
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-		server.createContext("/admin/services/projects.Deploy", this::handle);
+		server.createContext("/admin/services/projects.Deploy", exchange -> {
+			var slow = slowUpload;
+			if (slow != null && "POST".equals(exchange.getRequestMethod())) {
+				try (var body = exchange.getRequestBody()) {
+					var buffer = new byte[64 * 1024];
+					for (int read; !slow.await(50, TimeUnit.MILLISECONDS) && (read = body.read(buffer)) >= 0;) {
+						slowlyReceived.addAndGet(read);
+					}
+				} catch (IOException | InterruptedException e) {
+					// the client has stopped sending
+				}
+				exchange.close();
+				return;
+			}
+			handle(exchange);
+		});
 		server.start();
 	}
 
 	@After public void stop() {
 		server.stop(0);
+		RemoteAdmin.deploymentPollMs = 2000;
+		RemoteAdmin.deploymentUnreachableMs = 180000;
+		RemoteAdmin.cancelCheckMs = 200;
 	}
 
 	private synchronized void handle(HttpExchange exchange) throws IOException {
@@ -245,5 +271,86 @@ public class RemoteAdminDeployTest {
 			assertTrue(failure.getMessage(), failure.getMessage().endsWith("Unknown deployment 8a1d2c4e-0000-4000-8000-000000000001"));
 		}
 		assertTrue(statusRequests().size() > 1);
+	}
+
+	@Test public void tellsTheDeployedProjectsInTheWordsOfTheStudios() throws Exception {
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"preparing\" attached=\"false\"/></admin>";
+		statusAnswers.add(deployment("running", "><project name=\"first\" version=\"\" status=\"deployed\"/>"
+				+ "<project name=\"second\" version=\"\" status=\"loading\"/><project name=\"third\" version=\"\" status=\"pending\"/>"));
+		statusAnswers.add(deployment("running", "><project name=\"first\" version=\"\" status=\"deployed\"/>"
+				+ "<project name=\"second\" version=\"\" status=\"deployed\"/><project name=\"third\" version=\"\" status=\"pending\"/>"));
+		statusAnswers.add(deployment("succeeded", "><project name=\"first\" version=\"\" status=\"deployed\"/>"
+				+ "<project name=\"second\" version=\"\" status=\"deployed\"/><project name=\"third\" version=\"\" status=\"deployed\"/>"));
+		var steps = new ArrayList<String>();
+		new RemoteAdmin("127.0.0.1:" + server.getAddress().getPort(), false, false).deployArchive(archive, false, new RemoteAdmin.DeploymentListener() {
+			@Override public void deploying(String state, String project, int deployed, int projects) {
+				steps.add(deployed + "/" + projects + " " + RemoteAdmin.describeDeployment(state, project, deployed, projects));
+			}
+		});
+		assertEquals(List.of(
+				"0/0 Checking the archive on the Convertigo server\u2026",
+				"1/3 Deploying on the Convertigo server: 1 of 3 project(s) deployed, second in progress\u2026",
+				"2/3 Deploying on the Convertigo server: 2 of 3 project(s) deployed\u2026",
+				"3/3 Deployed on the Convertigo server"), steps);
+	}
+
+	@Test public void stopsFollowingACanceledDeploymentThatGoesOnOnTheServer() throws Exception {
+		RemoteAdmin.deploymentPollMs = 200;
+		deployAnswer = "<admin service=\"projects.Deploy\"><deployment id=\"8a1d2c4e-0000-4000-8000-000000000001\" state=\"running\" attached=\"false\"/></admin>";
+		statusAnswers.add(deployment("running", "><project name=\"sample\" version=\"\" status=\"installing\"/>"));
+		var steps = new ArrayList<String>();
+		try {
+			new RemoteAdmin("127.0.0.1:" + server.getAddress().getPort(), false, false).deployArchive(archive, false, new RemoteAdmin.DeploymentListener() {
+				@Override public void deploying(String state, String project) {
+					steps.add(state + (project == null ? "" : " " + project));
+				}
+
+				@Override public boolean isCanceled() {
+					// canceled once the server tells the project it deploys
+					return steps.size() > 1;
+				}
+			});
+			fail("The canceled follow-up must be reported");
+		} catch (RemoteAdminException failure) {
+			assertEquals(RemoteAdmin.FOLLOW_UP_CANCELED, failure.getMessage());
+			assertTrue(RemoteAdmin.isCanceled(failure));
+		}
+		assertEquals(List.of("running", "running sample"), steps);
+		assertEquals(1, statusRequests().size());
+	}
+
+	@Test public void cancelsTheUploadOfAnArchiveTheServerHasNotReceived() throws Exception {
+		slowUpload = new CountDownLatch(1);
+		// larger than what the network buffers hold, the server reading it slowly
+		try (var out = Files.newOutputStream(archive.toPath())) {
+			var chunk = new byte[1 << 20];
+			for (int i = 0; i < 64; i++) out.write(chunk);
+		}
+		var uploadingSince = new AtomicLong();
+		var canceled = new AtomicBoolean();
+		long start = System.currentTimeMillis();
+		try {
+			new RemoteAdmin("127.0.0.1:" + server.getAddress().getPort(), false, false).deployArchive(archive, false, new RemoteAdmin.DeploymentListener() {
+				@Override public void uploading() {
+					uploadingSince.set(System.currentTimeMillis());
+				}
+
+				@Override public boolean isCanceled() {
+					if (System.currentTimeMillis() - uploadingSince.get() > 300) canceled.set(true);
+					return canceled.get();
+				}
+			});
+			fail("The canceled upload must be reported");
+		} catch (RemoteAdminException failure) {
+			assertEquals(RemoteAdmin.UPLOAD_CANCELED, failure.getMessage());
+			assertTrue(RemoteAdmin.isCanceled(failure));
+		} finally {
+			slowUpload.countDown();
+		}
+		assertTrue(canceled.get());
+		// the server got the archive truncated
+		assertTrue(slowlyReceived.get() < archive.length());
+		assertTrue(statusRequests().isEmpty());
+		assertTrue(System.currentTimeMillis() - start < 15_000);
 	}
 }

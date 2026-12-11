@@ -20,7 +20,9 @@
 package com.twinsoft.convertigo.engine.util;
 
 import java.io.File;
+import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.StringReader;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -59,6 +61,10 @@ import com.twinsoft.convertigo.engine.MySSLSocketFactory;
 public class RemoteAdmin {
 	static long deploymentPollMs = 2000;
 	static long deploymentUnreachableMs = 180000;
+	static long cancelCheckMs = 200;
+
+	static final String UPLOAD_CANCELED = "The deployment has been canceled during the upload of the archive, the server deploys nothing";
+	static final String FOLLOW_UP_CANCELED = "The follow-up of the deployment has been canceled, the deployment goes on on the server";
 
 	/** Told of the steps of {@link RemoteAdmin#deployArchive(File, boolean, DeploymentListener)}, on its thread. */
 	public interface DeploymentListener {
@@ -67,10 +73,69 @@ public class RemoteAdmin {
 
 		/**
 		 * The server deploys the archive after the upload: the state of the deployment, one of
-		 * {@link ProjectDeploymentJobs}, and the project being deployed, or null. Told at each change; an older
-		 * server, that deploys the archive before answering, tells none.
+		 * {@link ProjectDeploymentJobs}, and the project being deployed, or null. Told at each change, again with
+		 * the same ones when only the number of deployed projects changes; an older server, that deploys the archive
+		 * before answering, tells none.
 		 */
 		default void deploying(String state, String project) {}
+
+		/**
+		 * As {@link #deploying(String, String)}, with the projects of the archive the server has deployed, out of
+		 * all its projects, 0 when the server has not listed them yet. Told at each change, the number of deployed
+		 * projects included.
+		 */
+		default void deploying(String state, String project, int deployed, int projects) {
+			deploying(state, project);
+		}
+
+		/**
+		 * Asked while the archive is sent and during the follow-up. Until the server has the whole archive, a cancel
+		 * aborts the upload and the server deploys nothing; then, as the server cannot stop a deployment, it ends
+		 * its follow-up and the deployment goes on on the server.
+		 */
+		default boolean isCanceled() {
+			return false;
+		}
+	}
+
+	/** A deployment stopped by the cancel of its listener. */
+	private static final class DeploymentCanceledException extends RemoteAdminException {
+		private static final long serialVersionUID = 1L;
+
+		private DeploymentCanceledException(String message) {
+			super(message);
+		}
+	}
+
+	/** Whether a failure of {@link #deployArchive(File, boolean, DeploymentListener)} is the cancel of its listener. */
+	public static boolean isCanceled(Throwable failure) {
+		return failure instanceof DeploymentCanceledException;
+	}
+
+	/**
+	 * The step of a deployment in words, as the Studios tell it: its state, one of {@link ProjectDeploymentJobs},
+	 * the project being deployed or null, and the deployed projects out of all the projects of the archive.
+	 */
+	public static String describeDeployment(String state, String project, int deployed, int projects) {
+		switch (state) {
+		case ProjectDeploymentJobs.PREPARING:
+			return "Checking the archive on the Convertigo server\u2026";
+		case ProjectDeploymentJobs.RUNNING: {
+			String detail = projects > 0 ? deployed + " of " + projects + " project(s) deployed" : "";
+			if (project != null) {
+				detail += (detail.isEmpty() ? "" : ", ") + project + " in progress";
+			}
+			return "Deploying on the Convertigo server" + (detail.isEmpty() ? "" : ": " + detail) + "\u2026";
+		}
+		case ProjectDeploymentJobs.SUCCEEDED:
+			return "Deployed on the Convertigo server";
+		case ProjectDeploymentJobs.FAILED:
+			return "The deployment has failed on the Convertigo server";
+		case ProjectDeploymentJobs.INTERRUPTED:
+			return "The deployment has been interrupted on the Convertigo server";
+		default:
+			return "Deployment on the Convertigo server: " + state;
+		}
 	}
 
 	private static final DeploymentListener NO_LISTENER = new DeploymentListener() {};
@@ -251,13 +316,38 @@ public class RemoteAdmin {
 				httpClient.setHostConfiguration(hostConfiguration);
 			}
 
-			deployMethod = new PostMethod(deployServiceURL);
+			PostMethod method = deployMethod = new PostMethod(deployServiceURL);
+			DeploymentListener canceling = listener;
 
-			Part[] parts = { new FilePart(archiveFile.getName(), archiveFile) };
+			// a cancel stops the archive on its way, the server gets it truncated and deploys nothing
+			Part[] parts = { new FilePart(archiveFile.getName(), archiveFile) {
+				@Override
+				protected void sendData(OutputStream stream) throws IOException {
+					super.sendData(new FilterOutputStream(stream) {
+						@Override
+						public void write(byte[] bytes, int offset, int length) throws IOException {
+							if (canceling.isCanceled()) {
+								// no new attempt to send it
+								method.abort();
+								throw new IOException(UPLOAD_CANCELED);
+							}
+							out.write(bytes, offset, length);
+						}
+					});
+				}
+			} };
 			deployMethod.setRequestEntity(new MultipartRequestEntity(parts, deployMethod.getParams()));
 
 			listener.uploading();
-			int returnCode = httpClient.executeMethod(deployMethod);
+			int returnCode;
+			try {
+				returnCode = httpClient.executeMethod(deployMethod);
+			} catch (IOException | RuntimeException e) {
+				if (deployMethod.isAborted()) {
+					throw new DeploymentCanceledException(UPLOAD_CANCELED);
+				}
+				throw e;
+			}
 			String httpResponse = deployMethod.getResponseBodyAsString();
 
 			if (returnCode == HttpStatus.SC_OK) {
@@ -350,6 +440,20 @@ public class RemoteAdmin {
 		}
 	}
 
+	/** Waits before the next state of the deployment, unless its follow-up is canceled meanwhile. */
+	private static void pause(DeploymentListener listener) throws InterruptedException, RemoteAdminException {
+		long end = System.currentTimeMillis() + deploymentPollMs;
+		for (long left = deploymentPollMs; left > 0; left = end - System.currentTimeMillis()) {
+			if (listener.isCanceled()) {
+				throw new DeploymentCanceledException(FOLLOW_UP_CANCELED);
+			}
+			Thread.sleep(Math.min(left, cancelCheckMs));
+		}
+		if (listener.isCanceled()) {
+			throw new DeploymentCanceledException(FOLLOW_UP_CANCELED);
+		}
+	}
+
 	/**
 	 * Polls the deployment started after the upload until it ends. A temporary failure to get its state (another
 	 * instance restarting, a network cut, an error answer) is retried, the deployment goes on on the server
@@ -363,7 +467,7 @@ public class RemoteAdmin {
 		long lastAnswer = System.currentTimeMillis();
 		String told = tell(listener, deployment, null);
 		while (!isDeploymentEnded(deployment.getAttribute("state"))) {
-			Thread.sleep(deploymentPollMs);
+			pause(listener);
 			GetMethod statusMethod = new GetMethod(statusServiceURL);
 			try {
 				int returnCode = httpClient.executeMethod(statusMethod);
@@ -409,21 +513,27 @@ public class RemoteAdmin {
 		Engine.logEngine.info("(RemoteAdmin) The deployment " + id + " has succeeded");
 	}
 
-	/** Tells the state of the deployment and its project being deployed, unless already told; returns what is told. */
+	/**
+	 * Tells the state of the deployment, its project being deployed and its deployed projects, unless already told;
+	 * returns what is told.
+	 */
 	private static String tell(DeploymentListener listener, Element deployment, String told) {
 		String state = deployment.getAttribute("state");
 		String project = null;
+		int deployed = 0;
 		NodeList projects = deployment.getElementsByTagName("project");
-		for (int i = 0; i < projects.getLength() && project == null; i++) {
+		for (int i = 0; i < projects.getLength(); i++) {
 			Element element = (Element) projects.item(i);
 			String status = element.getAttribute("status");
-			if ("installing".equals(status) || "loading".equals(status)) {
+			if (project == null && ("installing".equals(status) || "loading".equals(status))) {
 				project = element.getAttribute("name");
+			} else if ("deployed".equals(status)) {
+				deployed++;
 			}
 		}
-		String step = state + "\n" + project;
+		String step = state + "\n" + project + "\n" + deployed + "/" + projects.getLength();
 		if (!step.equals(told)) {
-			listener.deploying(state, project);
+			listener.deploying(state, project, deployed, projects.getLength());
 		}
 		return step;
 	}
