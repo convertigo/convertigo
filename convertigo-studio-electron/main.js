@@ -182,12 +182,13 @@ async function freePort(from) {
 
 /**
  * @param {number} port
+ * @param {number} timeout the longest wait for the answer, in milliseconds
  * @returns {Promise<boolean>}
  */
-function engineAnswers(port) {
+function engineAnswers(port, timeout) {
 	return new Promise((resolve) => {
 		const request = http.get(
-			{ host: '127.0.0.1', port, path: '/convertigo/admin/services/engine.CheckAuthentication', timeout: 2000 },
+			{ host: '127.0.0.1', port, path: '/convertigo/admin/services/engine.CheckAuthentication', timeout },
 			(response) => {
 				response.resume();
 				resolve(response.statusCode === 200);
@@ -453,9 +454,11 @@ function studioUrl() {
  * @param {BrowserWindow} window
  */
 async function openStudio(window) {
-	const started = Date.now();
-	while (!(await engineAnswers(enginePort))) {
-		if (!engine || Date.now() - started > 180_000) {
+	const deadline = Date.now() + 180_000;
+	// The system queues the connection of a probe while Tomcat starts: the probe waits for its answer
+	// until the deadline, rather than leave a request that the engine answers later.
+	while (!(await engineAnswers(enginePort, Math.max(deadline - Date.now(), 1)))) {
+		if (!engine || Date.now() > deadline) {
 			dialog.showErrorBox('Convertigo engine', `The engine did not start. Its log is in:\n${logFile}`);
 			app.quit();
 			return;
