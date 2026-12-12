@@ -104,6 +104,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
+import com.twinsoft.convertigo.engine.enums.Visibility;
 import com.twinsoft.convertigo.engine.requesters.Requester;
 import com.twinsoft.convertigo.engine.requesters.WebServiceServletRequester;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
@@ -135,7 +136,9 @@ public class WebServiceServlet extends GenericServlet {
         if (Engine.theApp == null) throw new ServletException("Unable to process the request: the Convertigo engine is not started!");
 
         String queryString = request.getQueryString();
-        Engine.logEngine.debug("(WebServiceServlet) Query string: " + queryString);
+        if (Engine.logEngine.isDebugEnabled()) {
+        	Engine.logEngine.debug("(WebServiceServlet) Query string: " + Visibility.maskQueryValues(queryString));
+        }
 
         if ("wsdl".equalsIgnoreCase(queryString) || "xwsdl".equalsIgnoreCase(queryString)) {
     		HeaderName.Expires.addHeader(response, "-1");
@@ -155,7 +158,7 @@ public class WebServiceServlet extends GenericServlet {
     		}
         }
         else {
-        	throw new ServletException("Unknown GET command! (query string: " + queryString + ")");
+        	throw new ServletException("Unknown GET command! (query string: " + Visibility.maskQueryValues(queryString) + ")");
         }
     }
 

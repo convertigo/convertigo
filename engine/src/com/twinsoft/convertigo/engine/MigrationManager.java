@@ -24,6 +24,7 @@ import java.io.FilenameFilter;
 import java.util.Calendar;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 import com.twinsoft.convertigo.engine.util.ZipUtils;
 
@@ -31,8 +32,20 @@ public class MigrationManager {
 	// Read by the supervision of probe threads while the migration thread fills it.
 	private static Map<String, MigrationJob> jobs = new ConcurrentHashMap<String, MigrationJob>();
 	private static volatile boolean jobsAdded = false;
+	/** Whether this engine loads the projects of its workspace at its start, the only case a request waits for. */
+	private static volatile boolean migrationStarted = false;
+
+	/** How long a request on a project still loading at the engine start waits for it. */
+	static final long REQUEST_WAIT_MILLIS = 60_000;
+	/**
+	 * How many requests may wait at the same time for their project: half of the 200 threads of a default Tomcat
+	 * connector, so that the other half still serves the loaded projects, the administration and the probes.
+	 */
+	static final int MAX_WAITING_REQUESTS = 100;
+	static final Semaphore waitingRequests = new Semaphore(MAX_WAITING_REQUESTS);
 	
 	protected static void performProjectsMigration() {
+		migrationStarted = true;
 		final File projectsDirFile = new File(Engine.PROJECTS_PATH);
 		if (!projectsDirFile.exists() || Engine.isStudioMode() || Engine.isCliMode()) {
 			jobsAdded = true;
@@ -166,6 +179,27 @@ public class MigrationManager {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Called at the entry of a request on a project: if the project is still loading at the engine start, waits for
+	 * it, {@link #REQUEST_WAIT_MILLIS} at most. When {@link #MAX_WAITING_REQUESTS} requests already wait, returns at
+	 * once: the request then fails with "in migration process", as it did before the wait.
+	 */
+	public static void waitProjectForRequest(String projectName) {
+		if (projectName == null || !migrationStarted || Thread.currentThread() instanceof MigrationJob
+				|| isProjectMigrated(projectName)) {
+			return;
+		}
+		if (!waitingRequests.tryAcquire()) {
+			Engine.logEngine.debug("Too many requests wait for their project at the engine start; the request on '" + projectName + "' does not wait");
+			return;
+		}
+		try {
+			waitProjectMigrated(projectName, REQUEST_WAIT_MILLIS);
+		} finally {
+			waitingRequests.release();
+		}
 	}
 
 	public static boolean isProjectMigrated(String projectName) {

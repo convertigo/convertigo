@@ -15,6 +15,8 @@
 		p?.currentTarget?.blur?.();
 		p?.event?.currentTarget?.blur?.();
 		params = p;
+		// the answer of a previous opening must not be the one of this opening when it is closed without one
+		result = undefined;
 		opened = true;
 		return await new Promise((ok) => {
 			resolve = ok;

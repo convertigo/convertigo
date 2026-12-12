@@ -392,12 +392,14 @@ public class DatabaseObjectsManager implements AbstractManager {
 		return new ArrayList<String>(projectNames);
 	}
 
-	/** How long a request waits for a project still loading at the engine start before "in migration process". */
-	static final long MIGRATION_WAIT_MILLIS = 60_000;
-
+	/**
+	 * Fails at once for a project still loading at the engine start: the requests on a project wait for it at their
+	 * entry ({@link MigrationManager#waitProjectForRequest(String)}), the other callers, such as the ones going through
+	 * all the projects, go on without it.
+	 */
 	private void checkForEngineMigrationProcess(String projectName) throws ProjectInMigrationProcessException {
 		if (!(Thread.currentThread() instanceof MigrationJob)) {
-			if (!MigrationManager.waitProjectMigrated(projectName, MIGRATION_WAIT_MILLIS)) {
+			if (!MigrationManager.isProjectMigrated(projectName)) {
 				throw new ProjectInMigrationProcessException();
 			}
 		}
@@ -2599,6 +2601,11 @@ public class DatabaseObjectsManager implements AbstractManager {
 		try {
 			PropertiesUtils.load(prop, globalSymbolsFilePath);
 		} catch (FileNotFoundException e) {
+			// A file that is there and cannot be opened is not missing: the symbols are kept, rather than dropped
+			// and then saved so by the change that follows.
+			if (!Files.notExists(Path.of(globalSymbolsFilePath))) {
+				throw e;
+			}
 			Engine.logDatabaseObjectManager.warn("Symbols file '" + globalSymbolsFilePath + "' is missing during shared workspace sync, using an empty symbol set.");
 		}
 

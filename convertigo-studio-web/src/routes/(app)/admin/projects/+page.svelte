@@ -87,6 +87,8 @@
 	);
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let deploymentTimer;
+	/** Once the page is closed, an answer still awaited must not start the follow-up again. */
+	let closed = false;
 	/** How long a project takes to change lane, none when a reduced motion is preferred. */
 	const laneMotion = (/** @type {number} */ ms) => (prefersReducedMotion.current ? 0 : ms);
 	const [sendProject, receiveProject] = crossfade({
@@ -153,7 +155,7 @@
 		const id = followedDeployment.current;
 		if (!id) return;
 		const result = await deploymentStatus(id);
-		if (followedDeployment.current !== id) return;
+		if (closed || followedDeployment.current !== id) return;
 		const status = result?.admin?.deployment;
 		const error = errorText(result);
 		if (status?.id) {
@@ -261,12 +263,15 @@
 			pollDeployment();
 		} else {
 			findDeployment().then((id) => {
-				if (id && !followedDeployment.current) followDeployment(id);
+				if (id && !closed && !followedDeployment.current) followDeployment(id);
 			});
 		}
 	});
 
-	onDestroy(() => clearTimeout(deploymentTimer));
+	onDestroy(() => {
+		closed = true;
+		clearTimeout(deploymentTimer);
+	});
 
 	const filterState = persistedState('admin.projects.filter', '', { syncTabs: false });
 

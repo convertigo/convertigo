@@ -161,8 +161,6 @@ public class MySSLSocketFactory implements SecureProtocolSocketFactory {
 					pinCode = Crypto2.decodeFromHexString(p.substring(0, i));
 				}
 	
-				Engine.logCertificateManager.debug("(MySSLSocketFactory) PIN code: " + pinCode);
-	
 				ks = KeyStore.getInstance("pkcs11", providerName);
 				ks.load((InputStream) null, pinCode.toCharArray());
 				if (alias == null) {

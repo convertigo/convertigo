@@ -146,11 +146,11 @@ public class Crypto2 {
 			return sCiphered;
 		} catch (UnsupportedEncodingException e) {
 			// Should never happen
-			logError("Unable to convert string '" + sData + "' to UTF-8 byte array", e);
+			logError("Unable to convert the string to UTF-8 byte array", e);
 			return null;
 		} catch (Exception e) {
 			// Should never happen
-			logError("Unable to encode to hex string: '" + sData + "'", e);
+			logError("Unable to encode to hex string", e);
 			return null;
 		}
 	}
@@ -207,7 +207,7 @@ public class Crypto2 {
 			return null;
 		} catch (Exception e) {
 			// Should never happen
-			logError("Unable to decode from hex string: '" + ciphered + "'", e);
+			logError("Unable to decode from hex string", e);
 			return null;
 		}
 	}
@@ -305,14 +305,14 @@ public class Crypto2 {
 				}
 				
 				if (!ciphered.equals(recipheredValue)) {
-					throw new IllegalArgumentException("Unable to decode value '" + ciphered + "' with any known ciphering methods");
+					throw new IllegalArgumentException("Unable to decode the value with any known ciphering methods");
 				}
 				
 				logDebug("Crypto twinsoft DESKey detected");
 			}
 			
 			if (decipheredValue == null) {
-				throw new IllegalArgumentException("Unable to decode value '" + ciphered + "'");
+				throw new IllegalArgumentException("Unable to decode the value");
 			}
 
 			return decipheredValue;

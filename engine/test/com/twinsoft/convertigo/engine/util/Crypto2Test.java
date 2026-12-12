@@ -10,8 +10,12 @@ package com.twinsoft.convertigo.engine.util;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -98,6 +102,24 @@ public class Crypto2Test {
 			assertEquals("hello", Crypto2.decodeFromHexString("unit-test-passphrase", hex));
 			assertEquals(hex, Crypto2.encodeToHexString("unit-test-passphrase", "hello"));
 		}
+	}
+
+	/** A value that cannot be deciphered stays out of what is logged about it. */
+	@Test public void aFailedDecodingDoesNotTellItsValue() throws Exception {
+		var hex = Crypto2.encodeToHexString("unit-test-passphrase", "hello");
+		var truncated = hex.substring(0, hex.length() - 2);
+		var captured = new ByteArrayOutputStream();
+		var previous = System.out;
+		System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+		try {
+			assertNull(Crypto2.decodeFromHexString("another passphrase", hex));
+			assertNull(Crypto2.decodeFromHexString("unit-test-passphrase", truncated));
+		} finally {
+			System.setOut(previous);
+		}
+		var logged = captured.toString(StandardCharsets.UTF_8);
+		assertTrue(logged, logged.contains("Unable to decode from hex string"));
+		assertFalse(logged, logged.contains(truncated.substring(1)));
 	}
 
 	@Test public void concurrentCallsGiveTheSameBytes() throws Exception {

@@ -488,6 +488,8 @@
 	}
 
 	/**
+	 * The parameters of a copied request: as sent by an application, without the execution context of this page,
+	 * which only its own runs send with the form.
 	 * @param {string} source
 	 * @returns {[string, string][]}
 	 */
@@ -509,12 +511,6 @@
 			entries.push(['__stub', 'true']);
 			if (stubFile && stubFile !== defaultStub) {
 				entries.push(['__stub_filename', stubFile]);
-			}
-		}
-		if (executionContext) {
-			entries.push(['__context', executionContext]);
-			if (removeContext) {
-				entries.push(['__removeContext', 'true']);
 			}
 		}
 		const testcaseName = testcaseNameFromSource(source);

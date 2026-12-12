@@ -62,6 +62,8 @@ public class RemoteAdmin {
 	static long deploymentPollMs = 2000;
 	static long deploymentUnreachableMs = 180000;
 	static long cancelCheckMs = 200;
+	/** How long the answer to a request for the state of a deployment is waited for. */
+	static int deploymentStateTimeoutMs = 30000;
 
 	static final String UPLOAD_CANCELED = "The deployment has been canceled during the upload of the archive, the server deploys nothing";
 	static final String FOLLOW_UP_CANCELED = "The follow-up of the deployment has been canceled, the deployment goes on on the server";
@@ -469,6 +471,9 @@ public class RemoteAdmin {
 		while (!isDeploymentEnded(deployment.getAttribute("state"))) {
 			pause(listener);
 			GetMethod statusMethod = new GetMethod(statusServiceURL);
+			// a server that no longer answers must not hold the follow-up, nor its cancellation: it is a temporary
+			// failure as any other
+			statusMethod.getParams().setSoTimeout(deploymentStateTimeoutMs);
 			try {
 				int returnCode = httpClient.executeMethod(statusMethod);
 				String httpResponse = statusMethod.getResponseBodyAsString();

@@ -202,8 +202,15 @@ public class PageComponent extends MobileComponent implements IPageComponent, IT
     	if (pos == 0)
     		return;
     	
-    	if (before == null)
-    		before = ordered.get(pos-1);
+    	if (before == null) {
+    		// one step among the siblings of the same folder, as in a component: the list also orders the events
+    		// and the styles of the page
+    		DatabaseObject previous = databaseObject.getPreviousSiblingInFolder();
+    		if (previous == null) {
+    			return;
+    		}
+    		before = previous.priority;
+    	}
     	int pos1 = ordered.indexOf(before);
     	
     	ordered.add(pos1, value);
@@ -226,8 +233,13 @@ public class PageComponent extends MobileComponent implements IPageComponent, IT
     	if (pos+1 == ordered.size())
     		return;
     	
-    	if (after == null)
-    		after = ordered.get(pos+1);
+    	if (after == null) {
+    		DatabaseObject next = databaseObject.getNextSiblingInFolder();
+    		if (next == null) {
+    			return;
+    		}
+    		after = next.priority;
+    	}
     	int pos1 = ordered.indexOf(after);
     	
     	ordered.add(pos1+1, value);
