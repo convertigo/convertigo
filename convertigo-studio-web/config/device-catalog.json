@@ -1,5 +1,36 @@
 [
 	{
+		"id": "iPhone-18-Pro",
+		"title": "iPhone 18 Pro",
+		"type": "phone",
+		"viewport": { "width": 402, "height": 874 },
+		"borderRadius": 60,
+		"source": "Exports/iOS/18 Pro/18 Pro - Burgundy.png"
+	},
+	{
+		"id": "iPhone-18-Pro-Max",
+		"title": "iPhone 18 Pro Max",
+		"type": "phone",
+		"viewport": { "width": 440, "height": 956 },
+		"borderRadius": 60,
+		"source": "Exports/iOS/18 Pro Max/18 Pro Max - Burgundy.png"
+	},
+	{
+		"id": "iPhone-Duo",
+		"title": "iPhone Duo",
+		"type": "phone",
+		"viewport": { "width": 951, "height": 669 },
+		"source": "Exports/iOS/Duo/iPhone Duo - Star White - Inner Screen.png"
+	},
+	{
+		"id": "iPhone-Duo-Folded",
+		"title": "iPhone Duo (folded)",
+		"type": "phone",
+		"viewport": { "width": 466, "height": 678 },
+		"borderRadius": 20,
+		"source": "Exports/iOS/Duo/iPhone Duo - Star White - Outer Screen.png"
+	},
+	{
 		"id": "iPhone-17-Pro",
 		"title": "iPhone 17 Pro",
 		"type": "phone",
@@ -16,36 +47,26 @@
 		"source": "Exports/iOS/17 Pro Max/17 Pro Max - Cosmic Orange.png"
 	},
 	{
-		"id": "iPhone-16-Pro-Max",
-		"title": "iPhone 16 Pro Max",
-		"type": "phone",
-		"viewport": { "width": 440, "height": 956 },
-		"borderRadius": 58,
-		"source": "Exports/iOS/16 Pro Max/16 Pro Max - Black Titanium.png"
-	},
-	{
-		"id": "iPhone-16-Pro",
-		"title": "iPhone 16 Pro",
-		"type": "phone",
-		"viewport": { "width": 402, "height": 874 },
-		"borderRadius": 58,
-		"source": "Exports/iOS/16 Pro/16 Pro - Black Titanium.png"
-	},
-	{
-		"id": "iPhone-16-Plus",
-		"title": "iPhone 16 Plus",
-		"type": "phone",
-		"viewport": { "width": 430, "height": 932 },
-		"borderRadius": 52,
-		"source": "Exports/iOS/16 Plus/16 Plus - Black.png"
-	},
-	{
 		"id": "iPhone-16",
 		"title": "iPhone 16",
 		"type": "phone",
 		"viewport": { "width": 393, "height": 852 },
 		"borderRadius": 52,
 		"source": "Exports/iOS/16/16 - Black.png"
+	},
+	{
+		"id": "Galaxy-S24-Ultra",
+		"title": "Galaxy S24 Ultra",
+		"type": "phone",
+		"viewport": { "width": 384, "height": 833 },
+		"source": "assets/bezel-sources/Galaxy-S24-Ultra.png"
+	},
+	{
+		"id": "Galaxy-S24",
+		"title": "Galaxy S24",
+		"type": "phone",
+		"viewport": { "width": 360, "height": 779 },
+		"source": "assets/bezel-sources/Galaxy-S24.png"
 	},
 	{
 		"id": "Google-Pixel-9-Pro-XL",
@@ -62,97 +83,68 @@
 		"source": "Exports/Android Phone/Pixel 9 Pro/Pixel 9 Pro - Obsidian.png"
 	},
 	{
-		"id": "Galaxy-S24-Ultra",
-		"title": "Galaxy S24 Ultra",
-		"type": "phone",
-		"viewport": { "width": 384, "height": 833 },
-		"source": "assets/bezel-sources/Galaxy-S24-Ultra.png"
-	},
-	{
-		"id": "Galaxy-S24-Plus",
-		"title": "Galaxy S24 Plus",
-		"type": "phone",
-		"viewport": { "width": 384, "height": 832 },
-		"source": "assets/bezel-sources/Galaxy-S24-Plus.png"
-	},
-	{
-		"id": "Galaxy-S24",
-		"title": "Galaxy S24",
-		"type": "phone",
-		"viewport": { "width": 360, "height": 779 },
-		"source": "assets/bezel-sources/Galaxy-S24.png"
-	},
-	{
-		"id": "iPad-Pro-13-M4",
-		"title": "iPad Pro 13\" (M4)",
+		"id": "iPad-Pro-13",
+		"title": "iPad Pro 13\"",
 		"type": "tablet",
 		"viewport": { "width": 1024, "height": 1365 },
 		"source": "Exports/iPadOS/iPad Pro/M4 & M5/13/iPad Pro 13 M4 & M5 - Portrait - Space Black.png"
 	},
 	{
-		"id": "iPad-Pro-11-M4",
-		"title": "iPad Pro 11\" (M4)",
+		"id": "iPad-Pro-11",
+		"title": "iPad Pro 11\"",
 		"type": "tablet",
 		"viewport": { "width": 834, "height": 1210 },
 		"source": "Exports/iPadOS/iPad Pro/M4 & M5/11/iPad Pro 11 M4 & M5 - Portrait - Space Black.png"
 	},
 	{
-		"id": "iPad-Air-13-M2",
-		"title": "iPad Air 13\" (M2)",
+		"id": "iPad-Air-13",
+		"title": "iPad Air 13\"",
 		"type": "tablet",
 		"viewport": { "width": 1024, "height": 1366 },
 		"source": "Exports/iPadOS/iPad Air/M2 & M3/13/iPad Air 13 - M2 & M3 - Portrait - Space Gray.png"
 	},
 	{
-		"id": "iPad-Air-11-M2",
-		"title": "iPad Air 11\" (M2)",
+		"id": "iPad-Air-11",
+		"title": "iPad Air 11\"",
 		"type": "tablet",
 		"viewport": { "width": 820, "height": 1180 },
 		"source": "Exports/iPadOS/iPad Air/M2 & M3/11/iPad Air 11 M2 & M3 - Portrait - Space Gray.png"
+	},
+	{
+		"id": "iPad-mini",
+		"title": "iPad mini",
+		"type": "tablet",
+		"viewport": { "width": 756, "height": 1158 },
+		"borderRadius": 32,
+		"source": "Exports/iPadOS/iPad mini/A20 Pro/iPad mini - 8.5 - A20 Pro - Portrait - Midnight.webp"
+	},
+	{
+		"id": "Galaxy-Tab-S11-Ultra",
+		"title": "Galaxy Tab S11 Ultra",
+		"type": "tablet",
+		"viewport": { "width": 1480, "height": 924 },
+		"source": "Exports/Android Tablet/Samsung Galaxy Tab S11 Ultra/Samsung Galaxy Tab S11 Ultra.png"
+	},
+	{
+		"id": "MacBook-Neo",
+		"title": "MacBook Neo",
+		"type": "desktop",
+		"viewport": { "width": 1408, "height": 881 },
+		"source": "Exports/MacBook/MacBook Neo/MacBook Neo - Silver.png"
 	},
 	{
 		"id": "MacBook-Air-13",
 		"title": "MacBook Air 13\"",
 		"type": "desktop",
 		"viewport": { "width": 1470, "height": 956 },
-		"source": "Exports/MacBook/MacBook Air 13.png"
-	},
-	{
-		"id": "Dell-XPS-13",
-		"title": "Dell XPS 13",
-		"type": "desktop",
-		"viewport": { "width": 1920, "height": 1199 },
-		"source": "Exports/Windows Laptop/Dell/2024 XPS 13 OLED Graphite.png"
-	},
-	{
-		"id": "Google-Pixel-8-Pro",
-		"title": "Google Pixel 8 Pro",
-		"type": "phone",
-		"viewport": { "width": 412, "height": 917 },
-		"source": "assets/bezel-sources/Google-Pixel-8-Pro.png"
-	},
-	{
-		"id": "iPhone-15-Plus",
-		"title": "iPhone 15 Plus",
-		"type": "phone",
-		"viewport": { "width": 430, "height": 931 },
-		"borderRadius": 50,
-		"source": "assets/bezel-sources/iPhone-15-Plus.png"
-	},
-	{
-		"id": "iPhone-15",
-		"title": "iPhone 15",
-		"type": "phone",
-		"viewport": { "width": 393, "height": 849 },
-		"borderRadius": 50,
-		"source": "assets/bezel-sources/iPhone-15.png"
+		"source": "Exports/MacBook/MacBook Air/13/MacBook Air 13 - Midnight.png"
 	},
 	{
 		"id": "MacBook-Pro-16",
 		"title": "MacBook Pro 16\"",
 		"type": "desktop",
 		"viewport": { "width": 1728, "height": 1117 },
-		"source": "Exports/MacBook/MacBook Pro 16.png"
+		"source": "Exports/MacBook/MacBook Pro/16/MacBook Pro 16 - Space Black.png"
 	},
 	{
 		"id": "iMac-24",
@@ -160,6 +152,13 @@
 		"type": "desktop",
 		"viewport": { "width": 4480, "height": 2520 },
 		"source": "Exports/Mac Desktop/iMac 24/iMac 24 - Silver.png"
+	},
+	{
+		"id": "Dell-XPS-13",
+		"title": "Dell XPS 13",
+		"type": "desktop",
+		"viewport": { "width": 1920, "height": 1199 },
+		"source": "Exports/Windows Laptop/Dell/2024 XPS 13 OLED Graphite.png"
 	},
 	{
 		"id": "Dell-UltraSharp-5K",

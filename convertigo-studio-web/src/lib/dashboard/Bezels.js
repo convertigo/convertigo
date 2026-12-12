@@ -3,6 +3,74 @@
  * Update config/device-catalog.json then rerun the script.
  */
 const devices = {
+	'iPhone-18-Pro': {
+		title: 'iPhone 18 Pro',
+		type: 'phone',
+		iframe: {
+			width: 402,
+			height: 874,
+			marginTop: 33,
+			marginLeft: 33,
+			borderRadius: 60
+		},
+		bezel: {
+			width: 469,
+			height: 941
+		},
+		id: 'iPhone-18-Pro',
+		index: 0
+	},
+	'iPhone-18-Pro-Max': {
+		title: 'iPhone 18 Pro Max',
+		type: 'phone',
+		iframe: {
+			width: 440,
+			height: 956,
+			marginTop: 33,
+			marginLeft: 33,
+			borderRadius: 60
+		},
+		bezel: {
+			width: 507,
+			height: 1023
+		},
+		id: 'iPhone-18-Pro-Max',
+		index: 1
+	},
+	'iPhone-Duo': {
+		title: 'iPhone Duo',
+		type: 'phone',
+		iframe: {
+			width: 951,
+			height: 669,
+			marginTop: 36,
+			marginLeft: 36,
+			borderRadius: 41
+		},
+		bezel: {
+			width: 1022,
+			height: 740
+		},
+		id: 'iPhone-Duo',
+		index: 2
+	},
+	'iPhone-Duo-Folded': {
+		title: 'iPhone Duo (folded)',
+		type: 'phone',
+		iframe: {
+			width: 466,
+			height: 678,
+			marginTop: 33,
+			marginLeft: 33,
+			borderRadius: 20
+		},
+		bezel: {
+			width: 533,
+			height: 745
+		},
+		id: 'iPhone-Duo-Folded',
+		index: 3
+	},
 	'iPhone-17-Pro': {
 		title: 'iPhone 17 Pro',
 		type: 'phone',
@@ -18,7 +86,7 @@ const devices = {
 			height: 941
 		},
 		id: 'iPhone-17-Pro',
-		index: 0
+		index: 4
 	},
 	'iPhone-17-Pro-Max': {
 		title: 'iPhone 17 Pro Max',
@@ -35,58 +103,7 @@ const devices = {
 			height: 1023
 		},
 		id: 'iPhone-17-Pro-Max',
-		index: 1
-	},
-	'iPhone-16-Pro-Max': {
-		title: 'iPhone 16 Pro Max',
-		type: 'phone',
-		iframe: {
-			width: 440,
-			height: 956,
-			marginTop: 33,
-			marginLeft: 33,
-			borderRadius: 58
-		},
-		bezel: {
-			width: 507,
-			height: 1023
-		},
-		id: 'iPhone-16-Pro-Max',
-		index: 2
-	},
-	'iPhone-16-Pro': {
-		title: 'iPhone 16 Pro',
-		type: 'phone',
-		iframe: {
-			width: 402,
-			height: 874,
-			marginTop: 33,
-			marginLeft: 34,
-			borderRadius: 58
-		},
-		bezel: {
-			width: 469,
-			height: 941
-		},
-		id: 'iPhone-16-Pro',
-		index: 3
-	},
-	'iPhone-16-Plus': {
-		title: 'iPhone 16 Plus',
-		type: 'phone',
-		iframe: {
-			width: 430,
-			height: 932,
-			marginTop: 33,
-			marginLeft: 33,
-			borderRadius: 52
-		},
-		bezel: {
-			width: 497,
-			height: 999
-		},
-		id: 'iPhone-16-Plus',
-		index: 4
+		index: 5
 	},
 	'iPhone-16': {
 		title: 'iPhone 16',
@@ -103,41 +120,7 @@ const devices = {
 			height: 919
 		},
 		id: 'iPhone-16',
-		index: 5
-	},
-	'Google-Pixel-9-Pro-XL': {
-		title: 'Google Pixel 9 Pro XL',
-		type: 'phone',
-		iframe: {
-			width: 430,
-			height: 957,
-			marginTop: 45,
-			marginLeft: 54,
-			borderRadius: 34
-		},
-		bezel: {
-			width: 539,
-			height: 1047
-		},
-		id: 'Google-Pixel-9-Pro-XL',
 		index: 6
-	},
-	'Google-Pixel-9-Pro': {
-		title: 'Google Pixel 9 Pro',
-		type: 'phone',
-		iframe: {
-			width: 411,
-			height: 917,
-			marginTop: 46,
-			marginLeft: 55,
-			borderRadius: 31
-		},
-		bezel: {
-			width: 520,
-			height: 1007
-		},
-		id: 'Google-Pixel-9-Pro',
-		index: 7
 	},
 	'Galaxy-S24-Ultra': {
 		title: 'Galaxy S24 Ultra',
@@ -154,24 +137,7 @@ const devices = {
 			height: 857
 		},
 		id: 'Galaxy-S24-Ultra',
-		index: 8
-	},
-	'Galaxy-S24-Plus': {
-		title: 'Galaxy S24 Plus',
-		type: 'phone',
-		iframe: {
-			width: 384,
-			height: 832,
-			marginTop: 14,
-			marginLeft: 15,
-			borderRadius: 23
-		},
-		bezel: {
-			width: 416,
-			height: 861
-		},
-		id: 'Galaxy-S24-Plus',
-		index: 9
+		index: 7
 	},
 	'Galaxy-S24': {
 		title: 'Galaxy S24',
@@ -188,10 +154,44 @@ const devices = {
 			height: 805
 		},
 		id: 'Galaxy-S24',
+		index: 8
+	},
+	'Google-Pixel-9-Pro-XL': {
+		title: 'Google Pixel 9 Pro XL',
+		type: 'phone',
+		iframe: {
+			width: 430,
+			height: 957,
+			marginTop: 45,
+			marginLeft: 54,
+			borderRadius: 34
+		},
+		bezel: {
+			width: 539,
+			height: 1047
+		},
+		id: 'Google-Pixel-9-Pro-XL',
+		index: 9
+	},
+	'Google-Pixel-9-Pro': {
+		title: 'Google Pixel 9 Pro',
+		type: 'phone',
+		iframe: {
+			width: 411,
+			height: 917,
+			marginTop: 46,
+			marginLeft: 55,
+			borderRadius: 31
+		},
+		bezel: {
+			width: 520,
+			height: 1007
+		},
+		id: 'Google-Pixel-9-Pro',
 		index: 10
 	},
-	'iPad-Pro-13-M4': {
-		title: 'iPad Pro 13" (M4)',
+	'iPad-Pro-13': {
+		title: 'iPad Pro 13"',
 		type: 'tablet',
 		iframe: {
 			width: 1024,
@@ -204,11 +204,11 @@ const devices = {
 			width: 1123,
 			height: 1465
 		},
-		id: 'iPad-Pro-13-M4',
+		id: 'iPad-Pro-13',
 		index: 11
 	},
-	'iPad-Pro-11-M4': {
-		title: 'iPad Pro 11" (M4)',
+	'iPad-Pro-11': {
+		title: 'iPad Pro 11"',
 		type: 'tablet',
 		iframe: {
 			width: 834,
@@ -221,11 +221,11 @@ const devices = {
 			width: 934,
 			height: 1310
 		},
-		id: 'iPad-Pro-11-M4',
+		id: 'iPad-Pro-11',
 		index: 12
 	},
-	'iPad-Air-13-M2': {
-		title: 'iPad Air 13" (M2)',
+	'iPad-Air-13': {
+		title: 'iPad Air 13"',
 		type: 'tablet',
 		iframe: {
 			width: 1024,
@@ -238,11 +238,11 @@ const devices = {
 			width: 1124,
 			height: 1466
 		},
-		id: 'iPad-Air-13-M2',
+		id: 'iPad-Air-13',
 		index: 13
 	},
-	'iPad-Air-11-M2': {
-		title: 'iPad Air 11" (M2)',
+	'iPad-Air-11': {
+		title: 'iPad Air 11"',
 		type: 'tablet',
 		iframe: {
 			width: 820,
@@ -255,8 +255,59 @@ const devices = {
 			width: 940,
 			height: 1300
 		},
-		id: 'iPad-Air-11-M2',
+		id: 'iPad-Air-11',
 		index: 14
+	},
+	'iPad-mini': {
+		title: 'iPad mini',
+		type: 'tablet',
+		iframe: {
+			width: 756,
+			height: 1158,
+			marginTop: 50,
+			marginLeft: 51,
+			borderRadius: 32
+		},
+		bezel: {
+			width: 857,
+			height: 1258
+		},
+		id: 'iPad-mini',
+		index: 15
+	},
+	'Galaxy-Tab-S11-Ultra': {
+		title: 'Galaxy Tab S11 Ultra',
+		type: 'tablet',
+		iframe: {
+			width: 1480,
+			height: 924,
+			marginTop: 101,
+			marginLeft: 100,
+			borderRadius: 26
+		},
+		bezel: {
+			width: 1680,
+			height: 1124
+		},
+		id: 'Galaxy-Tab-S11-Ultra',
+		index: 16
+	},
+	'MacBook-Neo': {
+		title: 'MacBook Neo',
+		type: 'desktop',
+		iframe: {
+			width: 1408,
+			height: 881,
+			marginTop: 146,
+			marginLeft: 205,
+			borderRadius: 21
+		},
+		bezel: {
+			width: 1817,
+			height: 1173
+		},
+		id: 'MacBook-Neo',
+		index: 17
 	},
 	'MacBook-Air-13': {
 		title: 'MacBook Air 13"',
@@ -273,75 +324,7 @@ const devices = {
 			height: 1243
 		},
 		id: 'MacBook-Air-13',
-		index: 15
-	},
-	'Dell-XPS-13': {
-		title: 'Dell XPS 13',
-		type: 'desktop',
-		iframe: {
-			width: 1920,
-			height: 1199,
-			marginTop: 142,
-			marginLeft: 284,
-			borderRadius: 0
-		},
-		bezel: {
-			width: 2489,
-			height: 1483
-		},
-		id: 'Dell-XPS-13',
-		index: 16
-	},
-	'Google-Pixel-8-Pro': {
-		title: 'Google Pixel 8 Pro',
-		type: 'phone',
-		iframe: {
-			width: 412,
-			height: 917,
-			marginTop: 18,
-			marginLeft: 17,
-			borderRadius: 30
-		},
-		bezel: {
-			width: 452,
-			height: 954
-		},
-		id: 'Google-Pixel-8-Pro',
-		index: 17
-	},
-	'iPhone-15-Plus': {
-		title: 'iPhone 15 Plus',
-		type: 'phone',
-		iframe: {
-			width: 430,
-			height: 931,
-			marginTop: 22,
-			marginLeft: 25,
-			borderRadius: 50
-		},
-		bezel: {
-			width: 487,
-			height: 985
-		},
-		id: 'iPhone-15-Plus',
 		index: 18
-	},
-	'iPhone-15': {
-		title: 'iPhone 15',
-		type: 'phone',
-		iframe: {
-			width: 393,
-			height: 849,
-			marginTop: 20,
-			marginLeft: 24,
-			borderRadius: 50
-		},
-		bezel: {
-			width: 443,
-			height: 895
-		},
-		id: 'iPhone-15',
-		index: 19
 	},
 	'MacBook-Pro-16': {
 		title: 'MacBook Pro 16"',
@@ -349,16 +332,16 @@ const devices = {
 		iframe: {
 			width: 1728,
 			height: 1117,
-			marginTop: 157,
-			marginLeft: 222,
-			borderRadius: 23
+			marginTop: 150,
+			marginLeft: 200,
+			borderRadius: 28
 		},
 		bezel: {
-			width: 2171,
-			height: 1431
+			width: 2128,
+			height: 1417
 		},
 		id: 'MacBook-Pro-16',
-		index: 20
+		index: 19
 	},
 	'iMac-24': {
 		title: 'iMac 24"',
@@ -375,6 +358,23 @@ const devices = {
 			height: 5720
 		},
 		id: 'iMac-24',
+		index: 20
+	},
+	'Dell-XPS-13': {
+		title: 'Dell XPS 13',
+		type: 'desktop',
+		iframe: {
+			width: 1920,
+			height: 1199,
+			marginTop: 142,
+			marginLeft: 284,
+			borderRadius: 0
+		},
+		bezel: {
+			width: 2489,
+			height: 1483
+		},
+		id: 'Dell-XPS-13',
 		index: 21
 	},
 	'Dell-UltraSharp-5K': {
