@@ -1,6 +1,7 @@
 // Starts a packaged Electron Studio with Playwright, on scratch data and workspace folders that leave
 // the user's alone, and checks that the Studio opens, authenticated, and that its engine logged no
-// error but the known one of the JSP servlet, which the embedded Tomcat has not.
+// error but the known one of the JSP servlet, which the embedded Tomcat has not. A client abort is
+// reported as a warning only.
 //
 // Usage: node scripts/smoke-test.mjs [<target> | <application executable>]   (the host target by default)
 // SMOKE_TEST_DIR may name the folder of the run, kept for its logs and screenshot.
@@ -15,11 +16,12 @@ const NAME = 'Convertigo Studio';
 // an engine without Jasper does not find the JspServlet of the default web.xml of Tomcat
 const KNOWN_ERRORS = [
 	/ClassNotFoundException: org\.apache\.jasper\.servlet\.JspServlet/,
-	/Servlet \[jsp\] in web application \[\/convertigo\] threw load\(\) exception/,
-	// A client may abandon its request when the application closes.
-	/^SEVERE: Servlet\.service\(\) for servlet \[AdminServlet\] in context with path \[\/convertigo\] threw exception \[org\.apache\.catalina\.connector\.ClientAbortException: java\.io\.IOException: Broken pipe\] with root cause\r?$/,
-	/^java\.io\.IOException: Broken pipe\r?$/
+	/Servlet \[jsp\] in web application \[\/convertigo\] threw load\(\) exception/
 ];
+// A client that leaves before its answer, such as the start probe of the application when Tomcat
+// accepts its request late: a warning, with the IOException it wraps on the next line.
+const CLIENT_ABORT =
+	/^SEVERE: Servlet\.service\(\) for servlet \[[^\]]+\] in context with path \[\/convertigo\] threw exception \[org\.apache\.catalina\.connector\.ClientAbortException: (java\.io\.IOException: [^\]]+)\] with root cause$/;
 
 /**
  * @param {string} target
@@ -98,10 +100,19 @@ for (const file of [logFile, path.join(workspaceDir, 'logs', 'engine.log')]) {
 		failures.push(`no engine log in ${file}`);
 		continue;
 	}
-	const errors = log
-		.split('\n')
-		.filter((line) => /\b(ERROR|SEVERE|FATAL)\b|Exception\b/.test(line))
-		.filter((line) => !KNOWN_ERRORS.some((known) => known.test(line)));
+	const lines = log.split(/\r?\n/);
+	const errors = [];
+	const aborts = [];
+	lines.forEach((line, i) => {
+		if (!/\b(ERROR|SEVERE|FATAL)\b|Exception\b/.test(line) || KNOWN_ERRORS.some((known) => known.test(line))) {
+			return;
+		}
+		const abortCause = CLIENT_ABORT.exec(lines[i - 1] ?? '')?.[1];
+		(CLIENT_ABORT.test(line) || line === abortCause ? aborts : errors).push(line);
+	});
+	if (aborts.length) {
+		console.warn(`Warning: ${file} has client aborts:\n${aborts.slice(0, 20).join('\n')}`);
+	}
 	if (errors.length) {
 		failures.push(`${file} has errors:\n${errors.slice(0, 20).join('\n')}`);
 	}
