@@ -51,6 +51,7 @@ import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.enums.Parameter;
@@ -221,6 +222,7 @@ public abstract class GenericServlet extends HttpServlet {
 
 					if (!projectName.contains("/")) {
 						try {
+							MigrationManager.waitProjectForRequest(projectName);
 							project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName);
 						} catch (Exception e) { }
 					}

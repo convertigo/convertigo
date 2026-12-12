@@ -64,6 +64,7 @@ import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EngineStatistics;
 import com.twinsoft.convertigo.engine.JobManager;
+import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.RequestableEngineEvent;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
@@ -99,6 +100,9 @@ public abstract class GenericRequester extends Requester {
 		boolean system = "true".equals(RequestAttribute.system.string(request));
 		DatabaseObjectsManager manager = system ? Engine.theApp.getSystemDatabaseObjectsManager()
 				: Engine.theApp.databaseObjectsManager;
+		if (!system) {
+			MigrationManager.waitProjectForRequest(projectName);
+		}
 		Project project = !system && Engine.isStudioMode() && Engine.objectsProvider != null
 				? Engine.objectsProvider.getProject(projectName) : manager.getOriginalProjectByName(projectName);
 		if (Engine.isStudioMode() && !system && !contextName.startsWith(ContextManager.STUDIO_CONTEXT_PREFIX)

@@ -42,6 +42,7 @@ import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EngineStatistics;
+import com.twinsoft.convertigo.engine.MigrationManager;
 import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
@@ -62,9 +63,11 @@ public class InternalRequester extends GenericRequester {
     
     public InternalRequester(Map<String, Object> request, HttpServletRequest httpServletRequest) throws EngineException {
     	String projectName = getString(request, Parameter.Project.getName());
-		DatabaseObjectsManager dbom = "true".equals(RequestAttribute.system.string(httpServletRequest))
-				? Engine.theApp.getSystemDatabaseObjectsManager()
-				: Engine.theApp.databaseObjectsManager;
+		boolean system = "true".equals(RequestAttribute.system.string(httpServletRequest));
+		DatabaseObjectsManager dbom = system ? Engine.theApp.getSystemDatabaseObjectsManager() : Engine.theApp.databaseObjectsManager;
+		if (!system) {
+			MigrationManager.waitProjectForRequest(projectName);
+		}
 		var project = dbom.getOriginalProjectByName(projectName);
 		if (project == null) {
 			throw new EngineException("Unknown project \"" + projectName + "\".");
