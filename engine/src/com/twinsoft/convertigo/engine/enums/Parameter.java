@@ -47,7 +47,7 @@ public enum Parameter {
 	RemoveNamespaces("__removeNamespaces"),
 	RemoveSession("__removeSession"),
 	ResponseExpiryDate("__responseExpiryDate"),
-	RsaEncoded("__encoded"),
+	Encoded("__encoded"),
 	Sequence("__sequence"),
 	SequenceInheritedTransactionContext("__inheritedContext"),
 	SessionId("__jSessionID"),

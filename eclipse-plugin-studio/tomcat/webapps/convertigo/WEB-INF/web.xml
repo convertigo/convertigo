@@ -298,16 +298,6 @@
 	</servlet-mapping>
 
 	<servlet>
-		<servlet-name>RsaPublicKeyServlet</servlet-name>
-		<servlet-class>
-			com.twinsoft.convertigo.engine.servlets.RsaPublicKeyServlet</servlet-class>
-	</servlet>
-	<servlet-mapping>
-		<servlet-name>RsaPublicKeyServlet</servlet-name>
-		<url-pattern>/rsa/publickey</url-pattern>
-	</servlet-mapping>
-
-	<servlet>
 		<servlet-name>QRCodeServlet</servlet-name>
 		<servlet-class>com.d_project.qrcode.web.QRCodeServlet</servlet-class>
 	</servlet>

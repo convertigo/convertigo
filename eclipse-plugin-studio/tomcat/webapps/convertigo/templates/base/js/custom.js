@@ -32,10 +32,9 @@ $.extend(true, C8O, {
      * their state cannot be modified later.
      *
      * If set by query, variable name should be preceded by __
-     * for example: ?__enc=true&... or #__enc=true&...
+     * for example: ?__i18n=fr&... or #__i18n=fr&...
      */
     init_vars: {
-//        enc: "false", /** enables rsa encoding */
 //        fs_server: null, /** force a couchdb server for fullsync. 'null' use pouchdb. Else expects 'http://user:pass@server:port' */
 //        fs_force_pouch: false, /** force to use pouch, even if fs_server isn't null */
 //        fs_force_pouch_replication: false, /** force to use pouch for sync and replicate commands, even if the fs_server isn't null */

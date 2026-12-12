@@ -19,7 +19,6 @@
 
 C8O = {
     init_vars: {
-        enc: "false", /** enable rsa encoding */
         i18n: ""
     },
     
@@ -1268,25 +1267,6 @@ $.ajaxSetup({
     }
 });
 C8O.addRecallParameter("__uid", C8O._define.uid);
-
-C8O._init.tasks.push(function (params) {
-    var value = C8O._remove(params, "__enc");
-    
-    if (C8O.isDefined(value)) {
-        C8O.log.trace("c8o.core: switch request encryption " + value);
-        C8O.init_vars.enc = value;
-    }
-    
-    if (C8O.isTrue(C8O.init_vars.enc) && !C8O._init.locks.rsa) {
-        C8O.log.debug("c8o.core: request encryption enabled");
-        
-        C8O._getScript(C8O._define.plugins_path + "rsa.js", function () {
-        	C8O._init.check(params);
-        });
-    } else {
-        C8O._init.check(params);    	
-    }
-});
 
 (function () {
     var start = function(){

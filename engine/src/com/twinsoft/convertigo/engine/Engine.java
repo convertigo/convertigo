@@ -330,7 +330,6 @@ public class Engine {
 
 	public HttpClientInterface httpClient4;
 
-	public RsaManager rsaManager;
 
 	private SimpleMap sharedServerMap = new SimpleMap();
 	private Map<String, SimpleMap> sharedProjectMap = new HashMap<>();
@@ -743,10 +742,6 @@ public class Engine {
 				// Initialization of the schedule manager
 				Engine.theApp.schedulerManager = new SchedulerManager(true);
 
-				// Initialization of the RSA manager
-				Engine.theApp.rsaManager = new RsaManager();
-				Engine.theApp.rsaManager.init();
-
 				// Initialization of the Schema manager
 				Engine.theApp.schemaManager = new SchemaManager();
 				Engine.theApp.schemaManager.init();
@@ -915,11 +910,6 @@ public class Engine {
 				if (Engine.theApp.couchDbManager != null) {
 					Engine.logEngine.info("Removing the couchdb manager");
 					Engine.theApp.couchDbManager.destroy();
-				}
-
-				if (Engine.theApp.rsaManager != null) {
-					Engine.logEngine.info("Removing the rsa manager");
-					Engine.theApp.rsaManager.destroy();
 				}
 
 				if (Engine.theApp.schemaManager != null) {

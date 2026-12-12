@@ -172,6 +172,9 @@ public class RestApiServlet extends GenericServlet {
 		
 		HttpServletRequestTwsWrapper wrapped_request = new HttpServletRequestTwsWrapper(request);
 		request = wrapped_request;
+		if (refuseEncodedParameters(request, response)) {
+			return;
+		}
 		
 		String method = request.getMethod();
 		String uri = request.getRequestURI();
@@ -431,12 +434,6 @@ public class RestApiServlet extends GenericServlet {
 		Log4jHelper.mdcSet(logParameters);
 		Log4jHelper.mdcPut(mdcKeys.ClientIP, request.getRemoteAddr());
 
-		String encoded = request.getParameter(Parameter.RsaEncoded.getName());
-		if (encoded != null) {
-			String query = Engine.theApp.rsaManager.decrypt(encoded, httpSession);
-			parameterRequest.clearParameters();
-			parameterRequest.addQuery(query);
-		}
 		return httpSession;
 	}
 

@@ -179,18 +179,15 @@ public abstract class GenericServlet extends HttpServlet {
 		if ((isProject = baseUrl.contains("/projects/") || baseUrl.contains("/system/")) || baseUrl.contains("/webclipper/")) {
 			long t0 = System.currentTimeMillis();
 			com.twinsoft.convertigo.engine.requesters.JsonResponse ownedJson = null;
-			// Some protocols (RSA/XSRF/MTOM) acquire a session before reaching the requester.
+			// Some protocols (XSRF/MTOM) acquire a session before reaching the requester.
 			request.setAttribute("convertigo.session.initiallyPresent", request.getSession(false) != null);
 			try {
 				prepareRequestSession(wrapped_request);
 				if (EnginePropertiesManager.getPropertyAsBoolean(PropertyName.XSRF_API)) {
 					HttpUtils.checkXSRF(request, response);
 				}
-				String encoded = request.getParameter(Parameter.RsaEncoded.getName());
-				if (encoded != null) {
-					String query = Engine.theApp.rsaManager.decrypt(encoded, request.getSession());
-					wrapped_request.clearParameters();
-					wrapped_request.addQuery(query);
+				if (refuseEncodedParameters(request, response)) {
+					return;
 				}
 
 				if (isProject && request.getMethod().equalsIgnoreCase("OPTIONS") && Engine.isStarted) {
@@ -396,6 +393,19 @@ public abstract class GenericServlet extends HttpServlet {
 			handleStaticData(request, response);
 			return;
 		}
+	}
+
+	/** The encryption of the request parameters was removed: a request that still sends them encrypted gets a clear error. */
+	static boolean refuseEncodedParameters(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		if (request.getParameter(Parameter.Encoded.getName()) == null) {
+			return false;
+		}
+		String message = "The encryption of request parameters (" + Parameter.Encoded.getName() + ") is no longer supported: send the parameters in clear, over HTTPS.";
+		Engine.logContext.warn("(GenericServlet) " + message + " Request: " + request.getRequestURI());
+		response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+		response.setContentType("text/plain; charset=UTF-8");
+		response.getWriter().print(message);
+		return true;
 	}
 
 	static void prepareRequestSession(HttpServletRequestTwsWrapper request) {
