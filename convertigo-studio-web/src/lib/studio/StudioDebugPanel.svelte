@@ -366,32 +366,34 @@
 			JavaScript debugging is disabled on this server.
 		</p>{/if}
 	{#if debugState?.attached}
-		<div class="debug-levels" aria-label="Debugging levels">
-			<p data-debug-current-level={debugState.currentLevel ?? ''}>
-				Current request: {debugState.currentLevel === 2
-					? 'Level 2 — Rhino sources'
-					: debugState.currentLevel === 1
-						? 'Level 1 — Blocks'
-						: 'No active request'}
-			</p>
-			<p data-debug-next-level={nextLevel}>
-				Next request: {nextLevel === 2 ? 'Level 2 — Rhino sources' : 'Level 1 — Blocks'}
-			</p>
-		</div>
-		{#if nextLevel === 2 || debugState.currentLevel === 2}
-			<p class="debug-notice" role="status">
-				Level 2 uses private code and fresh library state for each selected request.
-			</p>
-		{:else}
-			<p class="debug-help debug-ready">
-				Level 1: compiled code, prepared runners and library state stay shared.
-			</p>
-		{/if}
-		{#if debugState.currentLevel === 1 && nextLevel === 2}
-			<p class="debug-notice" role="status">
-				A source breakpoint added during this Level 1 request prepares the next execution. The
-				current request stays at Level 1.
-			</p>
+		{#if debugState.levels}
+			<div class="debug-levels" aria-label="Debugging levels">
+				<p data-debug-current-level={debugState.currentLevel ?? ''}>
+					Current request: {debugState.currentLevel === 2
+						? 'Level 2 — Rhino sources'
+						: debugState.currentLevel === 1
+							? 'Level 1 — Blocks'
+							: 'No active request'}
+				</p>
+				<p data-debug-next-level={nextLevel}>
+					Next request: {nextLevel === 2 ? 'Level 2 — Rhino sources' : 'Level 1 — Blocks'}
+				</p>
+			</div>
+			{#if nextLevel === 2 || debugState.currentLevel === 2}
+				<p class="debug-notice" role="status">
+					Level 2 uses private code and fresh library state for each selected request.
+				</p>
+			{:else}
+				<p class="debug-help debug-ready">
+					Level 1: compiled code, prepared runners and library state stay shared.
+				</p>
+			{/if}
+			{#if debugState.currentLevel === 1 && nextLevel === 2}
+				<p class="debug-notice" role="status">
+					A source breakpoint added during this Level 1 request prepares the next execution. The
+					current request stays at Level 1.
+				</p>
+			{/if}
 		{/if}
 		{#each debugState.targets ?? [] as target (target.id)}
 			{#if !target.selected}

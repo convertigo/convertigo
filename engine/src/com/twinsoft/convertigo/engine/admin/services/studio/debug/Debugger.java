@@ -40,7 +40,9 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefiniti
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition.Type;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
 import com.twinsoft.convertigo.engine.debug.JavascriptDebugger;
+import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.util.CopilotHelper;
+import com.twinsoft.convertigo.engine.util.RequiredProjects;
 
 /**
  * Drives the JavaScript debugger of the web Studio.
@@ -233,7 +235,9 @@ public class Debugger extends JSonService {
 		}
 		response.put("state", debugger.state().put("enabled", true).put("rhinoAvailable", rhino)
 				.put("rhinoRequested", debugger.hasRhinoBreakpoints())
-				.put("nextLevel", rhino && debugger.hasRhinoBreakpoints() ? 2 : 1).put("targets", JavascriptDebugger.targets(owner)));
+				.put("nextLevel", rhino && debugger.hasRhinoBreakpoints() ? 2 : 1).put("targets", JavascriptDebugger.targets(owner))
+				// the debugging levels concern the runtimes of the engine library only
+				.put("levels", RequiredProjects.isLoaded(FlowEngineBridge.ENGINE_PROJECT)));
 	}
 
 	/**

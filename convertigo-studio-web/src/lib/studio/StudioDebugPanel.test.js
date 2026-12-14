@@ -24,6 +24,7 @@ const state = (values = {}) => ({
 	breakOnExceptions: false,
 	enabled: true,
 	attached: true,
+	levels: true,
 	sessionId: 'test-session',
 	serial: 1,
 	pauseId: 1,
@@ -130,6 +131,15 @@ describe('JavaScript debugger component and session', () => {
 	it('warns about fresh library state when source breakpoints select Rhino', () => {
 		followDebugger(state({ rhinoAvailable: true, rhinoRequested: true, serial: 2 }));
 		expect(render(StudioDebugPanel).body).toContain('fresh library state');
+	});
+
+	it('shows no debugging level without the engine library', () => {
+		followDebugger(state({ levels: false, currentLevel: 2, nextLevel: 2, serial: 2 }));
+		const html = render(StudioDebugPanel).body;
+		expect(html).not.toContain('Debugging levels');
+		expect(html).not.toContain('Level 1');
+		expect(html).not.toContain('Level 2');
+		expect(html).not.toContain('library state');
 	});
 
 	it('shows current and next levels independently in web and Eclipse', () => {
