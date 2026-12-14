@@ -48,6 +48,7 @@ import com.twinsoft.convertigo.engine.servlets.CompressionFilter;
 
 public class ServletUtilsCacheControlTest {
 	private static final String MOBILE = "/projects/demo/DisplayObjects/mobile/";
+	private static final String PWA = "/projects/demo/DisplayObjects/pwas/published_1a2b3c/";
 	private static final String IMMUTABLE = "public, max-age=31536000, immutable";
 	private static final String REVALIDATE = "no-cache, must-revalidate";
 	private static final String SHORT = "public, max-age=60, must-revalidate";
@@ -102,6 +103,26 @@ public class ServletUtilsCacheControlTest {
 			assertEquals(name, IMMUTABLE, ServletUtils.getStaticCacheControl(
 					"/projects/demo/DisplayObjects/pwas/sample/" + name,
 					name.substring(name.lastIndexOf('/') + 1), 60));
+		}
+	}
+
+	@Test
+	public void recognizesFingerprintedBundlesAndMediaInTheSubfoldersOfAnApplication() {
+		for (var root : List.of(MOBILE, PWA)) {
+			for (var name : List.of("chunk-G4XWZKYA.js", "styles-5YGRMA3B.css", "scripts/chunk-G4XWZKYA.js",
+					"scripts/styles-5YGRMA3B.css", "scripts/main-GZ62CSQV.js.map", "scripts/lazy/chunk-IGCSZ4TO.mjs",
+					"scripts/media/codicon-LCPAQIGT.ttf", "scripts/media/saira-latin-400-normal-OG7TRS4Z.woff2")) {
+				assertEquals(root + name, IMMUTABLE, policy(root, name));
+			}
+			for (var name : List.of("scripts/main.js", "scripts/styles.css", "scripts/main-production.js",
+					"scripts/main-ABC_def123.js", "scripts/media/font.woff2", "assets/custom-ABCDEFGH.js",
+					"assets/media/logo-ABCDEFGH.svg")) {
+				assertEquals(root + name, SHORT, policy(root, name));
+			}
+			for (var name : List.of("index.html", "scripts/index.html", "ngsw.json", "ngsw-worker.js",
+					"scripts/ngsw-worker.js")) {
+				assertEquals(root + name, REVALIDATE, policy(root, name));
+			}
 		}
 	}
 
@@ -323,7 +344,11 @@ public class ServletUtilsCacheControlTest {
 	}
 
 	private static String policy(String name) {
-		return ServletUtils.getStaticCacheControl(MOBILE + name, name.substring(name.lastIndexOf('/') + 1), 60);
+		return policy(MOBILE, name);
+	}
+
+	private static String policy(String root, String name) {
+		return ServletUtils.getStaticCacheControl(root + name, name.substring(name.lastIndexOf('/') + 1), 60);
 	}
 
 	private File file(String name, String content) throws Exception {
