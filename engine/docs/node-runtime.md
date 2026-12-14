@@ -19,7 +19,8 @@ The default runtime is used by services such as PouchDB and by callers of
    The engine does not modify this directory; it can be read-only.
 3. The existing runtime cache, followed by an on-demand download if necessary.
    The cache remains in the local working directory when configured, otherwise
-   in the workspace. A portable WAR includes no Node binary and follows this path.
+   in the workspace. A portable WAR, and a Docker image by default, include no
+   Node binary and follow this path.
 
 `getDefaultNodeDir()` discovers the location without downloading. `getNodeDir()`
 ensures that the requested runtime is available and returns its executable
@@ -73,8 +74,11 @@ certainty; the message describes the observed failure without guessing its cause
 ## Packaging
 
 - `generateDockerfile` renders the default and AKS Dockerfiles with the Gradle
-  version. Both download the official Linux archive for the image architecture,
-  verify its SHA-256 and install it after expanding the WAR.
+  version. Their Node.js step is off by default (`CONVERTIGO_NODE_RUNTIME=false`
+  in `docker/Dockerfile.tpl`). With `true`, or with
+  `--build-arg CONVERTIGO_NODE_RUNTIME=true`, they download the official Linux
+  archive for the image architecture, verify its SHA-256 and install it after
+  expanding the WAR.
 - `bundleStudioNodeRuntimes` adds the appropriate distribution to each assembled
   Eclipse Studio before signing and archiving. Run it after the Tycho product
   build. CI invokes it for Windows x64, Linux x64 and macOS x64/arm64.

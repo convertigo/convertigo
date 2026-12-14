@@ -3,10 +3,11 @@ Third-party runtime distributions
 
 Node.js (https://nodejs.org/)
 
-Convertigo distributions for Docker, desktop Studios and Windows Server include
-the official Node.js runtime, with npm. Its version is selected by
-nodeRuntimeVersion in build.gradle. Project templates may request another Node.js
-version, downloaded separately when needed. The portable WAR does not bundle it.
+Convertigo distributions for desktop Studios and Windows Server, and Docker
+images built with CONVERTIGO_NODE_RUNTIME=true, include the official Node.js
+runtime, with npm. Its version is selected by nodeRuntimeVersion in build.gradle.
+Project templates may request another Node.js version, downloaded separately
+when needed. The portable WAR does not bundle it.
 
 Node.js is licensed under the MIT license and includes third-party components
 under their respective licenses. The original LICENSE file is shipped unchanged
@@ -22,3 +23,10 @@ binaries, which include LevelDB and Snappy. Their licenses (Apache-2.0, MIT,
 BSD-3-Clause, ISC and others) and the list of the bundled packages are shipped in
 WEB-INF/pouchdb/THIRD-PARTY-NOTICES.txt; the changes made by Convertigo are listed
 at the top of pouchdb-server.cjs.
+
+Material Design Icons (https://pictogrammers.com/library/mdi/)
+
+The icons of the Convertigo objects and of the actions of the Studios are drawn with
+glyphs of Material Design Icons by Pictogrammers, licensed under the Apache License 2.0
+(https://github.com/Templarian/MaterialDesign/blob/master/LICENSE). Convertigo recolors
+and combines the glyphs (convertigo-svg-icons/ThemeIcons).

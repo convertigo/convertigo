@@ -107,8 +107,14 @@ RUN export GNUPGHOME="$(mktemp -d)" \
         && chmod -R a+rX WEB-INF/lib WEB-INF/classes \
         && rm -rf /tmp/*)
 
-## Install the default Node.js runtime for this image's architecture, outside the portable WAR.
+## Node.js is not included by default, as with the portable WAR: the engine downloads a complete Node.js runtime,
+## with npm, the first time it needs one. To include the default runtime for the image's architecture again, set
+## CONVERTIGO_NODE_RUNTIME=true below and run ./gradlew generateDockerfile, or build with
+## --build-arg CONVERTIGO_NODE_RUNTIME=true.
+ARG CONVERTIGO_NODE_RUNTIME=false
+COPY ./third-party-notices.txt /tmp/third-party-notices.txt
 RUN set -eu; \
+    if [ "$CONVERTIGO_NODE_RUNTIME" != true ]; then rm /tmp/third-party-notices.txt; exit 0; fi; \
     case "$(dpkg --print-architecture)" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) exit 1 ;; esac; \
     node_version=%NODE_VERSION%; \
     node_archive="node-${node_version}-linux-${node_arch}.tar.gz"; \
@@ -123,9 +129,9 @@ RUN set -eu; \
     test -s "$node_dir/LICENSE"; \
     test "$("$node_dir/bin/node" --version)" = "$node_version"; \
     printf '%s\n' "$node_version" > "$node_dir/.convertigo-node-version"; \
+    mkdir "$node_dir/legal"; \
+    mv /tmp/third-party-notices.txt "$node_dir/legal/third-party-notices.txt"; \
     rm "$node_archive" SHASUMS256.txt node.sha256
-
-COPY ./third-party-notices.txt webapps/convertigo/WEB-INF/node/legal/third-party-notices.txt
 
 ## copy the ROOT index that redirect to the 'convertigo' webapp
 

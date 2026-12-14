@@ -3,10 +3,11 @@ Third-party runtime distributions
 
 Node.js (https://nodejs.org/)
 
-Convertigo distributions for Docker, desktop Studios and Windows Server include
-the official Node.js runtime, with npm. Its version is selected by
-nodeRuntimeVersion in build.gradle. Project templates may request another Node.js
-version, downloaded separately when needed. The portable WAR does not bundle it.
+Convertigo distributions for desktop Studios and Windows Server, and Docker
+images built with CONVERTIGO_NODE_RUNTIME=true, include the official Node.js
+runtime, with npm. Its version is selected by nodeRuntimeVersion in build.gradle.
+Project templates may request another Node.js version, downloaded separately
+when needed. The portable WAR does not bundle it.
 
 Node.js is licensed under the MIT license and includes third-party components
 under their respective licenses. The original LICENSE file is shipped unchanged
