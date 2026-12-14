@@ -81,6 +81,7 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.DirClassLoader;
+import com.twinsoft.convertigo.engine.util.ExperimentalFeatures;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
 import com.twinsoft.convertigo.engine.util.HttpUtils.HttpClientInterface;
@@ -1782,6 +1783,14 @@ public class Engine {
 			// an unknown value: the default
 			return false;
 		}
+	}
+
+	/**
+	 * @return whether the console offers the web Studio (its menu and its page): in the Eclipse Studio only with its
+	 *         preference of the experimental features, else when the web Studio can edit projects
+	 */
+	public static boolean isWebStudioOffered() {
+		return isStudioMode() ? ExperimentalFeatures.isShownByEngine() : isWebStudioAllowed();
 	}
 
 	/** @return what the engine builds: all in the Studio and the CLI, else the server_build level */

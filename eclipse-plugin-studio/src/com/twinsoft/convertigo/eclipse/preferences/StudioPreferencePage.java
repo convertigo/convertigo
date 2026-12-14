@@ -158,7 +158,7 @@ public class StudioPreferencePage extends PreferencePage implements IWorkbenchPr
 
 		cbExperimentalFeatures = new BooleanFieldEditor(
 				ConvertigoPlugin.PREFERENCE_EXPERIMENTAL_FEATURES,
-				"Show new experimental features (native JSON sequences, native JSON steps, JSON path sources)", groupGeneral);
+				"Show new experimental features (web Studio, native JSON sequences, native JSON steps, JSON path sources)", groupGeneral);
 		cbExperimentalFeatures.setPage(this);
 		cbExperimentalFeatures.setPreferenceStore(getPreferenceStore());
 		cbExperimentalFeatures.load();

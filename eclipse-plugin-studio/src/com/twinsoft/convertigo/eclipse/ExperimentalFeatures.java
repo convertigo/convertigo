@@ -31,8 +31,8 @@ import com.twinsoft.convertigo.eclipse.views.palette.PaletteView;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboBean;
 
 /**
- * The Studio preference that shows the new experimental features (JSON native sequences, their native steps, the
- * JSON path sources). Unchecked, the default, the Studio offers no way to create or turn them on: the native steps
+ * The Studio preference that shows the new experimental features (the web Studio, JSON native sequences, their
+ * native steps, the JSON path sources). Unchecked, the default, the Studio offers no way to create or turn them on: the native steps
  * are not in the palette nor in the creation wizards, the JSON native properties of a sequence are hidden while they
  * are off, and the JSON pickers and their menus are hidden. What a project already holds is always shown and
  * editable: a native step, a native sequence, a JSON path source.
