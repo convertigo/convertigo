@@ -67,6 +67,17 @@ public class HiddenEnginePropertiesTest {
 	}
 
 	@Test
+	public void thePropertiesOfAnOptionalLibraryAreListedOnlyWithIt() {
+		// no engine here: the library project they require is not loaded
+		for (PropertyName property : List.of(PropertyName.JAVASCRIPT_RUNTIME_POOL_SIZE, PropertyName.JAVASCRIPT_RUNTIME_IDLE_SECONDS,
+				PropertyName.JAVASCRIPT_RUNTIME_REENTRANT, PropertyName.JAVASCRIPT_RUNTIME_WARMUP,
+				PropertyName.JAVASCRIPT_AUTHORING_CACHE, PropertyName.JAVASCRIPT_AUTHORING_WARMUP)) {
+			assertFalse(property.getKey(), property.isVisible());
+			assertFalse(property.getKey(), property.isHidden());
+		}
+	}
+
+	@Test
 	public void theyAreNotWrittenAsCommentedDefaults() throws Exception {
 		String saved = saved();
 		for (PropertyName property : HIDDEN) {

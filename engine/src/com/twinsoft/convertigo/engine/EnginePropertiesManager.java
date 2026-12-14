@@ -66,6 +66,7 @@ import org.apache.logging.log4j.util.ReadOnlyStringMap;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.events.PropertyChangeEvent;
 import com.twinsoft.convertigo.engine.events.PropertyChangeEventListener;
+import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.sessions.SessionStoreMode;
 import com.twinsoft.convertigo.engine.sessions.RedisStartupFallback;
 import com.twinsoft.convertigo.engine.sessions.RedisTopology;
@@ -74,6 +75,7 @@ import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.JsonLogLayout;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
+import com.twinsoft.convertigo.engine.util.RequiredProjects;
 
 public class EnginePropertiesManager {
 	private enum Visibility { VISIBLE, HIDDEN, HIDDEN_CLOUD, HIDDEN_SERVER };
@@ -92,6 +94,8 @@ public class EnginePropertiesManager {
 		Class<? extends ComboEnum> combo() default EmptyCombo.class;
 		PropertyType propertyType() default PropertyType.Text;
 		boolean ciphered() default false;
+		/** the project a property requires, as a bean of database_objects.xml: listed only while it is loaded */
+		String requires() default "";
 	}
 
 	/**
@@ -602,13 +606,13 @@ public class EnginePropertiesManager {
 	public enum PropertyName {
 		@PropertyOptions(advance = true, propertyType = PropertyType.Boolean, visibility = Visibility.HIDDEN)
 		TIMING_TRACE_ALLOCATIONS ("timing.trace.allocations", "false", "Attribute allocations by node and boundary (diagnostic)", PropertyCategory.Main),
-		@PropertyOptions
+		@PropertyOptions(requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_RUNTIME_POOL_SIZE ("javascript.runtime_pool_size", "0", "Maximum retained isolated runtimes per provider (0: 8 in Studio, 128 on server; maximum 256)", PropertyCategory.Main),
-		@PropertyOptions
+		@PropertyOptions(requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_RUNTIME_IDLE_SECONDS ("javascript.runtime_idle_seconds", "300", "Discard idle execution runtimes on subsequent pool access after this delay (seconds)", PropertyCategory.Main),
-		@PropertyOptions(propertyType = PropertyType.Boolean)
+		@PropertyOptions(propertyType = PropertyType.Boolean, requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_RUNTIME_REENTRANT ("javascript.runtime_reentrant", "true", "Reuse a compatible caller runtime for nested execution on the same thread and project generation", PropertyCategory.Main),
-		@PropertyOptions(propertyType = PropertyType.Combo, combo = RuntimeWarmup.class)
+		@PropertyOptions(propertyType = PropertyType.Combo, combo = RuntimeWarmup.class, requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_RUNTIME_WARMUP ("javascript.runtime_warmup", "auto", "Prepare in the background, once the projects are loaded at the start of the engine and when a project is loaded again (deployed, imported, reloaded) for it and the projects referencing it, the runtimes of their requestables run by a runtime provider: blocks, modules and the execution plan of each requestable, compiled as their first requests would, so that these requests do not wait for them. Nothing is executed. One thread of low priority, stopped with the engine. auto: on a server, not in the Studio; on: also in the Studio; off: never", PropertyCategory.Main),
 		@PropertyOptions(advance = true, propertyType = PropertyType.Boolean)
 		NPM_ALLOW_ALL_SCRIPTS ("npm.allow_all_scripts", "true", "Let npm (npm 11 and later) run dependency install scripts as npm 10 did when the project has no script policy. The engine and Studio keep an existing npm_config_dangerously_allow_all_scripts environment setting", PropertyCategory.Main),
@@ -708,9 +712,9 @@ public class EnginePropertiesManager {
 		JAVASCRIPT_SHARED_SCOPE ("javascript.shared_scope", "native", "native: the native sequences (Sequence.nativeExecution) and their calls run their JavaScript in a light scope over one sealed scope of the standard objects, instead of building the standard objects again for each request; all: every requestable does (its scripts then cannot change the standard objects); false: none", PropertyCategory.Main),
 		@PropertyOptions(advance = true, propertyType = PropertyType.Combo, combo = BytecodeCache.class)
 		JAVASCRIPT_BYTECODE_CACHE ("javascript.bytecode_cache", "auto", "Keep on disk the classes generated for the JavaScript code of the files of projects, in their _private folder (moved to the local working directory when configured), to load them at the next start instead of compiling them again. auto: in a running engine, turned off for the run when loading does not save at least a quarter of the compilation; on: always; off: never", PropertyCategory.Main),
-		@PropertyOptions(advance = true, propertyType = PropertyType.Combo, combo = AuthoringCache.class)
+		@PropertyOptions(advance = true, propertyType = PropertyType.Combo, combo = AuthoringCache.class, requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_AUTHORING_CACHE ("javascript.authoring_cache", "auto", "Keep on disk, in the local working directory when configured (else in the workspace), the authoring responses of the runtime providers that the Studio asks first (project trees, palettes, catalogs), keyed by the version of the engine, the provider, the request and the state of the files of the project and of the projects it uses, so that they are not computed again after a restart. Bounded to 256 MB, the entries read least recently removed first; a response showing the value of a secret global symbol is never written. auto: in a running engine; on: always; off: never", PropertyCategory.Main),
-		@PropertyOptions(advance = true, propertyType = PropertyType.Combo, combo = AuthoringWarmup.class)
+		@PropertyOptions(advance = true, propertyType = PropertyType.Combo, combo = AuthoringWarmup.class, requires = FlowEngineBridge.ENGINE_PROJECT)
 		JAVASCRIPT_AUTHORING_WARMUP ("javascript.authoring_warmup", "auto", "Prepare in the background, from the first call of the web Studio after a start, the authoring responses of the runtime providers missing from the disk cache (javascript.authoring_cache): the tree of each loaded project, then the palettes of the projects opened in the Studio. One thread of low priority, waiting for the Studio calls in progress, stopped with the engine. auto: on a server with the web Studio enabled, not in the Studio; on: also in the Studio; off: never", PropertyCategory.Main),
 
 		/** ACCOUNTS */
@@ -1113,6 +1117,9 @@ public class EnginePropertiesManager {
 		public boolean isVisible() {
 			PropertyOptions propertyOptions = GenericUtils.getAnnotation(PropertyOptions.class, this);
 			if (propertyOptions != null) {
+				if (!propertyOptions.requires().isEmpty() && !RequiredProjects.isLoaded(propertyOptions.requires())) {
+					return false;
+				}
 				Visibility visibility = propertyOptions.visibility();
 				switch (visibility) {
 				case VISIBLE: return true;

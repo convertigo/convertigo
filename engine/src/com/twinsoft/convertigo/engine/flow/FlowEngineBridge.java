@@ -78,7 +78,9 @@ public class FlowEngineBridge {
 	/** Counts calls before runtime lookup, including failures and cache hits. */
 	public static long syncInputsAttempts() { return syncInputsAttempts.get(); }
 
-	public static final String DEFAULT_ENGINE_QNAME = "lib_flow_engine.Engine";
+	/** the library project that brings the engine: without it loaded, nothing of it is offered */
+	public static final String ENGINE_PROJECT = "lib_flow_engine";
+	public static final String DEFAULT_ENGINE_QNAME = ENGINE_PROJECT + ".Engine";
 
 	private static final String ENGINE_BASE_PATH = FlowSourceLayout.current().root() + "/";
 	private static final Map<String, CachedEngineSource> engineSourceCache = new ConcurrentHashMap<>();
