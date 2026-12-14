@@ -377,7 +377,7 @@ dependencies {
 	compileFlat    'org.hsqldb:hsqldb:2.7.4'
 	compileFlat    'org.mariadb.jdbc:mariadb-java-client:3.5.11'
 	compileFlat    'org.postgresql:postgresql:42.7.15'
-	compileFlat    'org.redisson:redisson:4.3.1'
+	compileFlat    'org.redisson:redisson:4.9.0'
 	// end runtime dependencies
 	compileFlat    'org.apache.tomcat.embed:tomcat-embed-core:' + tomcatVersion
 	compileFlat    'org.apache.tomcat.embed:tomcat-embed-websocket:' + tomcatVersion
