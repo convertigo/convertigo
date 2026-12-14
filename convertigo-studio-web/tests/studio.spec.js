@@ -1815,8 +1815,8 @@ test('studio opens a selected backend object with tree, execution and flow synch
 	await page.getByRole('button', { name: 'Clear' }).click();
 	await expect(responseEditor(page)).toHaveCount(0);
 
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
-	await expect(page.getByRole('tab', { name: 'Flow', exact: true })).toHaveAttribute(
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
+	await expect(page.getByRole('tab', { name: 'Graph', exact: true })).toHaveAttribute(
 		'aria-selected',
 		'true'
 	);
@@ -2495,7 +2495,7 @@ test('studio follows the objects an agent reveals in the Vibe profile, in the tr
 	await page.getByRole('radio', { name: 'Vibe' }).click();
 	const tree = page.getByRole('tree', { name: 'Projects' });
 	await expect(tree.locator(`[data-node-id="${projectName}"]`).first()).toBeVisible();
-	await expect(page.getByRole('tab', { name: 'Flow', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('tab', { name: 'Graph', exact: true })).toHaveCount(0);
 	// the user talks to the agent: the focus is in the frame of the Assistant
 	const assistant = page.locator('iframe[title="Convertigo Assistant"]');
 	await expect(assistant).toBeVisible();
@@ -2514,7 +2514,7 @@ test('studio follows the objects an agent reveals in the Vibe profile, in the tr
 	);
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('Init');
 	await expect(page).toHaveURL(/TestSequence/);
-	await expect(page.getByRole('tab', { name: 'Flow', exact: true })).toHaveAttribute(
+	await expect(page.getByRole('tab', { name: 'Graph', exact: true })).toHaveAttribute(
 		'aria-selected',
 		'true'
 	);
@@ -2689,7 +2689,7 @@ test('studio follows an agent in another profile only when its preference asks',
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('Init', {
 		timeout: 8_000
 	});
-	await expect(page.getByRole('tab', { name: 'Flow', exact: true })).toHaveAttribute(
+	await expect(page.getByRole('tab', { name: 'Graph', exact: true })).toHaveAttribute(
 		'aria-selected',
 		'true'
 	);
@@ -4118,7 +4118,7 @@ test('studio keeps tree, flow and url synchronized after a flow rename mutation'
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 
 	await flowNodeName(page, 'Init').click();
 	await page.getByRole('button', { name: 'Rename step' }).click();
@@ -4146,7 +4146,7 @@ test('studio keeps flow and url synchronized after a tree rename mutation', asyn
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await selectTreeNode(page, initStepId);
@@ -4177,7 +4177,7 @@ test('studio keeps tree, flow and url synchronized after a flow delete mutation'
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await expect(
@@ -4294,7 +4294,7 @@ test('studio adds a palette step from the flow and opens inline rename', async (
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await page.getByRole('tab', { name: 'Palette' }).click();
@@ -4446,7 +4446,7 @@ test('studio moves a tree step and keeps flow and url synchronized', async ({ pa
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await expectTreeStepOrder(page, ['Init', 'Second', 'return']);
@@ -4500,7 +4500,7 @@ test('studio reorders structured child steps without collapsing their parent', a
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await ensureTreeNodeExpanded(page, objectId);
@@ -4558,7 +4558,7 @@ test('studio moves a structured flow child before a sibling and keeps tree and u
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Graph', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await ensureTreeNodeExpanded(page, objectId);

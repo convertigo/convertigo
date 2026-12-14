@@ -1622,7 +1622,7 @@
 	<section class="flow-dashboard__viewer">
 		<div class="flow-dashboard__toolbar">
 			<div class="flow-dashboard__title">
-				<span>{(rootId && rootName) || selectedSequence?.name || 'Flow'}</span>
+				<span>{(rootId && rootName) || selectedSequence?.name || 'Graph'}</span>
 				{#if flow}
 					{@const steps = flow.nodes.filter((node) => !node.data?.placeholder).length}
 					<span class="flow-dashboard__metrics">

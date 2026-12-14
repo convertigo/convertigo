@@ -187,7 +187,7 @@
 	const WORK_VIEWS = [
 		{ id: 'execution', label: 'Execution', icon: 'mdi:play-circle-outline' },
 		{ id: 'code', label: 'Code', icon: 'mdi:code-tags' },
-		{ id: 'flow', label: 'Flow', icon: 'mdi:source-branch' },
+		{ id: 'flow', label: 'Graph', icon: 'mdi:source-branch' },
 		{ id: 'doc', label: 'Doc', icon: 'mdi:book-open-variant' }
 	];
 	const DOCK_LEFT_VIEWS = ['projects', 'search', 'git'];

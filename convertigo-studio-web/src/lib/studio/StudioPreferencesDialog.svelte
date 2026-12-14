@@ -180,7 +180,7 @@
 					</select>
 					<small>
 						With the Reveal mode of the Assistant on, the objects its agent creates or changes are
-						selected in the tree, with the Flow of their sequence or the preview of their page.
+						selected in the tree, with the graph of their sequence or the preview of their page.
 					</small>
 				</label>
 				<label class="studio-dialog__field">

@@ -129,8 +129,8 @@
 			{#if showFlowOverview}
 				<StudioIconButton
 					icon="mdi:source-branch"
-					title="Show flow"
-					ariaLabel="Show flow"
+					title="Show graph"
+					ariaLabel="Show graph"
 					size="md"
 					onclick={onShowFlow}
 				/>
