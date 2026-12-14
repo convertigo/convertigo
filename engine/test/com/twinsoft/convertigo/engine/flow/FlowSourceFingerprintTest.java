@@ -66,6 +66,17 @@ public class FlowSourceFingerprintTest {
 		Files.setLastModifiedTime(file, FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + TimeUnit.SECONDS.toMillis(2)));
 	}
 
+	/**
+	 * Another content for a file, with the date after the one it had: the clock can give a write the date of the one
+	 * before, made in the same millisecond or the same tick.
+	 */
+	private static void rewrite(Path file, String text) throws Exception {
+		var date = Files.getLastModifiedTime(file);
+		Files.writeString(file, text);
+		Files.setLastModifiedTime(file, date);
+		touch(file);
+	}
+
 	@Test
 	public void aWalkOfTheSameFilesGivesTheSameFingerprint() {
 		var first = walk(root);
@@ -162,8 +173,7 @@ public class FlowSourceFingerprintTest {
 		var first = walked(root, null);
 		touch(file);
 		var second = walked(root, first);
-		Files.writeString(file, "var a = 2;\n");
-		touch(file);
+		rewrite(file, "var a = 2;\n");
 		var third = walked(root, second);
 		assertEquals(1, third.reads());
 		assertNotEquals(second.text(), third.text());
@@ -302,7 +312,7 @@ public class FlowSourceFingerprintTest {
 		var second = walking.get(20, TimeUnit.SECONDS);
 		assertTrue(second.startsWith("second:"));
 		// the descriptor of the project changed: its stamp tells, the callers wait for the walk
-		Files.writeString(root.resolve("c8oProject.yaml"), "convertigo: 8.5.1\n");
+		rewrite(root.resolve("c8oProject.yaml"), "convertigo: 8.5.1\n");
 		var heldAgain = new java.util.concurrent.CountDownLatch(1);
 		var releaseAgain = new java.util.concurrent.CountDownLatch(1);
 		var third = pool.submit(() -> root(root, "third", held(heldAgain, releaseAgain, walks)));
