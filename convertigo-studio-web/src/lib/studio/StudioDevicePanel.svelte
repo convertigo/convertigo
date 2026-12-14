@@ -3,6 +3,7 @@
 	import AccordionSection from '#lib/common/components/AccordionSection.svelte';
 	import { bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
+	import { canTurn } from '#lib/dashboard/deviceTurn.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import {
 		addCustomDevice,
@@ -47,7 +48,7 @@
 	} = $props();
 
 	let selectedDevice = $derived(deviceById(selectedDeviceId));
-	let selectedDeviceType = $derived(selectedDevice?.type ?? '');
+	let turnable = $derived(canTurn(selectedDevice));
 	let selectedDeviceTitle = $derived(
 		selectedDevice?.id === 'none' ? 'Responsive' : (selectedDevice?.title ?? 'Responsive')
 	);
@@ -80,11 +81,7 @@
 	 * @param {boolean} nextLandscape
 	 */
 	function setLandscape(nextLandscape) {
-		if (
-			selectedDeviceType === 'phone' ||
-			selectedDeviceType === 'tablet' ||
-			selectedDeviceType === 'custom'
-		) {
+		if (turnable) {
 			landscape = nextLandscape;
 		}
 	}
@@ -154,8 +151,8 @@
 		<button
 			type="button"
 			class="layout-x-center-low"
-			class:studio-device-panel__orientation-button--active={!landscape}
-			disabled={selectedDeviceType !== 'phone' && selectedDeviceType !== 'tablet'}
+			class:studio-device-panel__orientation-button--active={!landscape || !turnable}
+			disabled={!turnable}
 			aria-label="Portrait orientation"
 			onclick={() => setLandscape(false)}
 		>
@@ -165,8 +162,8 @@
 		<button
 			type="button"
 			class="layout-x-center-low"
-			class:studio-device-panel__orientation-button--active={landscape}
-			disabled={selectedDeviceType !== 'phone' && selectedDeviceType !== 'tablet'}
+			class:studio-device-panel__orientation-button--active={landscape && turnable}
+			disabled={!turnable}
 			aria-label="Landscape orientation"
 			onclick={() => setLandscape(true)}
 		>

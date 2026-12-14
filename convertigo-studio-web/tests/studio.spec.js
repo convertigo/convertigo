@@ -2320,6 +2320,93 @@ test('studio frontend profile exposes preview devices from a navigation drawer',
 	await expect(page.getByText('iPhone 17 Pro · 874×402')).toBeVisible();
 });
 
+test('dashboard preview turns a phone a quarter turn and back, and no computer', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/projects.List*', (route) =>
+		route.fulfill({
+			json: {
+				admin: { projects: { project: [{ name: projectName, comment: '', hasFrontend: 'true' }] } }
+			}
+		})
+	);
+	const frame = (title) => `iframe[title='${title} Preview']`;
+
+	// the preview of the frontend of the project, whose list opens the devices
+	await page.goto('/dashboard/');
+	await page
+		.locator(`a[href*="/dashboard/${projectName}/frontend"]`)
+		.first()
+		.dispatchEvent('click');
+	await expect(page).toHaveURL(new RegExp(`/dashboard/${projectName}/frontend/[^/]+/$`));
+	await page.getByRole('button', { name: /Apple — Mac/ }).click();
+	await page.locator('a[href="../MacBook-Air-13/"]').click();
+	await expect(page.locator(frame('MacBook Air 13"'))).toBeAttached();
+	await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
+	await expectShownWhole(page, frame('MacBook Air 13"'), 'dashboard');
+	await page.screenshot({ path: test.info().outputPath('dashboard-computer.png') });
+
+	await page.getByRole('button', { name: /Apple — iPhone/ }).click();
+	await page.locator('a[href="../iPhone-17-Pro_v/"]').click();
+	await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
+	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+
+	const turning = sampleTurn(page, frame('iPhone 17 Pro'), 'dashboard');
+	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+	await page.waitForTimeout(150);
+	await page.screenshot({ path: test.info().outputPath('dashboard-phone-turning.png') });
+	expectQuarterTurn(await turning, -90);
+	await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
+	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+	await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
+
+	const returning = sampleTurn(page, frame('iPhone 17 Pro'), 'dashboard');
+	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+	expectQuarterTurn(await returning, 0);
+	await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+});
+
+test('web Studio preview turns a phone a quarter turn and back, and no computer', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	await selectTreeNode(page, projectName);
+	await page.getByRole('radio', { name: 'Frontend' }).click();
+	const stage = '.studio-preview__stage--framed';
+
+	await page.getByRole('button', { name: 'Choose preview device' }).click();
+	await page.getByRole('button', { name: /Apple Mac/ }).click();
+	await page.getByRole('button', { name: 'Select device MacBook Air 13"', exact: true }).click();
+	await expect(page.locator(stage)).toBeAttached();
+	await expect(page.getByRole('button', { name: 'Rotate viewport' })).toHaveCount(0);
+	await expectShownWhole(page, stage, 'studio');
+	await page.screenshot({ path: test.info().outputPath('studio-computer.png') });
+
+	await page.getByRole('button', { name: 'Choose preview device' }).click();
+	await expect(page.getByRole('button', { name: 'Landscape orientation' })).toBeDisabled();
+	await page.getByRole('button', { name: /Apple iPhone/ }).click();
+	await page.getByRole('button', { name: 'Select device iPhone 17 Pro', exact: true }).click();
+	await expect(page.getByText('iPhone 17 Pro').first()).toBeVisible();
+	await expectShownWhole(page, stage, 'studio');
+	await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
+
+	const turning = sampleTurn(page, stage, 'studio');
+	await page.getByRole('button', { name: 'Rotate viewport' }).click();
+	await page.waitForTimeout(150);
+	await page.screenshot({ path: test.info().outputPath('studio-phone-turning.png') });
+	expectQuarterTurn(await turning, -90);
+	await expect(page.locator(stage)).toBeAttached();
+	await expectShownWhole(page, stage, 'studio');
+	await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
+
+	const returning = sampleTurn(page, stage, 'studio');
+	await page.getByRole('button', { name: 'Rotate viewport' }).click();
+	expectQuarterTurn(await returning, 0);
+	await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
+});
+
 for (const [production, served] of /** @type {const} */ ([
 	['none', true],
 	['built', false]
@@ -5042,6 +5129,85 @@ async function ensureTreeNodeExpanded(page, nodeId) {
  * such a page is not a 404.
  * @param {import('@playwright/test').Page} page
  */
+/**
+ * The angles of a framed device along its turn, frame by frame.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} selector the iframe of the dashboard, or the stage of the web Studio
+ * @param {'dashboard' | 'studio'} view
+ */
+async function sampleTurn(page, selector, view, durationMs = 1500) {
+	return page.evaluate(
+		async ({ selector, view, durationMs }) => {
+			const angles = [];
+			const start = performance.now();
+			while (performance.now() - start < durationMs) {
+				const element = document.querySelector(selector);
+				const text =
+					view === 'dashboard'
+						? (element?.parentElement?.style.transform ?? '')
+						: element
+							? getComputedStyle(element).getPropertyValue('--studio-preview-turn')
+							: '';
+				const match = /rotate\((-?[\d.]+(?:e-?\d+)?)deg\)/.exec(text);
+				if (match) {
+					angles.push(Number(match[1]));
+				}
+				await new Promise((resolve) => requestAnimationFrame(resolve));
+			}
+			return angles;
+		},
+		{ selector, view, durationMs }
+	);
+}
+
+/**
+ * A quarter turn that ends with a small shake past its end, never a half turn.
+ * @param {number[]} angles
+ * @param {number} end
+ */
+function expectQuarterTurn(angles, end) {
+	expect(angles.length).toBeGreaterThan(10);
+	expect(Math.abs(angles.at(-1) - end)).toBeLessThan(0.5);
+	// the small shake: a few degrees past the end
+	if (end < 0) {
+		expect(Math.min(...angles)).toBeLessThan(end - 3);
+	} else {
+		expect(Math.max(...angles)).toBeGreaterThan(end + 3);
+	}
+	expect(Math.min(...angles)).toBeGreaterThan(-135);
+	expect(Math.max(...angles)).toBeLessThan(45);
+}
+
+/**
+ * The device, fitted, shows whole in its room.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} selector
+ * @param {'dashboard' | 'studio'} view
+ */
+async function expectShownWhole(page, selector, view) {
+	await page.waitForTimeout(1500);
+	const { device, room } = await page.evaluate(
+		({ selector, view }) => {
+			const element = document.querySelector(selector);
+			const frame = view === 'dashboard' ? element.parentElement : element;
+			const roomElement =
+				view === 'dashboard'
+					? frame.parentElement.parentElement
+					: element.closest('.studio-preview__viewport');
+			return {
+				device: frame.getBoundingClientRect().toJSON(),
+				room: roomElement.getBoundingClientRect().toJSON()
+			};
+		},
+		{ selector, view }
+	);
+	expect(device.width).toBeGreaterThan(50);
+	expect(device.left).toBeGreaterThanOrEqual(room.left - 1);
+	expect(device.top).toBeGreaterThanOrEqual(room.top - 1);
+	expect(device.right).toBeLessThanOrEqual(room.right + 1);
+	expect(device.bottom).toBeLessThanOrEqual(room.bottom + 1);
+}
+
 async function servePlaceholderPages(page) {
 	await page.route(
 		/\/dashboard\/(?!_\/)[^/?#]+\/(backend|frontend|platforms)\/(\?[^#]*)?$/,

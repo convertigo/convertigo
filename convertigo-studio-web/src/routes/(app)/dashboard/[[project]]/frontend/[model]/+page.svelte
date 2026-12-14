@@ -5,12 +5,18 @@
 	import AccordionSection from '#lib/common/components/AccordionSection.svelte';
 	import { bezelImage, bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
+	import {
+		canTurn,
+		deviceTurn,
+		fitScale as fitBox,
+		frameBox,
+		turnTransforms
+	} from '#lib/dashboard/deviceTurn.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { getFrontendUrl } from '#lib/utils/service.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, onMount } from 'svelte';
-	import { Spring } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
 	import RightPart from '../../../../admin/RightPart.svelte';
 	import Last from '../Last.svelte';
@@ -56,7 +62,6 @@
 	let zoomMode = $state('fit');
 	let zoom = $state(1);
 	let fitScale = $state(1);
-	let rotationSteps = $state(0);
 	const iconButtonClasses =
 		'grid h-[2.25rem]! w-[2.25rem]! place-items-center rounded-full border border-transparent bg-transparent text-surface-700-300 shadow-none transition-surface hover:bg-surface-200-800/70 hover:text-surface-800-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-45';
 	const iconButtonActiveClasses = 'bg-primary-100-900/70 text-primary-600-400';
@@ -122,7 +127,6 @@
 		selectedDevice.id;
 		zoomMode = 'fit';
 		zoom = 1;
-		rotationSteps = 0;
 	});
 	let projectUrl = $derived.by(() =>
 		(page.params.project ?? '_') == '_' ? '#' : getFrontendUrl(page.params.project)
@@ -131,7 +135,8 @@
 	let addressBar = $state('');
 	let lastProjectUrl = $state('');
 	const trimmedAddress = $derived.by(() => addressBar?.trim?.() ?? '');
-	let angle = Spring.of(() => (orientation == 'horizontal' ? 1 : 0));
+	let turned = $derived(orientation == 'horizontal' && canTurn(selectedDevice));
+	let angle = deviceTurn(() => turned);
 
 	const adjustZoom = (direction) => {
 		const delta = direction * ZOOM_STEP;
@@ -149,12 +154,9 @@
 	};
 
 	const rotateViewer = () => {
-		if (selectedDevice.type === 'phone') {
-			const next = orientation === 'horizontal' ? 'vertical' : 'horizontal';
-			goto(`../${selectedDevice.id}_${next.substring(0, 1)}/`);
-			return;
-		}
-		rotationSteps = (rotationSteps + 1) % 4;
+		if (!canTurn(selectedDevice)) return;
+		const next = orientation === 'horizontal' ? 'vertical' : 'horizontal';
+		goto(`../${selectedDevice.id}_${next.substring(0, 1)}/`);
 	};
 
 	$effect(() => {
@@ -210,7 +212,6 @@
 	$effect(() => {
 		Last.model = selectedDevice.id;
 		Last.orientation = orientation.substring(0, 1);
-		angle.target = orientation == 'horizontal' ? 1 : 0;
 	});
 
 	let iframe = $state();
@@ -258,28 +259,14 @@
 				elt.style[key] = value;
 			}
 		}
-		const bezelTransforms = [];
-		const iframeTransforms = [];
-		iframe.style.transformOrigin = '';
-
-		if (selectedDevice.type == 'phone') {
-			bezelTransforms.push(`rotate(${angle.current * -90}deg)`);
-			iframeTransforms.push(`rotate(${angle.target * 90}deg)`);
-			if (angle.target == 1) {
-				const w = iframe.style.height;
-				iframe.style.height = iframe.style.width;
-				iframe.style.width = w;
-				iframe.style.transformOrigin = '0 0';
-				iframeTransforms.push('translate(0, -100%)');
-			}
+		const { frame, screen } = turnTransforms(selectedDevice, angle);
+		bezel.style.transform = frame;
+		if (screen) {
+			iframe.style.width = `${screen.width}px`;
+			iframe.style.height = `${screen.height}px`;
+			iframe.style.transformOrigin = screen.transformOrigin;
+			iframe.style.transform = screen.transform;
 		}
-
-		if (rotationSteps) {
-			bezelTransforms.push(`rotate(${rotationSteps * 90}deg)`);
-		}
-
-		bezel.style.transform = bezelTransforms.join(' ');
-		iframe.style.transform = iframeTransforms.join(' ');
 		bezel.style.scale = previousScale;
 	});
 
@@ -304,12 +291,8 @@
 		if (!bezel || !iframe) return;
 		let nextFit = 1;
 		if (selectedDevice.id != 'none') {
-			const { height, width } = selectedDevice.bezel ?? {};
-			const referenceHeight = angle.target == 1 ? width : height;
-			const referenceWidth = angle.target == 1 ? height : width;
-			const scaleHeight = referenceHeight ? clientHeight / referenceHeight : 1;
-			const scaleWidth = referenceWidth ? clientWidth / referenceWidth : 1;
-			nextFit = Math.max(0.01, Math.min(scaleHeight, scaleWidth));
+			const box = frameBox(selectedDevice, angle.target == 1);
+			nextFit = Math.max(0.01, fitBox(box, { width: clientWidth, height: clientHeight }));
 		}
 		fitScale = nextFit;
 		const appliedScale = zoomMode === 'fit' ? fitScale : fitScale * zoom;
@@ -392,8 +375,9 @@
 												iframe: { height, width },
 												index: deviceIndex
 											} = device}
-											{@const href =
-												type == 'phone' ? `../${id}_${orientation.substring(0, 1)}/` : `../${id}/`}
+											{@const href = canTurn({ type })
+												? `../${id}_${orientation.substring(0, 1)}/`
+												: `../${id}/`}
 											{@const isSelected = selectedIndex == deviceIndex}
 											<a
 												{href}
@@ -452,8 +436,9 @@
 										iframe: { height, width },
 										index: deviceIndex
 									} = device}
-									{@const href =
-										type == 'phone' ? `../${id}_${orientation.substring(0, 1)}/` : `../${id}/`}
+									{@const href = canTurn({ type })
+										? `../${id}_${orientation.substring(0, 1)}/`
+										: `../${id}/`}
 									{@const isSelected = selectedIndex == deviceIndex}
 									<a
 										{href}
@@ -540,12 +525,14 @@
 			<span class="text-xs font-semibold text-muted">
 				{Math.round((zoomMode === 'fit' ? 1 : zoom) * 100)}%
 			</span>
-			<Button
-				icon="mdi:camera-rotate-outline"
-				title="Rotate"
-				onclick={rotateViewer}
-				cls={iconButtonClasses}
-			/>
+			{#if canTurn(selectedDevice)}
+				<Button
+					icon="mdi:camera-rotate-outline"
+					title="Rotate"
+					onclick={rotateViewer}
+					cls={iconButtonClasses}
+				/>
+			{/if}
 			<Button
 				icon="mdi:open-in-new-variant"
 				title="Open in new tab"
@@ -571,7 +558,7 @@
 					class:hidden={!iframe}
 				></iframe>
 				{#if selectedDevice.id != 'none'}
-					{#key `${selectedDevice.id}-${orientation}`}
+					{#key selectedDevice.id}
 						<picture class="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
 							<source srcset={bezelImage(selectedDevice.id)} type="image/webp" />
 

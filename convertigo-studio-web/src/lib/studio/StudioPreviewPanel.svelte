@@ -4,6 +4,7 @@
 	import Projects from '#lib/common/Projects.svelte.js';
 	import { bezelImage, bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
+	import { canTurn, deviceTurn, frameBox, turnTransforms } from '#lib/dashboard/deviceTurn.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, getFrontendUrl, toaster } from '#lib/utils/service.js';
 	import { tick, untrack } from 'svelte';
@@ -237,23 +238,26 @@
 	let effectiveOs = $derived(deviceOsOf(selectedDevice));
 	let frameUrl = $derived(withDeviceOs(iframeUrl, effectiveOs));
 	let isResponsivePreview = $derived(selectedDevice.id === 'none');
+	/** a phone or a tablet turned to landscape */
+	let isTurned = $derived(landscape && canTurn(selectedDevice));
+	const turn = deviceTurn(() => isTurned);
 	let deviceViewportWidth = $derived(getDeviceMetric(selectedDevice.iframe?.width, 1280));
 	let deviceViewportHeight = $derived(getDeviceMetric(selectedDevice.iframe?.height, 800));
 	let viewportWidth = $derived(
-		isResponsivePreview ? 0 : landscape ? deviceViewportHeight : deviceViewportWidth
+		isResponsivePreview ? 0 : isTurned ? deviceViewportHeight : deviceViewportWidth
 	);
 	let viewportHeight = $derived(
-		isResponsivePreview ? 0 : landscape ? deviceViewportWidth : deviceViewportHeight
+		isResponsivePreview ? 0 : isTurned ? deviceViewportWidth : deviceViewportHeight
 	);
-	let isFramedDevice = $derived(
-		!isResponsivePreview && !landscape && Boolean(selectedDevice.bezel)
-	);
+	let isFramedDevice = $derived(!isResponsivePreview && Boolean(selectedDevice.bezel));
+	/** the box of the device as it stands, which the zoom fits */
 	let frameWidth = $derived(
-		isFramedDevice ? getDeviceMetric(selectedDevice.bezel?.width, viewportWidth) : viewportWidth
+		isFramedDevice ? frameBox(selectedDevice, isTurned).width || viewportWidth : viewportWidth
 	);
 	let frameHeight = $derived(
-		isFramedDevice ? getDeviceMetric(selectedDevice.bezel?.height, viewportHeight) : viewportHeight
+		isFramedDevice ? frameBox(selectedDevice, isTurned).height || viewportHeight : viewportHeight
 	);
+	let turnStyle = $derived(isFramedDevice ? turnTransforms(selectedDevice, turn) : null);
 	let fitScale = $derived.by(() => {
 		if (isResponsivePreview) {
 			return 1;
@@ -269,7 +273,7 @@
 	let viewportLabel = $derived(
 		isResponsivePreview
 			? 'Responsive'
-			: `${selectedDevice.title}${landscape ? ' landscape' : ''} - ${viewportWidth}x${viewportHeight}`
+			: `${selectedDevice.title}${isTurned ? ' landscape' : ''} - ${viewportWidth}x${viewportHeight}`
 	);
 	/** the zooms the toolbar offers, with the current one when the zoom buttons reached another */
 	let zoomChoices = $derived(
@@ -295,6 +299,13 @@
 			`--studio-preview-scale:${appliedScale}`,
 			frameWidth ? `--studio-preview-width:${frameWidth}px` : '',
 			frameHeight ? `--studio-preview-height:${frameHeight}px` : '',
+			isFramedDevice
+				? `--studio-preview-device-width:${getDeviceMetric(selectedDevice.bezel?.width, 0)}px`
+				: '',
+			isFramedDevice
+				? `--studio-preview-device-height:${getDeviceMetric(selectedDevice.bezel?.height, 0)}px`
+				: '',
+			turnStyle ? `--studio-preview-turn:${turnStyle.frame}` : '',
 			frameWidth ? `--studio-preview-render-width:${Math.round(frameWidth * appliedScale)}px` : '',
 			frameHeight
 				? `--studio-preview-render-height:${Math.round(frameHeight * appliedScale)}px`
@@ -864,7 +875,7 @@
 	}
 
 	function toggleLandscape() {
-		if (isResponsivePreview) {
+		if (!canTurn(selectedDevice)) {
 			return;
 		}
 		landscape = !landscape;
@@ -1459,16 +1470,16 @@
 						</select>
 						<span class="studio-preview__size studio-ellipsis">{viewportLabel}</span>
 					{/if}
-					{#if !isResponsivePreview}
+					{#if canTurn(selectedDevice)}
 						<Button
 							full={false}
 							icon="mdi:camera-rotate-outline"
-							class={[iconButtonClasses, landscape && 'studio-preview__icon-button--active']}
-							title={landscape
+							class={[iconButtonClasses, isTurned && 'studio-preview__icon-button--active']}
+							title={isTurned
 								? 'Rotate the viewport to portrait'
 								: 'Rotate the viewport to landscape'}
 							ariaLabel="Rotate viewport"
-							aria-pressed={landscape}
+							aria-pressed={isTurned}
 							onclick={toggleLandscape}
 						/>
 					{/if}
@@ -1619,6 +1630,8 @@
 							<iframe
 								{@attach registerIframe}
 								class={['studio-preview__frame', isFramedDevice && 'studio-preview__frame--framed']}
+								style:transform-origin={turnStyle?.screen?.transformOrigin}
+								style:transform={turnStyle?.screen?.transform}
 								title={`${projectName} frontend`}
 								src={frameUrl}
 							></iframe>
@@ -2169,6 +2182,7 @@
 	}
 
 	.studio-preview__scaled-box {
+		position: relative;
 		width: var(--studio-preview-render-width, 100%);
 		height: var(--studio-preview-render-height, 100%);
 		min-width: 0;
@@ -2201,11 +2215,20 @@
 		min-height: 0;
 	}
 
+	/* a device turns about its center, as the dashboard turns it */
 	.studio-preview__stage--framed {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: var(--studio-preview-device-width);
+		height: var(--studio-preview-device-height);
 		overflow: visible;
 		border: 0;
 		background: transparent;
 		box-shadow: none;
+		transform: translate(-50%, -50%) scale(var(--studio-preview-scale))
+			var(--studio-preview-turn, rotate(0deg));
+		transform-origin: center;
 	}
 
 	.studio-preview__stage--viewport {
