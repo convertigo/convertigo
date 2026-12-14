@@ -4,7 +4,7 @@
 	import Projects from '#lib/common/Projects.svelte.js';
 	import { bezelImage, bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
-	import { canTurn, deviceTurn, frameBox, turnTransforms } from '#lib/dashboard/deviceTurn.js';
+	import { canTurn, frameBox, screenTurn, showDevice } from '#lib/dashboard/deviceTurn.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, getFrontendUrl, toaster } from '#lib/utils/service.js';
 	import { tick, untrack } from 'svelte';
@@ -240,7 +240,6 @@
 	let isResponsivePreview = $derived(selectedDevice.id === 'none');
 	/** a phone or a tablet turned to landscape */
 	let isTurned = $derived(landscape && canTurn(selectedDevice));
-	const turn = deviceTurn(() => isTurned);
 	let deviceViewportWidth = $derived(getDeviceMetric(selectedDevice.iframe?.width, 1280));
 	let deviceViewportHeight = $derived(getDeviceMetric(selectedDevice.iframe?.height, 800));
 	let viewportWidth = $derived(
@@ -257,7 +256,7 @@
 	let frameHeight = $derived(
 		isFramedDevice ? frameBox(selectedDevice, isTurned).height || viewportHeight : viewportHeight
 	);
-	let turnStyle = $derived(isFramedDevice ? turnTransforms(selectedDevice, turn) : null);
+	let screenStyle = $derived(isFramedDevice ? screenTurn(selectedDevice, isTurned) : null);
 	let fitScale = $derived.by(() => {
 		if (isResponsivePreview) {
 			return 1;
@@ -305,7 +304,6 @@
 			isFramedDevice
 				? `--studio-preview-device-height:${getDeviceMetric(selectedDevice.bezel?.height, 0)}px`
 				: '',
-			turnStyle ? `--studio-preview-turn:${turnStyle.frame}` : '',
 			frameWidth ? `--studio-preview-render-width:${Math.round(frameWidth * appliedScale)}px` : '',
 			frameHeight
 				? `--studio-preview-render-height:${Math.round(frameHeight * appliedScale)}px`
@@ -872,6 +870,29 @@
 		if (selectedDeviceId === 'none') {
 			landscape = false;
 		}
+	}
+
+	/**
+	 * A framed device stands at the center of its box, fitted whole in the room, and turns there.
+	 * @param {HTMLElement} stage
+	 */
+	function showFramedDevice(stage) {
+		if (!isFramedDevice) {
+			stage.style.transform = '';
+			return;
+		}
+		showDevice(stage, {
+			device: selectedDevice,
+			turned: isTurned,
+			room: {
+				width: Math.max(1, clientWidth - FIT_PADDING),
+				height: Math.max(1, clientHeight - FIT_PADDING)
+			},
+			zoom: zoomMode === 'fit' ? 1 : zoom,
+			min: 0.08,
+			max: 1,
+			before: 'translate(-50%, -50%)'
+		});
 	}
 
 	function toggleLandscape() {
@@ -1626,12 +1647,13 @@
 								isFramedDevice && 'studio-preview__stage--framed',
 								!isResponsivePreview && !isFramedDevice && 'studio-preview__stage--viewport'
 							]}
+							{@attach showFramedDevice}
 						>
 							<iframe
 								{@attach registerIframe}
 								class={['studio-preview__frame', isFramedDevice && 'studio-preview__frame--framed']}
-								style:transform-origin={turnStyle?.screen?.transformOrigin}
-								style:transform={turnStyle?.screen?.transform}
+								style:transform-origin={screenStyle?.transformOrigin}
+								style:transform={screenStyle?.transform}
 								title={`${projectName} frontend`}
 								src={frameUrl}
 							></iframe>
@@ -2215,7 +2237,7 @@
 		min-height: 0;
 	}
 
-	/* a device turns about its center, as the dashboard turns it */
+	/* a device turns about its center, as the dashboard turns it (showFramedDevice) */
 	.studio-preview__stage--framed {
 		position: absolute;
 		top: 50%;
@@ -2226,8 +2248,7 @@
 		border: 0;
 		background: transparent;
 		box-shadow: none;
-		transform: translate(-50%, -50%) scale(var(--studio-preview-scale))
-			var(--studio-preview-turn, rotate(0deg));
+		transform: translate(-50%, -50%) scale(var(--studio-preview-scale));
 		transform-origin: center;
 	}
 

@@ -5,13 +5,7 @@
 	import AccordionSection from '#lib/common/components/AccordionSection.svelte';
 	import { bezelImage, bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
-	import {
-		canTurn,
-		deviceTurn,
-		fitScale as fitBox,
-		frameBox,
-		turnTransforms
-	} from '#lib/dashboard/deviceTurn.js';
+	import { canTurn, screenTurn, showDevice } from '#lib/dashboard/deviceTurn.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { getFrontendUrl } from '#lib/utils/service.js';
 	import { goto } from '$app/navigation';
@@ -48,8 +42,10 @@
 		{ id: 'other', title: 'Other Devices', match: () => true }
 	];
 
-	let orientation = $derived.by(() =>
-		page.params.model?.split('_')[1] == 'h' ? 'horizontal' : 'vertical'
+	/** the orientation a turn goes to, before the address of the page follows it */
+	let turningTo = $state('');
+	let orientation = $derived.by(
+		() => turningTo || (page.params.model?.split('_')[1] == 'h' ? 'horizontal' : 'vertical')
 	);
 	let selectedDevice = $derived.by(
 		() => Bezels[page.params.model?.split('_')[0]] ?? Object.values(Bezels)[0]
@@ -61,7 +57,6 @@
 	const MAX_ZOOM = 3;
 	let zoomMode = $state('fit');
 	let zoom = $state(1);
-	let fitScale = $state(1);
 	const iconButtonClasses =
 		'grid h-[2.25rem]! w-[2.25rem]! place-items-center rounded-full border border-transparent bg-transparent text-surface-700-300 shadow-none transition-surface hover:bg-surface-200-800/70 hover:text-surface-800-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-45';
 	const iconButtonActiveClasses = 'bg-primary-100-900/70 text-primary-600-400';
@@ -136,7 +131,6 @@
 	let lastProjectUrl = $state('');
 	const trimmedAddress = $derived.by(() => addressBar?.trim?.() ?? '');
 	let turned = $derived(orientation == 'horizontal' && canTurn(selectedDevice));
-	let angle = deviceTurn(() => turned);
 
 	const adjustZoom = (direction) => {
 		const delta = direction * ZOOM_STEP;
@@ -153,10 +147,19 @@
 		zoom = 1;
 	};
 
-	const rotateViewer = () => {
+	// the device turns at once; the address follows, keeping the scroll, the focus and the history
+	const rotateViewer = async () => {
 		if (!canTurn(selectedDevice)) return;
 		const next = orientation === 'horizontal' ? 'vertical' : 'horizontal';
-		goto(`../${selectedDevice.id}_${next.substring(0, 1)}/`);
+		turningTo = next;
+		try {
+			await goto(`../${selectedDevice.id}_${next.substring(0, 1)}/`, {
+				replace: true,
+				reset: false
+			});
+		} finally {
+			if (turningTo === next) turningTo = '';
+		}
 	};
 
 	$effect(() => {
@@ -244,7 +247,6 @@
 			}
 			return;
 		}
-		const previousScale = bezel.style.scale;
 		for (const elt of [iframe, bezel]) {
 			clearInlineStyle(elt);
 			for (let [key, value] of Object.entries(
@@ -259,15 +261,19 @@
 				elt.style[key] = value;
 			}
 		}
-		const { frame, screen } = turnTransforms(selectedDevice, angle);
-		bezel.style.transform = frame;
+		const screen = screenTurn(selectedDevice, turned);
 		if (screen) {
 			iframe.style.width = `${screen.width}px`;
 			iframe.style.height = `${screen.height}px`;
 			iframe.style.transformOrigin = screen.transformOrigin;
 			iframe.style.transform = screen.transform;
 		}
-		bezel.style.scale = previousScale;
+		showDevice(bezel, {
+			device: selectedDevice,
+			turned,
+			room: { width: clientWidth, height: clientHeight },
+			zoom: zoomMode === 'fit' ? 1 : zoom
+		});
 	});
 
 	let clientHeight = $state(0);
@@ -285,18 +291,6 @@
 		syncViewport();
 		mediaQuery.addEventListener('change', syncViewport);
 		return () => mediaQuery.removeEventListener('change', syncViewport);
-	});
-
-	$effect(() => {
-		if (!bezel || !iframe) return;
-		let nextFit = 1;
-		if (selectedDevice.id != 'none') {
-			const box = frameBox(selectedDevice, angle.target == 1);
-			nextFit = Math.max(0.01, fitBox(box, { width: clientWidth, height: clientHeight }));
-		}
-		fitScale = nextFit;
-		const appliedScale = zoomMode === 'fit' ? fitScale : fitScale * zoom;
-		bezel.style.scale = appliedScale;
 	});
 
 	const applyAddressBar = () => {

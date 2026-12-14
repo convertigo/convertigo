@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -2324,6 +2325,7 @@ test('dashboard preview turns a phone a quarter turn and back, and no computer',
 	page
 }) => {
 	await mockStudioServices(page);
+	await serveTurningPage(page);
 	await page.route('**/admin/services/projects.List*', (route) =>
 		route.fulfill({
 			json: {
@@ -2352,18 +2354,22 @@ test('dashboard preview turns a phone a quarter turn and back, and no computer',
 	await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
 	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 
-	const turning = sampleTurn(page, frame('iPhone 17 Pro'), 'dashboard');
+	const turning = watchTurn(page, 'dashboard');
 	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
 	await page.waitForTimeout(150);
 	await page.screenshot({ path: test.info().outputPath('dashboard-phone-turning.png') });
-	expectQuarterTurn(await turning, -90);
+	const turned = await turning;
+	await keepSamples('dashboard-turning.json', turned);
+	expectQuarterTurn(turned, -90);
 	await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
 	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 	await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
 
-	const returning = sampleTurn(page, frame('iPhone 17 Pro'), 'dashboard');
+	const returning = watchTurn(page, 'dashboard');
 	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
-	expectQuarterTurn(await returning, 0);
+	const returned = await returning;
+	await keepSamples('dashboard-returning.json', returned);
+	expectQuarterTurn(returned, 0);
 	await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
 });
 
@@ -2371,6 +2377,7 @@ test('web Studio preview turns a phone a quarter turn and back, and no computer'
 	page
 }) => {
 	await mockStudioServices(page);
+	await serveTurningPage(page);
 	await page.goto('/studio/');
 	await selectTreeNode(page, projectName);
 	await page.getByRole('radio', { name: 'Frontend' }).click();
@@ -2392,18 +2399,22 @@ test('web Studio preview turns a phone a quarter turn and back, and no computer'
 	await expectShownWhole(page, stage, 'studio');
 	await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
 
-	const turning = sampleTurn(page, stage, 'studio');
+	const turning = watchTurn(page, 'studio');
 	await page.getByRole('button', { name: 'Rotate viewport' }).click();
 	await page.waitForTimeout(150);
 	await page.screenshot({ path: test.info().outputPath('studio-phone-turning.png') });
-	expectQuarterTurn(await turning, -90);
+	const turned = await turning;
+	await keepSamples('studio-turning.json', turned);
+	expectQuarterTurn(turned, -90);
 	await expect(page.locator(stage)).toBeAttached();
 	await expectShownWhole(page, stage, 'studio');
 	await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
 
-	const returning = sampleTurn(page, stage, 'studio');
+	const returning = watchTurn(page, 'studio');
 	await page.getByRole('button', { name: 'Rotate viewport' }).click();
-	expectQuarterTurn(await returning, 0);
+	const returned = await returning;
+	await keepSamples('studio-returning.json', returned);
+	expectQuarterTurn(returned, 0);
 	await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
 });
 
@@ -5135,47 +5146,131 @@ async function ensureTreeNodeExpanded(page, nodeId) {
  * @param {string} selector the iframe of the dashboard, or the stage of the web Studio
  * @param {'dashboard' | 'studio'} view
  */
-async function sampleTurn(page, selector, view, durationMs = 1500) {
+/**
+ * Samples, at each frame of a turn, the angle of the device and what must stay still around it:
+ * the room of the preview, the toolbar, and the screen, which keeps its page.
+ * @param {import('@playwright/test').Page} page
+ * @param {'dashboard' | 'studio'} view
+ * @param {number} [durationMs]
+ */
+async function watchTurn(page, view, durationMs = 1200) {
 	return page.evaluate(
-		async ({ selector, view, durationMs }) => {
-			const angles = [];
+		async ({ view, durationMs }) => {
+			const dashboard = view === 'dashboard';
+			const html = (/** @type {Element | null | undefined} */ element) =>
+				/** @type {HTMLElement} */ (element);
+			const screen = /** @type {HTMLIFrameElement} */ (
+				document.querySelector(
+					dashboard ? 'main iframe[title$=" Preview"]' : '.studio-preview__frame'
+				)
+			);
+			const device = html(
+				dashboard ? screen.parentElement : screen.closest('.studio-preview__stage--framed')
+			);
+			const room = html(
+				dashboard
+					? device.parentElement?.parentElement
+					: screen.closest('.studio-preview__viewport')
+			);
+			const zone = html(room.parentElement);
+			const neighbours = (
+				dashboard
+					? [document.querySelector('main input[placeholder="URL"]'), room.closest('main')]
+					: [
+							document.querySelector('.studio-preview__address'),
+							document.querySelector('[aria-label="Choose preview device"]')
+						]
+			).map(html);
+			let loads = 0;
+			screen.addEventListener('load', () => loads++);
+			const box = (/** @type {Element} */ element) => {
+				const { left, top, width, height } = element.getBoundingClientRect();
+				return [left, top, width, height].map((value) => Math.round(value * 10) / 10);
+			};
+			const samples = [];
 			const start = performance.now();
 			while (performance.now() - start < durationMs) {
-				const element = document.querySelector(selector);
-				const text =
-					view === 'dashboard'
-						? (element?.parentElement?.style.transform ?? '')
-						: element
-							? getComputedStyle(element).getPropertyValue('--studio-preview-turn')
-							: '';
-				const match = /rotate\((-?[\d.]+(?:e-?\d+)?)deg\)/.exec(text);
-				if (match) {
-					angles.push(Number(match[1]));
-				}
+				const [a, b] = new DOMMatrix(getComputedStyle(device).transform).toFloat64Array();
+				samples.push({
+					time: Math.round(performance.now() - start),
+					angle: (Math.atan2(b, a) * 180) / Math.PI,
+					device: box(device),
+					room: box(room),
+					zone: box(zone),
+					neighbours: neighbours.map(box),
+					screen: [screen.offsetWidth, screen.offsetHeight],
+					page: screen.contentWindow?.innerWidth ?? 0,
+					sameScreen: screen.isConnected && document.contains(screen),
+					loads
+				});
 				await new Promise((resolve) => requestAnimationFrame(resolve));
 			}
-			return angles;
+			return samples;
 		},
-		{ selector, view, durationMs }
+		{ view, durationMs }
 	);
 }
 
 /**
- * A quarter turn that ends with a small shake past its end, never a half turn.
- * @param {number[]} angles
+ * A quarter turn by the transform of the device alone: it ends a little past its end and comes
+ * back, never a half turn; the room and the toolbar stay still, the device stays whole in its room
+ * at every frame, and its screen keeps its page and changes its size once.
+ * @param {Awaited<ReturnType<typeof watchTurn>>} samples
  * @param {number} end
  */
-function expectQuarterTurn(angles, end) {
+function expectQuarterTurn(samples, end) {
+	const angles = samples.map(({ angle }) => angle);
 	expect(angles.length).toBeGreaterThan(10);
-	expect(Math.abs(angles.at(-1) - end)).toBeLessThan(0.5);
-	// the small shake: a few degrees past the end
-	if (end < 0) {
-		expect(Math.min(...angles)).toBeLessThan(end - 3);
-	} else {
-		expect(Math.max(...angles)).toBeGreaterThan(end + 3);
+	expect(Math.abs((angles.at(-1) ?? Number.NaN) - end)).toBeLessThan(0.5);
+	// the small shake: a few degrees past the end, back-out like
+	const past = end < 0 ? end - Math.min(...angles) : Math.max(...angles) - end;
+	expect(past).toBeGreaterThan(3);
+	expect(past).toBeLessThan(15);
+	const [first] = samples;
+	for (const sample of samples) {
+		expect(sample.zone).toEqual(first.zone);
+		expect(sample.room).toEqual(first.room);
+		expect(sample.neighbours).toEqual(first.neighbours);
+		expect(sample.sameScreen).toBe(true);
+		expect(sample.loads).toBe(0);
+		const [left, top, width, height] = sample.device;
+		const [roomLeft, roomTop, roomWidth, roomHeight] = sample.room;
+		expect(left).toBeGreaterThanOrEqual(roomLeft - 1);
+		expect(top).toBeGreaterThanOrEqual(roomTop - 1);
+		expect(left + width).toBeLessThanOrEqual(roomLeft + roomWidth + 1);
+		expect(top + height).toBeLessThanOrEqual(roomTop + roomHeight + 1);
 	}
-	expect(Math.min(...angles)).toBeGreaterThan(-135);
-	expect(Math.max(...angles)).toBeLessThan(45);
+	const sizes = new Set(samples.map(({ screen }) => screen.join('x')));
+	expect(sizes.size).toBeLessThanOrEqual(2);
+	const pages = new Set(samples.map(({ page }) => page));
+	expect(pages.size).toBeLessThanOrEqual(2);
+}
+
+/**
+ * Serves a page that lays out by its width, so a turned screen shows it changes.
+ * @param {import('@playwright/test').Page} page
+ */
+/**
+ * Keeps the samples of a turn with the results of the test.
+ * @param {string} name
+ * @param {unknown} samples
+ */
+async function keepSamples(name, samples) {
+	await writeFile(test.info().outputPath(name), JSON.stringify(samples, null, 1));
+}
+
+async function serveTurningPage(page) {
+	const cards = Array.from(
+		{ length: 8 },
+		(_, index) =>
+			`<div style="height:90px;border-radius:12px;background:hsl(${index * 45} 70% 75%);display:grid;place-items:center;font:600 18px sans-serif">Card ${index + 1}</div>`
+	).join('');
+	await page.route(/\/DisplayObjects\/mobile\//, (route) =>
+		route.fulfill({
+			contentType: 'text/html',
+			body: `<!doctype html><html><body style="margin:0;font-family:sans-serif;background:#f7f7f9"><header style="padding:48px 16px 12px;background:#1f6feb;color:white;font:600 20px sans-serif">Preview</header><p style="margin:12px 16px">This page lays out by its width.</p><main style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;padding:0 16px">${cards}</main></body></html>`
+		})
+	);
 }
 
 /**
@@ -5188,12 +5283,15 @@ async function expectShownWhole(page, selector, view) {
 	await page.waitForTimeout(1500);
 	const { device, room } = await page.evaluate(
 		({ selector, view }) => {
-			const element = document.querySelector(selector);
-			const frame = view === 'dashboard' ? element.parentElement : element;
-			const roomElement =
+			const element = /** @type {HTMLElement} */ (document.querySelector(selector));
+			const frame = /** @type {HTMLElement} */ (
+				view === 'dashboard' ? element.parentElement : element
+			);
+			const roomElement = /** @type {HTMLElement} */ (
 				view === 'dashboard'
-					? frame.parentElement.parentElement
-					: element.closest('.studio-preview__viewport');
+					? frame.parentElement?.parentElement
+					: element.closest('.studio-preview__viewport')
+			);
 			return {
 				device: frame.getBoundingClientRect().toJSON(),
 				room: roomElement.getBoundingClientRect().toJSON()

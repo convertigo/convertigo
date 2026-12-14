@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import Bezels from './Bezels.js';
-import { canTurn, fitScale, frameBox, turnTransforms } from './deviceTurn.js';
+import { backOut, canTurn, fitScale, frameBox, screenTurn } from './deviceTurn.js';
 
 describe('deviceTurn', () => {
 	it('turns the phones and the tablets, not the computers', () => {
@@ -10,21 +10,29 @@ describe('deviceTurn', () => {
 		expect(canTurn({ type: 'custom' })).toBe(true);
 	});
 
-	it('fits a turned device whole in the room', () => {
+	it('fits a device whole in the room at every angle', () => {
 		const phone = { bezel: { width: 400, height: 800 } };
 		expect(frameBox(phone, false)).toEqual({ width: 400, height: 800 });
 		expect(frameBox(phone, true)).toEqual({ width: 800, height: 400 });
-		expect(fitScale(frameBox(phone, true), { width: 400, height: 1000 })).toBe(0.5);
+		const room = { width: 400, height: 1000 };
+		expect(fitScale(frameBox(phone, true), room)).toBe(0.5);
+		expect(fitScale(frameBox(phone, false), room, -90)).toBeCloseTo(0.5);
+		// half turned, the device takes more room than upright or turned
+		const half = fitScale(frameBox(phone, false), room, -45);
+		expect(half).toBeCloseTo(400 / (1200 * Math.SQRT1_2));
+		expect(half).toBeLessThan(0.5);
 	});
 
-	it('turns the frame back a quarter and its screen forward', () => {
+	it('eases a turn a tenth past its end and back', () => {
+		expect(backOut(0)).toBeCloseTo(0);
+		expect(backOut(1)).toBe(1);
+		const steps = Array.from({ length: 101 }, (_, step) => backOut(step / 100));
+		expect(Math.max(...steps)).toBeCloseTo(1.1, 2);
+	});
+
+	it('turns the screen forward a quarter with the size of the turned screen', () => {
 		const phone = { iframe: { width: 390, height: 844 } };
-		expect(turnTransforms(phone, { current: 0, target: 0 })).toEqual({
-			frame: 'rotate(0deg)',
-			screen: null
-		});
-		const turned = turnTransforms(phone, { current: 1, target: 1 });
-		expect(turned.frame).toBe('rotate(-90deg)');
-		expect(turned.screen).toMatchObject({ width: 844, height: 390 });
+		expect(screenTurn(phone, false)).toBeNull();
+		expect(screenTurn(phone, true)).toMatchObject({ width: 844, height: 390 });
 	});
 });
