@@ -47,7 +47,7 @@ ext.soapuiVersion = '5.9.1'
 ext.log4jVersion = '2.26.1'
 ext.commonsIo = '2.22.0'
 ext.commonsLang3 = '3.22.0'
-ext.jacksonVersion = '2.23.0'
+ext.jacksonVersion = '2.23.1'
 ext.xmlSchemaVersion = '1.4.7'
 
 ext.convertigoMajor = convertigoVersion.replaceFirst('(\\d+\\.\\d+)\\..*', '$1')
