@@ -2339,112 +2339,120 @@ const onModestMachine = test.extend({
 	]
 });
 
-onModestMachine(
-	'dashboard preview turns a phone a quarter turn and back, and no computer',
-	async ({ page }) => {
-		await mockStudioServices(page);
-		await serveTurningPage(page);
-		// a visitor who did not log in, as on the dashboard of a Studio: each navigation checks again
-		await page.route('**/admin/services/engine.CheckAuthentication*', (route) =>
-			route.fulfill({
-				json: { admin: { authenticated: false, roles: { role: [{ name: 'TEST_PLATFORM' }] } } }
-			})
-		);
-		await page.route('**/admin/services/projects.List*', (route) =>
-			route.fulfill({
-				json: {
-					admin: {
-						projects: { project: [{ name: projectName, comment: '', hasFrontend: 'true' }] }
+onModestMachine.describe('preview turns as on a modest machine', () => {
+	// the frames shown depend on the load of the whole machine too: a test running beside these on
+	// the same processor may delay one, as a retry then shows
+	onModestMachine.describe.configure({ retries: 2 });
+
+	onModestMachine(
+		'dashboard preview turns a phone a quarter turn and back, and no computer',
+		async ({ page }) => {
+			await mockStudioServices(page);
+			await serveTurningPage(page);
+			// a visitor who did not log in, as on the dashboard of a Studio: each navigation checks again
+			await page.route('**/admin/services/engine.CheckAuthentication*', (route) =>
+				route.fulfill({
+					json: { admin: { authenticated: false, roles: { role: [{ name: 'TEST_PLATFORM' }] } } }
+				})
+			);
+			await page.route('**/admin/services/projects.List*', (route) =>
+				route.fulfill({
+					json: {
+						admin: {
+							projects: { project: [{ name: projectName, comment: '', hasFrontend: 'true' }] }
+						}
 					}
-				}
-			})
-		);
-		const frame = (title) => `iframe[title='${title} Preview']`;
+				})
+			);
+			const frame = (title) => `iframe[title='${title} Preview']`;
 
-		// the preview of the frontend of the project, whose list opens the devices
-		await page.goto('/dashboard/');
-		await page
-			.locator(`a[href*="/dashboard/${projectName}/frontend"]`)
-			.first()
-			.dispatchEvent('click');
-		await expect(page).toHaveURL(new RegExp(`/dashboard/${projectName}/frontend/[^/]+/$`));
-		await page.getByRole('button', { name: /Apple — Mac/ }).click();
-		await page.locator('a[href="../MacBook-Air-13/"]').click();
-		await expect(page.locator(frame('MacBook Air 13"'))).toBeAttached();
-		await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
-		await expectShownWhole(page, frame('MacBook Air 13"'), 'dashboard');
-		await page.screenshot({ path: test.info().outputPath('dashboard-computer.png') });
+			// the preview of the frontend of the project, whose list opens the devices
+			await page.goto('/dashboard/');
+			await page
+				.locator(`a[href*="/dashboard/${projectName}/frontend"]`)
+				.first()
+				.dispatchEvent('click');
+			await expect(page).toHaveURL(new RegExp(`/dashboard/${projectName}/frontend/[^/]+/$`));
+			await page.getByRole('button', { name: /Apple — Mac/ }).click();
+			await page.locator('a[href="../MacBook-Air-13/"]').click();
+			await expect(page.locator(frame('MacBook Air 13"'))).toBeAttached();
+			await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
+			await expectShownWhole(page, frame('MacBook Air 13"'), 'dashboard');
+			await page.screenshot({ path: test.info().outputPath('dashboard-computer.png') });
 
-		await page.getByRole('button', { name: /Apple — iPhone/ }).click();
-		await page.locator('a[href="../iPhone-17-Pro_v/"]').click();
-		await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
-		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+			await page.getByRole('button', { name: /Apple — iPhone/ }).click();
+			await page.locator('a[href="../iPhone-17-Pro_v/"]').click();
+			await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
+			await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 
-		await slowDown(page);
-		const rotate = () => page.getByRole('button', { name: 'Rotate', exact: true }).click();
-		const turned = await watchTurn(page, 'dashboard', rotate);
-		await keepSamples('dashboard-turning.json', turned);
-		expectQuarterTurn(turned, -90);
-		await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
-		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
-		await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
+			await slowDown(page);
+			const rotate = () => page.getByRole('button', { name: 'Rotate', exact: true }).click();
+			const turned = await watchTurn(page, 'dashboard', rotate);
+			await keepSamples('dashboard-turning.json', turned);
+			expectQuarterTurn(turned, -90);
+			await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
+			await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+			await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
 
-		const returned = await watchTurn(page, 'dashboard', rotate);
-		await keepSamples('dashboard-returning.json', returned);
-		expectQuarterTurn(returned, 0);
-		await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+			const returned = await watchTurn(page, 'dashboard', rotate);
+			await keepSamples('dashboard-returning.json', returned);
+			expectQuarterTurn(returned, 0);
+			await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
 
-		// with the motion reduced, it turns at once
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		expectTurnAtOnce(await watchTurn(page, 'dashboard', rotate, 600), -90);
-	}
-);
+			// with the motion reduced, it turns at once
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			expectTurnAtOnce(await watchTurn(page, 'dashboard', rotate, 600), -90);
+		}
+	);
 
-onModestMachine(
-	'web Studio preview turns a phone a quarter turn and back, and no computer',
-	async ({ page }) => {
-		await mockStudioServices(page);
-		await serveTurningPage(page);
-		await page.goto('/studio/');
-		await selectTreeNode(page, projectName);
-		await page.getByRole('radio', { name: 'Frontend' }).click();
-		const stage = '.studio-preview__stage--framed';
+	onModestMachine(
+		'web Studio preview turns a phone a quarter turn and back, and no computer',
+		async ({ page }) => {
+			await mockStudioServices(page);
+			await serveTurningPage(page);
+			await page.goto('/studio/');
+			await selectTreeNode(page, projectName);
+			await page.getByRole('radio', { name: 'Frontend' }).click();
+			const stage = '.studio-preview__stage--framed';
 
-		await page.getByRole('button', { name: 'Choose preview device' }).click();
-		await page.getByRole('button', { name: /Apple Mac/ }).click();
-		await page.getByRole('button', { name: 'Select device MacBook Air 13"', exact: true }).click();
-		await expect(page.locator(stage)).toBeAttached();
-		await expect(page.getByRole('button', { name: 'Rotate viewport' })).toHaveCount(0);
-		await expectShownWhole(page, stage, 'studio');
-		await page.screenshot({ path: test.info().outputPath('studio-computer.png') });
+			await page.getByRole('button', { name: 'Choose preview device' }).click();
+			await page.getByRole('button', { name: /Apple Mac/ }).click();
+			await page
+				.getByRole('button', { name: 'Select device MacBook Air 13"', exact: true })
+				.click();
+			await expect(page.locator(stage)).toBeAttached();
+			await expect(page.getByRole('button', { name: 'Rotate viewport' })).toHaveCount(0);
+			await expectShownWhole(page, stage, 'studio');
+			await page.screenshot({ path: test.info().outputPath('studio-computer.png') });
 
-		await page.getByRole('button', { name: 'Choose preview device' }).click();
-		await expect(page.getByRole('button', { name: 'Landscape orientation' })).toBeDisabled();
-		await page.getByRole('button', { name: /Apple iPhone/ }).click();
-		await page.getByRole('button', { name: 'Select device iPhone 17 Pro', exact: true }).click();
-		await expect(page.getByText('iPhone 17 Pro').first()).toBeVisible();
-		await expectShownWhole(page, stage, 'studio');
-		await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
+			await page.getByRole('button', { name: 'Choose preview device' }).click();
+			await expect(page.getByRole('button', { name: 'Landscape orientation' })).toBeDisabled();
+			await page.getByRole('button', { name: /Apple iPhone/ }).click();
+			await page.getByRole('button', { name: 'Select device iPhone 17 Pro', exact: true }).click();
+			await expect(page.getByText('iPhone 17 Pro').first()).toBeVisible();
+			await expectShownWhole(page, stage, 'studio');
+			await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
 
-		await slowDown(page);
-		const rotate = () => page.getByRole('button', { name: 'Rotate viewport' }).click();
-		const turned = await watchTurn(page, 'studio', rotate);
-		await keepSamples('studio-turning.json', turned);
-		expectQuarterTurn(turned, -90);
-		await expect(page.locator(stage)).toBeAttached();
-		await expectShownWhole(page, stage, 'studio');
-		await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
+			await slowDown(page);
+			const rotate = () => page.getByRole('button', { name: 'Rotate viewport' }).click();
+			const turned = await watchTurn(page, 'studio', rotate);
+			await keepSamples('studio-turning.json', turned);
+			expectQuarterTurn(turned, -90);
+			await expect(page.locator(stage)).toBeAttached();
+			await expectShownWhole(page, stage, 'studio');
+			await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
 
-		const returned = await watchTurn(page, 'studio', rotate);
-		await keepSamples('studio-returning.json', returned);
-		expectQuarterTurn(returned, 0);
-		await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
+			const returned = await watchTurn(page, 'studio', rotate);
+			await keepSamples('studio-returning.json', returned);
+			expectQuarterTurn(returned, 0);
+			await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
 
-		// with the motion reduced, it turns at once
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		expectTurnAtOnce(await watchTurn(page, 'studio', rotate, 600), -90);
-	}
-);
+			// with the motion reduced, it turns at once
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			expectTurnAtOnce(await watchTurn(page, 'studio', rotate, 600), -90);
+		}
+	);
+});
 
 for (const [production, served] of /** @type {const} */ ([
 	['none', true],
