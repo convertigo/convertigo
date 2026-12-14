@@ -39,7 +39,7 @@
 		},
 		"svelte-tiny-virtual-list": {
 			"@types/svelte": "^5.0.0",
-			"svelte": "^5.60.2"
+			"svelte": "^5.61.0"
 		},
 		"monaco-editor": {
 			"dompurify": "3.5.1"
@@ -61,7 +61,7 @@
 		"@tailwindcss/forms": "0.5.11",
 		"@tailwindcss/typography": "0.5.20",
 		"@types/node": "^25.9.13",
-		"@typescript-eslint/parser": "^8.75.0",
+		"@typescript-eslint/parser": "^8.76.0",
 		"eslint": "^9.39.2",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
@@ -71,8 +71,8 @@
 		"prettier-plugin-svelte": "^3.5.2",
 		"prettier-plugin-tailwindcss": "^0.8.1",
 		"sharp": "^0.35.6",
-		"svelte": "^5.60.2",
-		"svelte-check": "^4.7.9",
+		"svelte": "^5.61.0",
+		"svelte-check": "^4.8.0",
 		"svelte-eslint-parser": "^1.13.0",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^5.9.3",
