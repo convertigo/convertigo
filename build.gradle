@@ -15,7 +15,7 @@ buildscript {
 
 plugins {
   id 'io.github.ben-manes.versions' version '0.67.0'
-  id 'org.owasp.dependencycheck' version '13.0.0'
+  id 'org.owasp.dependencycheck' version '13.1.0'
 }
 
 import com.monochromeroad.gradle.plugin.aws.s3.S3Sync
@@ -53,7 +53,7 @@ ext.groovyVersion = '3.0.25'
 ext.log4jVersion = '2.26.1'
 ext.commonsIo = '2.22.0'
 ext.commonsLang3 = '3.22.0'
-ext.zstdJniVersion = '1.6.0-1'
+ext.zstdJniVersion = '1.6.0-2'
 ext.brotli4jVersion = '1.24.0'
 ext.jacksonVersion = '2.23.1'
 ext.xmlSchemaVersion = '1.4.7'
