@@ -35,6 +35,19 @@ describe('Authentication and instance recovery', () => {
 		expect(Instances.storeMode).toBe('');
 	});
 
+	it('keeps the routing of an anonymous visit from one check to the next', async () => {
+		const anonymous = {
+			admin: { authenticated: false, roles: { role: [{ name: 'TEST_PLATFORM' }] } }
+		};
+		vi.mocked(call).mockResolvedValueOnce(anonymous);
+		await Authentication.checkAuthentication();
+		const revision = Instances.revision;
+		vi.mocked(call).mockResolvedValueOnce(anonymous);
+		await Authentication.checkAuthentication();
+		expect(Authentication.canAccessDashboard).toBe(true);
+		expect(Instances.revision).toBe(revision);
+	});
+
 	it('forgets the selection before login and before the logout request', async () => {
 		Instances.current = 'removed-pod';
 		vi.mocked(call).mockImplementationOnce(async () => {

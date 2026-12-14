@@ -156,8 +156,11 @@ function matchAdminPage(routeId = '') {
 }
 
 function setResult(next) {
+	const ended = result.authenticated && !next?.authenticated;
 	result = next ?? {};
-	if (!result.authenticated) Instances.reset();
+	// a session that ends forgets its routing; an anonymous visit keeps it from one check to the
+	// next, as each navigation checks again and a reset mounts the whole console again
+	if (ended) Instances.reset();
 	const fingerprint = JSON.stringify({
 		authenticated: result.authenticated ?? false,
 		user: result.user ?? '',

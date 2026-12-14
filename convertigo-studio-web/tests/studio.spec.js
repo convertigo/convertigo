@@ -2321,102 +2321,122 @@ test('studio frontend profile exposes preview devices from a navigation drawer',
 	await expect(page.getByText('iPhone 17 Pro · 874×402')).toBeVisible();
 });
 
-test('dashboard preview turns a phone a quarter turn and back, and no computer', async ({
-	page
-}) => {
-	await mockStudioServices(page);
-	await serveTurningPage(page);
-	await page.route('**/admin/services/projects.List*', (route) =>
-		route.fulfill({
-			json: {
-				admin: { projects: { project: [{ name: projectName, comment: '', hasFrontend: 'true' }] } }
-			}
-		})
-	);
-	const frame = (title) => `iframe[title='${title} Preview']`;
-
-	// the preview of the frontend of the project, whose list opens the devices
-	await page.goto('/dashboard/');
-	await page
-		.locator(`a[href*="/dashboard/${projectName}/frontend"]`)
-		.first()
-		.dispatchEvent('click');
-	await expect(page).toHaveURL(new RegExp(`/dashboard/${projectName}/frontend/[^/]+/$`));
-	await page.getByRole('button', { name: /Apple — Mac/ }).click();
-	await page.locator('a[href="../MacBook-Air-13/"]').click();
-	await expect(page.locator(frame('MacBook Air 13"'))).toBeAttached();
-	await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
-	await expectShownWhole(page, frame('MacBook Air 13"'), 'dashboard');
-	await page.screenshot({ path: test.info().outputPath('dashboard-computer.png') });
-
-	await page.getByRole('button', { name: /Apple — iPhone/ }).click();
-	await page.locator('a[href="../iPhone-17-Pro_v/"]').click();
-	await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
-	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
-
-	const turning = watchTurn(page, 'dashboard');
-	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
-	await page.waitForTimeout(150);
-	await page.screenshot({ path: test.info().outputPath('dashboard-phone-turning.png') });
-	const turned = await turning;
-	await keepSamples('dashboard-turning.json', turned);
-	expectQuarterTurn(turned, -90);
-	await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
-	await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
-	await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
-
-	const returning = watchTurn(page, 'dashboard');
-	await page.getByRole('button', { name: 'Rotate', exact: true }).click();
-	const returned = await returning;
-	await keepSamples('dashboard-returning.json', returned);
-	expectQuarterTurn(returned, 0);
-	await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+/** The tests of the turns keep the scrollbars that the headless browser hides by default. */
+const withScrollbars = test.extend({
+	launchOptions: [
+		async ({ launchOptions }, use) => {
+			await use({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] });
+		},
+		{ scope: 'worker' }
+	]
 });
 
-test('web Studio preview turns a phone a quarter turn and back, and no computer', async ({
-	page
-}) => {
-	await mockStudioServices(page);
-	await serveTurningPage(page);
-	await page.goto('/studio/');
-	await selectTreeNode(page, projectName);
-	await page.getByRole('radio', { name: 'Frontend' }).click();
-	const stage = '.studio-preview__stage--framed';
+withScrollbars(
+	'dashboard preview turns a phone a quarter turn and back, and no computer',
+	async ({ page }) => {
+		await mockStudioServices(page);
+		await serveTurningPage(page);
+		// a visitor who did not log in, as on the dashboard of a Studio: each navigation checks again
+		await page.route('**/admin/services/engine.CheckAuthentication*', (route) =>
+			route.fulfill({
+				json: { admin: { authenticated: false, roles: { role: [{ name: 'TEST_PLATFORM' }] } } }
+			})
+		);
+		await page.route('**/admin/services/projects.List*', (route) =>
+			route.fulfill({
+				json: {
+					admin: {
+						projects: { project: [{ name: projectName, comment: '', hasFrontend: 'true' }] }
+					}
+				}
+			})
+		);
+		const frame = (title) => `iframe[title='${title} Preview']`;
 
-	await page.getByRole('button', { name: 'Choose preview device' }).click();
-	await page.getByRole('button', { name: /Apple Mac/ }).click();
-	await page.getByRole('button', { name: 'Select device MacBook Air 13"', exact: true }).click();
-	await expect(page.locator(stage)).toBeAttached();
-	await expect(page.getByRole('button', { name: 'Rotate viewport' })).toHaveCount(0);
-	await expectShownWhole(page, stage, 'studio');
-	await page.screenshot({ path: test.info().outputPath('studio-computer.png') });
+		// the preview of the frontend of the project, whose list opens the devices
+		await page.goto('/dashboard/');
+		await page
+			.locator(`a[href*="/dashboard/${projectName}/frontend"]`)
+			.first()
+			.dispatchEvent('click');
+		await expect(page).toHaveURL(new RegExp(`/dashboard/${projectName}/frontend/[^/]+/$`));
+		await page.getByRole('button', { name: /Apple — Mac/ }).click();
+		await page.locator('a[href="../MacBook-Air-13/"]').click();
+		await expect(page.locator(frame('MacBook Air 13"'))).toBeAttached();
+		await expect(page.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(0);
+		await expectShownWhole(page, frame('MacBook Air 13"'), 'dashboard');
+		await page.screenshot({ path: test.info().outputPath('dashboard-computer.png') });
 
-	await page.getByRole('button', { name: 'Choose preview device' }).click();
-	await expect(page.getByRole('button', { name: 'Landscape orientation' })).toBeDisabled();
-	await page.getByRole('button', { name: /Apple iPhone/ }).click();
-	await page.getByRole('button', { name: 'Select device iPhone 17 Pro', exact: true }).click();
-	await expect(page.getByText('iPhone 17 Pro').first()).toBeVisible();
-	await expectShownWhole(page, stage, 'studio');
-	await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
+		await page.getByRole('button', { name: /Apple — iPhone/ }).click();
+		await page.locator('a[href="../iPhone-17-Pro_v/"]').click();
+		await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
+		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 
-	const turning = watchTurn(page, 'studio');
-	await page.getByRole('button', { name: 'Rotate viewport' }).click();
-	await page.waitForTimeout(150);
-	await page.screenshot({ path: test.info().outputPath('studio-phone-turning.png') });
-	const turned = await turning;
-	await keepSamples('studio-turning.json', turned);
-	expectQuarterTurn(turned, -90);
-	await expect(page.locator(stage)).toBeAttached();
-	await expectShownWhole(page, stage, 'studio');
-	await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
+		const turning = watchTurn(page, 'dashboard');
+		await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+		await page.waitForTimeout(150);
+		await page.screenshot({ path: test.info().outputPath('dashboard-phone-turning.png') });
+		const turned = await turning;
+		await keepSamples('dashboard-turning.json', turned);
+		expectQuarterTurn(turned, -90);
+		await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
+		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+		await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
 
-	const returning = watchTurn(page, 'studio');
-	await page.getByRole('button', { name: 'Rotate viewport' }).click();
-	const returned = await returning;
-	await keepSamples('studio-returning.json', returned);
-	expectQuarterTurn(returned, 0);
-	await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
-});
+		const returning = watchTurn(page, 'dashboard');
+		await page.getByRole('button', { name: 'Rotate', exact: true }).click();
+		const returned = await returning;
+		await keepSamples('dashboard-returning.json', returned);
+		expectQuarterTurn(returned, 0);
+		await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+	}
+);
+
+withScrollbars(
+	'web Studio preview turns a phone a quarter turn and back, and no computer',
+	async ({ page }) => {
+		await mockStudioServices(page);
+		await serveTurningPage(page);
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('radio', { name: 'Frontend' }).click();
+		const stage = '.studio-preview__stage--framed';
+
+		await page.getByRole('button', { name: 'Choose preview device' }).click();
+		await page.getByRole('button', { name: /Apple Mac/ }).click();
+		await page.getByRole('button', { name: 'Select device MacBook Air 13"', exact: true }).click();
+		await expect(page.locator(stage)).toBeAttached();
+		await expect(page.getByRole('button', { name: 'Rotate viewport' })).toHaveCount(0);
+		await expectShownWhole(page, stage, 'studio');
+		await page.screenshot({ path: test.info().outputPath('studio-computer.png') });
+
+		await page.getByRole('button', { name: 'Choose preview device' }).click();
+		await expect(page.getByRole('button', { name: 'Landscape orientation' })).toBeDisabled();
+		await page.getByRole('button', { name: /Apple iPhone/ }).click();
+		await page.getByRole('button', { name: 'Select device iPhone 17 Pro', exact: true }).click();
+		await expect(page.getByText('iPhone 17 Pro').first()).toBeVisible();
+		await expectShownWhole(page, stage, 'studio');
+		await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
+
+		const turning = watchTurn(page, 'studio');
+		await page.getByRole('button', { name: 'Rotate viewport' }).click();
+		await page.waitForTimeout(150);
+		await page.screenshot({ path: test.info().outputPath('studio-phone-turning.png') });
+		const turned = await turning;
+		await keepSamples('studio-turning.json', turned);
+		expectQuarterTurn(turned, -90);
+		await expect(page.locator(stage)).toBeAttached();
+		await expectShownWhole(page, stage, 'studio');
+		await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
+
+		const returning = watchTurn(page, 'studio');
+		await page.getByRole('button', { name: 'Rotate viewport' }).click();
+		const returned = await returning;
+		await keepSamples('studio-returning.json', returned);
+		expectQuarterTurn(returned, 0);
+		await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
+	}
+);
 
 for (const [production, served] of /** @type {const} */ ([
 	['none', true],
@@ -5135,18 +5155,6 @@ async function ensureTreeNodeExpanded(page, nodeId) {
  * @param {string | RegExp} name
  */
 /**
- * Serves a page of a project, as /dashboard/<project>/backend/, by its prerendered page /dashboard/_/backend/, as the
- * FallbackFilter of the engine does: the preview server of the tests only has the prerendered pages, so a reload of
- * such a page is not a 404.
- * @param {import('@playwright/test').Page} page
- */
-/**
- * The angles of a framed device along its turn, frame by frame.
- * @param {import('@playwright/test').Page} page
- * @param {string} selector the iframe of the dashboard, or the stage of the web Studio
- * @param {'dashboard' | 'studio'} view
- */
-/**
  * Samples, at each frame of a turn, the angle of the device and what must stay still around it:
  * the room of the preview, the toolbar, and the screen, which keeps its page.
  * @param {import('@playwright/test').Page} page
@@ -5201,6 +5209,10 @@ async function watchTurn(page, view, durationMs = 1200) {
 					screen: [screen.offsetWidth, screen.offsetHeight],
 					page: screen.contentWindow?.innerWidth ?? 0,
 					sameScreen: screen.isConnected && document.contains(screen),
+					attached: [screen, device, room, zone, ...neighbours].every(
+						(element) => element.isConnected
+					),
+					scrollbar: innerWidth - document.documentElement.clientWidth,
 					loads
 				});
 				await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -5213,25 +5225,21 @@ async function watchTurn(page, view, durationMs = 1200) {
 
 /**
  * A quarter turn by the transform of the device alone: it ends a little past its end and comes
- * back, never a half turn; the room and the toolbar stay still, the device stays whole in its room
- * at every frame, and its screen keeps its page and changes its size once.
+ * back, never a half turn; the room and the toolbar stay still and in the page, nothing is mounted
+ * again, the device stays whole in its room at every frame, and its screen keeps its page and
+ * changes its size once.
  * @param {Awaited<ReturnType<typeof watchTurn>>} samples
  * @param {number} end
  */
 function expectQuarterTurn(samples, end) {
-	const angles = samples.map(({ angle }) => angle);
-	expect(angles.length).toBeGreaterThan(10);
-	expect(Math.abs((angles.at(-1) ?? Number.NaN) - end)).toBeLessThan(0.5);
-	// the small shake: a few degrees past the end, back-out like
-	const past = end < 0 ? end - Math.min(...angles) : Math.max(...angles) - end;
-	expect(past).toBeGreaterThan(3);
-	expect(past).toBeLessThan(15);
 	const [first] = samples;
 	for (const sample of samples) {
+		expect(sample.attached).toBe(true);
+		expect(sample.sameScreen).toBe(true);
 		expect(sample.zone).toEqual(first.zone);
 		expect(sample.room).toEqual(first.room);
 		expect(sample.neighbours).toEqual(first.neighbours);
-		expect(sample.sameScreen).toBe(true);
+		expect(sample.scrollbar).toBe(first.scrollbar);
 		expect(sample.loads).toBe(0);
 		const [left, top, width, height] = sample.device;
 		const [roomLeft, roomTop, roomWidth, roomHeight] = sample.room;
@@ -5240,16 +5248,19 @@ function expectQuarterTurn(samples, end) {
 		expect(left + width).toBeLessThanOrEqual(roomLeft + roomWidth + 1);
 		expect(top + height).toBeLessThanOrEqual(roomTop + roomHeight + 1);
 	}
+	const angles = samples.map(({ angle }) => angle);
+	expect(angles.length).toBeGreaterThan(10);
+	expect(Math.abs((angles.at(-1) ?? Number.NaN) - end)).toBeLessThan(0.5);
+	// the small shake: a few degrees past the end, back-out like
+	const past = end < 0 ? end - Math.min(...angles) : Math.max(...angles) - end;
+	expect(past).toBeGreaterThan(3);
+	expect(past).toBeLessThan(15);
 	const sizes = new Set(samples.map(({ screen }) => screen.join('x')));
 	expect(sizes.size).toBeLessThanOrEqual(2);
 	const pages = new Set(samples.map(({ page }) => page));
 	expect(pages.size).toBeLessThanOrEqual(2);
 }
 
-/**
- * Serves a page that lays out by its width, so a turned screen shows it changes.
- * @param {import('@playwright/test').Page} page
- */
 /**
  * Keeps the samples of a turn with the results of the test.
  * @param {string} name
@@ -5259,6 +5270,10 @@ async function keepSamples(name, samples) {
 	await writeFile(test.info().outputPath(name), JSON.stringify(samples, null, 1));
 }
 
+/**
+ * Serves a page that lays out by its width, so a turned screen shows it changes.
+ * @param {import('@playwright/test').Page} page
+ */
 async function serveTurningPage(page) {
 	const cards = Array.from(
 		{ length: 8 },
@@ -5306,6 +5321,12 @@ async function expectShownWhole(page, selector, view) {
 	expect(device.bottom).toBeLessThanOrEqual(room.bottom + 1);
 }
 
+/**
+ * Serves a page of a project, as /dashboard/<project>/backend/, by its prerendered page /dashboard/_/backend/, as the
+ * FallbackFilter of the engine does: the preview server of the tests only has the prerendered pages, so a reload of
+ * such a page is not a 404.
+ * @param {import('@playwright/test').Page} page
+ */
 async function servePlaceholderPages(page) {
 	await page.route(
 		/\/dashboard\/(?!_\/)[^/?#]+\/(backend|frontend|platforms)\/(\?[^#]*)?$/,
