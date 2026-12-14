@@ -3,10 +3,21 @@
 // lays out again while it turns, and the browser runs the turn on its compositor.
 
 /** How long a quarter turn lasts, in milliseconds. */
-export const TURN_MS = 450;
+export const TURN_MS = 400;
 
-/** The keyframes of a turn, close enough that the device stays whole between two of them. */
-const TURN_STEPS = 90;
+/**
+ * The curve of a turn, run by the browser: it starts softly and slows down to its end, without
+ * going past it. The fit of a device is the largest at its end angle, so a device that went past
+ * it would leave its room, or would have to rest smaller than it fits.
+ */
+export const TURN_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
+
+/**
+ * The degrees between two keyframes of a turn. They only keep the device whole: its scale follows
+ * its angle, the fit dropping fast near its end angles, and one keyframe a degree keeps the device
+ * within a thousandth of its fit between two of them, where fewer would let it out of its room.
+ */
+const TURN_STEP = 1;
 
 /**
  * A phone or a tablet turns a quarter turn to landscape and back; a computer does not turn.
@@ -46,15 +57,6 @@ export function fitScale(box, room, angle = 0) {
 }
 
 /**
- * An easing that goes about a tenth past its end and comes back, as a turned device settles.
- * @param {number} time from 0 to 1
- */
-export function backOut(time) {
-	const past = 1.70158;
-	return 1 + (past + 1) * (time - 1) ** 3 + past * (time - 1) ** 2;
-}
-
-/**
  * The screen of a turned device gets the size of the turned screen and turns forward a quarter
  * in the frame, so that the application stays upright; upright, the screen keeps its size.
  * @param {{ iframe?: { width?: number, height?: number } }} device
@@ -85,8 +87,36 @@ function shownAngle(frame) {
 }
 
 /**
+ * Turns a frame from an angle to another, its transform at each angle given.
+ * @param {HTMLElement} frame
+ * @param {(angle: number) => string} transform
+ * @param {number} from
+ * @param {number} to
+ */
+function turn(frame, transform, from, to) {
+	const steps = Math.max(1, Math.ceil(Math.abs(to - from) / TURN_STEP));
+	frame.style.willChange = 'transform';
+	const animation = frame.animate(
+		Array.from({ length: steps + 1 }, (_, step) => ({
+			transform: transform(from + ((to - from) * step) / steps)
+		})),
+		{ duration: TURN_MS, easing: TURN_EASING }
+	);
+	// the frame stays a layer of its own as long as a turn runs, this one or the next
+	const settle = () => {
+		const current = shown.get(frame)?.animation;
+		if (!current || current === animation) {
+			frame.style.willChange = '';
+		}
+	};
+	animation.finished.then(settle, settle);
+	return animation;
+}
+
+/**
  * Shows a device whole in its room by the transform of its frame alone. When only its angle
- * changed, it turns to it in TURN_MS, past its end and back, whole in its room at every frame.
+ * changed, it turns to it in TURN_MS along TURN_EASING, whole in its room at every frame; the
+ * frame is a layer of its own while it turns only.
  * @param {HTMLElement} frame the element of the device, its screen inside
  * @param {object} options
  * @param {any} options.device
@@ -119,12 +149,7 @@ export function showDevice(
 		animation?.cancel();
 		animation = matchMedia('(prefers-reduced-motion: reduce)').matches
 			? undefined
-			: frame.animate(
-					Array.from({ length: TURN_STEPS + 1 }, (_, step) => ({
-						transform: transform(from + (angle - from) * backOut(step / TURN_STEPS))
-					})),
-					{ duration: TURN_MS }
-				);
+			: turn(frame, transform, from, angle);
 	}
 	frame.style.transform = transform(angle);
 	shown.set(frame, { id: device?.id, angle, animation });

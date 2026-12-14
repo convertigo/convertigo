@@ -1,6 +1,38 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Bezels from './Bezels.js';
-import { backOut, canTurn, fitScale, frameBox, screenTurn } from './deviceTurn.js';
+import {
+	canTurn,
+	fitScale,
+	frameBox,
+	screenTurn,
+	showDevice,
+	TURN_EASING,
+	TURN_MS
+} from './deviceTurn.js';
+
+/** A frame that keeps the turns asked of it, each finished when told. */
+function fakeFrame() {
+	/** @type {{ keyframes: { transform: string }[], timing: any, finish: () => void }[]} */
+	const turns = [];
+	const frame = {
+		style: /** @type {Record<string, string>} */ ({}),
+		animate(/** @type {any} */ keyframes, /** @type {any} */ timing) {
+			const animation = { playState: 'running', finished: Promise.resolve(), cancel() {} };
+			/** @type {() => void} */
+			let finish = () => {};
+			animation.finished = new Promise(
+				(resolve) =>
+					(finish = () => {
+						animation.playState = 'finished';
+						resolve(undefined);
+					})
+			);
+			turns.push({ keyframes, timing, finish });
+			return animation;
+		}
+	};
+	return { frame: /** @type {any} */ (frame), turns };
+}
 
 describe('deviceTurn', () => {
 	it('turns the phones and the tablets, not the computers', () => {
@@ -23,11 +55,62 @@ describe('deviceTurn', () => {
 		expect(half).toBeLessThan(0.5);
 	});
 
-	it('eases a turn a tenth past its end and back', () => {
-		expect(backOut(0)).toBeCloseTo(0);
-		expect(backOut(1)).toBe(1);
-		const steps = Array.from({ length: 101 }, (_, step) => backOut(step / 100));
-		expect(Math.max(...steps)).toBeCloseTo(1.1, 2);
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('turns a device along the curve of the browser, whole in its room at every angle', async () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+		const { frame, turns } = fakeFrame();
+		const device = { id: 'phone', bezel: { width: 430, height: 900 } };
+		const box = frameBox(device, false);
+		for (const room of [
+			{ width: 1000, height: 650 },
+			{ width: 500, height: 800 }
+		]) {
+			showDevice(frame, { device, turned: false, room });
+			showDevice(frame, { device, turned: true, room });
+			const { keyframes, timing, finish } = /** @type {any} */ (turns.at(-1));
+			expect(timing).toEqual({ duration: TURN_MS, easing: TURN_EASING });
+			expect(frame.style.willChange).toBe('transform');
+			const path = keyframes.map(({ transform }) =>
+				transform
+					.match(/rotate\((.+)deg\) scale\((.+)\)/)
+					.slice(1)
+					.map(Number)
+			);
+			expect(path[0]).toEqual([0, fitScale(box, room, 0)]);
+			expect(path.at(-1)).toEqual([-90, fitScale(box, room, -90)]);
+			// between two keyframes too, the device takes at most a thousandth more than its room
+			for (let step = 1; step < path.length; step++) {
+				const [[fromAngle, fromScale], [toAngle, toScale]] = [path[step - 1], path[step]];
+				for (let part = 0; part <= 10; part++) {
+					const angle = fromAngle + ((toAngle - fromAngle) * part) / 10;
+					const scale = fromScale + ((toScale - fromScale) * part) / 10;
+					expect(scale).toBeLessThanOrEqual(fitScale(box, room, angle) * 1.001);
+				}
+			}
+			finish();
+			await Promise.resolve();
+			expect(frame.style.willChange).toBe('');
+			showDevice(frame, { device, turned: false, room });
+			turns.at(-1)?.finish();
+			await Promise.resolve();
+		}
+	});
+
+	it('turns a device at once when the motion is reduced', () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		const { frame, turns } = fakeFrame();
+		const device = { id: 'phone', bezel: { width: 430, height: 900 } };
+		const room = { width: 1000, height: 650 };
+		showDevice(frame, { device, turned: false, room });
+		showDevice(frame, { device, turned: true, room });
+		expect(turns).toHaveLength(0);
+		expect(frame.style.transform).toBe(
+			`rotate(-90deg) scale(${fitScale(frameBox(device, false), room, -90)})`
+		);
+		expect(frame.style.willChange ?? '').toBe('');
 	});
 
 	it('turns the screen forward a quarter with the size of the turned screen', () => {

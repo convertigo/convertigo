@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { TURN_MS } from '../src/lib/dashboard/deviceTurn.js';
 
 /**
  * @typedef {Window & typeof globalThis & {
@@ -2321,17 +2322,24 @@ test('studio frontend profile exposes preview devices from a navigation drawer',
 	await expect(page.getByText('iPhone 17 Pro · 874×402')).toBeVisible();
 });
 
-/** The tests of the turns keep the scrollbars that the headless browser hides by default. */
-const withScrollbars = test.extend({
+/**
+ * The tests of the turns run as on a modest machine: without GPU, their processor slowed down by
+ * slowDown, and with the scrollbars that the headless browser hides by default.
+ */
+const onModestMachine = test.extend({
 	launchOptions: [
 		async ({ launchOptions }, use) => {
-			await use({ ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] });
+			await use({
+				...launchOptions,
+				args: [...(launchOptions.args ?? []), '--disable-gpu'],
+				ignoreDefaultArgs: ['--hide-scrollbars']
+			});
 		},
 		{ scope: 'worker' }
 	]
 });
 
-withScrollbars(
+onModestMachine(
 	'dashboard preview turns a phone a quarter turn and back, and no computer',
 	async ({ page }) => {
 		await mockStudioServices(page);
@@ -2372,27 +2380,27 @@ withScrollbars(
 		await expect(page.locator(frame('iPhone 17 Pro'))).toBeAttached();
 		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 
-		const turning = watchTurn(page, 'dashboard');
-		await page.getByRole('button', { name: 'Rotate', exact: true }).click();
-		await page.waitForTimeout(150);
-		await page.screenshot({ path: test.info().outputPath('dashboard-phone-turning.png') });
-		const turned = await turning;
+		await slowDown(page);
+		const rotate = () => page.getByRole('button', { name: 'Rotate', exact: true }).click();
+		const turned = await watchTurn(page, 'dashboard', rotate);
 		await keepSamples('dashboard-turning.json', turned);
 		expectQuarterTurn(turned, -90);
 		await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
 		await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
 		await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
 
-		const returning = watchTurn(page, 'dashboard');
-		await page.getByRole('button', { name: 'Rotate', exact: true }).click();
-		const returned = await returning;
+		const returned = await watchTurn(page, 'dashboard', rotate);
 		await keepSamples('dashboard-returning.json', returned);
 		expectQuarterTurn(returned, 0);
 		await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+
+		// with the motion reduced, it turns at once
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		expectTurnAtOnce(await watchTurn(page, 'dashboard', rotate, 600), -90);
 	}
 );
 
-withScrollbars(
+onModestMachine(
 	'web Studio preview turns a phone a quarter turn and back, and no computer',
 	async ({ page }) => {
 		await mockStudioServices(page);
@@ -2418,23 +2426,23 @@ withScrollbars(
 		await expectShownWhole(page, stage, 'studio');
 		await page.screenshot({ path: test.info().outputPath('studio-phone-portrait.png') });
 
-		const turning = watchTurn(page, 'studio');
-		await page.getByRole('button', { name: 'Rotate viewport' }).click();
-		await page.waitForTimeout(150);
-		await page.screenshot({ path: test.info().outputPath('studio-phone-turning.png') });
-		const turned = await turning;
+		await slowDown(page);
+		const rotate = () => page.getByRole('button', { name: 'Rotate viewport' }).click();
+		const turned = await watchTurn(page, 'studio', rotate);
 		await keepSamples('studio-turning.json', turned);
 		expectQuarterTurn(turned, -90);
 		await expect(page.locator(stage)).toBeAttached();
 		await expectShownWhole(page, stage, 'studio');
 		await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
 
-		const returning = watchTurn(page, 'studio');
-		await page.getByRole('button', { name: 'Rotate viewport' }).click();
-		const returned = await returning;
+		const returned = await watchTurn(page, 'studio', rotate);
 		await keepSamples('studio-returning.json', returned);
 		expectQuarterTurn(returned, 0);
 		await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
+
+		// with the motion reduced, it turns at once
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		expectTurnAtOnce(await watchTurn(page, 'studio', rotate, 600), -90);
 	}
 );
 
@@ -5156,12 +5164,40 @@ async function ensureTreeNodeExpanded(page, nodeId) {
  */
 /**
  * Samples, at each frame of a turn, the angle of the device and what must stay still around it:
- * the room of the preview, the toolbar, and the screen, which keeps its page.
+ * the room of the preview, the toolbar, and the screen, which keeps its page. The samples come from
+ * the page, whose frames may be late on a slow processor; the frames the browser shows while the
+ * device turns come from its compositor, by a trace.
  * @param {import('@playwright/test').Page} page
  * @param {'dashboard' | 'studio'} view
+ * @param {() => Promise<unknown>} turn the action that turns the device
  * @param {number} [durationMs]
  */
-async function watchTurn(page, view, durationMs = 1200) {
+async function watchTurn(page, view, turn, durationMs = 1200) {
+	const browser = /** @type {import('@playwright/test').Browser} */ (page.context().browser());
+	await browser.startTracing(page, {
+		categories: ['disabled-by-default-devtools.timeline.frame']
+	});
+	const sampling = sampleTurn(page, view, durationMs);
+	await turn();
+	const samples = await sampling;
+	const trace = JSON.parse((await browser.stopTracing()).toString());
+	/** @type {{ name: string, ph: string, ts: number, args?: any }[]} */
+	const events = trace.traceEvents ?? trace;
+	const frames = events
+		.filter(
+			({ name, ph, args }) =>
+				name === 'PipelineReporter' && ph === 'b' && args?.frame_reporter?.has_compositor_animation
+		)
+		.map(({ ts, args }) => ({ time: ts / 1000, state: args.frame_reporter.state }));
+	return { samples, frames };
+}
+
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {'dashboard' | 'studio'} view
+ * @param {number} durationMs
+ */
+async function sampleTurn(page, view, durationMs) {
 	return page.evaluate(
 		async ({ view, durationMs }) => {
 			const dashboard = view === 'dashboard';
@@ -5224,14 +5260,14 @@ async function watchTurn(page, view, durationMs = 1200) {
 }
 
 /**
- * A quarter turn by the transform of the device alone: it ends a little past its end and comes
- * back, never a half turn; the room and the toolbar stay still and in the page, nothing is mounted
- * again, the device stays whole in its room at every frame, and its screen keeps its page and
- * changes its size once.
- * @param {Awaited<ReturnType<typeof watchTurn>>} samples
+ * A quarter turn by the transform of the device alone, in TURN_MS: it slows down to its end without
+ * going past it; the room and the toolbar stay still and in the page, nothing is mounted again,
+ * the device stays whole in its room at every frame, no frame is skipped, and its screen keeps its
+ * page and changes its size once.
+ * @param {Awaited<ReturnType<typeof watchTurn>>} turn
  * @param {number} end
  */
-function expectQuarterTurn(samples, end) {
+function expectQuarterTurn({ samples, frames }, end) {
 	const [first] = samples;
 	for (const sample of samples) {
 		expect(sample.attached).toBe(true);
@@ -5248,17 +5284,56 @@ function expectQuarterTurn(samples, end) {
 		expect(left + width).toBeLessThanOrEqual(roomLeft + roomWidth + 1);
 		expect(top + height).toBeLessThanOrEqual(roomTop + roomHeight + 1);
 	}
-	const angles = samples.map(({ angle }) => angle);
-	expect(angles.length).toBeGreaterThan(10);
-	expect(Math.abs((angles.at(-1) ?? Number.NaN) - end)).toBeLessThan(0.5);
-	// the small shake: a few degrees past the end, back-out like
-	const past = end < 0 ? end - Math.min(...angles) : Math.max(...angles) - end;
-	expect(past).toBeGreaterThan(3);
-	expect(past).toBeLessThan(15);
+	// from the last frame before it moves to the first at its end, always toward its end
+	const start = first.angle;
+	const moving = samples.findIndex(({ angle }) => Math.abs(angle - start) > 0.01);
+	const ended = samples.findIndex(({ angle }) => Math.abs(angle - end) < 0.01);
+	expect(moving).toBeGreaterThan(0);
+	expect(ended).toBeGreaterThan(moving);
+	const turn = samples.slice(moving - 1, ended + 1);
+	for (let index = 1; index < turn.length; index++) {
+		expect(Math.abs(turn[index].angle - end)).toBeLessThanOrEqual(
+			Math.abs(turn[index - 1].angle - end) + 0.01
+		);
+	}
+	for (const { angle } of samples.slice(ended)) {
+		expect(Math.abs(angle - end)).toBeLessThan(0.01);
+	}
 	const sizes = new Set(samples.map(({ screen }) => screen.join('x')));
 	expect(sizes.size).toBeLessThanOrEqual(2);
 	const pages = new Set(samples.map(({ page }) => page));
 	expect(pages.size).toBeLessThanOrEqual(2);
+	// the browser shows a frame of the turn at each refresh, for TURN_MS
+	const shown = frames
+		.filter(({ state }) => state === 'STATE_PRESENTED_ALL' || state === 'STATE_PRESENTED_PARTIAL')
+		.map(({ time }) => time);
+	expect(shown.length).toBeGreaterThan(10);
+	for (let index = 1; index < shown.length; index++) {
+		expect(shown[index] - shown[index - 1]).toBeLessThanOrEqual(25);
+	}
+	expect(Math.abs(shown[shown.length - 1] - shown[0] - TURN_MS)).toBeLessThanOrEqual(50);
+}
+
+/**
+ * A turn with the motion reduced: the device goes to its end at once, by no angle in between.
+ * @param {Awaited<ReturnType<typeof watchTurn>>} turn
+ * @param {number} end
+ */
+function expectTurnAtOnce({ samples }, end) {
+	const start = samples[0].angle;
+	for (const { angle } of samples) {
+		expect(Math.min(Math.abs(angle - start), Math.abs(angle - end))).toBeLessThan(0.01);
+	}
+	expect(Math.abs((samples.at(-1)?.angle ?? Number.NaN) - end)).toBeLessThan(0.01);
+}
+
+/**
+ * Slows the processor of the page down four times, as on a modest machine.
+ * @param {import('@playwright/test').Page} page
+ */
+async function slowDown(page) {
+	const session = await page.context().newCDPSession(page);
+	await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 }
 
 /**
