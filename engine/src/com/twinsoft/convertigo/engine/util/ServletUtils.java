@@ -71,15 +71,18 @@ public class ServletUtils {
 			"^/(?:system/)?projects/[^/]+/DisplayObjects/(?:mobile|pwas/[^/]+)/_app/immutable/.+",
 			Pattern.CASE_INSENSITIVE);
 	// Legacy Angular/Webpack content hashes are hexadecimal. Modern Angular
-	// emits name-HASH bundles at the application root (including named lazy
-	// chunks and extra global bundles) and name-HASH media under media/.
-	// Keep that output layout and hash format distinct from copied assets.
+	// emits name-HASH bundles in its output folder (including named lazy
+	// chunks and extra global bundles) and name-HASH media under its media/.
+	// That folder is the application root, or one of its subfolders, such as
+	// the scripts/ of a published PWA. Keep that output layout and hash format
+	// distinct from the assets/ folder, copied as is.
 	private static final Pattern FINGERPRINTED_APP_FILE = Pattern.compile(
 			".+\\.[0-9a-fA-F]{8,64}\\.(?:css|m?js|png|apng|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|wasm)(?:\\.map)?$");
+	private static final String ANGULAR_OUTPUT_FOLDER = DISPLAY_OBJECTS_APP_ROOT + "(?!assets/)(?:[^/]+/)*";
 	private static final Pattern FINGERPRINTED_ANGULAR_BUNDLE_PATH = Pattern.compile(
-			DISPLAY_OBJECTS_APP_ROOT + "[^/]+-[A-Z0-9]{8}\\.(?:css|m?js)(?:\\.map)?$");
+			ANGULAR_OUTPUT_FOLDER + "[^/]+-[A-Z0-9]{8}\\.(?:css|m?js)(?:\\.map)?$");
 	private static final Pattern FINGERPRINTED_ANGULAR_MEDIA_PATH = Pattern.compile(
-			DISPLAY_OBJECTS_APP_ROOT + "media/(?:[^/]+/)*[^/]+-[A-Z0-9]{8}"
+			ANGULAR_OUTPUT_FOLDER + "media/(?:[^/]+/)*[^/]+-[A-Z0-9]{8}"
 			+ "\\.(?:png|apng|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|wasm)$");
 	private static final Pattern STATIC_APP_FILE = Pattern.compile(
 			".*\\.(?:css|m?js|map|json|webmanifest|png|apng|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|wasm)$",

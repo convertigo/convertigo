@@ -55,7 +55,7 @@ ext.commonsIo = '2.22.0'
 ext.commonsLang3 = '3.22.0'
 ext.zstdJniVersion = '1.6.0-1'
 ext.brotli4jVersion = '1.24.0'
-ext.jacksonVersion = '2.23.0'
+ext.jacksonVersion = '2.23.1'
 ext.xmlSchemaVersion = '1.4.7'
 
 ext.convertigoMajor = convertigoVersion.replaceFirst('(\\d+\\.\\d+)\\..*', '$1')
