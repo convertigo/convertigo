@@ -156,39 +156,56 @@ const devices = {
 		id: 'Galaxy-S24',
 		index: 8
 	},
-	'Google-Pixel-9-Pro-XL': {
-		title: 'Google Pixel 9 Pro XL',
+	'Google-Pixel-10-Pro-XL': {
+		title: 'Google Pixel 10 Pro XL',
 		type: 'phone',
 		iframe: {
 			width: 430,
 			height: 957,
-			marginTop: 45,
-			marginLeft: 54,
-			borderRadius: 34
+			marginTop: 18,
+			marginLeft: 19,
+			borderRadius: 35
 		},
 		bezel: {
-			width: 539,
-			height: 1047
+			width: 471,
+			height: 995
 		},
-		id: 'Google-Pixel-9-Pro-XL',
+		id: 'Google-Pixel-10-Pro-XL',
 		index: 9
 	},
-	'Google-Pixel-9-Pro': {
-		title: 'Google Pixel 9 Pro',
+	'Google-Pixel-10-Pro': {
+		title: 'Google Pixel 10 Pro',
 		type: 'phone',
 		iframe: {
 			width: 411,
 			height: 917,
-			marginTop: 46,
-			marginLeft: 55,
-			borderRadius: 31
+			marginTop: 19,
+			marginLeft: 19,
+			borderRadius: 32
 		},
 		bezel: {
-			width: 520,
-			height: 1007
+			width: 453,
+			height: 953
 		},
-		id: 'Google-Pixel-9-Pro',
+		id: 'Google-Pixel-10-Pro',
 		index: 10
+	},
+	'Google-Pixel-10': {
+		title: 'Google Pixel 10',
+		type: 'phone',
+		iframe: {
+			width: 411,
+			height: 922,
+			marginTop: 21,
+			marginLeft: 22,
+			borderRadius: 33
+		},
+		bezel: {
+			width: 459,
+			height: 965
+		},
+		id: 'Google-Pixel-10',
+		index: 11
 	},
 	'iPad-Pro-13': {
 		title: 'iPad Pro 13"',
@@ -205,7 +222,7 @@ const devices = {
 			height: 1465
 		},
 		id: 'iPad-Pro-13',
-		index: 11
+		index: 12
 	},
 	'iPad-Pro-11': {
 		title: 'iPad Pro 11"',
@@ -222,7 +239,7 @@ const devices = {
 			height: 1310
 		},
 		id: 'iPad-Pro-11',
-		index: 12
+		index: 13
 	},
 	'iPad-Air-13': {
 		title: 'iPad Air 13"',
@@ -239,7 +256,7 @@ const devices = {
 			height: 1466
 		},
 		id: 'iPad-Air-13',
-		index: 13
+		index: 14
 	},
 	'iPad-Air-11': {
 		title: 'iPad Air 11"',
@@ -256,7 +273,7 @@ const devices = {
 			height: 1300
 		},
 		id: 'iPad-Air-11',
-		index: 14
+		index: 15
 	},
 	'iPad-mini': {
 		title: 'iPad mini',
@@ -273,7 +290,7 @@ const devices = {
 			height: 1258
 		},
 		id: 'iPad-mini',
-		index: 15
+		index: 16
 	},
 	'Galaxy-Tab-S11-Ultra': {
 		title: 'Galaxy Tab S11 Ultra',
@@ -290,7 +307,7 @@ const devices = {
 			height: 1124
 		},
 		id: 'Galaxy-Tab-S11-Ultra',
-		index: 16
+		index: 17
 	},
 	'MacBook-Neo': {
 		title: 'MacBook Neo',
@@ -307,7 +324,7 @@ const devices = {
 			height: 1173
 		},
 		id: 'MacBook-Neo',
-		index: 17
+		index: 18
 	},
 	'MacBook-Air-13': {
 		title: 'MacBook Air 13"',
@@ -324,7 +341,7 @@ const devices = {
 			height: 1243
 		},
 		id: 'MacBook-Air-13',
-		index: 18
+		index: 19
 	},
 	'MacBook-Pro-16': {
 		title: 'MacBook Pro 16"',
@@ -341,7 +358,7 @@ const devices = {
 			height: 1417
 		},
 		id: 'MacBook-Pro-16',
-		index: 19
+		index: 20
 	},
 	'iMac-24': {
 		title: 'iMac 24"',
@@ -358,7 +375,7 @@ const devices = {
 			height: 5720
 		},
 		id: 'iMac-24',
-		index: 20
+		index: 21
 	},
 	'Dell-XPS-13': {
 		title: 'Dell XPS 13',
@@ -375,7 +392,7 @@ const devices = {
 			height: 1483
 		},
 		id: 'Dell-XPS-13',
-		index: 21
+		index: 22
 	},
 	'Dell-UltraSharp-5K': {
 		title: 'Dell UltraSharp 5K 27"',
@@ -392,7 +409,7 @@ const devices = {
 			height: 5880
 		},
 		id: 'Dell-UltraSharp-5K',
-		index: 22
+		index: 23
 	},
 	none: {
 		title: 'None',
@@ -400,7 +417,7 @@ const devices = {
 		bezel: { width: '100%', height: '100%', position: 'relative' },
 		type: 'desktop',
 		id: 'none',
-		index: 23
+		index: 24
 	}
 };
 

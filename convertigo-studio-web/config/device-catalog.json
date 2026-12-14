@@ -69,18 +69,28 @@
 		"source": "assets/bezel-sources/Galaxy-S24.png"
 	},
 	{
-		"id": "Google-Pixel-9-Pro-XL",
-		"title": "Google Pixel 9 Pro XL",
+		"id": "Google-Pixel-10-Pro-XL",
+		"title": "Google Pixel 10 Pro XL",
 		"type": "phone",
 		"viewport": { "width": 430, "height": 957 },
-		"source": "Exports/Android Phone/Pixel 9 Pro XL/Pixel 9 Pro XL Obsidian.png"
+		"borderRadius": 35,
+		"source": "assets/bezel-sources/Google-Pixel-10-Pro-XL.webp"
 	},
 	{
-		"id": "Google-Pixel-9-Pro",
-		"title": "Google Pixel 9 Pro",
+		"id": "Google-Pixel-10-Pro",
+		"title": "Google Pixel 10 Pro",
 		"type": "phone",
 		"viewport": { "width": 411, "height": 917 },
-		"source": "Exports/Android Phone/Pixel 9 Pro/Pixel 9 Pro - Obsidian.png"
+		"borderRadius": 32,
+		"source": "assets/bezel-sources/Google-Pixel-10-Pro.webp"
+	},
+	{
+		"id": "Google-Pixel-10",
+		"title": "Google Pixel 10",
+		"type": "phone",
+		"viewport": { "width": 411, "height": 923 },
+		"borderRadius": 33,
+		"source": "assets/bezel-sources/Google-Pixel-10.webp"
 	},
 	{
 		"id": "iPad-Pro-13",

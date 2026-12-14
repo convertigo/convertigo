@@ -53,7 +53,7 @@ Paste the resulting JSON into `config/device-catalog.json`, then run `npm run up
 ### Notes
 
 - All bezels and thumbnails are WebP (modern browsers support it natively).
-- Original PNGs we host ourselves live in `assets/bezel-sources/`.
+- The frames we host ourselves live in `assets/bezel-sources/`, with their origin and license in its README.
 - Thumbnails already include a neutral background, ready to render in the UI.
 - The importer purges unused files automatically, so `static/bezels` stays clean.
 
