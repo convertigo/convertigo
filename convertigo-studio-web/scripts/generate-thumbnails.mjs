@@ -86,7 +86,7 @@ async function loadDevices() {
 	return Object.values(devices).filter(({ id }) => id && id !== 'none');
 }
 
-async function generateThumbnail({ id, iframe, bezel }) {
+export async function generateThumbnail({ id, iframe, bezel }) {
 	const bezelPath = path.join(bezelsDir, `${id}.webp`);
 	if (!existsSync(bezelPath)) {
 		console.warn(`⚠️ Skipping ${id}: bezel image not found at ${bezelPath}`);
@@ -199,6 +199,7 @@ async function generateThumbnail({ id, iframe, bezel }) {
 	await base.composite(finalComposites).webp({ quality: 85 }).toFile(thumbPath);
 
 	console.log(`✓ Generated thumbnail for ${id}`);
+	return thumbPath;
 }
 
 async function main() {
@@ -213,7 +214,9 @@ async function main() {
 	}
 }
 
-main().catch((error) => {
-	console.error(error);
-	process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	main().catch((error) => {
+		console.error(error);
+		process.exit(1);
+	});
+}

@@ -5,6 +5,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
+import { generateThumbnail } from './generate-thumbnails.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,113 +14,13 @@ const rootDir = path.resolve(__dirname, '..');
 const configPath = path.join(rootDir, 'config', 'device-catalog.json');
 const staticDir = path.join(rootDir, 'static', 'bezels');
 const thumbsDir = path.join(staticDir, 'thumbnails');
-const logoPath = path.join(rootDir, 'static', 'logo.png');
 const cacheDir = path.join(rootDir, '.cache');
 const repoDir = path.join(cacheDir, 'mockup-device-frames');
 const repoUrl = 'https://github.com/jamesjingyi/mockup-device-frames.git';
 
 const OUTPUT_IMAGE_EXT = '.webp';
 
-const THUMBNAIL_GRADIENT = [
-	{ position: 0, color: '#02112c' },
-	{ position: 0.52, color: '#0f45c0' },
-	{ position: 1, color: '#38b8ff' }
-];
-
 const identifierRegex = /^[A-Za-z_$][0-9A-Za-z_$]*$/;
-
-const hexToRgba = (color) => {
-	const hex = color.replace('#', '');
-	if (![3, 6, 8].includes(hex.length)) {
-		throw new Error(`Unsupported color format: ${color}`);
-	}
-	const expand = (value) => (hex.length === 3 ? value.repeat(2) : value);
-	const normalized =
-		hex.length === 8
-			? hex
-			: hex.length === 6
-				? `${hex}ff`
-				: `${expand(hex[0])}${expand(hex[1])}${expand(hex[2])}ff`;
-	const numeric = Number.parseInt(normalized, 16);
-	return {
-		r: (numeric >> 24) & 0xff,
-		g: (numeric >> 16) & 0xff,
-		b: (numeric >> 8) & 0xff,
-		a: numeric & 0xff
-	};
-};
-
-const createGradientBackground = (width, height, stops) => {
-	const sortedStops = stops
-		.map(({ position, color }) => ({ position, rgba: hexToRgba(color) }))
-		.sort((a, b) => a.position - b.position);
-	if (sortedStops.length < 2) {
-		throw new Error('At least two color stops are required for the gradient background.');
-	}
-	const channels = 4;
-	const data = Buffer.alloc(width * height * channels);
-	for (let y = 0; y < height; y++) {
-		const ratio = height <= 1 ? 0 : y / (height - 1);
-		let start = sortedStops[0];
-		let end = sortedStops[sortedStops.length - 1];
-		for (let i = 0; i < sortedStops.length - 1; i++) {
-			const current = sortedStops[i];
-			const next = sortedStops[i + 1];
-			if (ratio >= current.position && ratio <= next.position) {
-				start = current;
-				end = next;
-				break;
-			}
-			if (ratio < sortedStops[0].position) {
-				end = sortedStops[0];
-				break;
-			}
-			if (ratio > sortedStops[sortedStops.length - 1].position) {
-				start = sortedStops[sortedStops.length - 1];
-				break;
-			}
-		}
-		const span = Math.max(end.position - start.position, 1e-6);
-		const localRatio = Math.min(Math.max((ratio - start.position) / span, 0), 1);
-		const r = Math.round(start.rgba.r + (end.rgba.r - start.rgba.r) * localRatio);
-		const g = Math.round(start.rgba.g + (end.rgba.g - start.rgba.g) * localRatio);
-		const b = Math.round(start.rgba.b + (end.rgba.b - start.rgba.b) * localRatio);
-		for (let x = 0; x < width; x++) {
-			const offset = (y * width + x) * channels;
-			data[offset] = r;
-			data[offset + 1] = g;
-			data[offset + 2] = b;
-			data[offset + 3] = 255;
-		}
-	}
-	return sharp(data, { raw: { width, height, channels } });
-};
-
-const createGlow = (width, height, color, { opacity = 0.45, exponent = 2.2 } = {}) => {
-	const { r, g, b, a } = hexToRgba(color);
-	const baseAlpha = ((a ?? 255) / 255) * opacity;
-	const channels = 4;
-	const data = Buffer.alloc(width * height * channels);
-	const centerX = (width - 1) / 2;
-	const centerY = (height - 1) / 2;
-	const radiusX = Math.max(width / 2, 1);
-	const radiusY = Math.max(height / 2, 1);
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			const dx = (x - centerX) / radiusX;
-			const dy = (y - centerY) / radiusY;
-			const distance = Math.sqrt(dx * dx + dy * dy);
-			const fade = Math.pow(Math.max(0, 1 - distance), exponent);
-			const alpha = Math.max(0, Math.min(1, baseAlpha * fade));
-			const offset = (y * width + x) * channels;
-			data[offset] = r;
-			data[offset + 1] = g;
-			data[offset + 2] = b;
-			data[offset + 3] = Math.round(alpha * 255);
-		}
-	}
-	return sharp(data, { raw: { width, height, channels } });
-};
 
 const toLiteral = (value, depth = 1) => {
 	const pad = '\t'.repeat(depth);
@@ -310,135 +211,6 @@ async function main() {
 		await sharp(sourcePath).webp({ quality: 95 }).toFile(targetWebp);
 		usedImages.add(targetWebp);
 
-		const thumbPath = path.join(thumbsDir, `${spec.id}${OUTPUT_IMAGE_EXT}`);
-		const frame = sharp(targetWebp);
-		const { width: frameWidth, height: frameHeight } = await frame.metadata();
-		const targetHeight = 240;
-		const scale = targetHeight / frameHeight;
-		const targetWidth = Math.round(frameWidth * scale);
-		const canvasWidth = Math.max(targetWidth, Math.round(targetHeight * 0.65));
-		const canvasHeight = targetHeight;
-
-		const background = sharp({
-			create: {
-				width: canvasWidth,
-				height: canvasHeight,
-				channels: 4,
-				background: { r: 0, g: 0, b: 0, alpha: 0 }
-			}
-		});
-
-		const frameBuffer = await frame.resize({ height: targetHeight }).toBuffer();
-		const frameX = Math.round((canvasWidth - targetWidth) / 2);
-		const frameComposite = { input: frameBuffer, left: frameX, top: 0 };
-
-		const hasLogo = existsSync(logoPath);
-		let screenWidth = Math.max(0, Math.round(scaled.iframeWidth));
-		let screenHeight = Math.max(0, Math.round(scaled.iframeHeight));
-		let screenLeft = frameX + Math.round(scaled.marginLeft);
-		let screenTop = Math.round(scaled.marginTop);
-
-		if (screenLeft < 0) {
-			screenWidth += screenLeft;
-			screenLeft = 0;
-		}
-		if (screenTop < 0) {
-			screenHeight += screenTop;
-			screenTop = 0;
-		}
-		screenWidth = Math.max(0, Math.min(screenWidth, canvasWidth - screenLeft));
-		screenHeight = Math.max(0, Math.min(screenHeight, canvasHeight - screenTop));
-
-		const composites = [];
-
-		if (screenWidth > 0 && screenHeight > 0) {
-			const gradientBuffer = await createGradientBackground(
-				screenWidth,
-				screenHeight,
-				THUMBNAIL_GRADIENT
-			)
-				.png()
-				.toBuffer();
-			composites.push({ input: gradientBuffer, left: screenLeft, top: screenTop });
-
-			const accentWidth = Math.max(1, Math.min(screenWidth, Math.round(screenWidth * 0.78)));
-			const accentHeight = Math.max(1, Math.min(screenHeight, Math.round(screenHeight * 0.62)));
-			const accentGlowBuffer = await createGlow(accentWidth, accentHeight, '#46d5ff', {
-				opacity: 0.28,
-				exponent: 1.8
-			})
-				.png()
-				.toBuffer();
-			const accentX = Math.max(
-				0,
-				Math.min(
-					canvasWidth - accentWidth,
-					screenLeft + Math.round((screenWidth - accentWidth) / 2)
-				)
-			);
-			const accentY = Math.max(
-				0,
-				Math.min(canvasHeight - accentHeight, screenTop + Math.round(screenHeight * 0.15))
-			);
-			composites.push({ input: accentGlowBuffer, left: accentX, top: accentY, blend: 'screen' });
-
-			if (hasLogo) {
-				const logoHeight = Math.max(1, Math.round(screenHeight * 0.22));
-				const logo = sharp(logoPath).resize({ height: logoHeight, fit: 'inside' });
-				const { width: logoW = 0, height: logoH = 0 } = await logo.metadata();
-				const logoX = Math.max(
-					0,
-					Math.min(canvasWidth - logoW, screenLeft + Math.round((screenWidth - logoW) / 2))
-				);
-				const logoYBase = screenTop + Math.round(screenHeight * 0.68);
-				const minLogoY = screenTop + Math.round(screenHeight * 0.42);
-				const maxLogoY = Math.min(canvasHeight - logoH, screenTop + screenHeight - logoH);
-				const logoY = Math.max(
-					screenTop,
-					Math.min(maxLogoY, Math.max(minLogoY, logoYBase - Math.round(logoH / 2)))
-				);
-
-				const haloWidth = Math.max(1, Math.min(screenWidth, Math.round(Math.max(logoW, 1) * 1.6)));
-				const haloHeight = Math.max(
-					1,
-					Math.min(screenHeight, Math.round(Math.max(logoH, 1) * 1.6))
-				);
-				const haloBuffer = await createGlow(haloWidth, haloHeight, '#ffffff', {
-					opacity: 0.45,
-					exponent: 3
-				})
-					.png()
-					.toBuffer();
-				const haloX = Math.max(
-					0,
-					Math.min(canvasWidth - haloWidth, screenLeft + Math.round((screenWidth - haloWidth) / 2))
-				);
-				const haloY = Math.max(
-					screenTop,
-					Math.min(
-						screenTop + screenHeight - haloHeight,
-						Math.max(screenTop, logoY + Math.round((logoH - haloHeight) / 2))
-					)
-				);
-				composites.push({ input: haloBuffer, left: haloX, top: haloY, blend: 'screen' });
-				composites.push({ input: await logo.toBuffer(), left: logoX, top: logoY });
-			}
-		} else if (hasLogo) {
-			const fallbackLogo = sharp(logoPath).resize({
-				height: Math.round(targetHeight * 0.26),
-				fit: 'inside'
-			});
-			const { width: logoW = 0, height: logoH = 0 } = await fallbackLogo.metadata();
-			const logoX = Math.round((canvasWidth - logoW) / 2);
-			const logoY = Math.round((canvasHeight - logoH) / 2);
-			composites.push({ input: await fallbackLogo.toBuffer(), left: logoX, top: logoY });
-		}
-
-		composites.push(frameComposite);
-
-		await background.composite(composites).webp({ quality: 75 }).toFile(thumbPath);
-		usedThumbs.add(thumbPath);
-
 		devices[spec.id] = {
 			title: spec.title,
 			type: spec.type ?? 'phone',
@@ -487,6 +259,10 @@ export default devices;
 		bezelsSource,
 		'utf8'
 	);
+
+	for (const [, cfg] of entries) {
+		usedThumbs.add(await generateThumbnail(cfg));
+	}
 
 	const existingImages = await fs.readdir(staticDir);
 	for (const file of existingImages) {
