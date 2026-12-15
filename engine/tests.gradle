@@ -58,6 +58,7 @@ tasks.named('check') {
 	dependsOn 'billingAnalyticsTest'
 	dependsOn 'rhinoSessionValuesTest'
 	dependsOn 'rhinoCachedScriptScopeTest'
+	dependsOn 'rhinoCompiledScriptsTest'
 	dependsOn 'statisticsTest'
 	dependsOn 'crypto2Test'
 	dependsOn 'maskedPropertiesTest'
@@ -367,6 +368,15 @@ tasks.register('rhinoCachedScriptScopeTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.util.RhinoCachedScriptScopeTest'
+}
+
+tasks.register('rhinoCompiledScriptsTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a file run by include() keeps the compiled script of its current version only, and the scripts compiled from texts are bounded.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.util.RhinoCompiledScriptsTest'
 }
 
 tasks.register('statisticsTest', JavaExec) {
