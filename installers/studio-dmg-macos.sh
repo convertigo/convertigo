@@ -24,6 +24,7 @@ web_inf="$plugin/tomcat/webapps/convertigo/WEB-INF"
 if [ -f "$web_inf/node/bin/node" ]; then
   codesign --entitlements "$here/entitlements.plist" --options=runtime -f --sign "$identity" "$web_inf/node/bin/node"
 fi
+python3 "$here/sign-jar-natives-macos.py" "$plugin/lib" "$identity"
 python3 "$here/sign-pouchdb-macos.py" "$web_inf" "$plugin/lib" "$identity"
 codesign --entitlements "$here/entitlements.plist" --options=runtime --deep -vvv -f --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"

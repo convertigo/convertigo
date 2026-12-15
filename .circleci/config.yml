@@ -1055,7 +1055,7 @@ jobs:
         command: |
           source /tmp/build.env
           openssl enc -aes-256-cbc -d -md md5 -in installers/convertigo.gpg.aes -out installers/convertigo.gpg -k $PFX_AES
-          cp installers/entitlements.plist installers/sign-pouchdb-macos.py installers/studio-dmg-macos.sh for_mac/
+          cp installers/entitlements.plist installers/sign-pouchdb-macos.py installers/sign-jar-natives-macos.py installers/studio-dmg-macos.sh for_mac/
           mkdir -p ~/.gnupg
           tar -xvf installers/convertigo.gpg -C ~/.gnupg
           find $CONVERTIGO_DIST -type f -exec gpg -ab {} \;
@@ -1157,21 +1157,21 @@ jobs:
             notary submit ${OUTPUT_DIR}/convertigo-studio-${CONVERTIGO_VERSION}-macosx-${arch}.dmg --output-format json > /tmp/notary-${arch}.json
             echo "notarization of the ${arch} disk image: $(plutil -extract id raw -o - /tmp/notary-${arch}.json)"
           done
-          # A release waits for its notarization to staple the ticket to the disk images, which Gatekeeper
-          # then finds offline too; the other builds go on without waiting.
-          if [ -n "${CIRCLE_TAG:-}" ] ; then
-            for arch in arm x86_64; do
-              id=$(plutil -extract id raw -o - /tmp/notary-${arch}.json)
-              notary wait ${id} --timeout 45m || true
-              status=$(notary info ${id} --output-format json | plutil -extract status raw -o - -)
-              echo "notarization of the ${arch} disk image: ${status}"
-              if [ "${status}" != "Accepted" ] ; then
-                notary log ${id}
-                exit 1
-              fi
+          # Every build waits for its notarization to staple the ticket to the disk images, which Gatekeeper
+          # then finds offline too. A rejected disk image fails the build with the notarization log; one still
+          # in progress after the wait is uploaded without ticket, except for a release.
+          for arch in arm x86_64; do
+            id=$(plutil -extract id raw -o - /tmp/notary-${arch}.json)
+            notary wait ${id} --timeout 45m || true
+            status=$(notary info ${id} --output-format json | plutil -extract status raw -o - -)
+            echo "notarization of the ${arch} disk image: ${status}"
+            if [ "${status}" = "Accepted" ] ; then
               xcrun stapler staple ${OUTPUT_DIR}/convertigo-studio-${CONVERTIGO_VERSION}-macosx-${arch}.dmg
-            done
-          fi
+            elif [ "${status}" != "In Progress" ] || [ -n "${CIRCLE_TAG:-}" ] ; then
+              notary log ${id} || true
+              exit 1
+            fi
+          done
           
           echo "prepare s3 upload, aws client version"
           aws --version
