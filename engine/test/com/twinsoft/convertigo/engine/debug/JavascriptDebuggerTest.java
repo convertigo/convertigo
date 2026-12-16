@@ -177,15 +177,15 @@ public class JavascriptDebuggerTest {
         EnginePropertiesManager.initProperties();
         final String source = "var cacheProof = 6; cacheProof * 7;";
         var field = RhinoUtils.class.getDeclaredField("compiledScript"); field.setAccessible(true);
-        @SuppressWarnings("unchecked") var cache = (Map<String, Script>)field.get(null);
+        @SuppressWarnings("unchecked") var cache = (com.google.common.cache.Cache<String, Script>)field.get(null);
         try (var cx = Context.enter()) { RhinoUtils.evalCachedJavascript(cx, cx.initStandardObjects(), source, "cache", 1, null); }
-        var compiled = cache.get(source); assertNotNull(compiled);
+        var compiled = cache.getIfPresent(source); assertNotNull(compiled);
         try (var session = new JavascriptDebugSession(); var lease = session.enter()) {
             var cx = Context.getCurrentContext();
             RhinoUtils.evalCachedJavascript(cx, cx.initStandardObjects(), source, "cache", 1, null);
             assertEquals(1, session.state().getJSONArray("sources").length());
         }
-        assertSame(compiled, cache.get(source));
+        assertSame(compiled, cache.getIfPresent(source));
     }
     @Test public void logoutRemovesOwnershipAndReleasesTheRequest() throws Exception {
         EnginePropertiesManager.initProperties(); Engine.logAdmin = Logger.getLogger("debugger-test");
