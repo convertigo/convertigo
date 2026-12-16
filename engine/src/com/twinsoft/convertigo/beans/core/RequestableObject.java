@@ -543,7 +543,7 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
     	File js = new File(project.getDirPath(), path);
     	if (js.exists()) {
     		try {
-			res = RhinoUtils.evalCachedJavascript(cx, thisObj, FileUtils.readFileToString(js, "UTF-8"), cx.getDebugger() instanceof com.twinsoft.convertigo.engine.debug.JavascriptDebugSession ? project.getName() + "/" + path : path, 1, null);
+			res = RhinoUtils.evalIncludedJavascript(cx, thisObj, js, FileUtils.readFileToString(js, "UTF-8"), cx.getDebugger() instanceof com.twinsoft.convertigo.engine.debug.JavascriptDebugSession ? project.getName() + "/" + path : path);
 			} catch (IOException e) {
 				Engine.logBeans.warn("Cannot include '" + js + "' because of a read failure!", e);
 			}

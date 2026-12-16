@@ -45,12 +45,27 @@ import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.Symbol;
 import org.mozilla.javascript.Undefined;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.engine.Engine;
 
 public class RhinoUtils {
 	static final public Object[] EMPTY_ARGS = new Object[0];
-	static final private Map<String, Script> compiledScript = new ConcurrentHashMap<String, Script>();
+	/**
+	 * The scripts compiled from a text, by text. Bounded: a text that changes (a step modified and deployed again, an
+	 * expression built at run time) would otherwise keep the classes compiled for each of its versions as long as the
+	 * engine runs. The least recently used scripts leave first and are compiled again if they come back. The system
+	 * property convertigo.engine.compiled_scripts.max sets the bound.
+	 */
+	static final private Cache<String, Script> compiledScript = CacheBuilder.newBuilder()
+			.maximumSize(Long.getLong("convertigo.engine.compiled_scripts.max", 10000))
+			.build();
+	/** The script compiled for the current version of each file run by include(), by file. */
+	static final private Map<String, IncludedScript> includedScripts = new ConcurrentHashMap<String, IncludedScript>();
+
+	private record IncludedScript(String source, Script script) {}
+
 	static final private NativeJSON json;
 	static {
 		ScriptableObject scope = Context.enter().initStandardObjects();
@@ -122,7 +137,7 @@ public class RhinoUtils {
 			}
 			return evalInterpretedJavascript(cx, scope, source, sourceName, lineno, securityDomain);
 		}
-		Script script = compiledScript.get(source);
+		Script script = compiledScript.getIfPresent(source);
 		if (script == null) {
 			cx.setInterpretedMode(false);
 			script = origin != null && lineno == 1 && securityDomain == null
@@ -135,7 +150,47 @@ public class RhinoUtils {
 	}
 
 	static public void clearCachedJavascript() {
-		compiledScript.clear();
+		compiledScript.invalidateAll();
+		includedScripts.clear();
+	}
+
+	/**
+	 * Runs the code of a file, as include() does: compiled once for each version of the file. A new version replaces
+	 * the script of the previous one, whose classes can then be freed, instead of being kept beside it.
+	 *
+	 * @param file the file of the code, which identifies the script
+	 * @param source the code read from the file
+	 */
+	static public Object evalIncludedJavascript(Context cx, Scriptable scope, File file, String source, String sourceName) {
+		source = CopilotHelper.addInstruction(null, source);
+		if (cx.getDebugger() instanceof com.twinsoft.convertigo.engine.debug.JavascriptDebugSession) {
+			return evalInterpretedJavascript(cx, scope, source, sourceName, 1, null);
+		}
+		String key = file.toPath().toAbsolutePath().normalize().toString();
+		IncludedScript included = includedScripts.get(key);
+		if (included == null || !included.source().equals(source)) {
+			cx.setInterpretedMode(false);
+			included = new IncludedScript(source, cx.compileString(source, sourceName, 1, null));
+			includedScripts.put(key, included);
+		}
+		return included.script().exec(cx, scope, scope);
+	}
+
+	/** The number of scripts compiled from a text and kept. */
+	static long compiledScriptCount() {
+		compiledScript.cleanUp();
+		return compiledScript.size();
+	}
+
+	/** The script kept for a file run by include(), or null. */
+	static Script includedScript(File file) {
+		IncludedScript included = includedScripts.get(file.toPath().toAbsolutePath().normalize().toString());
+		return included == null ? null : included.script();
+	}
+
+	/** The number of files run by include() whose script is kept. */
+	static int includedScriptCount() {
+		return includedScripts.size();
 	}
 
 	static public Object evalInterpretedJavascript(Context cx, Scriptable scope, String source, String sourceName, int lineno, Object securityDomain) {
