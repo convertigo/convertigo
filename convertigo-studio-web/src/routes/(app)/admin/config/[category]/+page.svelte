@@ -6,9 +6,9 @@
 	import PropertyType from '$lib/admin/components/PropertyType.svelte';
 	import SaveCancelButtons from '$lib/admin/components/SaveCancelButtons.svelte';
 	import Configuration from '$lib/admin/Configuration.svelte';
-	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import AccordionGroup from '$lib/common/components/AccordionGroup.svelte';
 	import AccordionSection from '$lib/common/components/AccordionSection.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import AutoPlaceholder from '$lib/utils/AutoPlaceholder.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { getContext, onDestroy, onMount } from 'svelte';

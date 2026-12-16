@@ -22,13 +22,13 @@
 	import TimePicker from '$lib/admin/components/TimePicker.svelte';
 	import Configuration from '$lib/admin/Configuration.svelte';
 	import LogsPurge from '$lib/admin/LogsPurge.svelte';
-	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import {
 		maxLoadedLogLinesState,
 		normalizeMaxLoadedLogLines
 	} from '$lib/admin/LogViewerSettings.svelte.js';
 	import DateRangePicker from '$lib/common/components/DateRangePicker.svelte';
 	import InputGroup from '$lib/common/components/InputGroup.svelte';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import Time from '$lib/common/Time.svelte';
 	import AutoPlaceholder from '$lib/utils/AutoPlaceholder.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
