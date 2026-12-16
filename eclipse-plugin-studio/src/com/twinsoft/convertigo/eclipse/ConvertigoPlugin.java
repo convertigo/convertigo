@@ -141,6 +141,7 @@ import com.twinsoft.convertigo.eclipse.views.projectexplorer.ProjectManager;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.ProjectTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.TreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.UnloadedProjectTreeObject;
+import com.twinsoft.convertigo.eclipse.views.propertysheet.PropertySheetPageAdapterFactory;
 import com.twinsoft.convertigo.eclipse.views.references.ReferencesView;
 import com.twinsoft.convertigo.eclipse.views.sourcepicker.SourcePickerView;
 import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
@@ -683,6 +684,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	public void start(final BundleContext context) throws Exception {
 		super.start(context);
 		disableAngularServerForTypeScript();
+		PropertySheetPageAdapterFactory.register();
 		
 		Boolean[] needPalette = {null};
 		Boolean[] needPicker = {null};
