@@ -39,7 +39,7 @@
 		},
 		"svelte-tiny-virtual-list": {
 			"@types/svelte": "^5.0.0",
-			"svelte": "^5.61.0"
+			"svelte": "^5.61.1"
 		},
 		"monaco-editor": {
 			"dompurify": "3.5.1"
@@ -71,8 +71,8 @@
 		"prettier-plugin-svelte": "^3.5.2",
 		"prettier-plugin-tailwindcss": "^0.8.1",
 		"sharp": "^0.35.6",
-		"svelte": "^5.61.0",
-		"svelte-check": "^4.8.0",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
 		"svelte-eslint-parser": "^1.13.0",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^5.9.3",
@@ -87,10 +87,10 @@
 		"@internationalized/date": "^3.12.4",
 		"@tailwindcss/vite": "^4.3.5",
 		"@xyflow/svelte": "^1.7.1",
-		"@zag-js/tree-view": "^1.49.2",
+		"@zag-js/tree-view": "^1.49.3",
 		"apexcharts": "^5.16.0",
 		"bits-ui": "^2.24.1",
-		"caniuse-lite": "^1.0.30001833",
+		"caniuse-lite": "^1.0.30001834",
 		"chart.js": "^4.6.3",
 		"fast-xml-parser": "^5.12.1",
 		"fs-extra": "^11.4.1",
