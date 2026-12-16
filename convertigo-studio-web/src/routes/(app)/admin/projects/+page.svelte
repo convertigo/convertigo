@@ -1,4 +1,5 @@
 <script>
+	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getAdminPageDocHref } from '#lib/admin/AdminDocumentation.svelte.js';
 	import ActionBar from '#lib/admin/components/ActionBar.svelte';
 	import Button from '#lib/admin/components/Button.svelte';
@@ -19,7 +20,6 @@
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Progress } from '@skeletonlabs/skeleton-svelte';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { persistedState } from 'svelte-persisted-state';
 	import { flip } from 'svelte/animate';

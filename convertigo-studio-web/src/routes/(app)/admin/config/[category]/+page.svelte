@@ -6,11 +6,11 @@
 	import Configuration from '#lib/admin/Configuration.svelte.js';
 	import AccordionGroup from '#lib/common/components/AccordionGroup.svelte';
 	import AccordionSection from '#lib/common/components/AccordionSection.svelte';
+	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
 	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import RightPart from '../../RightPart.svelte';

@@ -10,8 +10,8 @@
 	import TableAutoCard from '#lib/admin/components/TableAutoCard.svelte';
 	import ModalDynamic from '#lib/common/components/ModalDynamic.svelte';
 	import Projects from '#lib/common/Projects.svelte.js';
-	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
 	import { guardUnsavedChanges } from '#lib/common/ServiceHelper.svelte.js';
+	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
 	import { getContext, onDestroy, onMount } from 'svelte';
 
 	let {
