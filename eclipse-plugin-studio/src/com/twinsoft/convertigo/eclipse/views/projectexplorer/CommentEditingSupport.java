@@ -69,6 +69,7 @@ class CommentEditingSupport extends EditingSupport {
 
 	@Override
 	protected void setValue(Object element, Object value) {
+		element = shown(element);
 		if (canEdit(element)) {
 			String comment = "" + ((DatabaseObjectTreeObject) element).getPropertyValue("comment");
 			int i = comment.indexOf('\n');
@@ -81,6 +82,7 @@ class CommentEditingSupport extends EditingSupport {
 	
 	@Override
 	protected Object getValue(Object element) {
+		element = shown(element);
 		if (canEdit(element)) {
 			((DatabaseObjectTreeObject) element).isEditingComment = true;
 			
@@ -94,6 +96,11 @@ class CommentEditingSupport extends EditingSupport {
 		return "";
 	}
 	
+	/** grouped by tags, a row shows its object through an occurrence */
+	private static Object shown(Object element) {
+		return element instanceof TagTreeObject occurrence && occurrence.target != null ? occurrence.target : element;
+	}
+
 	@Override
 	protected CellEditor getCellEditor(Object element) {
 		return cellEditor;
@@ -101,6 +108,7 @@ class CommentEditingSupport extends EditingSupport {
 	
 	@Override
 	protected boolean canEdit(Object element) {
+		element = shown(element);
 		if (element instanceof DatabaseObjectTreeObject) {
 			DatabaseObjectTreeObject databaseObjectTreeObject = (DatabaseObjectTreeObject) element;
 			DatabaseObject dbo = databaseObjectTreeObject.getObject();

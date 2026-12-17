@@ -587,6 +587,10 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 			@Override
 			public void update(Object element, String[] properties) {
 				super.update(element, properties);
+				// grouped by tags, the tree object shows through its occurrences, as its edited comment
+				if (element instanceof TreeObject treeObject && !(element instanceof TagTreeObject)) {
+					for (var row : viewContentProvider.tags.occurrencesOf(treeObject)) super.update(row, properties);
+				}
 				packColumns();
 			}
 
@@ -1762,6 +1766,10 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 							}
 						}
 						items.add(treeObject);
+						// grouped by tags, the selected row is an occurrence of the tree object
+						if (selection.getFirstElement() instanceof TagTreeObject row) {
+							items.add(row);
+						}
 
 						items = reduceWithCommonParents(items);
 						for (TreeObject item: items) {

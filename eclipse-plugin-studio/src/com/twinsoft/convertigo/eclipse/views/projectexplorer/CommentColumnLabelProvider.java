@@ -34,6 +34,8 @@ class CommentColumnLabelProvider extends ColumnLabelProvider {
 
 	@Override
 	public String getText(Object element) {
+		// grouped by tags, a row shows its object through an occurrence
+		if (element instanceof TagTreeObject occurrence && occurrence.target != null) element = occurrence.target;
 		if (element instanceof DatabaseObjectTreeObject) {
 			DatabaseObjectTreeObject dbot = (DatabaseObjectTreeObject) element;
 			DatabaseObject dbo = dbot.getObject();

@@ -99,6 +99,7 @@ import com.twinsoft.convertigo.eclipse.property_editors.TextGenericCellEditor;
 import com.twinsoft.convertigo.eclipse.property_editors.TextMultiGenericCellEditor;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.InfoPropertyDescriptor;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.ScriptablePropertyDescriptor;
+import com.twinsoft.convertigo.eclipse.views.projectexplorer.TagTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.TreeObjectEvent;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.TreeObjectListener;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.TreeParent;
@@ -1424,7 +1425,9 @@ public class DatabaseObjectTreeObject extends TreeParent implements TreeObjectLi
 		try {
 			StructuredSelection selection = (StructuredSelection) viewer.getSelection();
 			for (Iterator<?> i = selection.iterator(); i.hasNext();) {
-				if (i.next() == this) {
+				Object selected = i.next();
+				// grouped by tags, the selected row is an occurrence of this object
+				if (selected == this || selected instanceof TagTreeObject occurrence && occurrence.target == this) {
 					return true;
 				}
 			}
