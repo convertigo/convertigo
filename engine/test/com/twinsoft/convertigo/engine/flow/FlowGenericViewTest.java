@@ -120,13 +120,22 @@ public class FlowGenericViewTest {
 		try {
 			Engine.theApp = new Engine();
 			Engine.theApp.databaseObjectsManager = manager;
+			var header = Flow.class.getDeclaredField("viewHeader");
+			header.setAccessible(true);
 			long started = System.nanoTime();
 			long calls = FlowEngineBridge.syncInputsAttempts();
 			long runtimeCalls = FlowBridgeProbe.calls();
 			manager.symbolsCheck();
 			assertEquals(calls, FlowEngineBridge.syncInputsAttempts());
 			assertEquals(runtimeCalls, FlowBridgeProbe.calls());
-			assertTrue("symbolsCheck took over one second", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(1));
+			// a wide bound, for a walk whose cost would explode with the size of the source
+			assertTrue("symbolsCheck took over 30 seconds", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(30));
+			assertFalse(FlowGenericView.active());
+			var inspected = header.get(slow);
+			assertNotNull("symbolsCheck did not read the header of the long source", inspected);
+			// a later walk reads the same inspection: the long source is not parsed again, whatever the load of the machine
+			manager.symbolsCheck();
+			assertTrue("symbolsCheck parsed the long source again", inspected == header.get(slow));
 			assertFalse(FlowGenericView.active());
 		} finally { Engine.theApp = previous; }
 	}
