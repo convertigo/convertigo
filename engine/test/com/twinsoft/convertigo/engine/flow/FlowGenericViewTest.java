@@ -38,11 +38,15 @@ public class FlowGenericViewTest {
 		// stored values that differ from the Private default show that the view reads them
 		plain.setAccessibility(Accessibility.Public);
 		commented.setAccessibility(Accessibility.Public);
+		var header = Flow.class.getDeclaredField("viewHeader");
+		header.setAccessible(true);
 		long started = System.nanoTime();
 		long calls = FlowEngineBridge.syncInputsAttempts();
 		long runtimeCalls = FlowBridgeProbe.calls();
 		try (var view = FlowGenericView.open()) {
 			assertEquals(Accessibility.Private, slow.getAccessibility());
+			var inspected = header.get(slow);
+			assertNotNull(inspected);
 			assertTrue(slow.getAuthenticatedContextRequired());
 			assertTrue(slow.getVariablesList().isEmpty());
 			assertFalse(slow.hasVariables());
@@ -52,6 +56,8 @@ public class FlowGenericViewTest {
 			assertTrue(slow.getDatabaseObjectChildren().isEmpty());
 			assertTrue(slow.getAllChildren().isEmpty());
 			assertFalse(slow.hasDatabaseObjectChildren());
+			// the long source is parsed once, whatever the number of accessors: the first inspection is kept, which no machine load changes, unlike a timer
+			assertTrue("the long source was parsed again", inspected == header.get(slow));
 			assertEquals(Accessibility.Private, unreadable.getAccessibility());
 			assertTrue(unreadable.getAuthenticatedContextRequired());
 			assertEquals(Accessibility.Public, plain.getAccessibility());
@@ -61,7 +67,8 @@ public class FlowGenericViewTest {
 		}
 		assertEquals(calls, FlowEngineBridge.syncInputsAttempts());
 		assertEquals(runtimeCalls, FlowBridgeProbe.calls());
-		assertTrue("generic accessors took over one second", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(1));
+		// a wide bound, for an inspection whose cost would explode with the size of the source
+		assertTrue("generic accessors took over 30 seconds", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(30));
 		assertFalse(FlowGenericView.active());
 		var accessibility = RequestableObject.class.getDeclaredField("accessibility");
 		accessibility.setAccessible(true);
