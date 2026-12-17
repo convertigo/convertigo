@@ -1,5 +1,29 @@
 # Changelog
 
+## 8.4.9
+
+#### Improvements:
+
+- [#1330](https://github.com/convertigo/convertigo/issues/1330) [Engine] Passwords and authorization values are kept out of the engine log at every log level: database and JDBC connections, certificate stores, Carioca authentication, REST basic authentication and proxy settings, while the log lines keep their context
+- [#1334](https://github.com/convertigo/convertigo/issues/1334) [Admin] Project archives are deployed in the background and followed project by project in the Administration console, the Studio and the CLI, so that a long deployment no longer runs into the request timeout of a load balancer or a reverse proxy; deploying the same archives again follows the running deployment
+- [#1336](https://github.com/convertigo/convertigo/issues/1336) [Admin] A refresh button in the top bar reloads the data of the current page without clearing it, and pages that follow a state, such as Projects, refresh themselves while they are displayed
+
+#### Bug Fixes:
+
+- [#1328](https://github.com/convertigo/convertigo/issues/1328) [Engine] Fixed, the context pools of the other projects are still managed when a project of the workspace cannot be loaded
+- [#1329](https://github.com/convertigo/convertigo/issues/1329) [Admin] Fixed, the certificate list is shown again when a stored certificate password cannot be deciphered, and this certificate is reported so that its password can be set again
+- [#1331](https://github.com/convertigo/convertigo/issues/1331) [Docker] Fixed, Helm upgrades apply the changes of `additionalJavaOpts`, `sessionStore.*` and `redis.*` to `JAVA_OPTS`, keep the running credentials that the values leave out, and restart the Convertigo pods only when `JAVA_OPTS` changes
+- [#1332](https://github.com/convertigo/convertigo/issues/1332) [Engine] Fixed, with the shared workspace synchronization, the global symbols, users, engine properties and license keys changed in a row on several instances are no longer lost or missed by the other instances
+- [#1335](https://github.com/convertigo/convertigo/issues/1335) [Studio] Fixed, a project with undefined global symbols that is deployed, imported or reloaded from outside the Projects view loads without opening the Undefined Global Symbols dialog, as if the creation of the symbols was declined
+- [#1337](https://github.com/convertigo/convertigo/issues/1337) [Studio] Fixed, objects dropped before or after a sibling in the Project Explorer or the NGX application viewer are placed and selected at the expected position
+- [#1339](https://github.com/convertigo/convertigo/issues/1339) [Engine] Fixed, with the shared workspace synchronization, an instance applies the changes made on another instance even when the shared storage, such as NFS or s3fs, shows them with a delay
+- [#1340](https://github.com/convertigo/convertigo/issues/1340) [Admin] Fixed, each sequence started from the dashboard runs in a context of its own, so that two sequences started at the same time no longer wait for each other
+- [#1341](https://github.com/convertigo/convertigo/issues/1341) [Engine] Fixed, a build without the Studio stops with the error when the NGX application sources cannot be written, and the Studio writes this error in the engine log
+- [#1342](https://github.com/convertigo/convertigo/issues/1342) [Engine] Fixed, right after the engine starts, a request on a project still loading waits for it, one minute at most, instead of failing with "in migration process"
+- [#1343](https://github.com/convertigo/convertigo/issues/1343) [Engine] Fixed, the fingerprinted bundles that an application serves from a subfolder, such as the scripts of the PWAs published by No Code Studio, are cached by browsers for a year
+- [#1344](https://github.com/convertigo/convertigo/issues/1344) [Engine] Fixed, the engine no longer keeps in memory a compiled copy of every previous version of the js/ files run by include()
+- [#1345](https://github.com/convertigo/convertigo/issues/1345) [Studio] Fixed, on macOS, the vertical scroll bar of the Properties view no longer covers the Value column and its editor buttons
+
 ## 8.4.8
 
 #### New Features:
