@@ -117,22 +117,25 @@ public class FlowMetadataCacheTest {
 		var cache = new FlowMetadataCache(4, 4096);
 		var started = new CountDownLatch(1); var release = new CountDownLatch(1);
 		var workers = Executors.newFixedThreadPool(2);
-		var interrupted = new AtomicBoolean();
+		var interrupted = new AtomicBoolean(); var left = new CountDownLatch(1);
 		try {
 			var owner = workers.submit(() -> cache.get("a", "1", () -> { started.countDown(); release.await(); return "ready"; }));
 			assertTrue(started.await(5, TimeUnit.SECONDS));
 			var waiting = workers.submit(() -> {
 				try { return cache.get("a", "1", () -> "wrong"); }
 				catch (InterruptedException expected) { interrupted.set(Thread.currentThread().isInterrupted()); throw expected; }
+				finally { left.countDown(); }
 			});
 			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
 			while (cache.joins() == 0 && System.nanoTime() < until) Thread.sleep(1);
 			assertEquals(1, cache.joins()); waiting.cancel(true);
+			// the owner builds until the interrupted waiter has left: a value ready first would be returned instead of the interruption
+			assertTrue(left.await(5, TimeUnit.SECONDS)); assertTrue(interrupted.get()); assertFalse(owner.isDone());
 			workers.shutdown(); release.countDown();
 			assertEquals("ready", owner.get(5, TimeUnit.SECONDS));
-			assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS)); assertTrue(interrupted.get());
+			assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS));
 			assertEquals("ready", cache.get("a", "1", () -> "wrong"));
-			assertEquals(1, cache.builds());
+			assertEquals(1, cache.builds()); assertEquals(1, cache.size());
 		} finally { release.countDown(); workers.shutdownNow(); }
 	}
 
