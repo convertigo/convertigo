@@ -3,6 +3,7 @@ package com.twinsoft.convertigo.eclipse.views.projectexplorer;
 
 import org.eclipse.jface.viewers.Viewer;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.ProjectTreeObject;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.model.TreeObject;
 
 /** A presentation occurrence. The target retains its actual tree and DBO parents. */
@@ -22,4 +23,6 @@ public final class TagTreeObject extends TreeParent {
 		return parent instanceof TagTreeObject folder && folder.target == null ? folder.group.path("tagId").asText() : "";
 	}
 	@Override public Object getAdapter(Class adapter) { return target == null ? super.getAdapter(adapter) : target.getAdapter(adapter); }
+	/** The project of the target: the presentation parents of a project grouped by tags lead to no project. */
+	@Override public ProjectTreeObject getProjectTreeObject() { return target == null ? super.getProjectTreeObject() : target.getProjectTreeObject(); }
 }
