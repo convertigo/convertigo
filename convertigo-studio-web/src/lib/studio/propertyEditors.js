@@ -67,7 +67,10 @@ export function asEditorValue(value) {
 		return '';
 	}
 	if (Array.isArray(value)) {
-		return value.join('\n');
+		// lines, unless an item is itself an object or an array, which only JSON can show
+		return value.some((item) => item && typeof item === 'object')
+			? JSON.stringify(value, null, 2)
+			: value.join('\n');
 	}
 	if (typeof value === 'object') {
 		return JSON.stringify(value, null, 2);
@@ -124,7 +127,7 @@ export function flowBindingPreview(binding) {
 		return asEditorValue(binding) || 'empty';
 	}
 	if (parsed.mode === 'literal') {
-		return `Literal: ${asEditorValue(parsed.value) || 'empty'}`;
+		return `Literal: ${asEditorValue(literalText(parsed.value)) || 'empty'}`;
 	}
 	if (parsed.mode === 'expression' && Array.isArray(parsed.parts)) {
 		return expressionPartsPreview(parsed.parts) || 'Expression';
@@ -143,6 +146,96 @@ function parseFlowBinding(value) {
 	} catch {
 		return null;
 	}
+}
+
+/** the declared types of a property whose literal is not an array or an object */
+const SCALAR_TYPES = new Set(['string', 'number', 'integer', 'boolean']);
+
+/**
+ * @param {any} value
+ * @returns {'array' | 'object' | ''} the kind of a literal that only JSON can write, '' for a scalar
+ */
+function structuredKind(value) {
+	if (Array.isArray(value)) {
+		return 'array';
+	}
+	return value && typeof value === 'object' ? 'object' : '';
+}
+
+/**
+ * @param {any} value a literal
+ * @returns {any} an array or an object as compact JSON, a scalar as it is
+ */
+function literalText(value) {
+	return structuredKind(value) ? JSON.stringify(value) : value;
+}
+
+/**
+ * The literal of a binding as the field of its property shows it: an array or an object as compact
+ * JSON, which a text field would otherwise show as "[object Object]", and a scalar as it is.
+ *
+ * @param {any} binding the value of the property
+ * @returns {any}
+ */
+export function flowBindingLiteralText(binding) {
+	return literalText(parseFlowBinding(binding)?.value ?? '');
+}
+
+/**
+ * The literal of a binding to store for the value of its field. The text typed for an array or an
+ * object is its JSON, as the field shows it: once it is the JSON of a value of that kind, this value
+ * is stored, so that typing does not turn the literal into text. The kind is the one of the current
+ * literal, else of the declared type, else of the original literal unless a scalar type is declared,
+ * which tell it while the text typed is not JSON yet. Any other value is stored as it is.
+ *
+ * @param {any} input the value of the field
+ * @param {any} row the property
+ * @returns {any}
+ */
+export function flowBindingLiteralInput(input, row) {
+	const type = String(row?.flowType ?? '').toLowerCase();
+	const kind =
+		structuredKind(parseFlowBinding(row?.value)?.value) ||
+		(type === 'array' || type === 'object' ? type : '') ||
+		(SCALAR_TYPES.has(type) ? '' : structuredKind(parseFlowBinding(row?.originalValue)?.value));
+	if (!kind || typeof input !== 'string') {
+		return input;
+	}
+	try {
+		const value = JSON.parse(input);
+		return structuredKind(value) === kind ? value : input;
+	} catch {
+		return input;
+	}
+}
+
+/**
+ * What the properties panel remembers of a text typed in the field of a literal, once it is stored.
+ *
+ * @param {any} text the value of the field
+ * @param {any} row the property, with the literal stored for this text
+ * @returns {{ text: any, shown: any, original: any }}
+ */
+export function flowBindingLiteralTyped(text, row) {
+	return { text, shown: flowBindingLiteralText(row?.value), original: row?.originalValue };
+}
+
+/**
+ * The text the field of a literal shows: the compact JSON of an array or an object, or what was typed
+ * in the field, with its spaces and its way to write a number, for as long as this text denotes the
+ * stored literal. The compact JSON shows again once the changes are applied, which renews the
+ * original value, or once the value is changed from elsewhere.
+ *
+ * @param {any} row the property
+ * @param {{ text: any, shown: any, original: any } | undefined} typed what
+ *  {@link flowBindingLiteralTyped} remembered of the text typed last in the field
+ * @returns {any}
+ */
+export function flowBindingLiteralFieldText(row, typed) {
+	const shown = flowBindingLiteralText(row?.value);
+	return typed && typed.shown === shown && typed.original === row?.originalValue
+		? typed.text
+		: shown;
 }
 
 /**

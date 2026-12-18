@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+	asEditorValue,
 	canOpenCodeProperty,
 	choiceControl,
 	findPrimaryEditorProperty,
+	flowBindingLiteralFieldText,
+	flowBindingLiteralInput,
+	flowBindingLiteralText,
+	flowBindingLiteralTyped,
 	flowBindingPreview,
 	getPropertyLanguage,
 	hasPropertyPossibleValues,
@@ -284,5 +289,197 @@ describe('Studio property choices', () => {
 		expect(
 			isSemanticColorProperty({ value: 'primary', values: ['primary', 'outline', 'ghost'] })
 		).toBe(false);
+	});
+});
+
+describe('Studio literal of a binding', () => {
+	const columns = [
+		{ path: 'id', label: 'Order' },
+		{ path: 'total', label: 'Total' }
+	];
+	const columnsText = '[{"path":"id","label":"Order"},{"path":"total","label":"Total"}]';
+	/** @param {any} value @param {Record<string, any>} [row] */
+	const literalRow = (value, row = {}) => ({
+		editorClass: 'flow-binding-editor',
+		value: JSON.stringify({ mode: 'literal', value }),
+		...row
+	});
+	/** the binding the row stores for the text typed in its field, as the properties panel writes it */
+	const stored = (input, row) =>
+		JSON.stringify({ mode: 'literal', value: flowBindingLiteralInput(input, row) });
+
+	it('displays an array or an object as compact JSON, never as its string coercion', () => {
+		const row = literalRow(columns, { flowType: 'array' });
+		expect(String(JSON.parse(row.value).value)).toBe('[object Object],[object Object]');
+		expect(flowBindingLiteralText(row.value)).toBe(columnsText);
+		expect(flowBindingLiteralText(literalRow({ path: 'id', visible: true }).value)).toBe(
+			'{"path":"id","visible":true}'
+		);
+		expect(flowBindingLiteralText(literalRow(['a', 'b']).value)).toBe('["a","b"]');
+		expect(flowBindingLiteralText(literalRow([]).value)).toBe('[]');
+		expect(flowBindingLiteralText({ mode: 'literal', value: columns })).toBe(columnsText);
+	});
+
+	it('displays a scalar as today', () => {
+		expect(flowBindingLiteralText(literalRow('Loading…').value)).toBe('Loading…');
+		expect(flowBindingLiteralText(literalRow(12).value)).toBe(12);
+		expect(flowBindingLiteralText(literalRow(false).value)).toBe(false);
+		expect(flowBindingLiteralText(literalRow(null).value)).toBe('');
+		expect(flowBindingLiteralText('')).toBe('');
+		expect(flowBindingLiteralText(undefined)).toBe('');
+		expect(flowBindingLiteralText('not a binding')).toBe('');
+	});
+
+	it('previews an array or an object as compact JSON', () => {
+		expect(flowBindingPreview(literalRow(columns).value)).toBe(`Literal: ${columnsText}`);
+		expect(flowBindingPreview({ mode: 'literal', value: { path: 'id' } })).toBe(
+			'Literal: {"path":"id"}'
+		);
+		expect(flowBindingPreview({ mode: 'literal', value: [] })).toBe('Literal: []');
+		expect(flowBindingPreview({ mode: 'literal', value: 'Loading…' })).toBe('Literal: Loading…');
+		expect(flowBindingPreview({ mode: 'literal', value: 12 })).toBe('Literal: 12');
+		expect(flowBindingPreview({ mode: 'literal', value: '' })).toBe('Literal: empty');
+	});
+
+	it('stores the JSON typed for an array or an object as a value of that kind', () => {
+		const row = literalRow(columns, { flowType: 'array' });
+		const edited = columnsText.replace('Order', 'Orders');
+		expect(flowBindingLiteralInput(edited, row)).toEqual([
+			{ path: 'id', label: 'Orders' },
+			{ path: 'total', label: 'Total' }
+		]);
+		expect(stored(edited, row)).toBe(`{"mode":"literal","value":${edited}}`);
+		expect(flowBindingLiteralInput(' [ ] ', row)).toEqual([]);
+		// the kind of the current literal, without a declared type
+		expect(flowBindingLiteralInput('["id"]', literalRow(columns))).toEqual(['id']);
+		expect(flowBindingLiteralInput('{"path":"id"}', literalRow({ path: 'total' }))).toEqual({
+			path: 'id'
+		});
+		expect(
+			flowBindingLiteralInput('{"path":"id"}', literalRow('', { flowType: 'Object' }))
+		).toEqual({ path: 'id' });
+	});
+
+	it('keeps as text what is not JSON of that kind, as today', () => {
+		const row = literalRow(columns, { flowType: 'array' });
+		for (const text of ['[{"path":', '', 'id, total', '{"path":"id"}', '12', '"id"', 'null']) {
+			expect(flowBindingLiteralInput(text, row)).toBe(text);
+		}
+		expect(stored('[{"path":', row)).toBe('{"mode":"literal","value":"[{\\"path\\":"}');
+		expect(flowBindingLiteralInput('[1]', literalRow({ path: 'id' }, { flowType: 'object' }))).toBe(
+			'[1]'
+		);
+	});
+
+	it('finds the kind again once the text typed is JSON again', () => {
+		// the text that did not parse is the current literal: the declared type, else the original literal, tell the kind
+		expect(flowBindingLiteralInput('[1,2]', literalRow('[1,', { flowType: 'array' }))).toEqual([
+			1, 2
+		]);
+		expect(
+			flowBindingLiteralInput('[1,2]', literalRow('[1,', { originalValue: literalRow([1]).value }))
+		).toEqual([1, 2]);
+		expect(flowBindingLiteralInput('[1,2]', literalRow('', { flowType: 'array' }))).toEqual([1, 2]);
+		expect(flowBindingLiteralInput('[1,2]', { flowType: 'array' })).toEqual([1, 2]);
+	});
+
+	it('stores a scalar as today', () => {
+		const text = literalRow('Loading…', { flowType: 'string' });
+		expect(flowBindingLiteralInput('[1,2]', text)).toBe('[1,2]');
+		expect(flowBindingLiteralInput('{"a":1}', text)).toBe('{"a":1}');
+		expect(flowBindingLiteralInput('12', literalRow(5, { flowType: 'number' }))).toBe('12');
+		expect(flowBindingLiteralInput(12, literalRow(5, { flowType: 'number' }))).toBe(12);
+		expect(flowBindingLiteralInput(true, literalRow(false, { flowType: 'boolean' }))).toBe(true);
+		expect(flowBindingLiteralInput('[1,2]', literalRow('medium'))).toBe('[1,2]');
+		expect(flowBindingLiteralInput('[1,2]', {})).toBe('[1,2]');
+		// a value that is not text is stored as it is, whatever the kind
+		expect(flowBindingLiteralInput(true, literalRow(columns, { flowType: 'array' }))).toBe(true);
+	});
+
+	it('lets a declared scalar type win over a structured original literal', () => {
+		const original = literalRow([1, 2]).value;
+		for (const flowType of ['string', 'number', 'integer', 'boolean', 'String']) {
+			const row = literalRow('abc', { flowType, originalValue: original });
+			expect(flowBindingLiteralInput('[1]', row)).toBe('[1]');
+			expect(stored('[1]', row)).toBe('{"mode":"literal","value":"[1]"}');
+		}
+		// no declared type: the original literal tells the kind
+		expect(flowBindingLiteralInput('[1]', literalRow('abc', { originalValue: original }))).toEqual([
+			1
+		]);
+	});
+
+	describe('text shown by the field', () => {
+		/** types a text in the field of the row, as the properties panel does: stores, then remembers */
+		const type = (row, text) => {
+			row.value = stored(text, row);
+			return flowBindingLiteralTyped(text, row);
+		};
+		const numbers = () => {
+			const row = literalRow([1], { flowType: 'array' });
+			return { ...row, originalValue: row.value };
+		};
+
+		it('shows the compact JSON of a literal nobody typed', () => {
+			const row = numbers();
+			expect(flowBindingLiteralFieldText(row, undefined)).toBe('[1]');
+			expect(flowBindingLiteralFieldText(literalRow('Loading…'), undefined)).toBe('Loading…');
+		});
+
+		it('keeps the text typed while it denotes the stored literal', () => {
+			const row = numbers();
+			// 1.05 typed digit by digit inside a closed array, with a space
+			for (const text of ['[1.]', '[1.0]', '[1.05]', '[1.05, 2]', '[ 1.05, 2 ]']) {
+				const typed = type(row, text);
+				expect(flowBindingLiteralFieldText(row, typed)).toBe(text);
+			}
+			expect(row.value).toBe('{"mode":"literal","value":[1.05,2]}');
+			// the same literal as the original one, typed another way
+			const same = numbers();
+			expect(flowBindingLiteralFieldText(same, type(same, '[1.0]'))).toBe('[1.0]');
+			expect(same.value).toBe(same.originalValue);
+		});
+
+		it('shows the compact JSON again once the changes are applied', () => {
+			const row = numbers();
+			const typed = type(row, '[1, 2]');
+			expect(flowBindingLiteralFieldText(row, typed)).toBe('[1, 2]');
+			row.originalValue = row.value;
+			expect(flowBindingLiteralFieldText(row, typed)).toBe('[1,2]');
+		});
+
+		it('shows the compact JSON again once the value is changed from elsewhere', () => {
+			const row = numbers();
+			const typed = type(row, '[1, 2]');
+			// cancelled
+			row.value = row.originalValue;
+			expect(flowBindingLiteralFieldText(row, typed)).toBe('[1]');
+			// another binding chosen in the picker
+			row.value = JSON.stringify({ mode: 'literal', value: [3] });
+			expect(flowBindingLiteralFieldText(row, typed)).toBe('[3]');
+			// reset to the original value, as its compact JSON
+			expect(flowBindingLiteralFieldText(row, type(row, '[1]'))).toBe('[1]');
+		});
+
+		it('shows a text that is not JSON and a scalar as they are typed, as today', () => {
+			const row = numbers();
+			expect(flowBindingLiteralFieldText(row, type(row, '[1,'))).toBe('[1,');
+			const text = literalRow('abc', { flowType: 'string' });
+			expect(flowBindingLiteralFieldText(text, type(text, 'abcd'))).toBe('abcd');
+			const number = literalRow(5, { flowType: 'number' });
+			expect(flowBindingLiteralFieldText(number, type(number, 12))).toBe(12);
+			const flag = literalRow(false, { flowType: 'boolean' });
+			expect(flowBindingLiteralFieldText(flag, type(flag, true))).toBe(true);
+		});
+	});
+
+	it('opens an array holding objects as JSON in an editor, and lines as lines', () => {
+		expect(asEditorValue(['first', 'second'])).toBe('first\nsecond');
+		expect(asEditorValue([1, 2])).toBe('1\n2');
+		expect(asEditorValue([{ path: 'id' }])).toBe(JSON.stringify([{ path: 'id' }], null, 2));
+		expect(asEditorValue([['id']])).toBe(JSON.stringify([['id']], null, 2));
+		expect(asEditorValue({ path: 'id' })).toBe(JSON.stringify({ path: 'id' }, null, 2));
+		expect(asEditorValue(null)).toBe('');
+		expect(asEditorValue(12)).toBe('12');
 	});
 });

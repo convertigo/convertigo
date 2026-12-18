@@ -10,6 +10,10 @@
 		asEditorValue,
 		canOpenCodeProperty,
 		choiceControl,
+		flowBindingLiteralFieldText,
+		flowBindingLiteralInput,
+		flowBindingLiteralText,
+		flowBindingLiteralTyped,
 		flowBindingPreview,
 		getPropertyLanguage,
 		hasPropertyPossibleValues,
@@ -485,14 +489,20 @@
 		);
 	}
 
+	/**
+	 * what was typed last in the field of a literal, which the field keeps showing while it denotes this literal
+	 * @type {WeakMap<object, { text: any, shown: any, original: any }>}
+	 */
+	const typedLiterals = new WeakMap();
+
 	/** @param {any} row */
 	function flowBindingLiteralValue(row) {
-		return parseFlowBinding(row?.value)?.value ?? '';
+		return flowBindingLiteralFieldText(row, typedLiterals.get(row));
 	}
 
 	/** @param {any} row */
 	function flowBindingOriginalLiteralValue(row) {
-		return parseFlowBinding(row?.originalValue)?.value ?? '';
+		return flowBindingLiteralText(row?.originalValue);
 	}
 
 	/**
@@ -501,7 +511,12 @@
 	 */
 	function setFlowBindingLiteralValue(row, value) {
 		const binding = parseFlowBinding(row?.value) ?? { mode: 'literal' };
-		row.value = JSON.stringify({ ...binding, mode: 'literal', value });
+		row.value = JSON.stringify({
+			...binding,
+			mode: 'literal',
+			value: flowBindingLiteralInput(value, row)
+		});
+		typedLiterals.set(row, flowBindingLiteralTyped(value, row));
 	}
 
 	/** @param {any} row */
