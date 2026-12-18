@@ -11,11 +11,14 @@ package com.twinsoft.convertigo.engine.admin.services.studio.source;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.Callable;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.codehaus.jettison.json.JSONObject;
 
+import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
@@ -117,7 +120,8 @@ public class Set extends JSonService {
 			response.put("revision", Get.sha256(content));
 			return;
 		}
-		var source = Get.sourceDocument(Utils.getDbo(id));
+		var dbo = Utils.getDbo(id);
+		var source = Get.sourceDocument(dbo);
 		if (!source.writable()) {
 			throw new ServiceException("The selected Flow source is read-only.");
 		}
@@ -139,13 +143,99 @@ public class Set extends JSonService {
 		}
 		var path = source.file().getPath();
 		if (!content.equals(source.content())) {
-			source.flowEngine().setSource(path, content);
-			FlowEngineBridge.invalidateProjectDataCaches(source.flowEngine().getProject().getDirFile().getPath());
-			FlowStudioSupport.clearCatalogCache(source.flowEngine());
-			FlowStudioSupport.afterSourceMutation(source.flowEngine(), path);
+			applyWorkingCopy(source, content, dbo, () -> Utils.getDbo(id), () -> new FlowEngineBridge().describeTree(source.flowEngine()));
 		}
 		response.put("id", id);
 		response.put("revision", Get.sha256(content));
 		response.put("dirty", source.flowEngine().isSourceDirty(path));
+	}
+
+	/**
+	 * Makes the content the working copy of a source of a FlowEngine, unsaved until the project Save. A frontend
+	 * page, a route layout or a UI block is in the tree only while its source describes it: a content that no
+	 * longer does (a syntax error, no root component) is refused with what its provider reports, instead of a tree
+	 * without the object and a code editor that cannot apply the correction. A content that is refused, or that
+	 * could not be checked, leaves the working copy it replaced, and only an accepted one reaches the viewers of
+	 * the frontend.
+	 * @param reopen the object of the source in the tree of the new working copy, null when it has none
+	 * @param describe that tree as the FlowEngine describes it, which tells why
+	 */
+	static void applyWorkingCopy(Get.SourceDocument source, String content, DatabaseObject dbo,
+			Callable<DatabaseObject> reopen, Callable<JSONObject> describe) throws Exception {
+		var flowEngine = source.flowEngine();
+		var path = source.file().getPath();
+		try {
+			workingCopy(flowEngine, path, content);
+			if (Get.isFrontendSourceOwner(dbo) && !Get.hasSourceDocument(reopen.call())) {
+				var reason = "";
+				try {
+					reason = refusalReason(describe.call(), source.relativePath());
+				} catch (Exception e) {
+					// refused without its reason
+				}
+				throw new ServiceException(source.file().getName() + " was not applied: "
+						+ (reason.isEmpty() ? "it would no longer describe the object it was opened from." : reason));
+			}
+		} catch (Exception e) {
+			// not applied: the working copy it replaced is back, unless the source was written again meanwhile
+			if (flowEngine.hasSource(path) && content.equals(flowEngine.getSource(path))) {
+				workingCopy(flowEngine, path, source.content());
+			}
+			throw e;
+		}
+		FlowStudioSupport.afterSourceMutation(flowEngine, path);
+	}
+
+	/** The content as the working copy of the source, which the caches of its project no longer answer for. */
+	private static void workingCopy(FlowEngine flowEngine, String path, String content) throws Exception {
+		flowEngine.setSource(path, content);
+		FlowEngineBridge.invalidateProjectDataCaches(flowEngine.getProject().getDirFile().getPath());
+		FlowStudioSupport.clearCatalogCache(flowEngine);
+	}
+
+	/**
+	 * @return the first error on a frontend source in a described tree, on one line: a diagnostic of the file with
+	 *  its position, else the error of the object left in its place; empty when the tree does not tell
+	 */
+	static String refusalReason(JSONObject node, String relativePath) {
+		if (node == null) {
+			return "";
+		}
+		var diagnostics = node.optJSONArray("diagnostics");
+		for (int i = 0; diagnostics != null && i < diagnostics.length(); i++) {
+			var diagnostic = diagnostics.optJSONObject(i);
+			if (diagnostic != null && "error".equals(diagnostic.optString("level"))
+					&& diagnostic.optString("sourcePath").replace('\\', '/').endsWith(relativePath)) {
+				var line = diagnostic.optInt("line", 0);
+				return firstLine(diagnostic.optString("message"))
+						+ (line > 0 ? " (line " + line + ", column " + diagnostic.optInt("column", 0) + ")" : "");
+			}
+		}
+		// the definition of a projected object is its JSON text
+		var definition = node.optString("definition");
+		if (definition.contains("\"error\"")) {
+			try {
+				var error = new JSONObject(definition).optString("error").replace('\\', '/');
+				var at = error.indexOf(relativePath);
+				if (at >= 0) {
+					return firstLine(relativePath.substring(relativePath.lastIndexOf('/') + 1) + error.substring(at + relativePath.length()));
+				}
+			} catch (Exception e) {
+				// not the error of this file
+			}
+		}
+		var children = node.optJSONArray("children");
+		for (int i = 0; children != null && i < children.length(); i++) {
+			var reason = refusalReason(children.optJSONObject(i), relativePath);
+			if (!reason.isEmpty()) {
+				return reason;
+			}
+		}
+		return "";
+	}
+
+	private static String firstLine(String text) {
+		var end = text.indexOf('\n');
+		return (end < 0 ? text : text.substring(0, end)).strip();
 	}
 }

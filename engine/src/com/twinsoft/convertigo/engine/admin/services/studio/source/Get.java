@@ -172,7 +172,8 @@ public class Get extends JSonService {
 
 	/**
 	 * @return whether the code of the object is a source document, which the Studio opens in its code editor
-	 *  instead of a property: the FlowScript of a Flow, the file of a block or of its implementation
+	 *  instead of a property: the FlowScript of a Flow, the file of a block or of its implementation, the file
+	 *  of a frontend page, of a route layout or of a UI block (not of what they contain, edited in the tree)
 	 */
 	public static boolean hasSourceDocument(DatabaseObject dbo) {
 		if (dbo instanceof Flow flow) {
@@ -183,8 +184,15 @@ public class Get extends JSonService {
 		}
 		var kind = flowObject.getVirtualKind();
 		var sourcePath = flowObject.getSourcePath();
-		return ("block".equals(kind) || "frontendBlock".equals(kind) || FlowStudioSupport.isCodeSourceObject(flowObject))
+		return ("block".equals(kind) || "frontendBlock".equals(kind) || isFrontendSourceOwner(flowObject)
+				|| FlowStudioSupport.isCodeSourceObject(flowObject))
 				&& sourcePath != null && !sourcePath.isBlank() && isSupportedSource(new File(sourcePath));
+	}
+
+	/** @return whether the object is the one of a frontend file: a page, a route layout or a UI block, which its source describes */
+	static boolean isFrontendSourceOwner(DatabaseObject dbo) {
+		return dbo instanceof FlowVirtualObject flowObject
+				&& java.util.List.of("frontendPage", "frontendRouteLayout", "frontendComponent").contains(flowObject.getVirtualKind());
 	}
 
 	/**

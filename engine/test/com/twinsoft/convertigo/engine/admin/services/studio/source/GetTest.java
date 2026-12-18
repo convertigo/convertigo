@@ -127,6 +127,47 @@ public class GetTest {
 	}
 
 	@Test
+	public void aFrontendPageALayoutAndAUiBlockHaveTheirSourceButNotWhatTheyContain() throws Exception {
+		var directory = temporaryFolder.getRoot();
+		var file = directory.toPath().resolve("+page.flow.svelte");
+		Files.writeString(file, "<FlowComponent $$id=\"home\"></FlowComponent>\n");
+		var holder = new FlowEngine[1];
+		var project = new Project() {
+			@Override public java.io.File getDirFile() { return directory; }
+			@Override public FlowEngine getFlowEngine() { return holder[0]; }
+		};
+		var owner = new FlowEngine() { @Override public Project getProject() { return project; } };
+		holder[0] = owner;
+		var info = new JSONObject().put("sourcePath", file.toString()).put("sourceWritable", true).toString();
+		for (var kind : new String[] { "frontendPage", "frontendRouteLayout", "frontendComponent" }) {
+			var object = new FlowVirtualObject() { @Override public Project getProject() { return project; } };
+			object.setVirtualKind(kind);
+			object.setVirtualInfo(info);
+			assertTrue(kind + " is the object of its file", Get.hasSourceDocument(object));
+			assertTrue(Get.sourceDocument(object).writable());
+			object.setVirtualInfo(new JSONObject().toString());
+			assertFalse(kind + " without a file", Get.hasSourceDocument(object));
+		}
+		// what the file contains is edited in the tree, as the items of a Flow
+		for (var kind : new String[] { "frontendStructure", "frontendWidget", "frontendEvents", "frontendSlot" }) {
+			var object = new FlowVirtualObject();
+			object.setVirtualKind(kind);
+			object.setVirtualInfo(info);
+			assertFalse(kind, Get.hasSourceDocument(object));
+		}
+		var page = new FlowVirtualObject() { @Override public Project getProject() { return project; } };
+		page.setVirtualKind("frontendPage");
+		page.setVirtualInfo(info);
+		var saved = Get.sourceDocument(page);
+		owner.setSource(file.toString(), "<FlowComponent $$id=\"home\" label=\"Orders\"></FlowComponent>\n");
+		var edited = Get.sourceDocument(page);
+		assertEquals("the working copy until the project Save", "<FlowComponent $$id=\"home\" label=\"Orders\"></FlowComponent>\n", edited.content());
+		assertFalse(saved.revision().equals(edited.revision()));
+		assertEquals("<FlowComponent $$id=\"home\"></FlowComponent>\n", Files.readString(file));
+		Flow.projectUnloaded(project);
+	}
+
+	@Test
 	public void theDiagnosticsOfAFlowScriptGetTheLinesOfItsFile() throws Exception {
 		var content = "// c8o: header\nconst _flow = {\n  sourceVersion: 2,\n}\n\n// above\nfunction Seed({ input }) {\n  local.a = nope.missing({})\n}\n";
 		var diagnostics = new JSONArray()
