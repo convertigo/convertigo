@@ -87,7 +87,7 @@
 				<span class="monitor-time">{Time.browserTime}</span>
 			{:else}
 				<span class="monitor-time max-md:hidden">you {Time.browserTime}</span>
-				<span class="monitor-time">server {Time.serverTime} {Time.serverTimezone}</span>
+				<span class="monitor-time">server {Time.serverTime} {Time.serverTimezoneLabel}</span>
 			{/if}
 			{#if !eclipseStudio}
 				<LightSwitch />
@@ -150,7 +150,7 @@
 				<span class="monitor-time">{Time.browserTime}</span>
 			{:else}
 				<span class="monitor-time max-md:hidden">you {Time.browserTime}</span>
-				<span class="monitor-time">server {Time.serverTime} {Time.serverTimezone}</span>
+				<span class="monitor-time">server {Time.serverTime} {Time.serverTimezoneLabel}</span>
 			{/if}
 			{#if !eclipseStudio}
 				<LightSwitch />
