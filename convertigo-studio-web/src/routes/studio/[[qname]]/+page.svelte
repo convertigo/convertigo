@@ -63,6 +63,7 @@
 	import StudioAgentScreen from '#lib/studio/StudioAgentScreen.svelte';
 	import StudioArchiveDialog from '#lib/studio/StudioArchiveDialog.svelte';
 	import StudioAssistantPanel from '#lib/studio/StudioAssistantPanel.svelte';
+	import { studioBuilderFailure } from '#lib/studio/studioBuilder.js';
 	import {
 		canReadSystemClipboard,
 		hasStudioClipboard,
@@ -2272,7 +2273,16 @@
 		const result = event?.result;
 		if (result?.message && (actionId.startsWith('object.') || result.ok === false)) {
 			// the actions on the objects outside the Flows tell why they did nothing, the others when they fail
-			(result.ok === false ? toaster.error : toaster.info)({ description: String(result.message) });
+			if (result.ok === false) {
+				// with the reason their result gives, as the output of the failed step of a builder
+				toaster.error({
+					description: String(result.message),
+					meta: { error: studioBuilderFailure(result) },
+					duration: 10000
+				});
+			} else {
+				toaster.info({ description: String(result.message) });
+			}
 		}
 		// a failed request already shows its error
 		if (result?.ok === false || result?.isError) {

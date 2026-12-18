@@ -1,8 +1,10 @@
+import { readableError } from '#lib/utils/readableError.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	refreshStudioBuilder,
 	resolveStudioBuilder,
 	runStudioBuilderCommand,
+	studioBuilderFailure,
 	studioBuilderOperation
 } from './studioBuilder';
 
@@ -95,6 +97,13 @@ describe('Opaque builder commands', () => {
 			'compile error'
 		);
 	});
+	it('keeps the failed result with the error it throws', async () => {
+		const result = { ok: false, message: 'compile error', details: { steps: [] } };
+		const error = await runStudioBuilderCommand(builder, 'serve', async () => result).catch(
+			(cause) => cause
+		);
+		expect(error.cause).toBe(result);
+	});
 	it('refreshes state by both provider id and owner', async () => {
 		const updated = { ...builder, state: { serving: true } };
 		expect(
@@ -105,5 +114,130 @@ describe('Opaque builder commands', () => {
 				builders: [{ ...updated, target: 'Other' }]
 			}))
 		).toBeNull();
+	});
+});
+
+describe('Failed builder action', () => {
+	const failed = {
+		ok: false,
+		title: 'Provider',
+		message: 'Provider action failed: install.',
+		refresh: false,
+		details: {
+			action: 'install',
+			steps: [
+				{ action: 'installBuilder', ok: true, exitCode: 0 },
+				{ action: 'generate', ok: false, exitCode: 1, stdout: 'DECLARATION_DUPLICATE: a in b\n' }
+			]
+		}
+	};
+	it('gives the one line a failed step tells as the reason, under the message of the action', () => {
+		const readable = readableError(studioBuilderFailure(failed));
+		expect(readable).toMatchObject({
+			title: 'Provider action failed: install.',
+			message: 'DECLARATION_DUPLICATE: a in b',
+			hint: '',
+			code: ''
+		});
+		// what the provider answered stays whole in the details, but the flag the failure was read from
+		expect(readable.details).toBe(
+			JSON.stringify({ title: 'Provider', refresh: false, details: failed.details }, null, 2)
+		);
+	});
+	it('keeps a longer output as a readable text of the details', () => {
+		const output = 'npm error code E404\nnpm error 404 Not Found';
+		const result = {
+			...failed,
+			details: { steps: [{ action: 'installApp', ok: false, exitCode: 1, output }] }
+		};
+		const readable = readableError(studioBuilderFailure(result));
+		expect(readable).toMatchObject({ title: 'Provider', message: failed.message });
+		expect(readable.details).toContain(`output:\n${output}`);
+		expect(readable.details).toContain('"steps"');
+	});
+	it('prefers what the failed step wrote as errors to its other output', () => {
+		const step = { action: 'generate', ok: false, exitCode: 1 };
+		const result = (/** @type {Record<string, string>} */ texts) => ({
+			...failed,
+			details: { steps: [{ ...step, ...texts }] }
+		});
+		expect(
+			readableError(
+				studioBuilderFailure(
+					result({ stdout: 'Generating 12 pages', stderr: 'DUPLICATE: a in b\n' })
+				)
+			)
+		).toMatchObject({ title: failed.message, message: 'DUPLICATE: a in b' });
+		const readable = readableError(
+			studioBuilderFailure(result({ stdout: 'Generating', stderr: 'Error: x\n    at y (z.js:1)' }))
+		);
+		expect(readable).toMatchObject({ title: 'Provider', message: failed.message });
+		expect(readable.details).toContain('output:\nError: x\n    at y (z.js:1)');
+		expect(readable.details).toContain('"stdout": "Generating"');
+	});
+	it.each([
+		'npm warn deprecated glob@7.2.3: Glob versions prior to v9 are no longer supported',
+		'npm WARN deprecated glob@7.2.3',
+		'npm notice New major version of npm available!',
+		'(node:4242) ExperimentalWarning: Type Stripping is an experimental feature',
+		'(node:4242) [DEP0040] DeprecationWarning: The `punycode` module is deprecated.',
+		'warning: the lock file is outdated',
+		'WARN  Issues with peer dependencies found'
+	])('does not give a line that only warns as the reason: %s', (line) => {
+		for (const texts of [{ stdout: line }, { stderr: line }, { output: `${line}\n` }]) {
+			const result = {
+				...failed,
+				details: { steps: [{ action: 'installApp', ok: false, exitCode: 1, ...texts }] }
+			};
+			const readable = readableError(studioBuilderFailure(result));
+			// the message of the action stays the message, the line stays in the details
+			expect(readable).toMatchObject({ title: 'Provider', message: failed.message });
+			expect(readable.details).toContain(JSON.stringify(line).slice(0, -1));
+		}
+	});
+	it.each(['npm error code E404', 'Warnings are treated as errors', 'WARN_AS_ERROR: a in b'])(
+		'still gives a line that tells an error as the reason: %s',
+		(line) => {
+			const result = {
+				...failed,
+				details: { steps: [{ action: 'installApp', ok: false, exitCode: 1, stderr: line }] }
+			};
+			expect(readableError(studioBuilderFailure(result))).toMatchObject({
+				title: failed.message,
+				message: line
+			});
+		}
+	);
+	it('invents no reason when no failed step tells one', () => {
+		const { ok, ...shown } = failed;
+		expect(ok).toBe(false);
+		for (const steps of [undefined, [], [{ action: 'generate', ok: false, exitCode: 1 }]]) {
+			const result = { ...failed, details: { ...failed.details, steps } };
+			expect(studioBuilderFailure(result)).toEqual({ ...shown, details: result.details });
+		}
+		expect(studioBuilderFailure(undefined)).toBeUndefined();
+	});
+	it('reads the failed step of the action a failed preparation gives as its error', () => {
+		const readable = readableError(
+			studioBuilderFailure({
+				ok: false,
+				title: 'Dev mode',
+				message: `Preparation failed: ${failed.message}`,
+				error: { message: failed.message, details: failed.details }
+			})
+		);
+		expect(readable).toMatchObject({
+			title: `Preparation failed: ${failed.message}`,
+			message: 'DECLARATION_DUPLICATE: a in b'
+		});
+		for (const kept of ['"Dev mode"', `"${failed.message}"`, '"steps"']) {
+			expect(readable.details).toContain(kept);
+		}
+	});
+	it('keeps the error a failed action already gives', () => {
+		const error = { code: 'RESOURCE_ROOT_NOT_FOUND', message: 'Unavailable', hint: 'Load it.' };
+		expect(
+			readableError(studioBuilderFailure({ ...failed, message: 'Unavailable', error }))
+		).toMatchObject({ message: 'Unavailable', hint: 'Load it.', code: 'RESOURCE_ROOT_NOT_FOUND' });
 	});
 });

@@ -2,6 +2,7 @@
 	import Button from '#lib/admin/components/Button.svelte';
 	import AccordionGroup from '#lib/common/components/AccordionGroup.svelte';
 	import InputGroup from '#lib/common/components/InputGroup.svelte';
+	import ReadableError from '#lib/common/components/ReadableError.svelte';
 	import AutoSvg from '#lib/utils/AutoSvg.svelte';
 	import { draggedData } from '#lib/utils/dndStore.js';
 	import Ico from '#lib/utils/Ico.svelte';
@@ -491,7 +492,7 @@
 				/>
 			</div>
 		{/if}
-		{#if addError}<p role="alert">{addError}</p>{/if}
+		{#if addError}<div role="alert"><ReadableError error={addError} /></div>{/if}
 	</div>
 
 	<div class="studio-palette__content" aria-busy={paletteLoading}>
@@ -509,7 +510,7 @@
 		{:else if paletteError}
 			<StudioEmptyState>
 				<div class="studio-palette__error layout-y-center-low" role="alert">
-					<span>{paletteError}</span>
+					<ReadableError error={paletteError} />
 					<Button
 						label="Retry"
 						icon="mdi:refresh"

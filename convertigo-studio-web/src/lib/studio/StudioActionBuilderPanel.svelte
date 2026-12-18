@@ -1,4 +1,5 @@
 <script>
+	import ReadableError from '#lib/common/components/ReadableError.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { getStudioContextMenu, runStudioContextAction } from '#lib/utils/service.js';
 	import { onDestroy } from 'svelte';
@@ -6,6 +7,7 @@
 	import {
 		refreshStudioBuilder,
 		runStudioBuilderCommand,
+		studioBuilderFailure,
 		studioBuilderOperation
 	} from './studioBuilder';
 	import StudioShareQr from './StudioShareQr.svelte';
@@ -34,6 +36,8 @@
 	);
 	let busy = $state('');
 	let failed = $state(false);
+	/** what the last failed action answered, shown with the reason it gives */
+	let failure = $state.raw();
 	let lines = $state([]);
 	let serial = 0;
 	// the position reached in the log of the frontbuilder; false when the engine keeps no log (an older provider)
@@ -50,6 +54,7 @@
 		const selected = currentBuilder;
 		busy = command;
 		failed = false;
+		failure = undefined;
 		onFailedChange?.(false);
 		onActivity?.({ phase: command, progress: -1, result: '', serial });
 		try {
@@ -82,6 +87,7 @@
 		} catch (error) {
 			if (!disposed) {
 				failed = true;
+				failure = error instanceof Error && error.cause ? studioBuilderFailure(error.cause) : error;
 				lines = [...lines.slice(-1999), error instanceof Error ? error.message : String(error)];
 				onFailedChange?.(true);
 				onActivity?.({ phase: '', progress: -1, result: 'failed', serial: ++serial });
@@ -265,6 +271,9 @@
 		{#each lines as line, index (index)}<pre>{line}</pre>{:else}<p>
 				Build and serve to follow the result here.
 			</p>{/each}
+		{#if failure}
+			<div class="failure p-low" role="alert"><ReadableError error={failure} /></div>
+		{/if}
 	</div>
 </div>
 
@@ -283,5 +292,11 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		margin: 0;
+	}
+	.failure {
+		margin-top: 0.5rem;
+		border: 1px solid color-mix(in oklab, var(--color-error-500) 45%, transparent);
+		border-radius: 0.45rem;
+		font-size: 0.8rem;
 	}
 </style>

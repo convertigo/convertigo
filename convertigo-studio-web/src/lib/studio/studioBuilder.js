@@ -42,7 +42,41 @@ export async function runStudioBuilderCommand(builder, command, run) {
 		throw new Error(`Builder command unavailable: ${command}`);
 	const result = await run(builder.target, action);
 	if (!result || result.ok === false || result.isError) {
-		throw new Error(result?.error?.message ?? result?.message ?? 'The builder action failed.');
+		// the failed result goes with the error: it holds the reason, as the output of the failed step
+		throw new Error(result?.error?.message ?? result?.message ?? 'The builder action failed.', {
+			cause: result
+		});
 	}
 	return result;
+}
+
+/** a line of a command that warns or informs, as npm and Node write them */
+const ONLY_WARNS = /^(?:npm (?:warn|notice)|\(node:\d+\) (?:\[\w+\] )?\w*warning|warn(?:ing)?)\b/i;
+
+/**
+ * What a failed action answered, to show as an error: the message of the action only names the action,
+ * the reason is the output of its failed step, as the message of a generator. Nothing is invented: a
+ * result without such an output is shown as it is.
+ * @param {any} result the result of a failed action
+ * @returns {any} the result without the flag that told the failure, with the output of its failed step,
+ *  what it wrote as errors first, as its error when it is one line that does not only warn, or as a text
+ *  beside its details when it is longer
+ */
+export function studioBuilderFailure(result) {
+	if (!result || typeof result !== 'object') return result;
+	const failure = { ...result };
+	delete failure.ok;
+	if (failure.error && typeof failure.error === 'object' && !Array.isArray(failure.error)) {
+		// the error of a preparation that failed is what its failed action answered, with its steps
+		failure.error = studioBuilderFailure(failure.error);
+		return failure;
+	}
+	const steps = Array.isArray(result.details?.steps) ? result.details.steps : [];
+	const failed = steps.filter((step) => step?.ok === false).at(-1);
+	// what the step wrote as errors tells more than its other output
+	const output = String(failed?.stderr || failed?.stdout || failed?.output || '').trim();
+	if (!output || failure.error) return failure;
+	if (output.includes('\n')) return { ...failure, output };
+	// a line that only warns is not the reason of the failure: it stays in the steps
+	return ONLY_WARNS.test(output) ? failure : { ...failure, error: output };
 }

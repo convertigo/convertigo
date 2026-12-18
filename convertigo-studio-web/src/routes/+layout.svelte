@@ -9,6 +9,7 @@
 	import AuthenticationProgress from '#lib/common/components/AuthenticationProgress.svelte';
 	import ModalDynamic from '#lib/common/components/ModalDynamic.svelte';
 	import ModalYesNo from '#lib/common/components/ModalYesNo.svelte';
+	import ReadableError from '#lib/common/components/ReadableError.svelte';
 	import Light from '#lib/common/Light.svelte.js';
 	import ServerConnection from '#lib/common/ServerConnection.svelte.js';
 	import Ico from '#lib/utils/Ico.svelte';
@@ -39,10 +40,7 @@
 
 	let modalAlert = $state();
 	setContext('modalAlert', {
-		open: async (...params) => {
-			modalAlert.showStack = params?.[0]?.showStack;
-			await modalAlert.open(...params);
-		}
+		open: async (...params) => await modalAlert.open(...params)
 	});
 	setModalAlert(getContext('modalAlert'));
 
@@ -190,25 +188,14 @@
 
 <ModalYesNo bind:this={modalYesNo} />
 <ModalDynamic bind:this={modalAlert}>
-	{#snippet children({ close, params: { message, exception, stacktrace } })}
+	{#snippet children({ close, params: { message, exception, stacktrace, showStack } })}
 		<Card title="Error" class="preset-tonal-error">
 			{#snippet cornerOption()}
 				<div class="text-end">{exception}</div>
 			{/snippet}
-			{#if message}
-				<pre class="text-wrap">{message}</pre>
-			{/if}
-			{#if modalAlert?.showStack}
-				<pre transition:slide class="text-wrap">{stacktrace}</pre>
-			{/if}
+			<!-- the sentence of the error; its exception and its stack trace are in its details -->
+			<ReadableError error={{ message, exception, stacktrace }} open={Boolean(showStack)} />
 			<ActionBar>
-				{#if stacktrace}
-					<Button
-						onclick={() => (modalAlert.showStack = !modalAlert.showStack)}
-						class="button-secondary"
-						label="Show Details"
-					/>
-				{/if}
 				<Button onclick={close} class="button-primary" label="Close" />
 			</ActionBar>
 		</Card>
@@ -220,7 +207,12 @@
 			{#if toast.title}
 				<Toast.Title class="text-sm font-semibold">{toast.title}</Toast.Title>
 			{/if}
-			{#if toast.description}
+			{#if toast.type === 'error' && (toast.meta?.error ?? toast.description)}
+				<!-- an error tells its sentence, then its hint; its code and the rest are its details -->
+				<Toast.Description class="text-sm leading-snug">
+					<ReadableError error={toast.meta?.error ?? toast.description} />
+				</Toast.Description>
+			{:else if toast.description}
 				<Toast.Description class="text-sm leading-snug">{toast.description}</Toast.Description>
 			{/if}
 		</div>

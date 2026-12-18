@@ -457,9 +457,10 @@ function handleStateMessage(res, service, showFeedback = true) {
 			if (stacktrace || exception) {
 				modalAlert.open({ message, exception, stacktrace });
 			} else {
-				error = errorText;
 				toaster.error({
-					description: error,
+					description: errorText,
+					// the toast reads the error itself: its message and its hint, the rest as its details
+					meta: { error },
 					duration: 10000
 				});
 			}
