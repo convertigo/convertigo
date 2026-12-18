@@ -20,7 +20,6 @@
 package com.twinsoft.convertigo.engine.admin.services.engine;
 
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TimeZone;
@@ -48,7 +47,7 @@ import com.twinsoft.convertigo.engine.admin.util.ServiceUtils;
 	)
 	
 public class CheckAuthentication extends XmlService {
-	static String timezone = Calendar.getInstance().getTimeZone().getDisplayName(false, TimeZone.SHORT);
+	static String timezone = TimeZone.getDefault().getID();
 
 	private static void setPublicDashboardAccess(HttpSession httpSession, Role[] roles) {
 		if (roles == null) {

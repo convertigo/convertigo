@@ -377,7 +377,7 @@
 
 <MaxRectangle delay={200} enabled={tabs[tabSet].viewer ?? false}>
 	<Card
-		title="Logs {timezone}"
+		title="Logs {Time.serverTimezoneLabel || timezone}"
 		class="h-full gap-low! overflow-hidden pt-low!"
 		docHref={logsDocHref}
 	>
