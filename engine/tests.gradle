@@ -162,6 +162,15 @@ tasks.register('requestableExecutionContextTest', JavaExec) {
 	args 'com.twinsoft.convertigo.beans.core.RequestableExecutionContextTest'
 }
 
+tasks.register('requestableSessionTimeoutTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: in the Studio, running a requestable never lowers the delay of the session of a logged in developer; a server applies the delay of the front project.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.core.RequestableSessionTimeoutTest'
+}
+
 tasks.register('maskedPropertiesTest', JavaExec) {
 	group = 'verification'
 	description = 'Masked project property serialization and compatibility with existing editor submissions.'

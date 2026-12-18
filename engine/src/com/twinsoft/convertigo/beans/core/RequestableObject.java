@@ -33,6 +33,7 @@ import java.util.StringTokenizer;
 import java.util.Vector;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.transform.TransformerFactoryConfigurationError;
 
@@ -1091,6 +1092,24 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
     }
 
 
+    /**
+     * Whether the HTTP session that runs a requestable keeps its inactivity delay instead of taking the one of
+     * the front project. Only in the Studio, where the session of a developer logged in to the administration
+     * also runs the requestables they test: its delay is never lowered. On a server, the delay of the front
+     * project always applies.
+     *
+     * @param session the HTTP session that runs the requestable
+     * @param projectTimeout the HTTP session timeout of the front project, in seconds
+     */
+    static boolean keepsHttpSessionTimeout(HttpSession session, int projectTimeout) {
+        if (!Engine.isStudioMode() || !Engine.authenticatedSessionManager.isAuthenticated(session)) {
+            return false;
+        }
+        int sessionTimeout = session.getMaxInactiveInterval();
+        // zero or negative: the session never ends
+        return sessionTimeout <= 0 || sessionTimeout > projectTimeout;
+    }
+
     public class RequestableThread extends Thread {
 		private final Log4jHelper.MdcSnapshot logContext = Log4jHelper.mdcSnapshot();
         // Keep the invocation's cancellation owner even while mutable cleanup fields are cleared.
@@ -1287,10 +1306,15 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
     							Engine.logContext.warn("(RequestableObject) Http session : invalid timeout value for front project "+ context.projectName +"."
     									+ " Infinite value not allowed !");
     						}
-    						request.getSession().setMaxInactiveInterval(httpSessionTimeout);
-    						request.getSession().setAttribute("convertigo.session.timeout", httpSessionTimeout);
-    						Engine.logContext.info("(RequestableObject) Http session : timeout set to "+ httpSessionTimeout +"(s)"
+    						if (keepsHttpSessionTimeout(request.getSession(), httpSessionTimeout)) {
+    							Engine.logContext.debug("(RequestableObject) Http session : timeout kept to "+ maxInactiveInterval +"(s)"
+    									+ " for the Studio session, not lowered to "+ httpSessionTimeout +"(s) of front project "+ context.projectName);
+    						} else {
+    							request.getSession().setMaxInactiveInterval(httpSessionTimeout);
+    							request.getSession().setAttribute("convertigo.session.timeout", httpSessionTimeout);
+    							Engine.logContext.info("(RequestableObject) Http session : timeout set to "+ httpSessionTimeout +"(s)"
     									+ " on front project "+ context.projectName);
+    						}
     					}
     				}
     				catch (Exception e) {
