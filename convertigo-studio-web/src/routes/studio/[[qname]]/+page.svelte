@@ -4180,6 +4180,7 @@
 		onMutationBusyChange={onStudioMutationBusyChange}
 		onSelectObject={selectObject}
 		reloadProject={historyReload}
+		refreshSerial={flowRefreshSerial}
 	/>
 {/snippet}
 

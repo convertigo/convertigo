@@ -15,11 +15,14 @@
 	 * typesProject: the project whose packages give their types to its TypeScript, as the TypeScript
 	 * editor of the Eclipse Studio knows the packages of the project; editableZones: the code is a
 	 * generated class whose zones between its Begin_c8o and End_c8o comments only are editable, and
-	 * zonesFocus folds its generated code; zoneReveal: a zone to show and write in, once for each serial
-	 * @type {{content?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[]}}
+	 * zonesFocus folds its generated code; zoneReveal: a zone to show and write in, once for each serial;
+	 * documentKey: the document the content is the one of, which keeps its cursor and its scroll when its
+	 * content is replaced, as a source read again
+	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[]}}
 	 */
 	let {
 		content = $bindable('/* Loading... */'),
+		documentKey = '',
 		language = 'json',
 		theme = 'vs-dark',
 		readOnly = true,
@@ -52,6 +55,7 @@
 
 	const editorOptions = $derived.by(() => ({
 		content,
+		documentKey,
 		language,
 		theme,
 		readOnly,
@@ -148,6 +152,7 @@
 	function normalizeOptions(value) {
 		return {
 			content: value?.content ?? '/* Loading... */',
+			documentKey: String(value?.documentKey ?? ''),
 			language: value?.language ?? 'json',
 			theme: value?.theme ?? 'vs-dark',
 			readOnly: value?.readOnly ?? true,
@@ -178,7 +183,7 @@
 
 	/**
 	 * @param {HTMLDivElement} node
-	 * @param {{content?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
+	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
 	 */
 	function mountMonaco(node, value) {
 		/** @type {any} */
@@ -201,6 +206,8 @@
 		let currentLineDecorations;
 		let shownLine = 0;
 		let revealedSerial = 0;
+		/** the document whose content is shown */
+		let shownDocument = '';
 		/** the markers shown, by their model and content */
 		let shownMarkers = '';
 		/** @type {Set<any>} the models the editor made, disposed with it */
@@ -571,10 +578,19 @@
 			shownLine = line;
 			globalThis.monaco?.editor?.setTheme(pending.theme || 'vs');
 			if (editor.getValue() !== pending.content) {
+				// another content of the same document, as its source read again, keeps the cursor and the scroll
+				const viewState =
+					pending.documentKey && pending.documentKey === shownDocument
+						? editor.saveViewState()
+						: null;
 				applyingContent = true;
 				editor.setValue(pending.content);
 				applyingContent = false;
+				if (viewState) {
+					editor.restoreViewState(viewState);
+				}
 			}
+			shownDocument = pending.documentKey;
 			const model = editor.getModel();
 			if (model && model.getLanguageId() !== pending.language) {
 				globalThis.monaco?.editor?.setModelLanguage(model, pending.language);

@@ -20,6 +20,7 @@
 		variablePreviews
 	} from './debugSession.svelte.js';
 	import { findZones } from './editor/editableZones.js';
+	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import StudioIconButton from './StudioIconButton.svelte';
 
@@ -42,6 +43,8 @@
 	 * @property {boolean=} debugSource
 	 * @property {boolean=} sourceDocument
 	 * @property {string=} revision
+	 * @property {number=} sourceSerial the refresh its source was last read at
+	 * @property {boolean=} changedElsewhere the stored source is no longer the one its changes were made on
 	 * @property {boolean=} focused
 	 * @property {number[]=} breakpoints
 	 * @property {string=} scriptUrl the script of the property, as the debugger names it
@@ -64,7 +67,8 @@
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onSelectObject?: (id: string) => void,
 	 *  debugTarget?: { source: any, frame: any, serial: number } | null,
-	 *  reloadProject?: { projectName: string, serial: number } | null
+	 *  reloadProject?: { projectName: string, serial: number } | null,
+	 *  refreshSerial?: number
 	 * }}
 	 */
 	let {
@@ -75,7 +79,8 @@
 		onMutationBusyChange = () => {},
 		onSelectObject = () => {},
 		reloadProject = null,
-		debugTarget = null
+		debugTarget = null,
+		refreshSerial = 0
 	} = $props();
 
 	let { properties, onSelectionChange, save, cancel } = $derived(createDatabaseObjectProperties());
@@ -212,6 +217,31 @@
 		const projectName = reloadProject?.projectName;
 		if (reloadProject?.serial && projectName) {
 			untrack(() => void reloadProjectTabs(projectName));
+		}
+	});
+
+	$effect(() => {
+		// the source of the tab shown may have changed elsewhere, as the views of the Studio are refreshed
+		// after a change: it is read again, and also once a tab that kept its changes has none left
+		const serial = refreshSerial;
+		const tab = active ? activeTab : null;
+		if (!tab?.sourceDocument) {
+			return;
+		}
+		const outdated = tab.changedElsewhere === true && !activeTabDirty;
+		untrack(() => {
+			if (outdated || tab.sourceSerial !== serial) {
+				void syncSourceDocument(tab, serial);
+			}
+		});
+	});
+
+	$effect(() => {
+		// a message about the changes of the tab, as a refused Apply, stays while they are corrected and
+		// goes once the tab has nothing left to apply
+		void activeTabDirty;
+		if (activeTab) {
+			error = '';
 		}
 	});
 
@@ -570,6 +600,7 @@
 		}
 		// a source asked later replaces this one, which a slow answer must not bring back
 		const token = ++sourceToken;
+		const serial = refreshSerial;
 		loading = true;
 		error = '';
 		try {
@@ -596,11 +627,7 @@
 			closeUnfocusedEditorTabs(key);
 			const existing = editorTabs.find((tab) => tab.key === key);
 			if (existing) {
-				existing.content = String(response?.content ?? '');
-				existing.originalValue = existing.content;
-				existing.revision = String(response?.revision ?? '');
-				existing.language = String(response?.language ?? 'text');
-				existing.check = response?.check ?? null;
+				showStoredSource(existing, response, serial);
 				if (line) {
 					existing.revealLine = line;
 					existing.revealSerial = Date.now();
@@ -620,6 +647,7 @@
 				readOnly: response?.readOnly !== false,
 				sourceDocument: true,
 				revision: String(response?.revision ?? ''),
+				sourceSerial: serial,
 				check: response?.check ?? null,
 				focused: false,
 				...(line ? { revealLine: line, revealSerial: Date.now() } : {})
@@ -632,6 +660,54 @@
 			if (token === sourceToken) {
 				loading = false;
 			}
+		}
+	}
+
+	/**
+	 * Shows in a tab the source the engine holds, which becomes its value without changes.
+	 * @param {EditorTab} tab
+	 * @param {any} response the answer of studio.source.Get
+	 * @param {number} serial the refresh the source was read at
+	 */
+	function showStoredSource(tab, response, serial) {
+		tab.content = String(response?.content ?? '');
+		tab.originalValue = tab.content;
+		tab.revision = String(response?.revision ?? '');
+		tab.language = String(response?.language ?? 'text');
+		tab.check = response?.check ?? null;
+		tab.sourceSerial = serial;
+		tab.changedElsewhere = false;
+	}
+
+	/**
+	 * Reads again the source of a tab, which may have changed elsewhere: by the palette, the Properties
+	 * panel, the tree, an undo or an agent. A tab without changes shows the stored source; a tab with
+	 * changes keeps them and tells it, as applying them is refused.
+	 * @param {EditorTab} tab
+	 * @param {number} serial the refresh the source is read for
+	 */
+	async function syncSourceDocument(tab, serial) {
+		tab.sourceSerial = serial;
+		const revision = tab.revision;
+		const response = await call('studio.source.Get', { id: tab.id }, { silentError: () => true });
+		// a source that cannot be read, or a tab applied or read again meanwhile, stays as it is; so does
+		// the tab of an answer that a later reading replaces
+		if (
+			typeof response?.content !== 'string' ||
+			tab.revision !== revision ||
+			tab.sourceSerial !== serial
+		) {
+			return;
+		}
+		const action = storedSourceAction({
+			revision,
+			storedRevision: String(response.revision ?? ''),
+			dirty: tab.content !== tab.originalValue
+		});
+		if (action === 'reload') {
+			showStoredSource(tab, response, serial);
+		} else {
+			tab.changedElsewhere = action === 'warn';
 		}
 	}
 
@@ -844,6 +920,7 @@
 			if (result?.done || flowSource) {
 				tab.originalValue = tab.content;
 				tab.revision = String(result.revision ?? '');
+				tab.changedElsewhere = false;
 				if (flowSource) {
 					// applied as the working copy of the Flow, even invalid: the check tells what to fix
 					tab.check = result.check ?? null;
@@ -856,6 +933,9 @@
 				}
 			} else {
 				error = String(result?.error?.message ?? result?.message ?? 'The file was not saved.');
+				// refused, maybe for a source changed without a refresh, as a file written outside the
+				// Studio: read again, the tab tells it and Cancel shows the current source
+				void syncSourceDocument(tab, refreshSerial);
 			}
 		} catch (err) {
 			error = String(err instanceof Error ? err.message : err);
@@ -1111,6 +1191,13 @@
 					<span>{error}</span>
 				</p>
 			{/if}
+			{#if activeTab.changedElsewhere}
+				<!-- the changes of the tab are kept: Cancel shows the source as it is now stored -->
+				<p class="studio-editor__problems" role="status">
+					<Ico icon="mdi:alert-outline" size={3.4} />
+					<span>{SOURCE_CHANGED_ELSEWHERE}</span>
+				</p>
+			{/if}
 			{#if problems.length}
 				<!-- the check of the FlowScript: a click shows the line of a problem -->
 				<div
@@ -1147,6 +1234,7 @@
 			<div class="studio-editor__monaco" onfocusin={markActiveTabFocused}>
 				<Editor
 					bind:content={activeTab.content}
+					documentKey={activeTab.key}
 					language={activeTab.language}
 					{theme}
 					readOnly={activeTab.readOnly === true}
