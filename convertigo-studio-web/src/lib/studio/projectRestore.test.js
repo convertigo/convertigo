@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { mustConfirmProjectReload, projectReloadQuestion } from './projectReload.js';
 
 const source = readFileSync(
 	new URL('../../routes/studio/[[qname]]/+page.svelte', import.meta.url),
@@ -21,6 +22,11 @@ function environment() {
 		projectActionBusy: '',
 		projectHistoryBusy: false,
 		projectSnapshotTimers: new Map(),
+		dirtyProjectNames: new Set(),
+		settlePropertyApply: vi.fn().mockResolvedValue(undefined),
+		mustConfirmProjectReload,
+		projectReloadQuestion,
+		window: { confirm: vi.fn().mockReturnValue(true) },
 		propertiesRefreshSerial: 4,
 		historyReload: { projectName: 'Other', serial: 7 },
 		call: vi.fn().mockResolvedValue({}),
@@ -57,6 +63,32 @@ describe('Project restoration reconciliation', () => {
 		expect(env.clearProjectDirty).toHaveBeenCalledWith('Project');
 		expectReconciled(env);
 		expect(env.projectActionBusy).toBe('');
+	});
+
+	it('Reload asks before it drops the unsaved changes of the project', async () => {
+		const env = environment();
+		env.dirtyProjectNames = new Set(['Project']);
+		env.window.confirm.mockReturnValue(false);
+		await handler('reloadSelectedProject', env)();
+		expect(env.settlePropertyApply).toHaveBeenCalledOnce();
+		expect(env.window.confirm).toHaveBeenCalledWith(projectReloadQuestion('Project'));
+		// refused: the project keeps its changes and its modified mark
+		expect(env.call).not.toHaveBeenCalled();
+		expect(env.clearProjectDirty).not.toHaveBeenCalled();
+		expect(env.projectActionBusy).toBe('');
+
+		env.window.confirm.mockReturnValue(true);
+		await handler('reloadSelectedProject', env)();
+		expect(env.call).toHaveBeenCalledWith('projects.Reload', { projectName: 'Project' });
+		expect(env.clearProjectDirty).toHaveBeenCalledWith('Project');
+	});
+
+	it('Reload asks nothing when the project has no unsaved change', async () => {
+		const env = environment();
+		env.dirtyProjectNames = new Set(['Other']);
+		await handler('reloadSelectedProject', env)();
+		expect(env.window.confirm).not.toHaveBeenCalled();
+		expect(env.call).toHaveBeenCalledWith('projects.Reload', { projectName: 'Project' });
 	});
 
 	it.each(['undo', 'redo'])('%s uses the same selection and property refresh', async (action) => {

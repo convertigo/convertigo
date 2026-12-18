@@ -40,6 +40,7 @@
 	} from '#lib/studio/flowAuthoring.js';
 	import { loadPaletteContext, parentPaletteId } from '#lib/studio/paletteContext.js';
 	import { projectFileFolders } from '#lib/studio/projectFileFolders.js';
+	import { mustConfirmProjectReload, projectReloadQuestion } from '#lib/studio/projectReload.js';
 	import { convertProjectYaml } from '#lib/studio/projectYaml.js';
 	import { settlePropertyApply } from '#lib/studio/propertyApply.svelte.js';
 	import {
@@ -2810,8 +2811,17 @@
 	}
 
 	async function reloadSelectedProject() {
+		// a property committed as the button takes the focus is applied first: it is an unsaved change
+		await settlePropertyApply();
 		const projectName = selectedProjectName;
 		if (!projectName || projectActionBusy) {
+			return;
+		}
+		// the reload drops the changes that are not saved: asked as a deletion is, only when there are some
+		if (
+			mustConfirmProjectReload(projectName, dirtyProjectNames) &&
+			!window.confirm(projectReloadQuestion(projectName))
+		) {
 			return;
 		}
 		projectActionBusy = 'reload';
