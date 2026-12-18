@@ -8,7 +8,17 @@
 	import { getUrl, serverRetryDelay } from '#lib/utils/service.js';
 	import { onDestroy, tick } from 'svelte';
 	import { experimentalFeatures } from './experimentalFeatures.svelte.js';
-	import { loadPaletteContext, paletteContextLabel, paletteIconPath } from './paletteContext';
+	import {
+		findPaletteItem,
+		paletteItemKey as itemKey,
+		loadPaletteContext,
+		paletteCategoriesForSlot,
+		paletteChoosableSlots,
+		paletteContextLabel,
+		paletteIconPath,
+		paletteSlotId,
+		uniquePaletteItems
+	} from './paletteContext';
 	import {
 		paletteMemory,
 		rememberPaletteUse,
@@ -74,11 +84,13 @@
 	let paletteError = $state('');
 	let adding = $state(false);
 	let addError = $state('');
-	let addableItem = $derived(
-		paletteContext.categories
-			.flatMap((category) => category.items ?? [])
-			.find((item) => itemKey(item) === itemKey(selectedPaletteItem))
-	);
+	/** the slots of the target a block may go to, as the branches of a condition, chosen here when several */
+	let slots = $derived(paletteChoosableSlots(paletteContext));
+	let chosenSlotId = $state('');
+	let slotId = $derived(paletteSlotId(slots, chosenSlotId));
+	/** each block once, as its entry for the chosen slot: the one the palette adds and drags */
+	let slotCategories = $derived(paletteCategoriesForSlot(paletteContext.categories, slotId));
+	let addableItem = $derived(findPaletteItem(slotCategories, itemKey(selectedPaletteItem)));
 	let paletteRequestId = $state('');
 	let paletteLoadSerial = 0;
 	let paletteExperimentalSerial = 0;
@@ -94,7 +106,7 @@
 		}
 		/** @type {Map<string, PaletteItem>} */
 		const byKey = new Map();
-		for (const item of paletteContext.categories.flatMap((category) => category.items ?? [])) {
+		for (const item of slotCategories.flatMap((category) => category.items ?? [])) {
 			if (visible(item) && !byKey.has(itemKey(item))) {
 				byKey.set(itemKey(item), item);
 			}
@@ -103,22 +115,22 @@
 		return [
 			{
 				name: 'Favorites',
-				items: favorites.map((key) => byKey.get(key)).filter((item) => item !== undefined)
+				items: uniquePaletteItems(
+					favorites.map((key) => byKey.get(key)).filter((item) => item !== undefined)
+				)
 			},
 			{
 				name: 'Last used',
-				items: paletteMemory.history
-					.filter((key) => !favorites.includes(key))
-					.map((key) => byKey.get(key))
-					.filter((item) => item !== undefined)
-					.slice(0, 8)
+				items: uniquePaletteItems(
+					paletteMemory.history
+						.filter((key) => !favorites.includes(key))
+						.map((key) => byKey.get(key))
+						.filter((item) => item !== undefined)
+				).slice(0, 8)
 			}
 		].filter((category) => category.items.length > 0);
 	});
-	let filteredCategories = $derived([
-		...memoryCategories,
-		...filterCategories(paletteContext.categories)
-	]);
+	let filteredCategories = $derived([...memoryCategories, ...filterCategories(slotCategories)]);
 	let favoriteSelected = $derived(
 		Boolean(addableItem && paletteMemory.favorites.includes(itemKey(addableItem)))
 	);
@@ -211,8 +223,14 @@
 				timeoutMs: PALETTE_TIMEOUT_MS
 			});
 			if (serial === paletteLoadSerial) {
-				if (!samePaletteContext(paletteContext, context)) {
-					paletteContext = context;
+				// the same blocks offered for another object go to that object and to its slots:
+				// only the categories stay as they are opened
+				const sameBlocks = samePaletteContext(paletteContext, context);
+				if (context.id !== paletteContext.id) {
+					chosenSlotId = '';
+				}
+				paletteContext = context;
+				if (!sameBlocks) {
 					openedCategories = [];
 					paletteCategoriesTouched = false;
 				}
@@ -346,14 +364,6 @@
 	}
 
 	/**
-	 * @param {PaletteItem | null | undefined} item
-	 * @returns {string}
-	 */
-	function itemKey(item) {
-		return item?.id || item?.classname || item?.name || '';
-	}
-
-	/**
 	 * @param {PaletteItem} item
 	 * @returns {string}
 	 */
@@ -434,14 +444,39 @@
 				onclick={() => togglePaletteVisibility('shared')}
 			/>
 		</div>
-		{#if addableItem}
+		{#if slots.length > 1}
+			<div class="studio-palette__slots">
+				<span id="studio-palette-slots-label">Add into</span>
+				<div
+					class="studio-palette__slot-choices"
+					role="radiogroup"
+					aria-labelledby="studio-palette-slots-label"
+				>
+					{#each slots as slot (slot.id)}
+						<label class="studio-palette__slot studio-ellipsis" title={slot.label}>
+							<input
+								type="radio"
+								class="sr-only"
+								name="studio-palette-slot"
+								value={slot.id}
+								checked={slot.id === slotId}
+								onchange={() => (chosenSlotId = slot.id)}
+							/>
+							{slot.label}
+						</label>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		{#if paletteContext.categories.length > 0}
+			<!-- shown with the list, for the block selected in it: selecting one does not move the others -->
 			<div class="studio-palette__actions">
 				{#if onPaletteItemAdd}
 					<Button
 						label={adding ? 'Adding…' : 'Add to selection'}
 						icon="mdi:plus"
 						class="button-secondary"
-						disabled={adding || paletteLoading}
+						disabled={!addableItem || adding || paletteLoading}
 						onclick={addSelectedItem}
 					/>
 				{/if}
@@ -451,6 +486,7 @@
 					class="studio-palette__star button-secondary"
 					title={favoriteSelected ? 'Remove from the favorites' : 'Add to the favorites'}
 					ariaLabel={favoriteSelected ? 'Remove from the favorites' : 'Add to the favorites'}
+					disabled={!addableItem}
 					onclick={() => togglePaletteFavorite(itemKey(addableItem))}
 				/>
 			</div>
@@ -638,6 +674,46 @@
 		display: flex;
 		align-items: center;
 		gap: 0.2rem;
+	}
+
+	/* the slot of the target the blocks are added into, as a segmented control */
+	.studio-palette__slots {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.4rem;
+		color: var(--studio-text-idle, var(--color-surface-700-300));
+		font-size: 0.74rem;
+		white-space: nowrap;
+	}
+
+	.studio-palette__slot-choices {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		flex-wrap: wrap;
+		gap: 0.2rem;
+	}
+
+	.studio-palette__slot {
+		position: relative;
+		min-width: 0;
+		flex: 1 1 auto;
+		border: 1px solid var(--studio-line, var(--color-surface-200-800));
+		border-radius: 0.25rem;
+		padding: 0.15rem 0.4rem;
+		text-align: center;
+		cursor: pointer;
+	}
+
+	.studio-palette__slot:has(input:checked) {
+		border-color: var(--color-primary-500);
+		color: var(--studio-text-strong, var(--color-surface-950-50));
+	}
+
+	.studio-palette__slot:has(input:focus-visible) {
+		outline: 2px solid var(--color-primary-500);
+		outline-offset: 1px;
 	}
 
 	.studio-palette__actions {

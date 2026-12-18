@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+	findPaletteItem,
 	loadPaletteContext,
+	paletteCategoriesForSlot,
+	paletteChoosableSlots,
 	paletteContextLabel,
 	paletteIconPath,
-	parentPaletteId
+	paletteItemKey,
+	paletteSlotId,
+	paletteSlots,
+	parentPaletteId,
+	uniquePaletteItems
 } from './paletteContext';
 
 describe('Studio palette icon assets', () => {
@@ -105,5 +112,162 @@ describe('Studio palette parent context', () => {
 			{ id: 'Project.sq:Sequence.st:Step', options },
 			{ id: 'Project.sq:Sequence:st', options }
 		]);
+	});
+});
+
+describe('Studio palette slots', () => {
+	const then = { id: 'then', label: 'Then', accepts: ['statement'] };
+	const otherwise = { id: 'else', label: 'Else', accepts: ['statement'] };
+	const body = { id: 'body', label: 'Body' };
+	/** @param {string} id @param {object} [targetSlot] */
+	const block = (id, targetSlot) => ({
+		id,
+		name: id.split('.').at(-1),
+		...(targetSlot ? { targetPath: 'steps[0]', targetSlot } : {})
+	});
+	// an object with two slots is offered every block once per slot, in the same category
+	const twoSlots = [
+		{
+			name: 'Logic',
+			items: [
+				block('core.log', then),
+				block('core.set', then),
+				block('core.log', otherwise),
+				block('core.set', otherwise)
+			]
+		},
+		{ name: 'Data', items: [block('core.query', then), block('core.query', otherwise)] }
+	];
+	const oneSlot = [{ name: 'Logic', items: [block('core.log', body), block('core.set', body)] }];
+	const keys = (categories) =>
+		categories.map((category) => (category.items ?? []).map((item) => paletteItemKey(item)));
+
+	it('keys an item by its block, whatever the slot it goes to', () => {
+		expect(paletteItemKey(block('core.log', then))).toBe('core.log');
+		expect(paletteItemKey(block('core.log', otherwise))).toBe('core.log');
+		expect(paletteItemKey({ classname: 'com.example.Step', name: 'Step' })).toBe(
+			'com.example.Step'
+		);
+		expect(paletteItemKey({ name: 'Step' })).toBe('Step');
+		expect(paletteItemKey(null)).toBe('');
+	});
+
+	it('lists the distinct slots in the order the service gives them', () => {
+		expect(paletteSlots(twoSlots)).toEqual([
+			{ id: 'then', label: 'Then' },
+			{ id: 'else', label: 'Else' }
+		]);
+		expect(paletteSlots(oneSlot)).toEqual([{ id: 'body', label: 'Body' }]);
+		expect(paletteSlots([{ name: 'Steps', items: [{ name: 'Simple step' }] }])).toEqual([]);
+		expect(paletteSlots([{ name: 'Logic', items: [block('core.log', { id: 'then' })] }])).toEqual([
+			{ id: 'then', label: 'then' }
+		]);
+		expect(paletteSlots([])).toEqual([]);
+	});
+
+	it('chooses the first slot by default, and no slot unless several are offered', () => {
+		const slots = paletteSlots(twoSlots);
+		expect(paletteSlotId(slots)).toBe('then');
+		expect(paletteSlotId(slots, 'else')).toBe('else');
+		expect(paletteSlotId(slots, 'body')).toBe('then');
+		expect(paletteSlotId(paletteSlots(oneSlot), 'body')).toBe('');
+		expect(paletteSlotId([])).toBe('');
+	});
+
+	it('lists each block once, as its entry for the chosen slot', () => {
+		const forElse = paletteCategoriesForSlot(twoSlots, 'else');
+		expect(keys(forElse)).toEqual([['core.log', 'core.set'], ['core.query']]);
+		expect(
+			forElse.flatMap((category) => category.items).map((item) => item.targetSlot?.id)
+		).toEqual(['else', 'else', 'else']);
+		expect(forElse.map((category) => category.name)).toEqual(['Logic', 'Data']);
+		const forThen = paletteCategoriesForSlot(twoSlots, paletteSlotId(paletteSlots(twoSlots)));
+		expect(keys(forThen)).toEqual([['core.log', 'core.set'], ['core.query']]);
+		expect(forThen[0].items[0]).toBe(twoSlots[0].items[0]);
+	});
+
+	it('keeps a block offered for one slot only, and an item without a slot for every slot', () => {
+		const categories = [
+			{
+				name: 'Logic',
+				items: [block('core.break', then), block('core.log', otherwise), block('core.comment')]
+			}
+		];
+		expect(keys(paletteCategoriesForSlot(categories, 'then'))).toEqual([
+			['core.break', 'core.comment']
+		]);
+		expect(keys(paletteCategoriesForSlot(categories, 'else'))).toEqual([
+			['core.log', 'core.comment']
+		]);
+	});
+
+	it('changes nothing for the items of a single slot or of no slot', () => {
+		expect(paletteCategoriesForSlot(oneSlot, paletteSlotId(paletteSlots(oneSlot)))).toEqual(
+			oneSlot
+		);
+		const steps = [{ name: 'Steps', items: [{ name: 'Simple step' }, { name: 'Complex step' }] }];
+		expect(paletteCategoriesForSlot(steps)).toEqual(steps);
+	});
+
+	it('never gives two items of a category the same key, whatever the service returns', () => {
+		expect(keys(twoSlots)[0]).toEqual(['core.log', 'core.set', 'core.log', 'core.set']);
+		// without a chosen slot, as a keyed list that would refuse the two entries of a block
+		for (const categories of [
+			paletteCategoriesForSlot(twoSlots),
+			paletteCategoriesForSlot(twoSlots, 'then'),
+			paletteCategoriesForSlot(twoSlots, 'unknown'),
+			paletteCategoriesForSlot([
+				{ name: 'Logic', items: [block('core.log', then), block('core.log', then), {}, {}] }
+			])
+		]) {
+			for (const category of keys(categories)) {
+				expect(new Set(category).size).toBe(category.length);
+			}
+		}
+		expect(keys(paletteCategoriesForSlot(twoSlots))).toEqual([
+			['core.log', 'core.set'],
+			['core.query']
+		]);
+		const first = block('core.log', then);
+		expect(uniquePaletteItems([first, block('core.log', otherwise), block('core.set')])).toEqual([
+			first,
+			block('core.set')
+		]);
+		expect(uniquePaletteItems()).toEqual([]);
+	});
+
+	it('offers no slot to choose in the palette of a parent, whose slots the selection does not have', () => {
+		const id = 'Project.sq:Sequence.st:condition';
+		const own = { id, fallbackFrom: '', categories: twoSlots };
+		const ofParent = { id, fallbackFrom: `${id}.st:log`, categories: twoSlots };
+		expect(paletteChoosableSlots(own)).toEqual(paletteSlots(twoSlots));
+		expect(paletteChoosableSlots(ofParent)).toEqual([]);
+		expect(paletteChoosableSlots({ id, fallbackFrom: '', categories: oneSlot })).toEqual(
+			paletteSlots(oneSlot)
+		);
+		expect(paletteChoosableSlots({ id: '', fallbackFrom: '', categories: [] })).toEqual([]);
+		// a slot chosen before is not applied: each block once, as the first entry the service gives
+		const slotId = paletteSlotId(paletteChoosableSlots(ofParent), 'else');
+		expect(slotId).toBe('');
+		const listed = paletteCategoriesForSlot(ofParent.categories, slotId);
+		expect(keys(listed)).toEqual([['core.log', 'core.set'], ['core.query']]);
+		expect(findPaletteItem(listed, 'core.set')).toBe(twoSlots[0].items[1]);
+	});
+
+	it('sends the entry of the chosen slot for the selected block', () => {
+		const selected = paletteItemKey(block('core.set', then));
+		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'else'), selected)).toBe(
+			twoSlots[0].items[3]
+		);
+		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'then'), selected)).toBe(
+			twoSlots[0].items[1]
+		);
+		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'else'), 'core.query')).toBe(
+			twoSlots[1].items[1]
+		);
+		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'else'), 'core.unknown')).toBe(
+			undefined
+		);
+		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'else'), '')).toBe(undefined);
 	});
 });

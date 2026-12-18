@@ -20,12 +20,20 @@ import { FOLDER_TYPE_IDS } from './folderTypes.js';
  * @property {string=} iconify
  * @property {boolean=} builtin
  * @property {boolean=} additional
+ * @property {string=} targetPath
+ * @property {{ id?: string, label?: string }=} targetSlot
  */
 
 /**
  * @typedef {Object} PaletteCategory
  * @property {string=} name
  * @property {PaletteItem[]=} items
+ */
+
+/**
+ * @typedef {Object} PaletteSlot
+ * @property {string} id
+ * @property {string} label
  */
 
 /**
@@ -82,6 +90,103 @@ async function loadPaletteContext(id, loadCategories = loadPaletteCategories, op
  */
 function hasPaletteItems(categories) {
 	return categories.some((category) => (category.items ?? []).length > 0);
+}
+
+/**
+ * The key of a palette item is the one of its block: the selection, the favorites and the last used
+ * objects follow it, and the entries of a block offered for several slots share it.
+ * @param {PaletteItem | null | undefined} item
+ * @returns {string}
+ */
+function paletteItemKey(item) {
+	return item?.id || item?.classname || item?.name || '';
+}
+
+/**
+ * @param {PaletteItem[]} [items]
+ * @returns {PaletteItem[]} the items without the ones whose key is already listed, which a keyed list refuses
+ */
+function uniquePaletteItems(items = []) {
+	const keys = new Set();
+	return items.filter((item) => {
+		const key = paletteItemKey(item);
+		if (keys.has(key)) {
+			return false;
+		}
+		keys.add(key);
+		return true;
+	});
+}
+
+/**
+ * @param {PaletteCategory[]} [categories]
+ * @returns {PaletteSlot[]} the distinct slots of the target the items go to, in the order the service gives them
+ */
+function paletteSlots(categories = []) {
+	/** @type {Map<string, PaletteSlot>} */
+	const slots = new Map();
+	for (const item of categories.flatMap((category) => category.items ?? [])) {
+		const id = String(item?.targetSlot?.id ?? '');
+		if (id && !slots.has(id)) {
+			slots.set(id, { id, label: String(item.targetSlot?.label || id) });
+		}
+	}
+	return [...slots.values()];
+}
+
+/**
+ * The slots to choose among are the ones of the object the palette is computed for. The palette of a
+ * parent, shown for a selection without its own, offers none: a block added to the selection does not
+ * go to a slot of the parent.
+ * @param {{ id?: string, fallbackFrom?: string, categories?: PaletteCategory[] }} context
+ * @returns {PaletteSlot[]}
+ */
+function paletteChoosableSlots(context) {
+	return context?.fallbackFrom ? [] : paletteSlots(context?.categories);
+}
+
+/**
+ * @param {PaletteSlot[]} slots
+ * @param {string} [chosen]
+ * @returns {string} the slot the palette lists its blocks for: the chosen one, the first one by default, and none
+ * unless the target offers several slots
+ */
+function paletteSlotId(slots, chosen = '') {
+	if (slots.length < 2) {
+		return '';
+	}
+	return slots.some((slot) => slot.id === chosen) ? chosen : slots[0].id;
+}
+
+/**
+ * A target with several slots, as the branches of a condition, is offered each block once per slot.
+ * @param {PaletteCategory[]} [categories]
+ * @param {string} [slotId] the slot chosen among several ones
+ * @returns {(PaletteCategory & { items: PaletteItem[] })[]} the categories with each block once: its entry for
+ * the slot, or the one of no slot
+ */
+function paletteCategoriesForSlot(categories = [], slotId = '') {
+	return categories.map((category) => ({
+		...category,
+		items: uniquePaletteItems(
+			(category.items ?? []).filter(
+				(item) => !slotId || !item?.targetSlot?.id || item.targetSlot.id === slotId
+			)
+		)
+	}));
+}
+
+/**
+ * @param {PaletteCategory[]} categories the categories of the chosen slot
+ * @param {string} key the key of a block
+ * @returns {PaletteItem | undefined} the entry of the block the palette adds to its target
+ */
+function findPaletteItem(categories, key) {
+	return key
+		? categories
+				.flatMap((category) => category.items ?? [])
+				.find((item) => paletteItemKey(item) === key)
+		: undefined;
 }
 
 /**
@@ -160,10 +265,17 @@ function parentPaletteId(id) {
 }
 
 export {
+	findPaletteItem,
 	hasPaletteItems,
 	loadPaletteCategories,
 	loadPaletteContext,
+	paletteCategoriesForSlot,
+	paletteChoosableSlots,
 	paletteContextLabel,
 	paletteIconPath,
-	parentPaletteId
+	paletteItemKey,
+	paletteSlotId,
+	paletteSlots,
+	parentPaletteId,
+	uniquePaletteItems
 };
