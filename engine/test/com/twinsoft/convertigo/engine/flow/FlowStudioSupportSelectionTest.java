@@ -160,6 +160,43 @@ public class FlowStudioSupportSelectionTest {
 		assertNotEquals(owner.getFullQName(), result.getString("id"));
 	}
 
+	/** Frontends > builder (svelte) > Missing model, under an engine whose source is the default one or the given one. */
+	private record FirstPage(FlowEngine owner, FlowVirtualObject frontends, FlowVirtualObject builder, FlowVirtualObject missingModel) {
+		private static FirstPage of(String engineSource) throws Exception {
+			var frontends = virtual(null, "frontends", "folder", "frontends");
+			var owner = new FlowEngine() {
+				@Override public List<DatabaseObject> getDatabaseObjectChildren() { return List.of(frontends); }
+			};
+			owner.setName("FlowEngine");
+			if (engineSource != null) owner.setEngineSource(engineSource);
+			frontends.setParent(owner);
+			var builder = virtual(frontends, "frontends.svelte", "frontendBuilder", "svelte");
+			return new FirstPage(owner, frontends, builder, virtual(builder, "frontends.svelte.model", "error", "frontendModel"));
+		}
+
+		private static FlowVirtualObject virtual(DatabaseObject parent, String path, String kind, String type) {
+			var object = new FlowVirtualObject();
+			object.setParent(parent);
+			object.setVirtualPath(path);
+			object.setVirtualKind(kind);
+			object.setVirtualType(type);
+			return object;
+		}
+	}
+
+	@Test
+	public void frontendsFolderOffersTheBuilderBeforeAnyBuilderIsConfigured() throws Exception {
+		// its palette was asked for a builder named svelte that does not exist yet: an error instead of the builder
+		var frontends = FirstPage.of(null).frontends();
+		var categories = FlowStudioSupport.paletteCategories(frontends);
+		assertEquals(1, categories.length());
+		var items = categories.getJSONObject(0).getJSONArray("items");
+		assertEquals(1, items.length());
+		assertEquals("frontbuilder.svelte.builder", items.getJSONObject(0).getString("block"));
+		assertEquals("Svelte builder", items.getJSONObject(0).getString("name"));
+		assertTrue(FlowStudioSupport.canAddFromPalette(frontends, "inside", new JSONObject().put("data", items.getJSONObject(0))));
+	}
+
 	@Test
 	public void webRemovalUsesTheSameVirtualDeleteAsEclipse() throws Exception {
 		var calls = new int[1];

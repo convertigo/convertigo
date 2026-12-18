@@ -1126,6 +1126,12 @@ public class FlowStudioSupport {
 			}
 			return categories;
 		}
+		// Before any builder its Frontends folder has no builder palette to show: it offers the builder, as the engine does.
+		if (root instanceof FlowEngine flowEngine && targetDbo instanceof FlowVirtualObject fvo
+				&& "frontends".equals(fvo.getVirtualPath()) && !hasConfiguredFrontendBuilder(flowEngine)) {
+			categories.put(frontendBuilderBootstrapCategory(targetDbo));
+			return categories;
+		}
 		var virtualCategories = virtualAuthoringPaletteCategories(root, targetDbo);
 		if (virtualCategories.length() > 0) {
 			for (int i = 0; i < virtualCategories.length(); i++) {
