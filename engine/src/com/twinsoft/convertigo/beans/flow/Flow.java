@@ -67,6 +67,7 @@ import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EngineStatistics;
+import com.twinsoft.convertigo.engine.ProjectLibraries;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
@@ -127,6 +128,33 @@ public class Flow extends Sequence {
 		var clone = (Flow) super.clone();
 		clone.clearFlowVirtualChildrenCache();
 		return clone;
+	}
+
+	/**
+	 * Added to a project without engine object, it makes this project reference the project of the default engine, as
+	 * an engine object does for its own: its source is read with classes of that project, which are on the class path
+	 * of the projects referencing it only. Not while its project is read from its files, where the references come
+	 * after the requestables. Its project calls it once it is among its sequences: a wizard gives the bean it prepares
+	 * its parent before it is added, and may be cancelled.
+	 *
+	 * @param project the project it was just added to
+	 */
+	public void addedTo(Project project) {
+		if (!isOriginal() || project.isImporting
+				|| project.getFlowEngine() != null || FlowEngineBridge.ENGINE_PROJECT.equals(project.getName())
+				|| Engine.theApp == null || Engine.theApp.referencedProjectManager == null) {
+			return;
+		}
+		try {
+			var references = project.getReferenceList().size();
+			Engine.theApp.referencedProjectManager.getReferenceFromProject(project, FlowEngineBridge.ENGINE_PROJECT);
+			if (project.getReferenceList().size() != references) {
+				// its source is read next: a server would build this class path in the background, after that read
+				ProjectLibraries.checkedClassLoader(project);
+			}
+		} catch (Exception e) {
+			Engine.logBeans.warn("Unable to reference the project \"" + FlowEngineBridge.ENGINE_PROJECT + "\" from \"" + project.getName() + "\".", e);
+		}
 	}
 
 	@Override

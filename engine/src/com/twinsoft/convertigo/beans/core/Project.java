@@ -39,6 +39,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import com.twinsoft.convertigo.beans.common.XMLVector;
+import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.references.ProjectSchemaReference;
 import com.twinsoft.convertigo.engine.Engine;
@@ -474,6 +475,9 @@ public class Project extends DatabaseObject implements IInfoProperty {
 		sequence.setName(newDatabaseObjectName);
 		vSequences.add(sequence);
 		super.add(sequence);
+		if (sequence instanceof Flow flow) {
+			flow.addedTo(this);
+		}
 	}
 
 	public void removeSequence(Sequence sequence) throws EngineException {
