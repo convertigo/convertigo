@@ -115,6 +115,19 @@ public final class RedisContextStore implements ContextStore {
 	private final StoreSerializer serializer = new StoreSerializer();
 	private final RScoredSortedSet<String> contextsByExpiry;
 	private volatile long nextPurge = 0L;
+	private volatile RedisSessionStore sessionStore;
+	/**
+	 * Context values that failed their serialization, kept on this instance (session.redis.pin_on_serialization_failure):
+	 * by context id, until the context is deleted or expires, or the value serializes again.
+	 */
+	private static final java.util.Map<String, KeptValues> KEPT_VALUES = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final long KEPT_VALUES_SWEEP_INTERVAL_MS = 60_000L;
+	private static volatile long nextKeptValuesSweep = 0L;
+
+	private static final class KeptValues {
+		final java.util.Map<String, Object> values = new java.util.concurrent.ConcurrentHashMap<>();
+		volatile long expiresAt;
+	}
 	private volatile long nextFormerIndexCheck = 0L;
 
 	public RedisContextStore(RedisSessionConfiguration configuration) {
@@ -435,6 +448,7 @@ public final class RedisContextStore implements ContextStore {
 		} catch (Exception e) {
 			Engine.logRedis.warn("(RedisContextStore) Failed to delete context " + contextId, e);
 		}
+		forgetKeptValues(contextId);
 	}
 
 	/** Deletes contexts of one session (null for none) and drops them from the indexes, in one call. */
@@ -592,6 +606,12 @@ public final class RedisContextStore implements ContextStore {
 				Engine.logRedis.debug("(RedisContextStore) Failed to deserialize context value '" + ctxKey + "' for context " + context.contextID, e);
 			}
 		}
+		var kept = KEPT_VALUES.get(context.contextID);
+		if (kept != null) {
+			for (var entry : kept.values.entrySet()) {
+				context.set(entry.getKey(), entry.getValue());
+			}
+		}
 	}
 
 	private void persistContextData(Context context, java.util.Map<String, String> snapshot) {
@@ -608,12 +628,15 @@ public final class RedisContextStore implements ContextStore {
 			return;
 		}
 		var codec = new ContextValueCodec();
+		var autoPin = InstancePins.pinOnSerializationFailure();
+		var keptHere = new java.util.LinkedHashMap<String, Object>();
 		for (var key : keys) {
 			if (key == null || key.isBlank()) {
 				continue;
 			}
+			Object value = null;
 			try {
-				var value = context.get(key);
+				value = context.get(key);
 				if (value == null) {
 					continue;
 				}
@@ -622,9 +645,98 @@ public final class RedisContextStore implements ContextStore {
 					snapshot.put(DATA_PREFIX + key, raw);
 				}
 			} catch (Exception e) {
+				if (autoPin && value != null) {
+					keptHere.put(key, value);
+				}
 				Engine.logRedis.debug("(RedisContextStore) Skip context value '" + key + "' (serialization failure) for context " + context.contextID, e);
 			}
 		}
+		updateKeptValues(context.contextID, keptHere, ttlOf(context));
+	}
+
+	private int ttlOf(Context context) {
+		try {
+			if (context.project != null && context.project.getContextTimeout() > 0) {
+				return context.project.getContextTimeout();
+			}
+		} catch (Exception ignore) {
+			// the default below
+		}
+		return configuration.getDefaultTtlSeconds();
+	}
+
+	/**
+	 * Keeps on this instance the values of a context that failed their serialization, forgets the others, and updates
+	 * the pin of the engine of its session accordingly.
+	 */
+	private void updateKeptValues(String contextId, java.util.Map<String, Object> keptHere, int ttlSeconds) {
+		sweepKeptValues();
+		var previous = KEPT_VALUES.get(contextId);
+		if (previous == null && keptHere.isEmpty()) {
+			return;
+		}
+		var released = new ArrayList<String>();
+		if (previous != null) {
+			for (var key : previous.values.keySet()) {
+				if (!keptHere.containsKey(key)) {
+					released.add(key);
+				}
+			}
+		}
+		var added = new ArrayList<String>();
+		for (var key : keptHere.keySet()) {
+			if (previous == null || !previous.values.containsKey(key)) {
+				added.add(key);
+			}
+		}
+		if (keptHere.isEmpty()) {
+			KEPT_VALUES.remove(contextId);
+		} else {
+			var kept = previous != null ? previous : new KeptValues();
+			kept.values.keySet().retainAll(keptHere.keySet());
+			kept.values.putAll(keptHere);
+			kept.expiresAt = System.currentTimeMillis() + Math.max(ttlSeconds, 60) * 1000L;
+			KEPT_VALUES.put(contextId, kept);
+		}
+		updateSessionPin(contextId, added, released);
+	}
+
+	private void forgetKeptValues(String contextId) {
+		var kept = contextId == null ? null : KEPT_VALUES.remove(contextId);
+		if (kept != null) {
+			updateSessionPin(contextId, List.of(), new ArrayList<>(kept.values.keySet()));
+		}
+	}
+
+	private static void sweepKeptValues() {
+		var now = System.currentTimeMillis();
+		if (KEPT_VALUES.isEmpty() || now < nextKeptValuesSweep) {
+			return;
+		}
+		nextKeptValuesSweep = now + KEPT_VALUES_SWEEP_INTERVAL_MS;
+		KEPT_VALUES.values().removeIf(kept -> kept.expiresAt < now);
+	}
+
+	/** The names of the values of a context in the pin of the engine of its session: "context:&lt;name&gt;:&lt;key&gt;". */
+	private void updateSessionPin(String contextId, Collection<String> added, Collection<String> released) {
+		var sessionId = sessionIdOf(contextId);
+		if (sessionId == null || (added.isEmpty() && released.isEmpty())) {
+			return;
+		}
+		var contextName = contextId.substring(sessionId.length() + 1);
+		var keptNames = new ArrayList<String>();
+		for (var key : added) {
+			keptNames.add("context:" + contextName + ":" + key);
+		}
+		var releasedNames = new ArrayList<String>();
+		for (var key : released) {
+			releasedNames.add("context:" + contextName + ":" + key);
+		}
+		var store = sessionStore;
+		if (store == null) {
+			store = sessionStore = new RedisSessionStore(configuration);
+		}
+		InstancePins.updateStoredAutoPin(store, sessionId, keptNames, releasedNames);
 	}
 
 	private static void addAdminMeta(Context context, java.util.Map<String, String> snapshot) {

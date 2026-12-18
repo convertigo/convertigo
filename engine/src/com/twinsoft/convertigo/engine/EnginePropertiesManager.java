@@ -689,6 +689,8 @@ public class EnginePropertiesManager {
 		SESSION_REDIS_READINESS_GRACE("session.redis.readiness.grace", "60", "Seconds Redis can be unreachable, once connected, before the supervision reports the session store as KO", PropertyCategory.Session),
 		@PropertyOptions(advance = true, propertyType = PropertyType.Boolean)
 		SESSION_FORWARD_TRUST_ALL_SSL("session.forward.ssl.trust_all", "false", "Disable SSL certificate validation for internal admin forwarding", PropertyCategory.Session),
+		@PropertyOptions(advance = true, propertyType = PropertyType.Boolean)
+		SESSION_REDIS_PIN_ON_SERIALIZATION_FAILURE("session.redis.pin_on_serialization_failure", "false", "Keep on its instance a session attribute or a context value that fails its Redis serialization, and pin its session to that instance", PropertyCategory.Session),
 
 		/** NETWORK */
 		@PropertyOptions(propertyType = PropertyType.Boolean)

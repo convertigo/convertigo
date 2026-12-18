@@ -77,6 +77,7 @@ import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
+import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.StatefulSessionAttributes;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.Crypto2;
@@ -751,6 +752,56 @@ public class Context extends AbstractContext implements Cloneable {
 			return Engine.theApp.httpClient4;
 		}
 		return null;
+	}
+
+	/**
+	 * With the Redis session store, pins the session of this context to this instance for these projects (comma
+	 * separated, every project when empty): its requests for them are served here, whichever instance they reach,
+	 * until {@link #unpinInstance}. A pin of the same name is replaced.
+	 *
+	 * @param onLost "error" (HTTP 502 while this instance is gone) or "release" (the pin is dropped and the requests
+	 * are served where they land)
+	 * @return false without the Redis session store or without a session
+	 */
+	public boolean pinInstance(String name, String projects, String reason, String onLost) {
+		var list = new java.util.ArrayList<String>();
+		if (projects != null) {
+			for (var project : projects.split(",")) {
+				if (!project.isBlank()) {
+					list.add(project.trim());
+				}
+			}
+		}
+		return InstancePins.pin(httpSession, name, list, reason, onLost);
+	}
+
+	/** Pins the session of this context to this instance for its project, the instance gone giving an error. */
+	public boolean pinInstance(String name) {
+		return pinInstance(name, projectName, null, null);
+	}
+
+	/** Drops the pin of this name of the session of this context. */
+	public boolean unpinInstance(String name) {
+		return InstancePins.unpin(httpSession, name);
+	}
+
+	/** The instance the pin of this name sends the session to, or null. */
+	public String getPinnedInstance(String name) {
+		var pin = InstancePins.get(httpSession, name);
+		return pin == null ? null : pin.instance;
+	}
+
+	/**
+	 * The instance of the pin of this name that the engine released because that instance was gone (its requests then
+	 * ran on other instances), or null. A new pin of the same name forgets it.
+	 */
+	public String getReleasedInstance(String name) {
+		return InstancePins.released(httpSession, name);
+	}
+
+	/** The id of this instance among the instances of the Redis session store, or null without it. */
+	public String getInstanceId() {
+		return InstancePins.localInstanceId();
 	}
 
 	@Override
