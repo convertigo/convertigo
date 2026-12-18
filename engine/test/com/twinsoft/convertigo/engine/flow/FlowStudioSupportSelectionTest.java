@@ -198,6 +198,49 @@ public class FlowStudioSupportSelectionTest {
 	}
 
 	@Test
+	public void frontendActionGoesWhereTheFrontendPaletteOfItsTargetWasComputed() throws Exception {
+		// the palette of Frontends is the one of its builder, the one of Missing model the one of its nearest parent that
+		// takes something (applyFallback): the action of their items is sent as their palette was asked
+		for (var expected : List.of("frontends>frontends.svelte>catalog", "builder>frontends.svelte>catalog", "missingModel>frontends.svelte.model>")) {
+			var fixture = FirstPage.of("version: 1\nconfig:\n  frontbuilder:\n    svelte:\n      target: svelte5\n");
+			var parts = expected.split(">", -1);
+			var target = "frontends".equals(parts[0]) ? fixture.frontends() : "builder".equals(parts[0]) ? fixture.builder() : fixture.missingModel();
+			var action = new JSONObject().put("id", "frontbuilder.svelte.page").put("surface", "frontend").put("builder", "svelte");
+			var descriptor = new JSONObject().put("id", "frontbuilder.svelte.page").put("authoringAction", action)
+					.put("iconFile32", "/fixture/icon.png").put("targetSlot", new JSONObject().put("id", "catalog"))
+					.put("targetPath", "frontends.svelte");
+			var transfer = new JSONObject().put("data", FlowStudioSupport.frontendPaletteItem(target, descriptor));
+			assertTrue(parts[0], FlowStudioSupport.canAddFromPalette(target, "inside", transfer));
+			var calls = new int[1];
+			var bridge = new FlowEngineBridge() {
+				@Override public JSONObject authoringMutate(FlowEngine owner, JSONObject options) {
+					calls[0]++;
+					assertSame(fixture.owner(), owner);
+					assertEquals("frontend", options.optString("surface"));
+					assertTrue(parts[0], options.optBoolean("applyFallback", false));
+					assertEquals(parts[0], parts[1], options.optJSONObject("action").optString("targetPath"));
+					assertEquals(parts[0], parts[2], options.optJSONObject("action").optString("targetSlotId"));
+					try { return new JSONObject().put("ok", true).put("selectionSourcePath", "/fixture/routes/+page.flow.svelte"); }
+					catch (Exception e) { throw new AssertionError(e); }
+				}
+				@Override public JSONObject describeTree(FlowEngine owner) {
+					try {
+						var created = new JSONObject().put("name", "page").put("path", "frontends.svelte.routes.page")
+								.put("info", new JSONObject().put("sourcePath", "/fixture/routes/+page.flow.svelte").toString());
+						var tree = new JSONObject().put("name", "frontends").put("path", "frontends")
+								.put("children", new org.codehaus.jettison.json.JSONArray().put(created));
+						return new JSONObject().put("children", new org.codehaus.jettison.json.JSONArray().put(tree));
+					} catch (Exception e) { throw new AssertionError(e); }
+				}
+			};
+			var result = FlowStudioSupport.addFromPalette(target, "inside", transfer, bridge);
+			assertEquals(parts[0], 1, calls[0]);
+			assertTrue(parts[0], result.getBoolean("done"));
+			assertEquals(parts[0], "frontends.svelte.routes.page", result.getString("selectionVirtualPath"));
+		}
+	}
+
+	@Test
 	public void webRemovalUsesTheSameVirtualDeleteAsEclipse() throws Exception {
 		var calls = new int[1];
 		var parent = new FlowEngine();

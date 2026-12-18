@@ -1747,14 +1747,18 @@ public class FlowStudioSupport {
 			var request = new JSONObject().put("surface", authoringAction == null ? "virtual" : authoringAction.optString("surface", "virtual"))
 					.put("includeTree", false);
 			if (authoringAction != null) {
+				// A frontend action goes where the frontend palette of its target was computed (frontendBlockCategories):
+				// the builder for the Frontends folder, the nearest parent that takes it for a node that takes nothing.
+				var frontend = "frontend".equals(request.optString("surface"));
+				var targetPath = frontend ? frontendFocusPath(target) : target.getVirtualPath();
 				var action = new JSONObject(authoringAction.toString())
-						.put("targetPath", target.getVirtualPath())
+						.put("targetPath", targetPath)
 						.put("position", effectivePosition);
 				var slot = data.optJSONObject("targetSlot");
-				if (slot != null && paletteSlotApplies(data, target.getVirtualPath(), effectivePosition)) {
+				if (slot != null && paletteSlotApplies(data, targetPath, effectivePosition)) {
 					action.put("targetSlotId", slot.optString("id"));
 				}
-				request.put("action", action);
+				request.put("action", action).put("applyFallback", frontend);
 			} else {
 				request.put("mutation", authoringMutation);
 			}
