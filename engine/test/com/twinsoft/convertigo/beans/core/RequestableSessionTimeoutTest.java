@@ -19,15 +19,18 @@ import org.junit.Test;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.sessions.RequestScopedHttpSession;
 
 import jakarta.servlet.http.HttpSession;
 
 /**
- * The HTTP session that runs a requestable takes the session timeout of the front project. In the Studio, the
- * session of a developer logged in to the administration also runs the requestables they test: its delay is
- * never lowered, where a server applies the delay of the front project to every session, as it always did.
+ * The HTTP session that runs a requestable takes the session timeout of the front project. Where the web
+ * Studio edits the projects (the Studio, or a server with its web Studio enabled), the session of a developer
+ * logged in to the administration also runs the requestables they test: its delay is never lowered. A server
+ * without the web Studio applies the delay of the front project to every session, as it always did.
  */
 public class RequestableSessionTimeoutTest {
 	/** The HTTP session timeout of a new project, in seconds. */
@@ -46,10 +49,13 @@ public class RequestableSessionTimeoutTest {
 		previousStudioMode = Engine.isStudioMode();
 		Engine.authenticatedSessionManager = new AuthenticatedSessionManager();
 		Engine.logAdmin = Logger.getLogger("requestable-session-timeout-test");
+		// the default configuration: a server without the web Studio
+		EnginePropertiesManager.initProperties();
 	}
 
 	@After
 	public void restoreSessionManager() throws Exception {
+		EnginePropertiesManager.initProperties();
 		studioMode(previousStudioMode);
 		Engine.logAdmin = previousAdminLog;
 		Engine.authenticatedSessionManager = previousSessionManager;
@@ -93,14 +99,36 @@ public class RequestableSessionTimeoutTest {
 	}
 
 	@Test
-	public void aServerAlwaysGivesTheDelayOfTheProject() throws Exception {
+	public void aServerWithItsWebStudioKeepsTheLongerDelayOfALoggedInDeveloper() throws Exception {
+		studioMode(false);
+		EnginePropertiesManager.setProperty(PropertyName.WEB_STUDIO, "enabled");
+		assertTrue(Engine.isEngineMode());
+		assertTrue("the session of the administrator was lowered to the delay of the project",
+				RequestableObject.keepsHttpSessionTimeout(administrator(CONTAINER_TIMEOUT), PROJECT_TIMEOUT));
+		assertTrue(RequestableObject.keepsHttpSessionTimeout(administrator(-1), PROJECT_TIMEOUT));
+		// a longer delay of the project still applies
+		assertFalse(RequestableObject.keepsHttpSessionTimeout(administrator(CONTAINER_TIMEOUT), 2 * CONTAINER_TIMEOUT));
+		// the sessions of the applications take the delay of their project, as on every server
+		assertFalse("a session without role kept its delay",
+				RequestableObject.keepsHttpSessionTimeout(session(CONTAINER_TIMEOUT), PROJECT_TIMEOUT));
+		var endUser = session(CONTAINER_TIMEOUT);
+		SessionAttribute.authenticatedUser.set(endUser, "end-user");
+		assertFalse("the session of an application user kept its delay",
+				RequestableObject.keepsHttpSessionTimeout(endUser, PROJECT_TIMEOUT));
+		assertFalse(RequestableObject.keepsHttpSessionTimeout(
+				loggedIn(CONTAINER_TIMEOUT, Role.TEST_PLATFORM), PROJECT_TIMEOUT));
+	}
+
+	@Test
+	public void aServerWithoutTheWebStudioAlwaysGivesTheDelayOfTheProject() throws Exception {
 		studioMode(false);
 		assertTrue(Engine.isEngineMode());
+		assertFalse(Engine.isWebStudioAllowed());
 		assertFalse("the session of the administrator kept its delay on a server",
 				RequestableObject.keepsHttpSessionTimeout(administrator(CONTAINER_TIMEOUT), PROJECT_TIMEOUT));
 		assertFalse(RequestableObject.keepsHttpSessionTimeout(administrator(-1), PROJECT_TIMEOUT));
 		assertFalse(RequestableObject.keepsHttpSessionTimeout(session(CONTAINER_TIMEOUT), PROJECT_TIMEOUT));
-		// no session manager is read on a server
+		// no session manager is read on a server without the web Studio
 		Engine.authenticatedSessionManager = null;
 		assertFalse(RequestableObject.keepsHttpSessionTimeout(session(CONTAINER_TIMEOUT), PROJECT_TIMEOUT));
 	}

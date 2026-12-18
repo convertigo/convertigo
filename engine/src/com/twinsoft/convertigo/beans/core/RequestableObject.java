@@ -1094,15 +1094,16 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
 
     /**
      * Whether the HTTP session that runs a requestable keeps its inactivity delay instead of taking the one of
-     * the front project. Only in the Studio, where the session of a developer logged in to the administration
-     * also runs the requestables they test: its delay is never lowered. On a server, the delay of the front
-     * project always applies.
+     * the front project. Only where the web Studio edits the projects (the Studio, or a server with its web
+     * Studio enabled), where the session of a developer logged in to the administration also runs the
+     * requestables they test: its delay is never lowered. Every other session, and every session of a server
+     * without the web Studio, takes the delay of the front project.
      *
      * @param session the HTTP session that runs the requestable
      * @param projectTimeout the HTTP session timeout of the front project, in seconds
      */
     static boolean keepsHttpSessionTimeout(HttpSession session, int projectTimeout) {
-        if (!Engine.isStudioMode() || !Engine.authenticatedSessionManager.isAuthenticated(session)) {
+        if (!Engine.isWebStudioAllowed() || !Engine.authenticatedSessionManager.isAuthenticated(session)) {
             return false;
         }
         int sessionTimeout = session.getMaxInactiveInterval();
@@ -1307,8 +1308,9 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
     									+ " Infinite value not allowed !");
     						}
     						if (keepsHttpSessionTimeout(request.getSession(), httpSessionTimeout)) {
+    							// "convertigo.session.timeout" stays unset on purpose: each run comes back here and asks again
     							Engine.logContext.debug("(RequestableObject) Http session : timeout kept to "+ maxInactiveInterval +"(s)"
-    									+ " for the Studio session, not lowered to "+ httpSessionTimeout +"(s) of front project "+ context.projectName);
+    									+ " for the session of a developer, not lowered to "+ httpSessionTimeout +"(s) of front project "+ context.projectName);
     						} else {
     							request.getSession().setMaxInactiveInterval(httpSessionTimeout);
     							request.getSession().setAttribute("convertigo.session.timeout", httpSessionTimeout);

@@ -164,7 +164,7 @@ tasks.register('requestableExecutionContextTest', JavaExec) {
 
 tasks.register('requestableSessionTimeoutTest', JavaExec) {
 	group = 'verification'
-	description = 'Regression test: in the Studio, running a requestable never lowers the delay of the session of a logged in developer; a server applies the delay of the front project.'
+	description = 'Regression test: where the web Studio edits the projects, running a requestable never lowers the delay of the session of a logged in developer; a server without the web Studio applies the delay of the front project to every session.'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
