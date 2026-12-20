@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { URI } from 'monaco-editor/base/common/uri.js';
+import { MarkerService } from 'monaco-editor/platform/markers/common/markerService.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	blockDeclarations,
@@ -771,37 +773,98 @@ describe('What Monaco gets for the FlowScript of an editor', () => {
 		).toBeNull();
 	});
 
-	it('drops the hints about the parameters of the Flow function, and keeps the others', () => {
+	const signature = lines.findIndex((line) => line.startsWith('function ListOrders')) + 1;
+	/** @param {string} name @returns {any} where the signature of the function writes a name */
+	const at = (name) => ({
+		startLineNumber: signature,
+		endLineNumber: signature,
+		startColumn: lines[signature - 1].indexOf(name) + 1,
+		endColumn: lines[signature - 1].indexOf(name) + name.length + 1
+	});
+	/** once what was queued while Monaco told a change of markers is done */
+	const told = () => new Promise((resolve) => setTimeout(resolve));
+
+	it('drops the hints about the parameters of the Flow function, and keeps the others', async () => {
 		const { Monaco, given } = monacoFor(() => model);
-		const signature = lines.findIndex((line) => line.startsWith('function ListOrders')) + 1;
-		const at = (/** @type {string} */ name) => ({
-			startLineNumber: signature,
-			endLineNumber: signature,
-			startColumn: lines[signature - 1].indexOf(name) + 1,
-			endColumn: lines[signature - 1].indexOf(name) + name.length + 1
-		});
 		const unused = { owner: 'javascript', code: '6133', ...at('result') };
 		const other = { owner: 'javascript', code: '6133', ...at('ListOrders') };
 		const warning = { owner: 'studio', code: 'FLOWSCRIPT_HARDCODED_SERVICE_URL', ...at('result') };
 		given.markers = [unused, other, warning];
 		given.markersChanged(['inmemory://model/1']);
+		await told();
 		expect(given.markers).toEqual([warning, other]);
 		// nothing left to drop: the markers are not set again, which would call back for ever
 		given.markersChanged(['inmemory://model/1']);
+		await told();
 		expect(Monaco.editor.setModelMarkers).toHaveBeenCalledTimes(1);
 		// the markers of another model are not read
 		given.markers = [unused];
 		given.markersChanged(['file:///Other/step.js']);
+		await told();
 		expect(given.markers).toEqual([unused]);
 	});
 
-	it('leaves the other JavaScript editors alone, and this one when it shows another JavaScript', () => {
+	it('leaves no dropped hint drawn: what draws the markers of Monaco is told they are dropped', async () => {
+		// the markers of Monaco itself, which tells their changes together, later, to what draws them
+		const markers = new MarkerService();
+		const script = { ...model, uri: URI.parse('inmemory://model/1') };
+		/** @type {string[][]} what is drawn at each change: the markers of the model, by the text they mark */
+		const drawn = [];
+		const draw = () =>
+			drawn.push(
+				markers.read({ resource: script.uri }).map((marker) => script.getValueInRange(marker))
+			);
+		// the editor draws the markers, before the support of the script is registered or after it
+		markers.onMarkerChanged(draw);
+		flowScriptSupport(
+			{
+				languages: { registerCompletionItemProvider: vi.fn(), registerHoverProvider: vi.fn() },
+				editor: {
+					onDidChangeMarkers: markers.onMarkerChanged,
+					getModelMarkers: (/** @type {any} */ filter) => markers.read(filter),
+					setModelMarkers: (
+						/** @type {any} */ changed,
+						/** @type {string} */ owner,
+						/** @type {any[]} */ kept
+					) => markers.changeOne(owner, changed.uri, kept)
+				}
+			},
+			() => script
+		);
+		markers.onMarkerChanged(draw);
+
+		// the JavaScript checker: `config` and `result` are never read, nor a local
+		const hint = (/** @type {string} */ name) => ({
+			code: '6133',
+			message: 'Never read.',
+			...at(name)
+		});
+		markers.changeOne('javascript', script.uri, [
+			hint('config'),
+			hint('result'),
+			hint('ListOrders')
+		]);
+		await told();
+		expect(drawn.at(-1)).toEqual(['ListOrders']);
+		expect(drawn.at(-2)).toEqual(['ListOrders']);
+
+		// and the parameters alone, as in a script that reads only its input
+		markers.changeOne('javascript', script.uri, [hint('config'), hint('result')]);
+		await told();
+		expect(drawn.at(-1)).toEqual([]);
+		expect(drawn.at(-2)).toEqual([]);
+		expect(markers.read({ resource: script.uri })).toEqual([]);
+		markers.dispose();
+	});
+
+	it('leaves the other JavaScript editors alone, and this one when it shows another JavaScript', async () => {
 		const { Monaco, given } = monacoFor(() => null);
 		const position = { lineNumber: callLine, column: lines[callLine - 1].indexOf('input.') + 7 };
 		expect(given.completion.provider.provideCompletionItems(model, position)).toBeNull();
 		expect(given.hover.provider.provideHover(model, position)).toBeNull();
-		given.markers = [{ owner: 'javascript', code: '6133', startLineNumber: 1 }];
+		given.markers = [{ owner: 'javascript', code: '6133', ...at('result') }];
 		given.markersChanged(['inmemory://model/1']);
+		await told();
 		expect(Monaco.editor.setModelMarkers).not.toHaveBeenCalled();
 		// the model of another editor, while this one shows a FlowScript
 		const mine = monacoFor(() => modelOf(SOURCE));

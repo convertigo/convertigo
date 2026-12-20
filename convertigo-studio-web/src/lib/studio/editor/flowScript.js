@@ -479,13 +479,17 @@ export function flowScriptSupport(Monaco, getModel) {
 		Monaco.editor.onDidChangeMarkers((/** @type {any[]} */ resources) => {
 			const model = getModel();
 			if (!model || !resources.some((resource) => String(resource) === String(model.uri))) return;
-			const hints = Monaco.editor.getModelMarkers({ resource: model.uri, owner: 'javascript' });
-			const kept = hints.filter(
-				(/** @type {any} */ hint) => !isFlowParameterHint(hint.code, model.getValueInRange(hint))
-			);
-			if (kept.length < hints.length) {
-				Monaco.editor.setModelMarkers(model, 'javascript', kept);
-			}
+			// once Monaco has told this change: it tells nothing of the markers set while it tells one, and
+			// what draws the markers would keep the hints dropped here, their parameters faded
+			queueMicrotask(() => {
+				const hints = Monaco.editor.getModelMarkers({ resource: model.uri, owner: 'javascript' });
+				const kept = hints.filter(
+					(/** @type {any} */ hint) => !isFlowParameterHint(hint.code, model.getValueInRange(hint))
+				);
+				if (kept.length < hints.length) {
+					Monaco.editor.setModelMarkers(model, 'javascript', kept);
+				}
+			});
 		})
 	];
 }
