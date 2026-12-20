@@ -303,11 +303,14 @@ public class Get extends JSonService {
 	}
 
 	/** The values of a possibleValues element: an empty value (no text) is a value of the list too, not its end. */
-	static JSONArray possibleValues(Element possibleValues) {
+	static JSONArray possibleValues(Element possibleValues) throws org.codehaus.jettison.json.JSONException {
 		var values = new JSONArray();
 		for (Node v = possibleValues.getFirstChild(); v != null; v = v.getNextSibling()) {
 			if (v instanceof Element value && value.getTagName().equals("value")) {
-				values.put(value.getTextContent());
+				var label = value.getAttribute("label");
+				// a proposed value that says what it is (the type and the default of an input): shown with it
+				values.put(label.isEmpty() ? value.getTextContent()
+						: new JSONObject().put("value", value.getTextContent()).put("text", label));
 			}
 		}
 		return values;

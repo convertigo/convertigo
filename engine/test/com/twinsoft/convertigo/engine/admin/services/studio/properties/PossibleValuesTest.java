@@ -26,4 +26,21 @@ public class PossibleValuesTest {
 		}
 		assertEquals("[\"\",\"Customers\",\"Orders\"]", Get.possibleValues(possibleValues).toString());
 	}
+
+	@Test public void aProposedValueSaysWhatItIs() throws Exception {
+		var document = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+		var possibleValues = document.createElement("possibleValues");
+		var declared = document.createElement("value");
+		declared.setTextContent("minTotal");
+		declared.setAttribute("label", "number, default 0");
+		possibleValues.appendChild(declared);
+		var typed = document.createElement("value");
+		typed.setTextContent("region");
+		possibleValues.appendChild(typed);
+		var values = Get.possibleValues(possibleValues);
+		assertEquals(2, values.length());
+		assertEquals("minTotal", values.getJSONObject(0).getString("value"));
+		assertEquals("number, default 0", values.getJSONObject(0).getString("text"));
+		assertEquals("region", values.get(1));
+	}
 }

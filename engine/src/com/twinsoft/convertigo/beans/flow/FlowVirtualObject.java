@@ -610,6 +610,8 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 			return;
 		}
 		var possibleValues = document.createElement("possibleValues");
+		// what a proposed value is (the type and the default of an input), by value
+		var labels = definition.optJSONObject("enumLabels");
 		for (var i = 0; i < values.length(); i++) {
 			var value = values.opt(i);
 			if (isJsonNull(value)) {
@@ -617,6 +619,10 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 			}
 			var possibleValue = document.createElement("value");
 			possibleValue.setTextContent(String.valueOf(value));
+			var label = labels == null ? "" : labels.optString(String.valueOf(value), "");
+			if (!label.isBlank()) {
+				possibleValue.setAttribute("label", label);
+			}
 			possibleValues.appendChild(possibleValue);
 		}
 		if (possibleValues.hasChildNodes()) {
