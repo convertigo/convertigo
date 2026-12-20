@@ -42,6 +42,7 @@
 	import StudioMergeVersions from './StudioMergeVersions.svelte';
 	import StudioNamedSourceDialog from './StudioNamedSourceDialog.svelte';
 	import StudioObjectIdentity from './StudioObjectIdentity.svelte';
+	import StudioProblems from './StudioProblems.svelte';
 	import StudioProjectReferenceDialog from './StudioProjectReferenceDialog.svelte';
 	import StudioQNameDialog from './StudioQNameDialog.svelte';
 	import StudioSection from './StudioSection.svelte';
@@ -235,6 +236,7 @@
 	let {
 		id,
 		properties,
+		diagnostics,
 		categories,
 		onSelectionChange,
 		hasChanges,
@@ -1045,6 +1047,10 @@
 		{#if !selectedId}
 			<StudioEmptyState message="No object selected" icon="mdi:cursor-default-click-outline" />
 		{:else}
+			{#if id === selectedId}
+				<!-- what the object has to fix, as the engine tells it: the tree marks it -->
+				<StudioProblems {diagnostics} {properties} />
+			{/if}
 			{#if mergeConflicts.length || mergeChange}
 				{#if wideConflict?.versions?.trees}
 					<div

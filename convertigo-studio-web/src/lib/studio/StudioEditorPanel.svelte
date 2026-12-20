@@ -22,6 +22,7 @@
 	import { findZones } from './editor/editableZones.js';
 	import { blockDeclarations } from './editor/flowScript.js';
 	import { COMPONENT_CODE } from './editorTarget.js';
+	import { sourceProblemsSummary } from './problems.js';
 	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import StudioIconButton from './StudioIconButton.svelte';
@@ -1246,9 +1247,11 @@
 						size={3.4}
 					/>
 					<span class="studio-editor__problems-summary">
-						{problemErrors > 0
-							? `${problemErrors} FlowScript error${problemErrors > 1 ? 's' : ''}: the Flow keeps it as its working copy until fixed`
-							: `${problems.length} FlowScript warning${problems.length > 1 ? 's' : ''}`}
+						{activeTab.flowScript !== true
+							? sourceProblemsSummary(problems.length, problemErrors)
+							: problemErrors > 0
+								? `${problemErrors} FlowScript error${problemErrors > 1 ? 's' : ''}: the Flow keeps it as its working copy until fixed`
+								: `${problems.length} FlowScript warning${problems.length > 1 ? 's' : ''}`}
 					</span>
 					{#each problems.slice(0, 3) as problem, index (index)}
 						<button

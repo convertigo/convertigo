@@ -29,6 +29,7 @@
 		treeRowDropPosition
 	} from './dnd';
 	import { FOLDER_TYPE_IDS, isFolderId } from './folderTypes.js';
+	import { PROBLEM_ICONS, problemMarks } from './problems.js';
 	import { projectFileFolders } from './projectFileFolders.js';
 	import { getSourcePickerDragPayload } from './sourcePickerDnd';
 	import StudioTreeActionMenu from './StudioTreeActionMenu.svelte';
@@ -604,6 +605,12 @@
 			symbolError: node?.symbolError === true,
 			modified: node?.modified === true
 		};
+	});
+	/** the errors and warnings of the object of a frontend page, and the worst one of what it holds */
+	let problems = $derived.by(() => {
+		dataSerial;
+		revision;
+		return problemMarks(node);
 	});
 	let editingComment = $state(false);
 	let commentValue = $state('');
@@ -1528,11 +1535,32 @@
 							{tag.label}
 						</span>
 					{/each}
-					{#if marks.accessibility === 'Private' || marks.accessibility === 'Hidden' || marks.autoStart || marks.symbolError}
+					{#if marks.accessibility === 'Private' || marks.accessibility === 'Hidden' || marks.autoStart || marks.symbolError || problems.severity || problems.below}
 						<span class="studio-tree-node__marks">
 							{#if marks.symbolError}
 								<span class="studio-tree-node__mark--error" title="Undefined global symbol">
 									<Ico icon="mdi:alert-circle-outline" size={3} />
+								</span>
+							{/if}
+							{#if problems.severity}
+								<span
+									class:studio-tree-node__mark--error={problems.severity === 'error'}
+									class:studio-tree-node__mark--warning={problems.severity === 'warning'}
+									title={problems.title}
+									data-problem={problems.severity}
+								>
+									<Ico icon={PROBLEM_ICONS[problems.severity]} size={3} />
+								</span>
+							{/if}
+							{#if problems.below}
+								<span
+									class="studio-tree-node__mark--below"
+									class:studio-tree-node__mark--error={problems.below === 'error'}
+									class:studio-tree-node__mark--warning={problems.below === 'warning'}
+									title={problems.belowTitle}
+									data-problem-below={problems.below}
+								>
+									<Ico icon={PROBLEM_ICONS[problems.below]} size={3} />
 								</span>
 							{/if}
 							{#if marks.accessibility === 'Private'}
@@ -2080,6 +2108,15 @@
 
 	.studio-tree-node__mark--error {
 		color: var(--color-error-500);
+	}
+
+	.studio-tree-node__mark--warning {
+		color: var(--color-warning-500);
+	}
+
+	/* the problem of an object below, lighter than one of the object itself */
+	.studio-tree-node__mark--below {
+		opacity: 0.6;
 	}
 
 	/* the small green square of the Eclipse Studio, of its color, over the bottom right corner of the icon */

@@ -56,6 +56,31 @@ describe('ProjectsTree', () => {
 		expect(node.comment).toBe('new');
 	});
 
+	it('drops the problems an object of a page no longer has, and keeps the ones it still has', () => {
+		const id = 'Project.engine.frontends.builder_svelte.authoring_call';
+		const parameter = `${id}.authoring_parameter`;
+		const warning = { severity: 'warning', code: 'UNDECLARED', message: 'Not declared' };
+		const previous = [
+			{ id, name: 'call', diagnosticsBelow: 'warning', children: [] },
+			{ id: parameter, name: 'parameter', diagnostics: [warning] }
+		];
+		const [call, fixed] = normalizeProjectTreeChildren(
+			[
+				{ id, name: 'call', children: [] },
+				{ id: parameter, name: 'parameter' }
+			],
+			previous
+		);
+		expect(call.diagnosticsBelow).toBeUndefined();
+		expect(fixed.diagnostics).toBeUndefined();
+
+		const [still] = normalizeProjectTreeChildren(
+			[{ id: parameter, name: 'parameter', diagnostics: [warning] }],
+			[fixed]
+		);
+		expect(still.diagnostics).toEqual([warning]);
+	});
+
 	it('normalizes labels and names for new nodes', () => {
 		const children = normalizeProjectTreeChildren([{ id: 'Project', label: 'Project' }]);
 

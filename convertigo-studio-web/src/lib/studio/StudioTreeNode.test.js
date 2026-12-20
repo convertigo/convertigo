@@ -93,3 +93,41 @@ describe('logical pause marker', () => {
 		}
 	});
 });
+
+const warning = {
+	severity: 'warning',
+	code: 'FRONTEND_CALLSEQUENCE_VARIABLE_UNKNOWN',
+	message: 'CallSequence variable "region" is not an input declared by .Orders',
+	hint: 'Choose a declared input.',
+	property: 'name'
+};
+
+describe('the tree marks the problems', () => {
+	it('marks the object that has them, with what they are', () => {
+		const { body } = render(StudioTreeNode, {
+			props: { node: { id: 'Project.engine.parameter', label: 'region', diagnostics: [warning] } }
+		});
+		expect(body).toContain('data-problem="warning"');
+		expect(body).toContain('studio-tree-node__mark--warning');
+		expect(body).toContain('is not an input declared by .Orders');
+		expect(body).not.toContain('data-problem-below');
+	});
+
+	it('marks the objects above it, lighter', () => {
+		const { body } = render(StudioTreeNode, {
+			props: { node: { id: 'Project.engine.page', label: 'Orders', diagnosticsBelow: 'error' } }
+		});
+		expect(body).toContain('data-problem-below="error"');
+		expect(body).toContain('studio-tree-node__mark--below');
+		expect(body).toContain('title="An object below has an error to fix"');
+		expect(body).not.toContain('data-problem="');
+	});
+
+	it('marks nothing on an object without problems', () => {
+		const { body } = render(StudioTreeNode, {
+			props: { node: { id: 'Project.sq:Sequence', label: 'Sequence' } }
+		});
+		expect(body).not.toContain('data-problem');
+		expect(body).not.toContain('studio-tree-node__marks');
+	});
+});

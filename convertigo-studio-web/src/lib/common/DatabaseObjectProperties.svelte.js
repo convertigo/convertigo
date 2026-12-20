@@ -17,6 +17,8 @@ function normalizeCategory(category) {
 export function createDatabaseObjectProperties() {
 	let id = $state('');
 	let properties = $state([]);
+	/** the errors and warnings the engine tells on the object, as the object of a frontend page has them */
+	let diagnostics = $state([]);
 	let loading = $state(false);
 	let selectionLoadSerial = 0;
 	let categories = $derived.by(() => {
@@ -79,6 +81,7 @@ export function createDatabaseObjectProperties() {
 			if (serial !== selectionLoadSerial || id !== nextId) {
 				return;
 			}
+			diagnostics = Array.isArray(res?.diagnostics) ? res.diagnostics : [];
 			properties = Object.entries(res?.properties ?? {}).map(([k, p]) => {
 				const maskedString = p.isMasked === true && p.class === 'java.lang.String';
 				const value = maskedString ? undefined : p.value;
@@ -244,6 +247,9 @@ export function createDatabaseObjectProperties() {
 		},
 		get properties() {
 			return properties;
+		},
+		get diagnostics() {
+			return diagnostics;
 		},
 		get hasChanges() {
 			return hasChanges;

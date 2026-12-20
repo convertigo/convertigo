@@ -20,7 +20,9 @@ const OPTIONAL_MARKS = [
 	'iconify',
 	'renameValue',
 	'closed',
-	'tags'
+	'tags',
+	'diagnostics',
+	'diagnosticsBelow'
 ];
 
 /**

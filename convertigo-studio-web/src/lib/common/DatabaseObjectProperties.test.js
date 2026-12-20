@@ -70,6 +70,20 @@ describe('createDatabaseObjectProperties', () => {
 		expect(model.valid).toBe(true);
 	});
 
+	it('reads the problems of the selected object with its properties, and none for another', async () => {
+		const problem = { severity: 'warning', message: 'Not declared', property: 'comment' };
+		vi.mocked(call).mockResolvedValueOnce({
+			...propertiesResponse('page'),
+			diagnostics: [problem]
+		});
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.page.parameter'] });
+		expect(model.diagnostics).toEqual([problem]);
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('sequence'));
+		await model.onSelectionChange({ selectedValue: ['Project.sq:Sequence'] });
+		expect(model.diagnostics).toEqual([]);
+	});
+
 	it.each([undefined, { persist: false }, { persist: true }])(
 		'keeps Admin persistence by default and allows Studio drafts: %j',
 		async (options) => {
