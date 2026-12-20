@@ -763,6 +763,12 @@ public class FlowEngineBridge {
 				&& Engine.authenticatedSessionManager.isAuthenticated(session);
 	}
 
+	/** Whether a run stored the schema of its result, new or completed: its answer lists the schemas it learned. */
+	private static boolean learnedResultSchema(Map<String, Object> response) {
+		return response.get("schemaUpdates") instanceof List<?> updates && updates.stream()
+				.anyMatch(update -> update instanceof Map<?, ?> learned && "result".equals(learned.get("scope")));
+	}
+
 	public Map<String, Object> run(Flow flow, Context convertigoContext, org.mozilla.javascript.Context javascriptContext, Scriptable scope) throws EngineException {
 		var started = System.nanoTime();
 		// a project waiting for the preparation of its runtime in the background is prepared next
@@ -786,11 +792,21 @@ public class FlowEngineBridge {
 			if (profileEnabled) {
 				request.put("profile", true);
 			}
-			if (convertigoContext != null && learnsResultSchema(convertigoContext.httpSession)) {
+			var learns = convertigoContext != null && learnsResultSchema(convertigoContext.httpSession);
+			if (learns) {
 				// the run of a developer: the schema of its result is learned for the data pickers of the pages
 				request.put("learnResultSchema", true);
 			}
 			var response = JsonValues.map(JsonValues.fromLegacy(invokeValue(engineQName, "run", request, convertigoContext, javascriptContext, scope)));
+			if (learns && learnedResultSchema(response) && flow.getOriginal() instanceof Flow original && original.getProject() != null) {
+				// the calls of the pages show this schema at once: the answers computed from the files of the project are
+				// dropped, as when a page is written, and the tree the Studio keeps of the project is read again
+				invalidateProjectFrontendCaches(original.getProject().getDirPath());
+				var flowEngine = original.getProject().getFlowEngine();
+				if (flowEngine != null) {
+					flowEngine.clearFlowVirtualChildrenCache();
+				}
+			}
 			if (profileEnabled) {
 				var profile = response.get("profile") instanceof Map<?, ?> ? JsonValues.map(response.get("profile")) : null;
 				if (profile == null) {
