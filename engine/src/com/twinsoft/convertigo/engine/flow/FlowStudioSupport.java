@@ -3433,6 +3433,66 @@ public class FlowStudioSupport {
 		return null;
 	}
 
+	/**
+	 * The blocks a FlowScript of the project of an object calls, for its code editor: what the catalog the palette
+	 * and its documentation are made from says of each block.
+	 * @param dbo a Flow, or an object of the FlowEngine of its project
+	 */
+	public static JSONArray scriptBlocks(DatabaseObject dbo) throws Exception {
+		var root = flowAuthoringRoot(dbo);
+		if (root == null) {
+			return new JSONArray();
+		}
+		// the catalog of the project is the one of each of its Flows, without the helpers of that Flow
+		var flowEngine = root.getProject() == null ? null : root.getProject().getFlowEngine();
+		return scriptBlocks(catalog(flowEngine != null ? flowEngine : root).optJSONArray("blocks"));
+	}
+
+	/**
+	 * @param catalogBlocks the blocks of a catalog
+	 * @return what the call of each block is written from: its "id", its "description" and "longDescription", its
+	 *  "properties" that are not hidden, its "outputs" and its "slots", as the catalog describes them. The helpers
+	 *  of a Flow are not listed: its source declares them.
+	 */
+	static JSONArray scriptBlocks(JSONArray catalogBlocks) throws JSONException {
+		var blocks = new JSONArray();
+		for (int i = 0; catalogBlocks != null && i < catalogBlocks.length(); i++) {
+			var block = catalogBlocks.optJSONObject(i);
+			var id = firstNonBlank(block, "blockId", "name");
+			if (id.isBlank() || "helper".equals(block.optString("origin", ""))) {
+				continue;
+			}
+			var scriptBlock = new JSONObject().put("id", id);
+			for (var key : new String[] { "description", "longDescription" }) {
+				var text = firstNonBlank(block, key);
+				if (!text.isBlank()) {
+					scriptBlock.put(key, text);
+				}
+			}
+			// as for the palette: "props" is the legacy spelling of "properties"
+			var declared = block.optJSONObject("properties") != null ? block.optJSONObject("properties") : block.optJSONObject("props");
+			var properties = new JSONObject();
+			if (declared != null) {
+				for (var names = declared.keys(); names.hasNext();) {
+					var name = String.valueOf(names.next());
+					var property = declared.optJSONObject(name);
+					if (property != null && !property.optBoolean("hidden", false)) {
+						properties.put(name, property);
+					}
+				}
+			}
+			scriptBlock.put("properties", properties);
+			if (block.optJSONObject("outputs") != null) {
+				scriptBlock.put("outputs", block.optJSONObject("outputs"));
+			}
+			if (block.optJSONArray("slots") != null && block.optJSONArray("slots").length() > 0) {
+				scriptBlock.put("slots", block.optJSONArray("slots"));
+			}
+			blocks.put(scriptBlock);
+		}
+		return blocks;
+	}
+
 	private static JSONObject catalog(DatabaseObject root) throws Exception {
 		var key = paletteKey(root);
 		var cached = catalogCache.get(key);

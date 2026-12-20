@@ -105,6 +105,8 @@ public class Get extends JSonService {
 		response.put("language", language(source.file()));
 		response.put("readOnly", !source.writable());
 		if (source.flow() != null) {
+			// the code editor knows its language: the blocks of studio.source.Blocks, the inputs of its header
+			response.put("flowScript", true);
 			putFlowCheck(response, source.flow(), source.content());
 		}
 	}
