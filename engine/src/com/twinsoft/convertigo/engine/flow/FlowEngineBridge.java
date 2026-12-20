@@ -63,6 +63,8 @@ import com.twinsoft.convertigo.engine.ProjectClassLoader;
 import com.twinsoft.convertigo.engine.ProjectLibraries;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.ApplicationBuilds;
+import com.twinsoft.convertigo.engine.AuthenticatedSessionManager;
+import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
@@ -750,17 +752,22 @@ public class FlowEngineBridge {
 	}
 
 	/**
-	 * Whether a run learns the schema of its result, beside the schemas of its blocks: only the run of a developer.
-	 * Where the web Studio edits the projects (the Studio, or a server with its web Studio enabled), the session of a
-	 * developer logged in to the administration also runs the requestables they test, from the Execution tab and
-	 * from the preview of the pages. Every other session, and every session of a server without the web Studio,
-	 * learns no result schema: an engine in production writes none (the schemas of the blocks are learned as before).
+	 * Whether a run learns the schema of its result, beside the schemas of its blocks: only the run of a developer,
+	 * who may change the projects. Where the web Studio edits the projects (the Studio, or a server with its web Studio
+	 * enabled), the session of a developer logged in to the administration with a role that changes the content of a
+	 * project (WEB_ADMIN or PROJECT_DBO_CONFIG, as the services of the Studio that write a project require) also runs
+	 * the requestables they test, from the Execution tab and from the preview of the pages, and its runs write the
+	 * learned schema in the folder of the project. A session that only views, every other session, and every session
+	 * of a server without the web Studio learn no result schema: an engine in production writes none (the schemas of
+	 * the blocks are learned as before).
 	 *
 	 * @param session the HTTP session that runs the requestable, or null
 	 */
 	static boolean learnsResultSchema(jakarta.servlet.http.HttpSession session) {
 		return session != null && Engine.isWebStudioAllowed() && Engine.authenticatedSessionManager != null
-				&& Engine.authenticatedSessionManager.isAuthenticated(session);
+				&& Engine.authenticatedSessionManager.isAuthenticated(session)
+				&& AuthenticatedSessionManager.hasRole(Engine.authenticatedSessionManager.getRoles(session),
+						new Role[] { Role.WEB_ADMIN, Role.PROJECT_DBO_CONFIG });
 	}
 
 	/** Whether a run stored the schema of its result, new or completed: its answer lists the schemas it learned. */

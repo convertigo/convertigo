@@ -34,8 +34,8 @@ import jakarta.servlet.http.HttpSession;
 /**
  * The run of a script-based requestable learns the schema of its result only for a developer: in the session
  * logged in to the administration of an engine whose web Studio edits the projects (the Studio, or a server with
- * its web Studio enabled). The sessions of the applications, and every session of a server without the web Studio,
- * learn nothing, as before.
+ * its web Studio enabled), with a role that changes the content of a project. A session that only views the
+ * projects, the sessions of the applications, and every session of a server without the web Studio learn nothing.
  */
 public class FlowResultSchemaLearningTest {
 	private AuthenticatedSessionManager previousSessionManager;
@@ -65,8 +65,21 @@ public class FlowResultSchemaLearningTest {
 	public void theStudioLearnsFromTheRunsOfALoggedInDeveloper() throws Exception {
 		studioMode(true);
 		assertTrue("the run of the administrator learned nothing", FlowEngineBridge.learnsResultSchema(administrator()));
-		assertTrue("the run of a user with roles learned nothing",
-				FlowEngineBridge.learnsResultSchema(loggedIn(Role.PROJECTS_VIEW, Role.AUTHENTICATED)));
+		assertTrue("the run of a user who configures the content of the projects learned nothing",
+				FlowEngineBridge.learnsResultSchema(loggedIn(Role.PROJECT_DBO_CONFIG, Role.AUTHENTICATED)));
+	}
+
+	@Test
+	public void theStudioLearnsNothingFromAUserWhoOnlyViewsTheProjects() throws Exception {
+		studioMode(true);
+		// the users the administration creates log in with their roles and AUTHENTICATED; learning writes in the folder of
+		// the project, which they may not change
+		assertFalse("the run of a user who views the projects learned",
+				FlowEngineBridge.learnsResultSchema(loggedIn(Role.PROJECTS_VIEW, Role.PROJECT_DBO_VIEW, Role.AUTHENTICATED)));
+		assertFalse("the run of a user who configures the projects part, not their content, learned",
+				FlowEngineBridge.learnsResultSchema(loggedIn(Role.PROJECTS_CONFIG, Role.AUTHENTICATED)));
+		assertFalse("the run of a user who tests the requestables learned",
+				FlowEngineBridge.learnsResultSchema(loggedIn(AuthenticatedSessionManager.toRoles(Role.TEST_PLATFORM_PRIVATE, Role.AUTHENTICATED))));
 	}
 
 	@Test
@@ -124,6 +137,12 @@ public class FlowResultSchemaLearningTest {
 			studioMode(true);
 			assertEquals(Boolean.TRUE, fixture.execute(source).get("ok"));
 			assertFalse("a session that is not logged in wrote the schema", Files.exists(schema));
+
+			// the Studio, from a session logged in to the administration that only views the projects
+			Engine.authenticatedSessionManager.addAuthenticatedSession(fixture.parent.httpSession,
+					new Role[] { Role.PROJECTS_VIEW, Role.PROJECT_DBO_VIEW, Role.AUTHENTICATED });
+			assertEquals(Boolean.TRUE, fixture.execute(source).get("ok"));
+			assertFalse("a session that only views the projects wrote the schema", Files.exists(schema));
 
 			// a server without the web Studio, even for its administrator
 			studioMode(false);
