@@ -265,6 +265,18 @@ export function hasPropertyPossibleValues(row) {
 	return row.values.some((option) => String(option?.value ?? option) === String(current));
 }
 
+/**
+ * A property whose values are proposals: it takes a typed text as well, as an editable combo of the
+ * Eclipse Studio. The name of a parameter of a call proposes the inputs its requestable declares and
+ * keeps a name that is not one of them.
+ *
+ * @param {any} row
+ * @returns {boolean}
+ */
+export function proposesValues(row) {
+	return Boolean(row?.freeText) && Array.isArray(row?.values) && row.values.length > 0;
+}
+
 /** the characters the choices side by side can take, each as wide as the longest */
 const SEGMENT_MAX_TEXT = 20;
 

@@ -21,6 +21,7 @@
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
+		proposesValues,
 		SMART_TYPE_MODES
 	} from '#lib/studio/propertyEditors.js';
 	import Ico from '#lib/utils/Ico.svelte';
@@ -421,7 +422,7 @@
 		if (isSemanticColorProperty(row)) {
 			return 'color-combo';
 		}
-		if (row.freeText && Array.isArray(values) && values.length) {
+		if (proposesValues(row)) {
 			// a combo of the Eclipse Studio that takes a typed text as well
 			return 'combo-text';
 		}

@@ -17,6 +17,7 @@ import {
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
 	isSmartSourceProperty,
+	proposesValues,
 	SMART_TYPE_MODES,
 	togglePropertyPickerTarget
 } from './propertyEditors';
@@ -273,6 +274,29 @@ describe('Studio property choices', () => {
 			])
 		).toBe('segment');
 		expect(choiceControl(['a', 'b', 'c', 'd'])).toBe('combo');
+	});
+
+	it('takes a typed text beside the values a property proposes', () => {
+		// the name of a parameter of a call: the inputs its requestable declares, and a name of its own
+		const name = {
+			name: 'name',
+			class: 'java.lang.String',
+			freeText: true,
+			value: 'region',
+			values: [
+				{ value: 'minTotal', text: 'number, default 0' },
+				{ value: 'limit', text: 'integer, default 10' },
+				'region'
+			]
+		};
+		expect(proposesValues(name)).toBe(true);
+		// a name typed that is none of the proposals is no closed choice either
+		expect(proposesValues({ ...name, value: 'country' })).toBe(true);
+		expect(hasPropertyPossibleValues({ ...name, value: 'country' })).toBe(false);
+		// a closed vocabulary, and a property that proposes nothing, stay what they were
+		expect(proposesValues({ value: 'medium', values: ['small', 'medium'] })).toBe(false);
+		expect(proposesValues({ freeText: true, value: 'medium', values: [] })).toBe(false);
+		expect(proposesValues({ freeText: true, value: 'medium' })).toBe(false);
 	});
 
 	it('keeps legacy values editable when they are outside a closed vocabulary', () => {
