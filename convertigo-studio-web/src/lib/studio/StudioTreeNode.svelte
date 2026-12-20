@@ -77,6 +77,7 @@
 	 *  clearParentProjection?: () => void,
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onContextAction?: (event: { nodeId: string, action: any, result: any }) => void | Promise<void>,
+	 *  onContextActionStart?: (event: { nodeId: string, action: any }) => void,
 	 *  canShowInFrontend?: (nodeId: string) => boolean,
 	 *  onShowInFrontend?: (nodeId: string) => void | Promise<void>,
 	 *  canRevealInPalette?: (nodeId: string) => boolean,
@@ -120,6 +121,7 @@
 		clearParentProjection,
 		onMutationBusyChange,
 		onContextAction,
+		onContextActionStart,
 		canShowInFrontend,
 		onShowInFrontend,
 		canRevealInPalette,
@@ -1688,6 +1690,7 @@
 						{onRevealTarget}
 						onOpenSource={() => onOpenSource?.(node.id)}
 						{onContextAction}
+						{onContextActionStart}
 						onTreeAction={(action) => onTreeAction?.(action, node.id)}
 					/>
 				</div>
@@ -1738,6 +1741,7 @@
 						clearParentProjection={clearChildrenProjection}
 						{onMutationBusyChange}
 						{onContextAction}
+						{onContextActionStart}
 						{canShowInFrontend}
 						{onShowInFrontend}
 						{canRevealInPalette}

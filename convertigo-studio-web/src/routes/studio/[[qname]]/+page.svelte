@@ -38,6 +38,13 @@
 		contextAuthoringMutation,
 		isFrontendAuthoringNodeId
 	} from '#lib/studio/flowAuthoring.js';
+	import {
+		frontendDevTarget,
+		frontendLaunchAfter,
+		frontendPreviewState,
+		servesFrontend,
+		startsFrontend
+	} from '#lib/studio/frontendLaunch.js';
 	import { loadPaletteContext, parentPaletteId } from '#lib/studio/paletteContext.js';
 	import { projectFileFolders } from '#lib/studio/projectFileFolders.js';
 	import { mustConfirmProjectReload, projectReloadQuestion } from '#lib/studio/projectReload.js';
@@ -151,7 +158,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { get } from 'svelte/store';
 
 	/** @typedef {'execution' | 'code' | 'flow' | 'doc'} WorkPanel */
@@ -336,6 +343,12 @@
 	let frontendPreviewBusy = $state(false);
 	let studioReady = $state(false);
 	const reconciledFrontendProjects = new SvelteSet();
+	/**
+	 * what is known of the launch of the application of a project by its frontend builder, by project: the
+	 * preview tells it rather than a project without frontend application
+	 * @type {SvelteMap<string, import('#lib/studio/frontendLaunch.js').FrontendLaunch>}
+	 */
+	const frontendLaunches = new SvelteMap();
 	/** @type {{ projectName: string, sourcePath: string } | null} */
 	let pendingStudioNavigation = null;
 	let frontendTheme = $state(
@@ -523,6 +536,8 @@
 			? 'development'
 			: 'production'
 	);
+	/** what the preview tells of the launch of the application of its project */
+	let frontendLaunch = $derived(frontendLaunches.get(applicationProjectName));
 	let frontendThemeContext = $derived(
 		frontendTheme.projectName === applicationProjectName ? frontendTheme.context : null
 	);
@@ -775,6 +790,38 @@
 	});
 
 	$effect(() => {
+		// before the preview tells a project has no frontend application, its frontend builder is looked for: a
+		// change may have given it one to run, as a builder or its first page added from the palette. A failed
+		// launch is looked at again the same way: its server may serve since, as one started from elsewhere
+		void flowRefreshSerial;
+		const projectName = applicationProjectName;
+		if (
+			!studioReady ||
+			!dockOpen.frontend ||
+			!['none', 'failed'].includes(
+				frontendPreviewState({
+					projectName,
+					served: Boolean(frontendPreviewUrl),
+					built:
+						Projects.projects.find((project) => project?.name === projectName)?.hasFrontend !==
+						'false',
+					launch: frontendLaunches.get(projectName)?.status
+				})
+			)
+		) {
+			return;
+		}
+		untrack(() => {
+			// a development server that runs is shown, a stopped one is told as such with a way to run it
+			void openFrontendDevelopmentPreview(
+				projectName,
+				parseSelection(selectedId).projectName === projectName ? selectedId : projectName,
+				false
+			);
+		});
+	});
+
+	$effect(() => {
 		const routeId = routeSelectionId();
 		if (routeId === lastRouteSelectionId) {
 			return;
@@ -890,6 +937,7 @@
 		const browserPreview = flowBrowserPreview(event);
 		if (browserPreview) {
 			frontendPreview = { ...browserPreview, url: studioPreviewUrl(browserPreview.url) };
+			dismissFrontendLaunchFailure(browserPreview.projectName);
 			showApplication(browserPreview.projectName);
 			if (profile !== 'vibe') {
 				setProfile('frontend');
@@ -2267,11 +2315,53 @@
 	}
 
 	/**
+	 * A context action starts, here, from the menu of the tree or from the Build view. The start of the
+	 * application of a project takes the time of the installs and of the generation: the preview shows the
+	 * project and tells its launch until its answer.
+	 * @param {{ nodeId: string, action: any }} event
+	 */
+	function onStudioContextActionStart(event) {
+		const projectName = parseSelection(event?.nodeId ?? '').projectName;
+		if (startsFrontend(event?.action) && projectName) {
+			showApplication(projectName);
+			frontendLaunches.set(projectName, { status: 'starting' });
+		}
+	}
+
+	/**
+	 * What a context action answered, wherever it was asked, tells the preview of the application of its
+	 * project: how a launch ended, why it failed with a way to ask it again, and the application the answer
+	 * serves, which ends a failed launch, as a server started from elsewhere and found running.
+	 * @param {{ nodeId: string, action: any, result: any }} event
+	 */
+	function onFrontendAnswer(event) {
+		const projectName = parseSelection(event?.nodeId ?? '').projectName || selectedProjectName;
+		if (!projectName) {
+			return;
+		}
+		const launch = frontendLaunches.get(projectName);
+		const next = frontendLaunchAfter(launch, event?.action, event?.result);
+		if (next && next !== launch) {
+			frontendLaunches.set(projectName, next);
+		}
+		if (servesFrontend(event?.action, event?.result)) {
+			frontendPreview = {
+				projectName,
+				url: studioPreviewUrl(event.result.openUrl),
+				mode: 'development'
+			};
+			showApplication(projectName);
+		}
+	}
+
+	/**
 	 * @param {{ nodeId: string, action: { id?: string }, result: any }} event
 	 */
 	async function onStudioContextAction(event) {
 		const actionId = String(event?.action?.id ?? '');
 		const result = event?.result;
+		const projectName = parseSelection(event?.nodeId ?? '').projectName || selectedProjectName;
+		onFrontendAnswer(event);
 		if (result?.message && (actionId.startsWith('object.') || result.ok === false)) {
 			// the actions on the objects outside the Flows tell why they did nothing, the others when they fail
 			if (result.ok === false) {
@@ -2289,25 +2379,13 @@
 		if (result?.ok === false || result?.isError) {
 			return;
 		}
-		const projectName = parseSelection(event?.nodeId ?? '').projectName || selectedProjectName;
 		if (
-			(actionId === 'frontbuilder.svelte.dev.start' ||
-				actionId === 'frontbuilder.svelte.dev.open') &&
-			result?.openUrl &&
-			projectName
-		) {
-			frontendPreview = {
-				projectName,
-				url: studioPreviewUrl(result.openUrl),
-				mode: 'development'
-			};
-			showApplication(projectName);
-		} else if (
 			actionId === 'frontbuilder.svelte.dev.stop' ||
 			actionId === 'frontbuilder.svelte.build' ||
 			actionId === 'frontbuilder.svelte.openBuilt'
 		) {
 			frontendPreview = { projectName: '', url: '', mode: 'production' };
+			dismissFrontendLaunchFailure(projectName);
 		}
 		if (result?.projects) {
 			// another project was loaded, as a referenced project updated from its repository
@@ -2344,11 +2422,24 @@
 				url: '',
 				mode: 'production'
 			};
+			// the built application is chosen over a launch that failed
+			dismissFrontendLaunchFailure(projectName);
 			return;
 		}
 		const selection =
 			parseSelection(selectedId).projectName === projectName ? selectedId : projectName;
 		await openFrontendDevelopmentPreview(projectName, selection, true);
+	}
+
+	/**
+	 * The preview no longer tells the failed launch of the application of a project: the application is
+	 * served, or its built one is asked.
+	 * @param {string} projectName
+	 */
+	function dismissFrontendLaunchFailure(projectName) {
+		if (frontendLaunches.get(projectName)?.status === 'failed') {
+			frontendLaunches.set(projectName, { status: 'idle' });
+		}
 	}
 
 	/**
@@ -2382,8 +2473,11 @@
 				}
 				return false;
 			}
-			const result = await runStudioContextAction(target.nodeId, target.action);
-			await onStudioContextAction({ nodeId: target.nodeId, action: target.action, result });
+			if (!startWhenStopped && startsFrontend(target.action)) {
+				// a stopped server is only shown as such: the preview offers to run the application
+				return false;
+			}
+			const result = await runFrontendDevAction(target);
 			return result?.ok !== false && !result?.isError;
 		} catch (error) {
 			console.warn('Unable to reconcile the frontend development preview', error);
@@ -2391,6 +2485,18 @@
 		} finally {
 			frontendPreviewBusy = false;
 		}
+	}
+
+	/**
+	 * Runs the action of the development server found for the application of a project, as the menu of the tree
+	 * runs it: the preview tells a start, then how it ended.
+	 * @param {{ nodeId: string, action: any }} target
+	 */
+	async function runFrontendDevAction(target) {
+		onStudioContextActionStart(target);
+		const result = await runStudioContextAction(target.nodeId, target.action);
+		await onStudioContextAction({ ...target, result });
+		return result;
 	}
 
 	/**
@@ -2468,8 +2574,9 @@
 		const target = await findFrontendDevAction(projectName, selectedId, true);
 		if (target) {
 			setProfile('frontend');
-			const result = await runStudioContextAction(target.nodeId, target.action);
-			await onStudioContextAction({ nodeId: target.nodeId, action: target.action, result });
+			// the preview, which tells the launch of the application
+			setFrontendResult('frontend');
+			await runFrontendDevAction(target);
 			return;
 		}
 		toaster.info({
@@ -2478,35 +2585,27 @@
 	}
 
 	/**
+	 * Finds the action of the development server of the application of a project, and learns from it whether
+	 * the project has an application to run: the preview then tells it is not started, rather than a project
+	 * without frontend application.
 	 * @param {string} projectName
 	 * @param {string} selection
 	 * @param {boolean} startWhenStopped
-	 * @returns {Promise<{ nodeId: string, action: any } | null>}
+	 * @returns {Promise<{ nodeId: string, action: any } | null>} the action that shows the server when it runs,
+	 *          else the one that starts it
 	 */
 	async function findFrontendDevAction(projectName, selection, startWhenStopped) {
-		for (const nodeId of frontendBuilderCandidates(projectName, selection)) {
-			const response = await getStudioContextMenu(nodeId);
-			const actions = Array.isArray(response?.menu?.items)
-				? response.menu.items
-				: Array.isArray(response?.items)
-					? response.items
-					: [];
-			const open = actions.find(
-				(action) => action?.id === 'frontbuilder.svelte.dev.open' && action?.enabled !== false
-			);
-			if (open) {
-				return { nodeId, action: open };
-			}
-			if (startWhenStopped) {
-				const start = actions.find(
-					(action) => action?.id === 'frontbuilder.svelte.dev.start' && action?.enabled !== false
-				);
-				if (start) {
-					return { nodeId, action: start };
-				}
-			}
+		const target = await frontendDevTarget(
+			frontendBuilderCandidates(projectName, selection),
+			(id) => getStudioContextMenu(id),
+			startWhenStopped
+		);
+		if (!target) {
+			frontendLaunches.delete(projectName);
+		} else if (!frontendLaunches.has(projectName)) {
+			frontendLaunches.set(projectName, { status: 'idle' });
 		}
-		return null;
+		return target;
 	}
 
 	/**
@@ -3683,6 +3782,7 @@
 				url: studioPreviewUrl(url),
 				mode: 'development'
 			};
+			dismissFrontendLaunchFailure(applicationProjectName);
 		}
 	}
 
@@ -3697,6 +3797,7 @@
 			// the same page shows the new build once reloaded; the development server, served, stays shown
 			frontendPreviewSerial += 1;
 		}
+		dismissFrontendLaunchFailure(applicationProjectName);
 	}
 
 	/**
@@ -4068,6 +4169,7 @@
 		onMutation={onStudioMutation}
 		onMutationBusyChange={onStudioMutationBusyChange}
 		onContextAction={onStudioContextAction}
+		onContextActionStart={onStudioContextActionStart}
 		{canShowInFrontend}
 		onShowInFrontend={showInFrontend}
 		{canRevealInPalette}
@@ -4147,6 +4249,7 @@
 		previewMode={frontendPreviewMode}
 		previewModeBusy={frontendPreviewBusy}
 		onPreviewModeChange={changeFrontendPreviewMode}
+		launch={frontendLaunch}
 		bind:selectedDeviceId={frontendDeviceId}
 		bind:landscape={frontendLandscape}
 		showDeviceSelector={false}
@@ -4279,6 +4382,8 @@
 		projectName={applicationProjectName}
 		active={Boolean(dockVisible.build)}
 		onLoad={showDevelopmentBuild}
+		onActionStart={onStudioContextActionStart}
+		onActionEnd={onFrontendAnswer}
 		onFailedChange={(failed) => (buildFailed = failed)}
 		onActivity={(activity) => (buildActivity = activity)}
 		onBuilt={() => {

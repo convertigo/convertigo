@@ -53,6 +53,7 @@
 	 *  onRevealTarget?: (targetId: string) => void | Promise<void>,
 	 *  onOpenSource?: () => void | Promise<void>,
 	 *  onContextAction?: (event: { nodeId: string, action: StudioContextMenuItem, result: any }) => void | Promise<void>,
+	 *  onContextActionStart?: (event: { nodeId: string, action: StudioContextMenuItem }) => void,
 	 *  onTreeAction?: (action: string) => void | Promise<void>
 	 * }}
 	 */
@@ -92,6 +93,7 @@
 		onRevealTarget,
 		onOpenSource,
 		onContextAction,
+		onContextActionStart,
 		onTreeAction
 	} = $props();
 
@@ -283,6 +285,8 @@
 				await runClientAction(action.clientAction, action.payload);
 				return;
 			}
+			// an action that takes time, as the start of an application, is told before its answer
+			onContextActionStart?.({ nodeId, action });
 			const result = await runStudioContextAction(nodeId, action);
 			// a failed request keeps the state of the development server
 			const succeeded = result?.ok !== false && !result?.isError;

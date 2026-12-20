@@ -70,6 +70,7 @@
 	 *  onMutation?: (mutation: import('./dnd').DboDropResult) => void | Promise<void>,
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onContextAction?: (event: { nodeId: string, action: any, result: any }) => void | Promise<void>,
+	 *  onContextActionStart?: (event: { nodeId: string, action: any }) => void,
 	 *  canShowInFrontend?: (nodeId: string) => boolean,
 	 *  onShowInFrontend?: (nodeId: string) => void | Promise<void>,
 	 *  canRevealInPalette?: (nodeId: string) => boolean,
@@ -102,6 +103,7 @@
 		onMutation,
 		onMutationBusyChange,
 		onContextAction,
+		onContextActionStart,
 		canShowInFrontend,
 		onShowInFrontend,
 		canRevealInPalette,
@@ -1604,6 +1606,7 @@
 				onMutation={handleMutation}
 				{onMutationBusyChange}
 				{onContextAction}
+				{onContextActionStart}
 				{canShowInFrontend}
 				{onShowInFrontend}
 				{canRevealInPalette}

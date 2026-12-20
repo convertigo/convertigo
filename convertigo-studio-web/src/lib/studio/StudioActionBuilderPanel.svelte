@@ -18,6 +18,8 @@
 		builders,
 		active = false,
 		onLoad,
+		onActionStart,
+		onActionEnd,
 		onBuilt,
 		onServerStop,
 		onFailedChange,
@@ -66,7 +68,7 @@
 				onActivity?.({ phase: '', progress: -1, result: '', serial });
 				return;
 			}
-			const result = await runStudioBuilderCommand(current, operation, runStudioContextAction);
+			const result = await runStudioBuilderCommand(current, operation, runAction);
 			if (disposed) return;
 			await readLogs(selected.target);
 			lines = [...lines.slice(-1999), result.message || `${operation} complete`];
@@ -95,6 +97,19 @@
 		} finally {
 			if (!disposed) busy = '';
 		}
+	}
+
+	/**
+	 * Runs an action of the builder and tells the Studio its start, then its answer, as the menu of the tree
+	 * does: the preview tells the launch of the application, even once this view shows another project.
+	 * @param {string} target
+	 * @param {any} action
+	 */
+	async function runAction(target, action) {
+		onActionStart?.({ nodeId: target, action });
+		const result = await runStudioContextAction(target, action);
+		onActionEnd?.({ nodeId: target, action, result });
+		return result;
 	}
 
 	/**

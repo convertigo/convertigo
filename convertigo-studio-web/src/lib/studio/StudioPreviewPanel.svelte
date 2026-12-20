@@ -1,6 +1,7 @@
 <script>
 	import Button from '#lib/admin/components/Button.svelte';
 	import MaxRectangle from '#lib/admin/components/MaxRectangle.svelte';
+	import ReadableError from '#lib/common/components/ReadableError.svelte';
 	import Projects from '#lib/common/Projects.svelte.js';
 	import { bezelImage, bezelThumbnail } from '#lib/dashboard/bezelAssets.js';
 	import Bezels from '#lib/dashboard/Bezels.js';
@@ -27,6 +28,7 @@
 		themeContextFromMessage,
 		themeContextRequestMessage
 	} from './flowAuthoring';
+	import { frontendPreviewState } from './frontendLaunch';
 	import { attachNgxAuthoring } from './ngxAuthoring';
 	import {
 		addCustomDevice,
@@ -78,13 +80,14 @@
 	const labeledButtonClasses =
 		'button-ico-secondary studio-preview__labeled h-8! w-fit! justify-center px-2!';
 
-	/** @type {{ projectName?: string, previewUrlOverride?: string, previewMode?: 'production' | 'development', previewModeBusy?: boolean, onPreviewModeChange?: (mode: 'production' | 'development') => void | Promise<void>, selectedDeviceId?: string, landscape?: boolean, showDeviceSelector?: boolean, showDeviceDrawer?: boolean, authoringMode?: 'browse' | 'select' | 'move', selectedAuthoringReference?: import('./flowAuthoring').FlowAuthoringReference | null, onAuthoringSelect?: (reference: import('./flowAuthoring').FlowAuthoringReference) => void | Promise<void>, onAuthoringDrop?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after', payload: any }) => void | Promise<void>, onAuthoringMove?: (request: { source: import('./flowAuthoring').FlowAuthoringReference, reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, onAuthoringActions?: (reference: import('./flowAuthoring').FlowAuthoringReference) => import('./flowAuthoring').FlowAuthoringAction[] | Promise<import('./flowAuthoring').FlowAuthoringAction[]>, onAuthoringAction?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, action: string }) => void | Promise<void>, onThemeContext?: (context: { mode: string, palette: string, tokens: any[] }) => void, reloadSerial?: number, ngxReference?: { id: string, classes: string[], segment: string } | null, onNgxSelect?: (priority: string) => void | Promise<void>, onNgxDrop?: (request: { priority: string, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, ngxCanDrop?: () => boolean, onNgxDragStart?: (priority: string) => void, onNgxDragEnd?: () => void, activity?: { phase: string, progress: number, result?: string, serial?: number } }} */
+	/** @type {{ projectName?: string, previewUrlOverride?: string, previewMode?: 'production' | 'development', previewModeBusy?: boolean, onPreviewModeChange?: (mode: 'production' | 'development') => void | Promise<void>, launch?: import('./frontendLaunch').FrontendLaunch, selectedDeviceId?: string, landscape?: boolean, showDeviceSelector?: boolean, showDeviceDrawer?: boolean, authoringMode?: 'browse' | 'select' | 'move', selectedAuthoringReference?: import('./flowAuthoring').FlowAuthoringReference | null, onAuthoringSelect?: (reference: import('./flowAuthoring').FlowAuthoringReference) => void | Promise<void>, onAuthoringDrop?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after', payload: any }) => void | Promise<void>, onAuthoringMove?: (request: { source: import('./flowAuthoring').FlowAuthoringReference, reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, onAuthoringActions?: (reference: import('./flowAuthoring').FlowAuthoringReference) => import('./flowAuthoring').FlowAuthoringAction[] | Promise<import('./flowAuthoring').FlowAuthoringAction[]>, onAuthoringAction?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, action: string }) => void | Promise<void>, onThemeContext?: (context: { mode: string, palette: string, tokens: any[] }) => void, reloadSerial?: number, ngxReference?: { id: string, classes: string[], segment: string } | null, onNgxSelect?: (priority: string) => void | Promise<void>, onNgxDrop?: (request: { priority: string, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, ngxCanDrop?: () => boolean, onNgxDragStart?: (priority: string) => void, onNgxDragEnd?: () => void, activity?: { phase: string, progress: number, result?: string, serial?: number } }} */
 	let {
 		projectName = '',
 		previewUrlOverride = '',
 		previewMode = 'production',
 		previewModeBusy = false,
 		onPreviewModeChange,
+		launch,
 		selectedDeviceId = $bindable('none'),
 		landscape = $bindable(false),
 		showDeviceSelector = true,
@@ -196,10 +199,23 @@
 	let deviceDrawerOpen = $state(false);
 	let authoringReadyUrl = $state('');
 	let authoringReadySerial = $state(0);
+	/** a project without its production build, as a library of sequences or an application never built */
+	let notBuilt = $derived(
+		Projects.projects.find((project) => project?.name === projectName)?.hasFrontend === 'false'
+	);
 	/** a project without an application, as a library of sequences, has nothing to preview */
-	let noFrontend = $derived(
-		!previewUrlOverride &&
-			Projects.projects.find((project) => project?.name === projectName)?.hasFrontend === 'false'
+	let noFrontend = $derived(!previewUrlOverride && notBuilt);
+	/**
+	 * what the panel shows: the application, or what is known of its launch by a frontend builder, as a
+	 * project whose application is not started is not a project without application
+	 */
+	let view = $derived(
+		frontendPreviewState({
+			projectName,
+			served: Boolean(previewUrlOverride),
+			built: !notBuilt,
+			launch: launch?.status
+		})
 	);
 	/** the development server asked and not served yet: the preview tells it, rather than show the built application */
 	let devStarting = $derived(previewMode === 'development' && !previewUrlOverride);
@@ -797,6 +813,14 @@
 		void onPreviewModeChange?.(mode);
 	}
 
+	/**
+	 * Runs the application of the project, as the Run the application of the Studio: its development build is
+	 * asked, which starts its server when it is stopped.
+	 */
+	function runApplication() {
+		void onPreviewModeChange?.('development');
+	}
+
 	function navigateBack() {
 		try {
 			iframe?.contentWindow?.history?.back();
@@ -1167,7 +1191,7 @@
 <svelte:window onkeydown={handleWindowKeydown} onmessage={handleAuthoringMessage} />
 
 <div class="studio-preview" style={previewStyle}>
-	{#if previewUrl}
+	{#if view === 'application'}
 		<!--
 			The toolbar has a row for the navigation, as the one of a browser, and a row for the edition of
 			the application on the left and its display on the right.
@@ -1669,7 +1693,58 @@
 				</div>
 			{/if}
 		</MaxRectangle>
-	{:else if noFrontend}
+	{:else if view === 'starting'}
+		<StudioEmptyState loading class="studio-preview__empty">
+			<span>The application of {projectName} starts…</span>
+			<span class="studio-preview__launch-note">
+				Its packages are installed and its pages generated before it is served: the first launch
+				takes longer.
+			</span>
+		</StudioEmptyState>
+	{:else if view === 'failed'}
+		<StudioEmptyState
+			icon="mdi:alert-circle-outline"
+			class="studio-preview__empty studio-preview__failed"
+		>
+			<span>The application of {projectName} did not start.</span>
+			<div class="studio-preview__launch-failure" role="alert">
+				<ReadableError error={launch?.failure} fallback="The start gave no reason." />
+			</div>
+			<div class="studio-preview__launch-actions">
+				<button
+					type="button"
+					class="button-primary"
+					disabled={previewModeBusy}
+					onclick={runApplication}
+				>
+					<Ico icon="mdi:refresh" size={4} /> Retry
+				</button>
+				{#if !notBuilt}
+					<button
+						type="button"
+						class="button-secondary"
+						title="The latest production build"
+						disabled={previewModeBusy}
+						onclick={() => void onPreviewModeChange?.('production')}
+					>
+						Show the built application
+					</button>
+				{/if}
+			</div>
+		</StudioEmptyState>
+	{:else if view === 'stopped'}
+		<StudioEmptyState icon="mdi:application-outline" class="studio-preview__empty">
+			<span>The application of {projectName} is not started.</span>
+			<button
+				type="button"
+				class="button-primary"
+				disabled={previewModeBusy}
+				onclick={runApplication}
+			>
+				<Ico icon="mdi:play" size={4} /> Run the application
+			</button>
+		</StudioEmptyState>
+	{:else if view === 'none'}
 		<StudioEmptyState
 			message={`The project ${projectName} has no frontend application.`}
 			icon="mdi:application-outline"
@@ -2293,6 +2368,37 @@
 
 	.studio-preview :global(.studio-preview__empty) {
 		min-height: 16rem;
+	}
+
+	/* the launch of the application, told in place of the application */
+	.studio-preview__launch-note {
+		max-width: 30rem;
+		font-size: 0.78rem;
+		opacity: 0.85;
+	}
+
+	/* the reason of a failed launch can be long: it takes the whole view and scrolls in it */
+	.studio-preview :global(.studio-preview__failed) {
+		overflow: auto;
+		grid-row: 1 / -1;
+		align-content: safe center;
+	}
+
+	.studio-preview__launch-failure {
+		width: min(40rem, 100%);
+		border: 1px solid color-mix(in oklab, var(--color-error-500) 45%, transparent);
+		border-radius: 0.45rem;
+		color: var(--studio-text);
+		padding: 0.6rem 0.75rem;
+		font-size: 0.8rem;
+		text-align: start;
+	}
+
+	.studio-preview__launch-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
 	}
 
 	/* a view less wide: the zoom takes its menu only */
