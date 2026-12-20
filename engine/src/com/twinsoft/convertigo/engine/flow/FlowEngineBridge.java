@@ -749,6 +749,20 @@ public class FlowEngineBridge {
 		}
 	}
 
+	/**
+	 * Whether a run learns the schema of its result, beside the schemas of its blocks: only the run of a developer.
+	 * Where the web Studio edits the projects (the Studio, or a server with its web Studio enabled), the session of a
+	 * developer logged in to the administration also runs the requestables they test, from the Execution tab and
+	 * from the preview of the pages. Every other session, and every session of a server without the web Studio,
+	 * learns no result schema: an engine in production writes none (the schemas of the blocks are learned as before).
+	 *
+	 * @param session the HTTP session that runs the requestable, or null
+	 */
+	static boolean learnsResultSchema(jakarta.servlet.http.HttpSession session) {
+		return session != null && Engine.isWebStudioAllowed() && Engine.authenticatedSessionManager != null
+				&& Engine.authenticatedSessionManager.isAuthenticated(session);
+	}
+
 	public Map<String, Object> run(Flow flow, Context convertigoContext, org.mozilla.javascript.Context javascriptContext, Scriptable scope) throws EngineException {
 		var started = System.nanoTime();
 		// a project waiting for the preparation of its runtime in the background is prepared next
@@ -771,6 +785,10 @@ public class FlowEngineBridge {
 					&& "true".equals(convertigoContext.httpServletRequest.getParameter("__flowProfile"));
 			if (profileEnabled) {
 				request.put("profile", true);
+			}
+			if (convertigoContext != null && learnsResultSchema(convertigoContext.httpSession)) {
+				// the run of a developer: the schema of its result is learned for the data pickers of the pages
+				request.put("learnResultSchema", true);
 			}
 			var response = JsonValues.map(JsonValues.fromLegacy(invokeValue(engineQName, "run", request, convertigoContext, javascriptContext, scope)));
 			if (profileEnabled) {
