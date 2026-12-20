@@ -60,6 +60,7 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	private transient Object parsedDefinitionValue;
 	private transient String parsedVirtualInfoSource;
 	private transient Object parsedVirtualInfoValue;
+	private transient OwnSeverity ownSeverity;
 	private transient JSONObject lastSourceMutationResult;
 	private long virtualOrder = -1;
 	private final List<DatabaseObject> children = new ArrayList<>();
@@ -211,6 +212,71 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	public JSONObject getVirtualInfoObject() {
 		var value = parsedVirtualInfoValue();
 		return value instanceof JSONObject ? (JSONObject) value : null;
+	}
+
+	/**
+	 * @return the errors and warnings its library tells on this object (the "diagnostics" of its information: each
+	 *  with its severity, its code, its message and, when it has them, a hint and the property it names); null when
+	 *  it tells none
+	 */
+	public JSONArray getDiagnostics() {
+		// few objects tell something: the information of the others is not parsed to know it
+		if (!virtualInfo.contains("\"diagnostics\"")) {
+			return null;
+		}
+		var info = getVirtualInfoObject();
+		var diagnostics = info == null ? null : info.optJSONArray("diagnostics");
+		return diagnostics == null || diagnostics.length() == 0 ? null : diagnostics;
+	}
+
+	/**
+	 * @return the worst severity told below this object, among the objects it holds: "error", else "warning", and ""
+	 *  when nothing is told below
+	 */
+	public String getDiagnosticSeverityBelow() {
+		var worst = "";
+		for (var child : getDatabaseObjectChildren()) {
+			if (child instanceof FlowVirtualObject virtual) {
+				var severity = virtual.diagnosticSeverity();
+				if (!"error".equals(severity)) {
+					var below = virtual.getDiagnosticSeverityBelow();
+					severity = below.isEmpty() ? severity : below;
+				}
+				if ("error".equals(severity)) {
+					return severity;
+				}
+				if (!severity.isEmpty()) {
+					worst = severity;
+				}
+			}
+		}
+		return worst;
+	}
+
+	/**
+	 * The worst severity this object tells itself: "error", "warning" or "". Kept for its information, which each
+	 * row of the tree above it reads again.
+	 */
+	private String diagnosticSeverity() {
+		var known = ownSeverity;
+		if (known == null || known.info() != virtualInfo) {
+			var info = virtualInfo;
+			var diagnostics = getDiagnostics();
+			var worst = diagnostics == null ? "" : "warning";
+			for (var i = 0; diagnostics != null && i < diagnostics.length(); i++) {
+				var diagnostic = diagnostics.optJSONObject(i);
+				if (diagnostic != null && "error".equals(diagnostic.optString("severity"))) {
+					worst = "error";
+					break;
+				}
+			}
+			known = ownSeverity = new OwnSeverity(info, worst);
+		}
+		return known.value();
+	}
+
+	/** The worst severity an object tells itself, for the information it was read from. */
+	private record OwnSeverity(String info, String value) {
 	}
 
 	public String getSourcePath() {

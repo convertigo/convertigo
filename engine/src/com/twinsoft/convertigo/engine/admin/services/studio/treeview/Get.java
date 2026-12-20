@@ -297,6 +297,7 @@ public class Get extends JSonService {
 		if (dbo.hasChanged) {
 			obj.put("modified", true);
 		}
+		putDiagnostics(dbo, obj);
 		// a JSON native sequence and its XML bridges, a step reading a native step, as the Eclipse tree marks them
 		var nativeMarks = NativeJsonSupport.treeMarks(dbo);
 		if (!nativeMarks.isEmpty()) {
@@ -553,6 +554,25 @@ public class Get extends JSonService {
 			node.put("canRename", canRename);
 			if (canRename) {
 				node.put("renameValue", FlowStudioSupport.virtualRenameValue(virtual));
+			}
+		}
+	}
+
+	/**
+	 * Puts on the node of a script-based object what its source has to fix, as its library tells it: "diagnostics",
+	 * its own errors and warnings (severity, code, message and, when told, hint and property), and
+	 * "diagnosticsBelow", the worst severity told below it ("error" or "warning"), for the mark of a row that does not
+	 * show them. Read from the objects the tree already holds; an object that tells nothing gets neither.
+	 */
+	static void putDiagnostics(DatabaseObject dbo, JSONObject node) throws Exception {
+		if (dbo instanceof FlowVirtualObject virtual) {
+			var diagnostics = virtual.getDiagnostics();
+			if (diagnostics != null) {
+				node.put("diagnostics", diagnostics);
+			}
+			var below = virtual.getDiagnosticSeverityBelow();
+			if (!below.isEmpty()) {
+				node.put("diagnosticsBelow", below);
 			}
 		}
 	}

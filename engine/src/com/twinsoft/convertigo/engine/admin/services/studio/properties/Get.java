@@ -118,6 +118,10 @@ public class Get extends JSonService {
 					if (dbo instanceof FlowVirtualObject virtual && !virtual.getVirtualType().isBlank()) {
 						response.put("flowType", virtual.getVirtualType());
 					}
+					// what the source of the object has to fix, which the Studio says above its properties
+					if (dbo instanceof FlowVirtualObject virtual && virtual.getDiagnostics() != null) {
+						response.put("diagnostics", virtual.getDiagnostics());
+					}
 				}
 			}
 		}

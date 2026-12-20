@@ -96,7 +96,8 @@ public class Get extends JSonService {
 			response.put("readOnly", false);
 			return;
 		}
-		var source = sourceDocument(Utils.getDbo(id));
+		var dbo = Utils.getDbo(id);
+		var source = sourceDocument(dbo);
 		response.put("id", id);
 		response.put("content", source.content());
 		response.put("revision", source.revision());
@@ -108,6 +109,48 @@ public class Get extends JSonService {
 			// the code editor knows its language: the blocks of studio.source.Blocks, the inputs of its header
 			response.put("flowScript", true);
 			putFlowCheck(response, source.flow(), source.content());
+		} else {
+			putFrontendCheck(response, dbo);
+		}
+	}
+
+	/**
+	 * Puts, for a frontend page, route layout or UI block, the problems its library places on lines of its source:
+	 * the "diagnostics" the code editor shows on their lines, as the check of a script. They are read from the
+	 * objects of the tree the source describes, which carry them: the source is not described again. Each other
+	 * problem has no line, and is told by the tree on its object.
+	 */
+	static void putFrontendCheck(JSONObject response, DatabaseObject dbo) throws Exception {
+		if (!isFrontendSourceOwner(dbo)) {
+			return;
+		}
+		var owner = (FlowVirtualObject) dbo;
+		var diagnostics = new JSONArray();
+		addLineDiagnostics(owner, owner.getSourcePath(), diagnostics);
+		var valid = true;
+		for (int i = 0; i < diagnostics.length(); i++) {
+			valid &= !"error".equals(diagnostics.getJSONObject(i).optString("severity"));
+		}
+		response.put("check", new JSONObject()
+				.put("valid", valid)
+				.put("diagnostics", diagnostics)
+				.put("diagnosticCount", diagnostics.length()));
+	}
+
+	/** Adds the problems with a line of an object and of the objects of the same source it holds, in tree order. */
+	private static void addLineDiagnostics(FlowVirtualObject object, String sourcePath, JSONArray out) throws Exception {
+		var diagnostics = object.getDiagnostics();
+		for (int i = 0; diagnostics != null && i < diagnostics.length(); i++) {
+			var diagnostic = diagnostics.optJSONObject(i);
+			if (diagnostic != null && diagnostic.optInt("line", 0) > 0) {
+				out.put(diagnostic);
+			}
+		}
+		for (var child : object.getDatabaseObjectChildren()) {
+			if (child instanceof FlowVirtualObject virtual
+					&& (virtual.getSourcePath().isBlank() || virtual.getSourcePath().equals(sourcePath))) {
+				addLineDiagnostics(virtual, sourcePath, out);
+			}
 		}
 	}
 

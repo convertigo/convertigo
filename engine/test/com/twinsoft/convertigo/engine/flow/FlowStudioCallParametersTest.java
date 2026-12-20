@@ -9,12 +9,15 @@
 package com.twinsoft.convertigo.engine.flow;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -48,8 +51,11 @@ import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.admin.services.studio.properties.Get;
+import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.sessions.RequestScopedHttpSession;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * The call of a page to a script-based requestable, as the web Studio shows it: the objects of the tree of a real
@@ -59,6 +65,10 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
  * edited as a number; the call shows the schema of the result, the one learned once a developer ran the requestable.
  * All of it holds for the objects a change of the page answers, which replace those of the tree in the Studio: a
  * parameter added or renamed there proposed nothing.
+ *
+ * What the source of a page has to fix (a call to a requestable that does not exist, a parameter its requestable does
+ * not declare) is told where a person maintains the page: on the row of its object in the tree, on the rows above
+ * it, and with its properties.
  *
  * Needs the engine library with its classes compiled, as its tests compile them (FLOW_ENGINE_RESOURCE_ROOT, a _flow
  * folder of lib_flow_engine), and the frontend builder with its packages: lib_flow_frontbuilder_svelte beside the
@@ -100,6 +110,81 @@ public class FlowStudioCallParametersTest {
 			addInfosProperties(dbo, props);
 			return props;
 		}
+
+		/** The answer of the service for an object, found by its id as the Studio names it. */
+		JSONObject answer(DatabaseObject dbo) throws Exception {
+			var response = new JSONObject();
+			getServiceResult(request(dbo), response);
+			return response;
+		}
+	}
+
+	/** The source of an object, as studio.source.Get answers it to the code editor. */
+	private static final class StudioSource extends com.twinsoft.convertigo.engine.admin.services.studio.source.Get {
+		JSONObject answer(DatabaseObject dbo) throws Exception {
+			var response = new JSONObject();
+			getServiceResult(request(dbo), response);
+			return response;
+		}
+	}
+
+	/** The source of an object written by the code editor, as studio.source.Set answers it. */
+	private static final class StudioSourceSet extends com.twinsoft.convertigo.engine.admin.services.studio.source.Set {
+		JSONObject answer(DatabaseObject dbo, String content, String revision) throws Exception {
+			var response = new JSONObject();
+			getServiceResult(request(dbo, Map.of("content", content, "revision", revision)), response);
+			return response;
+		}
+	}
+
+	/** The request of the Studio for an object, by its id. */
+	private static HttpServletRequest request(DatabaseObject dbo) {
+		return request(dbo, Map.of());
+	}
+
+	/** The request of the Studio for an object, by its id, with other parameters. */
+	private static HttpServletRequest request(DatabaseObject dbo, Map<String, String> parameters) {
+		var id = dbo.getFullQName();
+		return (HttpServletRequest) Proxy.newProxyInstance(FlowStudioCallParametersTest.class.getClassLoader(),
+				new Class<?>[] { HttpServletRequest.class }, (proxy, method, args) -> {
+			if (method.getName().equals("getParameter")) {
+				return "id".equals(args[0]) ? id : parameters.get(args[0]);
+			}
+			if (method.getName().equals("getSession")) {
+				return null;
+			}
+			throw new AssertionError(method.getName());
+		});
+	}
+
+	/**
+	 * The row of an object in the tree of the Studio, as studio.treeview.Get answers it among the children of the
+	 * object that holds it.
+	 */
+	private static JSONObject row(DatabaseObject object) throws Exception {
+		var service = new com.twinsoft.convertigo.engine.admin.services.studio.treeview.Get();
+		var children = service.getClass().getDeclaredMethod("getChildren", DatabaseObject.class, FolderType.class, boolean.class, boolean.class);
+		children.setAccessible(true);
+		var rows = (JSONArray) children.invoke(service, object.getParent(), null, false, false);
+		for (int i = 0; i < rows.length(); i++) {
+			if (object.getFullQName().equals(rows.getJSONObject(i).optString("id"))) {
+				return rows.getJSONObject(i);
+			}
+		}
+		throw new AssertionError("no row " + object.getFullQName() + " among " + rows);
+	}
+
+	/** The rows of the objects an object holds, at any depth, that tell something of their own or of what they hold. */
+	private static List<String> tellingBelow(FlowVirtualObject object) throws Exception {
+		var telling = new java.util.ArrayList<String>();
+		for (var child : object.getDatabaseObjectChildren()) {
+			var row = row(child);
+			if (row.has("diagnostics") || row.has("diagnosticsBelow")) {
+				telling.add(row.getString("label"));
+			}
+			telling.addAll(tellingBelow((FlowVirtualObject) child));
+		}
+		return telling;
 	}
 
 	@Before
@@ -350,8 +435,8 @@ public class FlowStudioCallParametersTest {
 		// a refusal, since the run above received it.
 		assertTrue(object("fresh").setDynamicProperty("name", "payload"));
 		assertProposesTheDeclaredInputs("a name that is not declared", property(studio.of(object("fresh")), "name"), "payload");
-		// The warning is in the answer of the tree request, which the agents read. The Studio shows it nowhere today:
-		// its panels show no diagnostic of a page.
+		// The warning is in the answer of the tree request, which the agents read; the tree and the Properties panel of
+		// the Studio tell it on the parameter (theTreeAndThePropertiesTellWhatAPageHasToFix).
 		var warning = diagnostic(new FlowEngineBridge().describeTree(owner), "FRONTEND_CALLSEQUENCE_VARIABLE_UNKNOWN");
 		assertNotNull("the name that is not declared is not reported in the tree", warning);
 		assertEquals(warning.toString(), "warning", warning.optString("severity"));
@@ -366,6 +451,161 @@ public class FlowStudioCallParametersTest {
 				new JSONObject(schema.getString("value")).getJSONObject("properties").has("page"));
 		assertEquals("the working copy of the page did not survive the run", "payload",
 				property(studio.of(object("fresh")), "name").optString("value"));
+	}
+
+	@Test
+	public void theTreeAndThePropertiesTellWhatAPageHasToFix() throws Exception {
+		// The requestable a page calls is hidden, as a frontend calls it; another one is private.
+		write("_flow/flows/Replay.flow.js", REPLAY.replace("sourceVersion: 3,", "sourceVersion: 3, accessibility: \"hidden\","));
+		write("_flow/flows/Internal.flow.js", String.join("\n", "const _flow = { sourceVersion: 3 }", "",
+				"function Internal({ input }) {", "  return {}", "}", ""));
+		var internal = new Flow();
+		internal.setName("Internal");
+		project.add(internal);
+		// A page with a call to a requestable that does not exist, a parameter its requestable does not declare, a call
+		// to a private requestable and an attribute its tag does not have; and a page with nothing to fix.
+		var orders = String.join("\n",
+				"<script module>export const _flow = { sourceVersion: 2 };</script><FlowComponent $$id=\"orders\" label=\"Orders list\">",
+				"  <Variables>",
+				"    <State $$id=\"listed\" type=\"object\" />",
+				"  </Variables>",
+				"  <Events><OnMount $$id=\"loadOrders\"><Actions>",
+				"    <CallSequence $$id=\"missing\" $$out=\"page.listed\" requestable=\".Missing\" />",
+				"    <CallSequence $$id=\"listOrders\" $$out=\"page.listed\" requestable=\".Replay\"><Variables>"
+						+ "<Variable $$id=\"byLimit\" name=\"limit\" type=\"integer\" value={5} />"
+						+ "<Variable $$id=\"byRegion\" name=\"region\" type=\"number\" value={100} />"
+						+ "</Variables></CallSequence>",
+				"    <CallSequence $$id=\"internalCall\" $$out=\"page.listed\" requestable=\".Internal\" />",
+				"  </Actions></OnMount></Events>",
+				"  <Structure><Text $$id=\"ordersTitle\" text=\"Orders\" /><a $$id=\"ordersLink\" hreff=\"x\">back</a></Structure>",
+				"</FlowComponent>",
+				"");
+		write("_flow/frontbuilder/svelte/model/PageProof/src/routes/orders/+page.flow.svelte", orders);
+		write("_flow/frontbuilder/svelte/model/PageProof/src/routes/clean/+page.flow.svelte", String.join("\n",
+				"<script module>export const _flow = { sourceVersion: 2 };</script><FlowComponent $$id=\"clean\" label=\"Clean\">",
+				"  <Variables>",
+				"    <State $$id=\"cleanState\" type=\"object\" />",
+				"  </Variables>",
+				"  <Events><OnMount $$id=\"loadClean\"><Actions>",
+				"    <CallSequence $$id=\"cleanCall\" $$out=\"page.cleanState\" requestable=\".Replay\"><Variables>"
+						+ "<Variable $$id=\"cleanTotal\" name=\"minTotal\" type=\"number\" value={1} />"
+						+ "</Variables></CallSequence>",
+				"  </Actions></OnMount></Events>",
+				"  <Structure><Text $$id=\"cleanTitle\" text=\"Clean\" /></Structure>",
+				"</FlowComponent>",
+				""));
+		var studio = new StudioProperties();
+
+		// The row of the call tells that its requestable does not exist, in the words of the library, with what to do
+		// and the line of the page it is written on.
+		var missing = row(object("missing"));
+		var unknown = onlyDiagnostic(missing);
+		assertEquals(unknown.toString(), "warning", unknown.getString("severity"));
+		assertEquals(unknown.toString(), "FRONTEND_CALLS_UNKNOWN_FLOW", unknown.getString("code"));
+		assertTrue(unknown.toString(), unknown.getString("message").startsWith("CallSequence calls .Missing, which does not exist"));
+		assertTrue(unknown.toString(), unknown.getString("hint").startsWith("Write the Flow with this name"));
+		assertEquals(unknown.toString(), "requestable", unknown.getString("property"));
+		assertEquals(unknown.toString(), 6, unknown.getInt("line"));
+		assertFalse("a call without anything below tells of below: " + missing, missing.has("diagnosticsBelow"));
+		// The row of the call to the private requestable tells it as an error.
+		var refused = onlyDiagnostic(row(object("internalCall")));
+		assertEquals(refused.toString(), "error", refused.getString("severity"));
+		assertEquals(refused.toString(), "FRONTEND_CALLSEQUENCE_PRIVATE", refused.getString("code"));
+		assertTrue(refused.toString(), refused.getString("hint").contains("Hidden"));
+		assertEquals(refused.toString(), 8, refused.getInt("line"));
+		// The row of the parameter tells that its requestable does not declare it; the declared one tells nothing.
+		var undeclared = onlyDiagnostic(row(object("byRegion")));
+		assertEquals(undeclared.toString(), "warning", undeclared.getString("severity"));
+		assertEquals(undeclared.toString(), "FRONTEND_CALLSEQUENCE_VARIABLE_UNKNOWN", undeclared.getString("code"));
+		assertTrue(undeclared.toString(), undeclared.getString("message").contains("\"region\" is not an input declared by .Replay (declared inputs: limit, minTotal)"));
+		assertTrue(undeclared.toString(), undeclared.getString("hint").startsWith("Choose a declared input, or declare \"region\""));
+		assertEquals(undeclared.toString(), "name", undeclared.getString("property"));
+		var declared = row(object("byLimit"));
+		assertFalse("a declared parameter tells something: " + declared, declared.has("diagnostics") || declared.has("diagnosticsBelow"));
+		// An unknown attribute is an error.
+		assertEquals("error", onlyDiagnostic(row(object("ordersLink"))).getString("severity"));
+
+		// Each row above them tells the worst it holds, down to the folded row of the page: a warning below the call of
+		// the parameter, an error below the event, which holds the call to the private requestable, and below the page.
+		// None of them tells it as its own.
+		var call = row(object("listOrders"));
+		assertEquals(call.toString(), "warning", call.optString("diagnosticsBelow"));
+		assertFalse("the call tells the problem of its parameter as its own: " + call, call.has("diagnostics"));
+		assertEquals("error", row(object("loadOrders")).optString("diagnosticsBelow"));
+		assertEquals("error", row(object("orders")).optString("diagnosticsBelow"));
+		assertFalse(row(object("orders")).has("diagnostics"));
+		var above = 0;
+		for (var holder = object("orders").getParent(); holder instanceof FlowVirtualObject; holder = holder.getParent()) {
+			assertEquals("a row above the page does not tell it: " + row(holder), "error", row(holder).optString("diagnosticsBelow"));
+			above++;
+		}
+		assertTrue("the page is not held by objects of the tree", above > 0);
+
+		// The page with nothing to fix tells nothing, on its row and on those of what it holds.
+		var clean = row(object("clean"));
+		assertFalse("a page with nothing to fix tells something: " + clean, clean.has("diagnostics") || clean.has("diagnosticsBelow"));
+		assertEquals(List.of(), tellingBelow(object("clean")));
+
+		// The Properties panel reads them with the properties of the selected object, and nothing for a clean one.
+		var selected = studio.answer(object("byRegion"));
+		assertEquals(selected.toString(), "region", property(selected.getJSONObject("properties"), "name").optString("value"));
+		assertEquals(undeclared.toString(), onlyDiagnostic(selected).toString());
+		assertEquals(unknown.toString(), onlyDiagnostic(studio.answer(object("missing"))).toString());
+		assertFalse(studio.answer(object("byLimit")).has("diagnostics"));
+		assertFalse(studio.answer(object("listOrders")).has("diagnostics"));
+
+		// The code editor of the page marks the lines the library knows: the two calls; the parameter and the attribute
+		// have no line of their own, the tree tells them. The clean page has nothing to mark.
+		var source = new StudioSource();
+		var page = source.answer(object("orders"));
+		assertEquals(page.toString(), orders, page.getString("content"));
+		assertEquals(page.toString(), "6 warning FRONTEND_CALLS_UNKNOWN_FLOW, 8 error FRONTEND_CALLSEQUENCE_PRIVATE", marked(page));
+		assertFalse(page.toString(), page.getJSONObject("check").getBoolean("valid"));
+		assertEquals("", marked(source.answer(object("clean"))));
+
+		// "Apply" of a declared name in the Properties panel: the parameter no longer tells anything, nor the call that
+		// holds it; the event still holds the call to the private requestable and the one that does not exist.
+		assertTrue(object("byRegion").setDynamicProperty("name", "minTotal"));
+		var corrected = row(object("byRegion"));
+		assertFalse("a corrected parameter still tells its problem: " + corrected, corrected.has("diagnostics"));
+		assertFalse(studio.answer(object("byRegion")).has("diagnostics"));
+		assertFalse("the call of a corrected parameter still tells it: " + row(object("listOrders")), row(object("listOrders")).has("diagnosticsBelow"));
+		assertEquals("error", row(object("loadOrders")).optString("diagnosticsBelow"));
+		assertEquals("FRONTEND_CALLS_UNKNOWN_FLOW", onlyDiagnostic(row(object("missing"))).getString("code"));
+		assertEquals("error", row(object("orders")).optString("diagnosticsBelow"));
+		// And a name that is not declared tells it at once.
+		assertTrue(object("byLimit").setDynamicProperty("name", "zone"));
+		assertTrue(onlyDiagnostic(row(object("byLimit"))).getString("message").contains("\"zone\" is not an input declared by .Replay"));
+		assertEquals("warning", row(object("listOrders")).optString("diagnosticsBelow"));
+
+		// The page written again by the code editor, as it was written first without the call to the private
+		// requestable: what it answers marks the line of the call left, and the event holds only warnings now.
+		var written = orders.replaceFirst("\n    <CallSequence \\$\\$id=\"internalCall\"[^\n]*", "");
+		assertFalse(written, written.contains("internalCall"));
+		var saved = new StudioSourceSet().answer(object("orders"), written, source.answer(object("orders")).getString("revision"));
+		assertEquals(saved.toString(), "6 warning FRONTEND_CALLS_UNKNOWN_FLOW", marked(saved));
+		assertTrue(saved.toString(), saved.getJSONObject("check").getBoolean("valid"));
+		assertEquals("warning", row(object("loadOrders")).optString("diagnosticsBelow"));
+		assertEquals(marked(saved), marked(source.answer(object("orders"))));
+	}
+
+	/** The lines a code editor marks, as studio.source.Get or Set answers them: "line severity code", in order. */
+	private static String marked(JSONObject answer) throws Exception {
+		var diagnostics = answer.getJSONObject("check").getJSONArray("diagnostics");
+		var marks = new java.util.ArrayList<String>();
+		for (int i = 0; i < diagnostics.length(); i++) {
+			var diagnostic = diagnostics.getJSONObject(i);
+			marks.add(diagnostic.getInt("line") + " " + diagnostic.getString("severity") + " " + diagnostic.getString("code"));
+		}
+		return String.join(", ", marks);
+	}
+
+	/** The one diagnostic of a row of the tree, or of an answer of the properties service. */
+	private static JSONObject onlyDiagnostic(JSONObject answer) throws Exception {
+		var diagnostics = answer.optJSONArray("diagnostics");
+		assertNotNull("nothing is told: " + answer, diagnostics);
+		assertEquals(diagnostics.toString(), 1, diagnostics.length());
+		return diagnostics.getJSONObject(0);
 	}
 
 	/** The "Output schema" of the call: the result learned from the run, with its fields and their types, said as learned. */

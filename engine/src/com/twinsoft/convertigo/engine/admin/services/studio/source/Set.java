@@ -148,6 +148,10 @@ public class Set extends JSonService {
 		response.put("id", id);
 		response.put("revision", Get.sha256(content));
 		response.put("dirty", source.flowEngine().isSourceDirty(path));
+		// the lines of the content applied that its object, in the tree it describes now, has to fix
+		if (Get.isFrontendSourceOwner(dbo)) {
+			Get.putFrontendCheck(response, Utils.getDbo(id));
+		}
 	}
 
 	/**
