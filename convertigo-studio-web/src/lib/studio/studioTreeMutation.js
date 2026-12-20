@@ -166,4 +166,45 @@ function remapExpandedTreeIds(expanded, mutation, equivalentIds) {
 	}
 }
 
-export { applyProjectedTreeMutation, removeProjectedTreeNode, remapExpandedTreeIds };
+/**
+ * The source of an object applied in the code editor changes what the tree shows below the object, as the
+ * steps of a script. The tree keeps the children it read of a node until that node is read again, and a
+ * parent read again only tells that its children have some: every branch read below the object is to
+ * read again, the object first. A branch not read yet is read when it opens.
+ * @param {any[]} roots
+ * @param {import('./dnd').DboDropResult | null | undefined} mutation
+ * @param {(left: string | undefined, right: string | undefined) => boolean} idsEqual
+ * @returns {string[]} the ids of these branches, none for another change
+ */
+function appliedSourceBranchIds(roots, mutation, idsEqual) {
+	/** @type {string[]} */
+	const ids = [];
+	if (mutation?.payload?.type !== 'sourceData') {
+		return ids;
+	}
+	/**
+	 * @param {any[]} nodes
+	 * @param {boolean} below whether the nodes are below the object
+	 */
+	const visit = (nodes, below) => {
+		for (const node of nodes) {
+			if (!Array.isArray(node?.children)) {
+				continue;
+			}
+			const inBranch = below || (!node.tagGroup && idsEqual(node.id, mutation.id));
+			if (inBranch && !ids.includes(node.id)) {
+				ids.push(node.id);
+			}
+			visit(node.children, inBranch);
+		}
+	};
+	visit(roots ?? [], false);
+	return ids;
+}
+
+export {
+	appliedSourceBranchIds,
+	applyProjectedTreeMutation,
+	removeProjectedTreeNode,
+	remapExpandedTreeIds
+};

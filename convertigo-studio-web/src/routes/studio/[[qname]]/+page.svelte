@@ -2697,8 +2697,10 @@
 
 	/**
 	 * @param {string} id
+	 * @param {any} [result] what the change answered; source: the source of the object was applied in the code
+	 *  editor
 	 */
-	async function refreshAfterPropertySave(id, /** @type {any} */ result = null) {
+	async function refreshAfterPropertySave(id, result = null) {
 		if (!id) {
 			return;
 		}
@@ -2722,15 +2724,16 @@
 		await refreshStudioProject(id);
 		markProjectDirty(id);
 		propertiesRefreshSerial += 1;
-		refreshTreeContext(id, 'properties');
+		refreshTreeContext(id, 'properties', result?.source ? 'sourceData' : 'propertyData');
 		refreshStudioViews({ tree: false, flow: true });
 	}
 
 	/**
 	 * @param {string} id
 	 * @param {string} source
+	 * @param {string} [type] what changed: the object itself, or its source, which the tree shows below it
 	 */
-	function refreshTreeContext(id, source) {
+	function refreshTreeContext(id, source, type = 'propertyData') {
 		if (!id) {
 			return;
 		}
@@ -2741,7 +2744,7 @@
 			target: id,
 			source,
 			payload: {
-				type: 'propertyData',
+				type,
 				data: { id }
 			}
 		};

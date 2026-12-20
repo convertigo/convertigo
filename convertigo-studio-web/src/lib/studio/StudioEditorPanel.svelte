@@ -963,8 +963,8 @@
 				}
 				if (result.changed || flowSource) {
 					// the class of a component keeps its code in the component, a Flow source in a working
-					// copy: their project changes
-					await onSave?.(tab.id.replace(COMPONENT_CODE, ''));
+					// copy: their project changes, and the tree shows what a Flow source describes
+					await onSave?.(tab.id.replace(COMPONENT_CODE, ''), { source: flowSource });
 					handled = true;
 				}
 			} else {

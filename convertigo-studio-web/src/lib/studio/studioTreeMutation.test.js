@@ -1,6 +1,21 @@
-import { describe, expect, it } from 'vitest';
-import { equivalentDboObjectIds } from './dnd';
-import { applyProjectedTreeMutation, remapExpandedTreeIds } from './studioTreeMutation';
+import { readFileSync } from 'node:fs';
+import { createProjectTree } from '#lib/common/ProjectsTree.svelte.js';
+import { call } from '#lib/utils/service.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { areEquivalentDboObjectIds, equivalentDboObjectIds, mutationDboContextIds } from './dnd';
+import { COMPONENT_CODE } from './editorTarget.js';
+import {
+	appliedSourceBranchIds,
+	applyProjectedTreeMutation,
+	remapExpandedTreeIds
+} from './studioTreeMutation';
+
+vi.mock('#lib/utils/service.js', () => ({
+	call: vi.fn(),
+	acceptDbo: vi.fn(),
+	addDbo: vi.fn(),
+	moveDbo: vi.fn()
+}));
 
 describe('rename expansion', () => {
 	it.each(['Project.meteo.Flow', 'Project.FlowEngine.Frontends.page'])(
@@ -256,5 +271,281 @@ describe('Studio projected tree mutations', () => {
 			'Project.frontends.home.card.title'
 		]);
 		expect(card.children[0].pending).toBe(false);
+	});
+});
+
+const script = 'Project.sq:Replay';
+const flow = `${script}.flow`;
+const applied = { done: true, id: script, payload: { type: 'sourceData', data: { id: script } } };
+
+describe('The branches of the tree to read again once a source is applied', () => {
+	const tree = () => [
+		{
+			id: 'Project',
+			children: [
+				{
+					id: 'Project:sq',
+					children: [
+						{
+							id: script,
+							children: [
+								{ id: `${script}.vr:input`, children: false },
+								{
+									id: flow,
+									children: [
+										{ id: `${flow}.first`, children: false },
+										{ id: `${flow}.loop`, children: [{ id: `${flow}.loop.inside`, children: 0 }] },
+										{ id: `${flow}.branch`, children: true }
+									]
+								}
+							]
+						},
+						{ id: 'Project.sq:Other', children: [{ id: 'Project.sq:Other.flow', children: [] }] }
+					]
+				}
+			]
+		}
+	];
+
+	it('are the object and each branch read below it, the object first', () => {
+		expect(appliedSourceBranchIds(tree(), applied, idsEqual)).toEqual([
+			script,
+			flow,
+			`${flow}.loop`
+		]);
+	});
+
+	it('are none while the object was not opened, as its branches are read when it opens', () => {
+		/** @type {any[]} */
+		const roots = tree();
+		roots[0].children[0].children[0].children = true;
+		expect(appliedSourceBranchIds(roots, applied, idsEqual)).toEqual([]);
+		expect(appliedSourceBranchIds([], applied, idsEqual)).toEqual([]);
+	});
+
+	it('are none for another change, as a property of the object', () => {
+		const property = { ...applied, payload: { type: 'propertyData', data: { id: script } } };
+		expect(appliedSourceBranchIds(tree(), property, idsEqual)).toEqual([]);
+		expect(appliedSourceBranchIds(tree(), null, idsEqual)).toEqual([]);
+	});
+
+	it('are read once for an object shown several times, as under the tags that group it', () => {
+		const [project] = tree();
+		const occurrence = { id: script, children: [{ id: flow, children: true }] };
+		const roots = [
+			{ id: 'tag:one', tagGroup: true, children: [project] },
+			{ id: 'tag:two', tagGroup: true, children: [occurrence] }
+		];
+		expect(appliedSourceBranchIds(roots, applied, idsEqual)).toEqual([
+			script,
+			flow,
+			`${flow}.loop`
+		]);
+	});
+});
+
+const sources = {
+	page: readFileSync(
+		new URL('../../routes/studio/[[qname]]/+page.svelte', import.meta.url),
+		'utf8'
+	),
+	editor: readFileSync(new URL('./StudioEditorPanel.svelte', import.meta.url), 'utf8'),
+	tree: readFileSync(new URL('./StudioTreePanel.svelte', import.meta.url), 'utf8')
+};
+
+// Execute the functions of the page, of the code editor and of the tree themselves: the replay must cover
+// their wiring, from the Apply of the editor to the branches the tree reads, not a copy of it.
+/**
+ * @param {keyof typeof sources} component
+ * @param {string} name
+ * @param {Record<string, any>} env
+ */
+function componentFunction(component, name, env) {
+	const source = sources[component];
+	const start = source.search(new RegExp(`(async )?function ${name}\\(`));
+	const end = source.indexOf('\n\t}', start) + '\n\t}'.length;
+	expect(start).toBeGreaterThan(-1);
+	return Function('env', `with (env) { return (${source.slice(start, end)}); }`)(env);
+}
+
+describe('The tree of the Studio after an Apply of the code editor', () => {
+	const step = (/** @type {string} */ name, /** @type {any} */ children = false) => ({
+		id: `${flow}.${name}`,
+		label: name,
+		children
+	});
+	/** @type {Record<string, any[]>} the children the engine answers for each object, one level */
+	let engine;
+	/** @type {any} the project as the tree shows it */
+	let project;
+	/** @type {Record<string, any>} */
+	let page;
+	/** @type {Record<string, any>} */
+	let editor;
+	/** @type {Record<string, any>} */
+	let tree;
+	/** @type {Promise<void> | undefined} */
+	let treeRefresh;
+
+	const node = (/** @type {string} */ id, nodes = [project]) => {
+		for (const candidate of nodes) {
+			const found =
+				candidate.id === id
+					? candidate
+					: Array.isArray(candidate.children) && node(id, candidate.children);
+			if (found) return found;
+		}
+	};
+	const labels = (/** @type {string} */ id) =>
+		node(id).children.map((/** @type {any} */ child) => child.label);
+	/** the ids the tree asked the engine for last */
+	const lastRead = () => {
+		const parameters = vi.mocked(call).mock.calls.findLast(([name]) => name.endsWith('Get'))?.[1];
+		return parameters?.ids ? JSON.parse(parameters.ids) : [parameters?.id];
+	};
+
+	/** the tree follows the changes the page tells, as the effect of its panel does */
+	async function followPage() {
+		tree.refreshMutationSerial = page.studioMutationSerial;
+		tree.refreshMutation = page.lastStudioMutation;
+		treeRefresh = undefined;
+		tree.effect();
+		await treeRefresh;
+	}
+
+	beforeEach(async () => {
+		engine = {
+			Project: [{ id: 'Project:sq', label: 'Sequences', children: true }],
+			'Project:sq': [
+				{ id: script, label: 'Replay', children: [{ id: flow, label: 'Flow', children: true }] },
+				{ id: 'Project.sq:NewSequence', label: 'NewSequence', children: true }
+			],
+			[script]: [{ id: flow, label: 'Flow', children: true }],
+			[flow]: [step('first'), step('loop', true), step('return')],
+			[`${flow}.loop`]: [step('loop.inside')]
+		};
+		vi.mocked(call).mockReset();
+		vi.mocked(call).mockImplementation(async (service, /** @type {any} */ parameters) => {
+			if (service === 'studio.source.Set') {
+				// the script applied has one more statement, and one more in its loop
+				engine[flow] = [step('first'), step('loop', true), step('extra'), step('return')];
+				engine[`${flow}.loop`] = [step('loop.inside'), step('loop.added')];
+				return { id: parameters.id, revision: 'b', dirty: true, check: { valid: true } };
+			}
+			const children = (/** @type {string} */ id) => structuredClone(engine[id] ?? []);
+			return parameters.ids
+				? Object.fromEntries(
+						JSON.parse(parameters.ids).map((/** @type {string} */ id) => [id, children(id)])
+					)
+				: { id: parameters.id, children: children(parameters.id) };
+		});
+
+		// the tree opened down to the steps of the script and of its loop
+		const { checkNodes } = createProjectTree({ equivalentIds: equivalentDboObjectIds });
+		project = { id: 'Project', label: 'Project', children: true };
+		for (const id of ['Project', 'Project:sq', flow, `${flow}.loop`]) {
+			await checkNodes([node(id)], true);
+		}
+		expect(labels(flow)).toEqual(['first', 'loop', 'return']);
+
+		page = {
+			selectedId: script,
+			lastStudioMutation: null,
+			studioMutationSerial: 0,
+			propertiesRefreshSerial: 0,
+			scheduleTreeDiffRefresh: vi.fn(),
+			scheduleTreeMergeRefresh: vi.fn(),
+			onStudioMutation: vi.fn(),
+			refreshStudioProject: vi.fn().mockResolvedValue(undefined),
+			markProjectDirty: vi.fn(),
+			refreshStudioViews: vi.fn()
+		};
+		page.refreshTreeContext = componentFunction('page', 'refreshTreeContext', page);
+		page.refreshAfterPropertySave = componentFunction('page', 'refreshAfterPropertySave', page);
+
+		editor = {
+			call,
+			COMPONENT_CODE,
+			saving: false,
+			error: '',
+			refreshSerial: 0,
+			onMutationBusyChange: vi.fn(),
+			syncSourceDocument: vi.fn(),
+			onSave: page.refreshAfterPropertySave
+		};
+		editor.saveSourceDocument = componentFunction('editor', 'saveSourceDocument', editor);
+
+		tree = {
+			rootChildren: [project],
+			expandedNodeIds: new Set(),
+			refreshMutation: null,
+			refreshMutationSerial: 0,
+			lastRefreshMutationSerial: 0,
+			dataSerial: 0,
+			SvelteSet: Set,
+			checkNodes,
+			keepExpanded: vi.fn(),
+			remapExpandedTreeIds,
+			appliedSourceBranchIds,
+			mutationDboContextIds,
+			equivalentDboObjectIds,
+			areEquivalentDboObjectIds,
+			untrack: (/** @type {() => void} */ run) => run(),
+			$effect: (/** @type {() => void} */ effect) => (tree.effect = effect)
+		};
+		for (const name of [
+			'treeContainerDepth',
+			'compareTreeContainerDepth',
+			'refreshAffectedParents'
+		]) {
+			tree[name] = componentFunction('tree', name, tree);
+		}
+		const refreshMutationContext = componentFunction('tree', 'refreshMutationContext', tree);
+		tree.refreshMutationContext = (/** @type {any[]} */ ...args) =>
+			(treeRefresh = refreshMutationContext(...args));
+		const effect = sources.tree.indexOf(
+			'\t$effect(() => {\n\t\tconst serial = refreshMutationSerial;'
+		);
+		expect(effect).toBeGreaterThan(-1);
+		Function(
+			'env',
+			`with (env) { ${sources.tree.slice(effect, sources.tree.indexOf('\n\n', effect))} }`
+		)(tree);
+	});
+
+	it('shows the steps of a script whose source was applied, down its open branches', async () => {
+		const tab = { id: script, sourceDocument: true, content: 'new', originalValue: 'old' };
+		await editor.saveSourceDocument(tab);
+		expect(tab).toMatchObject({ originalValue: 'new', revision: 'b', check: { valid: true } });
+		expect(page.markProjectDirty).toHaveBeenCalledWith(script);
+		expect(editor.onMutationBusyChange).toHaveBeenLastCalledWith(false, true);
+
+		await followPage();
+		expect(lastRead()).toEqual(['Project', 'Project:sq', script, flow, `${flow}.loop`]);
+		expect(labels(flow)).toEqual(['first', 'loop', 'extra', 'return']);
+		expect(labels(`${flow}.loop`)).toEqual(['loop.inside', 'loop.added']);
+		// a sequence that was not opened is read when it opens
+		expect(node('Project.sq:NewSequence').children).toBe(true);
+		expect(tree.dataSerial).toBe(1);
+	});
+
+	it('reads again what holds an object whose property was applied, not what it holds', async () => {
+		await page.refreshAfterPropertySave(script);
+		await followPage();
+		expect(lastRead()).toEqual(['Project', 'Project:sq']);
+		expect(labels(flow)).toEqual(['first', 'loop', 'return']);
+	});
+
+	it('reads nothing below the component whose class was applied', async () => {
+		const component = 'Project.mb:App.pg:Home';
+		vi.mocked(call).mockResolvedValueOnce({ done: true, changed: true, revision: 'b' });
+		await editor.saveSourceDocument({ id: `${component}#class`, sourceDocument: true });
+		expect(page.lastStudioMutation).toMatchObject({
+			id: component,
+			source: 'properties',
+			payload: { type: 'propertyData' }
+		});
+		await followPage();
+		expect(lastRead()).toEqual(['Project']);
 	});
 });

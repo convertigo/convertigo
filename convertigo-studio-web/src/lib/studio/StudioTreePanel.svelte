@@ -22,6 +22,7 @@
 	import StudioFileMergeDialog from './StudioFileMergeDialog.svelte';
 	import StudioTagsDialog from './StudioTagsDialog.svelte';
 	import {
+		appliedSourceBranchIds,
 		applyProjectedTreeMutation,
 		remapExpandedTreeIds,
 		removeProjectedTreeNode
@@ -1052,7 +1053,11 @@
 			return;
 		}
 		keepExpanded(parentIds);
-		await refreshAffectedParents(parentIds);
+		// with what the tree read below an object whose source was applied
+		await refreshAffectedParents([
+			...parentIds,
+			...appliedSourceBranchIds(rootChildren, mutation, areEquivalentDboObjectIds)
+		]);
 		if (serial === lastRefreshMutationSerial) {
 			dataSerial += 1;
 		}
