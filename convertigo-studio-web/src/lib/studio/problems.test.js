@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { problemMarks, problemsOf, sourceProblemsSummary } from './problems.js';
@@ -86,4 +87,16 @@ describe('the Properties panel says the problems', () => {
 			'Problems to fix'
 		);
 	});
+});
+
+it('gives each Code tab problem a bounded row and a full-text title', () => {
+	const panel = readFileSync(new URL('./StudioEditorPanel.svelte', import.meta.url), 'utf8');
+	expect(panel).toMatch(/\.studio-editor\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+	expect(panel).toMatch(/\.studio-editor__problems\s*\{[^}]*min-width: 0;[^}]*overflow: hidden/);
+	expect(panel).toMatch(
+		/\.studio-editor__problem\s*\{[^}]*flex: 0 1 100%;[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap/
+	);
+	expect(panel).toMatch(
+		/<button\s+type="button"\s+class="studio-editor__problem"\s+title=\{\[problemText, problem\.hint\][\s\S]*?>\s*\{problemText\}\s*<\/button>/
+	);
 });

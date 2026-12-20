@@ -1254,10 +1254,11 @@
 								: `${problems.length} FlowScript warning${problems.length > 1 ? 's' : ''}`}
 					</span>
 					{#each problems.slice(0, 3) as problem, index (index)}
+						{@const problemText = `${problem.line ? `line ${problem.line}: ` : ''}${problem.message}`}
 						<button
 							type="button"
 							class="studio-editor__problem"
-							title={[problem.message, problem.hint].filter(Boolean).join('\n')}
+							title={[problemText, problem.hint].filter(Boolean).join('\n')}
 							onclick={() => {
 								if (activeTab && problem.line) {
 									activeTab.revealLine = problem.line;
@@ -1265,7 +1266,7 @@
 								}
 							}}
 						>
-							{problem.line ? `line ${problem.line}: ` : ''}{problem.message}
+							{problemText}
 						</button>
 					{/each}
 				</div>
@@ -1326,8 +1327,10 @@
 		--studio-editor-text: var(--color-surface-950-50);
 		--studio-editor-muted: var(--color-surface-600-400);
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto auto minmax(0, 1fr);
 		height: 100%;
+		min-width: 0;
 		min-height: 0;
 		background: var(--studio-editor-bg);
 	}
@@ -1573,6 +1576,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.2rem 0.6rem;
+		min-width: 0;
+		overflow: hidden;
 		margin: 0;
 		padding: 0.3rem 0.75rem;
 		color: var(--color-warning-700-300);
@@ -1584,8 +1589,11 @@
 	}
 
 	.studio-editor__problem {
+		flex: 0 1 100%;
+		min-width: 0;
 		max-width: 100%;
 		overflow: hidden;
+		text-align: left;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		text-decoration: underline dotted;
