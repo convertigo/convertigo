@@ -405,6 +405,10 @@ public class FlowEngineBridge {
 	public static void projectLoaded(Project project) {
 		if (FlowRuntimeWarmup.started()) {
 			invalidateProjectDataCaches(project.getDirFile().getPath(), project.getName());
+			var engine = project.getFlowEngine();
+			if (engine != null) {
+				engine.requestableFilesChanged();
+			}
 			FlowAuthoringWarmup.projectLoaded(project.getName());
 		}
 	}
@@ -811,7 +815,7 @@ public class FlowEngineBridge {
 				invalidateProjectFrontendCaches(original.getProject().getDirPath());
 				var flowEngine = original.getProject().getFlowEngine();
 				if (flowEngine != null) {
-					flowEngine.clearFlowVirtualChildrenCache();
+					flowEngine.requestableFilesChanged();
 				}
 			}
 			if (profileEnabled) {
@@ -1990,20 +1994,50 @@ public class FlowEngineBridge {
 	/** Capture generic tag/source drafts before acquiring any Rhino/provider lock. */
 	public static JSONObject prepareProjectRequest(JSONObject request) throws EngineException {
 		request.remove("tagContext"); // This is server-owned context, not a caller override.
-		if (Engine.theApp == null || Engine.theApp.databaseObjectsManager == null) return request;
 		try {
-			String qname = request.optString("flowQName", "");
-			String name = qname.contains(".") ? qname.substring(0, qname.indexOf('.'))
-					: request.optString("project", projectNameForDir(request.optString("projectDir", "")));
-			var project = Engine.theApp.databaseObjectsManager.getLoadedProjectByName(name);
+			var project = authoringProject(request);
 			if (project == null) return request;
-			String directory = request.optString("projectDir", "");
-			if (!directory.isBlank() && !new File(directory).getCanonicalFile().equals(project.getDirFile().getCanonicalFile())) return request;
 			// Read from an immutable snapshot, without the tag monitor; a diagnosed tag source travels in the context.
-			request.put("tagContext", new JSONObject(com.twinsoft.convertigo.engine.tags.TagManager.get().runContext(project)));
-			sourceRequest(request, project.getFlowEngine());
+			var context = new JSONObject(com.twinsoft.convertigo.engine.tags.TagManager.get().runContext(project));
+			var engine = project.getFlowEngine();
+			if (engine != null) {
+				var revision = engine.requestableRevision();
+				if (revision.number() != 0) {
+					// The provider fingerprints this context when it caches a tree.
+					context.put("requestableRevision", revision.number());
+					context.put("requestablesPendingSave", revision.pendingSave());
+				}
+			}
+			request.put("tagContext", context);
+			sourceRequest(request, engine);
 			return request;
 		} catch (Exception e) { throw new EngineException("Unable to capture project authoring context.", e); }
+	}
+
+	private static Project authoringProject(JSONObject request) throws java.io.IOException {
+		if (Engine.theApp == null || Engine.theApp.databaseObjectsManager == null) return null;
+		String qname = request.optString("flowQName", "");
+		String directory = request.optString("projectDir", "");
+		String name = qname.contains(".") ? qname.substring(0, qname.indexOf('.'))
+				: request.optString("project", projectNameForDir(directory));
+		var project = Engine.theApp.databaseObjectsManager.getLoadedProjectByName(name);
+		return project != null && (directory.isBlank() || new File(directory).getCanonicalFile().equals(project.getDirFile().getCanonicalFile()))
+				? project : null;
+	}
+
+	private static boolean currentRequestableRevision(JSONObject request) {
+		try {
+			var project = authoringProject(request);
+			var tags = request.optJSONObject("tagContext");
+			if (project == null) {
+				return tags == null;
+			}
+			var engine = project.getFlowEngine();
+			return (engine == null ? 0 : engine.requestableRevision().number())
+					== (tags == null ? 0 : tags.optLong("requestableRevision"));
+		} catch (java.io.IOException e) {
+			return false;
+		}
 	}
 
 	JSONObject invoke(String engineQName, String method, JSONObject request, Context convertigoContext,
@@ -2238,7 +2272,7 @@ public class FlowEngineBridge {
 					var text = serializedResponse(legacyResponse);
 					// a response a warm-up plan prepares is kept whatever its duration: computed quickly in a runtime it
 					// found ready (a palette after the tree it is computed on), it takes seconds after a restart
-					diskCache.write(diskKey, () -> persistedParts(text),
+					diskCache.write(diskKey, () -> currentRequestableRevision(request) ? persistedParts(text) : null,
 							background.get() != null ? Long.MAX_VALUE : System.nanoTime() - computeStarted);
 				}
 			} else {
@@ -2274,7 +2308,14 @@ public class FlowEngineBridge {
 					// the provider wrote them itself: the next keys walk its project again, a walk made meanwhile not kept
 					try {
 						forgetAuthoringWalk(projectRoot(request.optString("projectDir", "")));
-					} catch (RuntimeException e) {
+						if ("schemaReset".equals(method) || "outputSchema".equals(method) || "nodeOutputSchema".equals(method)) {
+							var project = authoringProject(request);
+							var engine = project == null ? null : project.getFlowEngine();
+							if (engine != null) {
+								engine.requestableFilesChanged();
+							}
+						}
+					} catch (RuntimeException | java.io.IOException e) {
 						forgetRootFingerprints();
 					}
 				}
@@ -2739,9 +2780,11 @@ public class FlowEngineBridge {
 
 	private static String methodResponseAliasKey(EngineRef engineRef, String method, JSONObject request) {
 		var projectDir = request == null ? "" : request.optString("projectDir", "");
+		var tags = request == null ? null : request.optJSONObject("tagContext");
 		return engineRef.qname + "|" + method + "|"
 				+ (request == null ? "" : request.optString("target", "")) + "|"
-				+ canonicalPath(projectDir == null || projectDir.isBlank() ? null : new File(projectDir));
+				+ canonicalPath(projectDir == null || projectDir.isBlank() ? null : new File(projectDir)) + "|"
+				+ (tags == null ? 0 : tags.optLong("requestableRevision"));
 	}
 
 	private static CachedMethodResponse aliasedMethodResponse(EngineRef engineRef, String method, JSONObject request) {
@@ -2760,7 +2803,8 @@ public class FlowEngineBridge {
 		}
 		var describeRequest = new JSONObject()
 				.put("target", "engine")
-				.put("projectDir", request.optString("projectDir", ""));
+				.put("projectDir", request.optString("projectDir", ""))
+				.put("tagContext", request.optJSONObject("tagContext"));
 		var cached = aliasedMethodResponse(engineRef, "describeTree", describeRequest);
 		FlowStudioSupport.performanceProfileMark(cached == null
 				? "bridge.authoringTree.describeSnapshotMissing"
@@ -3019,6 +3063,10 @@ public class FlowEngineBridge {
 			return;
 		}
 		invalidateProjectDataCaches(project.getDirFile().getPath(), project.getName());
+		var engine = project.getFlowEngine();
+		if (engine != null) {
+			engine.requestableFilesChanged();
+		}
 		SharedWorkspaceSyncManager.markProjectFilesChanged(project.getName());
 	}
 
@@ -3062,13 +3110,15 @@ public class FlowEngineBridge {
 		var project = app == null || app.databaseObjectsManager == null ? null : app.databaseObjectsManager.getLoadedProjectByName(projectName);
 		var directory = project != null ? project.getDirFile().getPath() : Engine.projectDir(projectName);
 		invalidateProjectDataCaches(directory, projectName);
-		if (project != null && project.getFlowEngine() != null) {
-			FlowStudioSupport.clearCatalogCache(project.getFlowEngine());
+		var engine = project == null ? null : project.getFlowEngine();
+		if (engine != null) {
+			engine.requestableFilesChanged();
+			FlowStudioSupport.clearCatalogCache(engine, false);
 		}
 	}
 
 	/** Changed when the persistent key no longer tells everything a response depends on: every entry is computed again. */
-	static final String PERSISTENT_KEY_FORMAT = "authoring-response-1";
+	static final String PERSISTENT_KEY_FORMAT = "authoring-response-2";
 	/**
 	 * A file modified less than this before the walk that saw it could still change without its date changing (the
 	 * resolution of the dates of some file systems): the responses of such a state are not kept on disk, as git does
@@ -3285,7 +3335,8 @@ public class FlowEngineBridge {
 	 */
 	static String persistentResponseKey(String engineQName, File engineFile, String method, JSONObject request) {
 		try {
-			if (hasWorkingCopies(request)) {
+			var tags = request.optJSONObject("tagContext");
+			if (hasWorkingCopies(request) || tags != null && tags.optBoolean("requestablesPendingSave")) {
 				return null;
 			}
 			var prefix = PERSISTENT_KEY_FORMAT + '\n' + engineStamp() + '\n' + environmentStamp() + '\n' + engineQName + '\n' + method + '\n';
@@ -3306,7 +3357,7 @@ public class FlowEngineBridge {
 	/** The files of a project an authoring response may depend on: its descriptor, its beans, its source root, its Java libraries. */
 	private static void authoringWalk(FlowSourceFingerprint walk) {
 		walk.summarizing("node_modules", ".package-lock.json").header("authoring").entry("c8oProject.yaml").entry("_c8oProject")
-				.entry(FlowSourceLayout.current().root()).entry("libs");
+				.entry(FlowSourceLayout.current().root()).entry("libs").entry(Project.XSD_FOLDER_NAME + "/" + Project.XSD_INTERNAL_FOLDER_NAME);
 	}
 
 	/** @return whether a request carries working copies: its response is not that of the files */
@@ -3330,6 +3381,10 @@ public class FlowEngineBridge {
 		var copy = new JSONObject(request.toString());
 		copy.remove("__flowBridgeDescribeTreeSnapshot");
 		var tags = copy.optJSONObject("tagContext");
+		if (tags != null) {
+			tags.remove("requestableRevision");
+			tags.remove("requestablesPendingSave");
+		}
 		if (tags != null && tags.has("revision")) {
 			// fingerprint:generation, the generation counting the changes of this run: the fingerprint tells the content
 			var revision = tags.optString("revision", "");

@@ -29,15 +29,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 
 import org.apache.commons.io.FileUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
+import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.DatabaseObject.DboCategoryInfo;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.RequestableObject;
+import com.twinsoft.convertigo.beans.core.Step;
+import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
@@ -82,6 +87,9 @@ public class FlowEngine extends DatabaseObject {
 	private transient volatile long flowVirtualChildrenClears = 0;
 	private static final AtomicLongFieldUpdater<FlowEngine> flowVirtualChildrenClearsUpdater =
 			AtomicLongFieldUpdater.newUpdater(FlowEngine.class, "flowVirtualChildrenClears");
+	private static final AtomicLong requestableRevisions = new AtomicLong();
+	public record RequestableRevision(long number, boolean pendingSave) { }
+	private transient volatile RequestableRevision requestableRevision = new RequestableRevision(0, false);
 
 	public FlowEngine() {
 		super();
@@ -152,8 +160,7 @@ public class FlowEngine extends DatabaseObject {
 	 * provider returned and applied a fresh replacement for the affected subtree.
 	 */
 	public List<DatabaseObject> snapshotFlowVirtualChildrenCache() {
-		var cached = flowVirtualChildrenCache;
-		return cached == null ? null : new ArrayList<>(cached.children());
+		return currentFlowVirtualChildren();
 	}
 
 	public void restoreFlowVirtualChildrenCache(List<DatabaseObject> snapshot) {
@@ -161,6 +168,60 @@ public class FlowEngine extends DatabaseObject {
 			return;
 		}
 		flowVirtualChildrenCache = new FlowVirtualChildren(flowVirtualChildrenCacheKey(), snapshot);
+	}
+
+	public synchronized boolean restoreFlowVirtualChildrenCache(List<DatabaseObject> snapshot, RequestableRevision revision) {
+		if (snapshot == null || requestableRevision != revision) {
+			return false;
+		}
+		restoreFlowVirtualChildrenCache(snapshot);
+		return true;
+	}
+
+	public RequestableRevision requestableRevision() {
+		return requestableRevision;
+	}
+
+	public synchronized void requestableFilesChanged() {
+		updateRequestableRevision(requestableRevision.pendingSave());
+	}
+
+	public synchronized void requestablesSaved(RequestableRevision beforeSave) {
+		if (requestableRevision == beforeSave && beforeSave.pendingSave()) {
+			updateRequestableRevision(false);
+		}
+	}
+
+	private void updateRequestableRevision(boolean pendingSave) {
+		requestableRevision = new RequestableRevision(requestableRevisions.incrementAndGet(), pendingSave);
+		clearFlowVirtualChildrenCache();
+	}
+
+	/** Invalidates the project projection when a changed object can affect a call's target or contract. */
+	public static FlowEngine requestableChanged(DatabaseObject object, DatabaseObject context) {
+		if (context == null || !object.isOriginal() || object.isImporting
+				|| !(object instanceof RequestableObject || object instanceof Connector || object instanceof Step
+						|| object instanceof RequestableVariable && context instanceof RequestableObject)) {
+			return null;
+		}
+		if (object instanceof RequestableVariable && context instanceof Flow flow
+				&& (flow.synchronizingInputs() || com.twinsoft.convertigo.engine.flow.FlowGenericView.active())) {
+			return null;
+		}
+		var project = context.getProject();
+		if (project == null || !project.isOriginal() || project.isImporting) {
+			return null;
+		}
+		var engine = project.getFlowEngine();
+		if (engine != null) {
+			if (Engine.theApp != null && Engine.theApp.schemaManager != null) {
+				Engine.theApp.schemaManager.clearCache(project.getName());
+			}
+			synchronized (engine) {
+				engine.updateRequestableRevision(true);
+			}
+		}
+		return engine;
 	}
 
 	@Override
@@ -237,6 +298,7 @@ public class FlowEngine extends DatabaseObject {
 	/** Writes the Engine source, the working copies and the dependencies, as the save of the project. */
 	public void saveSources() throws EngineException {
 		// the tree projected from the sources being saved, which the written files repeat
+		var revision = requestableRevision;
 		var projected = currentFlowVirtualChildren();
 		writeEngineSourceFile();
 		writeSourceDraftFiles();
@@ -247,7 +309,7 @@ public class FlowEngine extends DatabaseObject {
 		if (projected != null) {
 			// kept instead of projected again (seconds for a large frontend): only its models are no longer unsaved
 			FlowVirtualObject.markSourcesSaved(projected);
-			restoreFlowVirtualChildrenCache(projected);
+			restoreFlowVirtualChildrenCache(projected, revision);
 		}
 	}
 

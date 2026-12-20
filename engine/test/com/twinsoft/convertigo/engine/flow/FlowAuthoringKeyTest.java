@@ -100,6 +100,18 @@ public class FlowAuthoringKeyTest {
 				.put("tagContext", new JSONObject().put("project", "app").put("revision", "abc:3").put("tags", new JSONObject()));
 	}
 
+	@Test
+	public void onlySavedRequestableContractsCanUseTheDiskCache() throws Exception {
+		var saved = request();
+		var initial = key(saved);
+		assertNotNull(initial);
+		var tags = saved.getJSONObject("tagContext");
+		tags.put("requestableRevision", 1).put("requestablesPendingSave", true);
+		assertNull(key(saved));
+		tags.put("requestableRevision", 2).put("requestablesPendingSave", false);
+		assertEquals(initial, key(saved));
+	}
+
 	/** The key after a restart: nothing kept in memory. */
 	private String key(JSONObject request) {
 		FlowEngineBridge.clearCaches();

@@ -586,6 +586,10 @@ public class Flow extends Sequence {
 		}
 	}
 
+	boolean synchronizingInputs() {
+		return flowInputSyncing;
+	}
+
 	private void synchronizeFlowInputs() {
 		var source = getFlowSource();
 		var state = inputSync;
@@ -941,6 +945,7 @@ public class Flow extends Sequence {
 			if (flowSourceDraft != null) {
 				flowSourceDraft = null;
 				clearFlowVirtualChildrenCache();
+				FlowEngine.requestableChanged(this, getParent());
 				changed();
 			}
 			return;
@@ -948,6 +953,7 @@ public class Flow extends Sequence {
 		if (!getFlowSource().equals(flowSource)) {
 			flowSourceDraft = flowSource;
 			clearFlowVirtualChildrenCache();
+			FlowEngine.requestableChanged(this, getParent());
 			changed();
 		}
 	}
@@ -966,6 +972,7 @@ public class Flow extends Sequence {
 			flowSourceDraft = null;
 			loadFlowSourceFile();
 			clearFlowVirtualChildrenCache();
+			FlowEngine.requestableChanged(this, getParent());
 			changed();
 		}
 	}

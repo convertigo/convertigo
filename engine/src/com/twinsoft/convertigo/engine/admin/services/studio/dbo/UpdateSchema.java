@@ -125,6 +125,12 @@ public class UpdateSchema extends JSonService {
 			transaction.writeSchemaToFile(xsdTypes);
 		}
 		transaction.hasChanged = true;
-		Engine.theApp.schemaManager.clearCache(transaction.getProject().getName());
+		var project = transaction.getProject();
+		Engine.theApp.schemaManager.clearCache(project.getName());
+		var engine = project.getFlowEngine();
+		if (engine != null) {
+			com.twinsoft.convertigo.engine.flow.FlowEngineBridge.projectFilesWritten(project.getDirFile());
+			engine.requestableFilesChanged();
+		}
 	}
 }

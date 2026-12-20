@@ -61,6 +61,7 @@ import org.w3c.dom.NodeList;
 import com.twinsoft.convertigo.beans.Version;
 import com.twinsoft.convertigo.beans.common.XMLVector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject.DboFolderType;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.steps.SmartType;
 import com.twinsoft.convertigo.beans.steps.TransactionStep;
 import com.twinsoft.convertigo.beans.transactions.SapJcoTransaction;
@@ -281,6 +282,7 @@ public abstract class DatabaseObject implements Serializable, Cloneable, ITokenP
 
 	public void remove(DatabaseObject databaseObject) throws EngineException {
 		databaseObject.parent = null;
+		FlowEngine.requestableChanged(databaseObject, this);
 	}
 
 	public void delete() throws EngineException {
@@ -381,6 +383,7 @@ public abstract class DatabaseObject implements Serializable, Cloneable, ITokenP
 	 * Sets the parent Object object.
 	 */
 	public void setParent(DatabaseObject databaseObject) {
+		var previous = parent;
 		if (parent != null) {
 			parent.changed();
 		}
@@ -390,6 +393,10 @@ public abstract class DatabaseObject implements Serializable, Cloneable, ITokenP
 		if (parent != null) {
 			parent.changed();
 		}
+		if (previous != parent) {
+			FlowEngine.requestableChanged(this, previous);
+		}
+		FlowEngine.requestableChanged(this, parent);
 
 		// changed();
 	}
@@ -507,6 +514,7 @@ public abstract class DatabaseObject implements Serializable, Cloneable, ITokenP
 			try { com.twinsoft.convertigo.engine.tags.TagManager.afterModelRename(this); }
 			catch (EngineException e) { setBeanName(oldName); throw e; }
 			onBeanNameChanged(oldName, name);
+			FlowEngine.requestableChanged(this, parent);
 		}
 	}
 

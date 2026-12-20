@@ -611,7 +611,7 @@ public class FlowStudioSupport {
 		if (root instanceof Flow flow && flow.getProject() != null) {
 			var flowEngine = flow.getProject().getFlowEngine();
 			if (clearVirtualChildren && flowEngine != null) {
-				flowEngine.clearFlowVirtualChildrenCache();
+				flowEngine.requestableFilesChanged();
 			}
 			var flowPrefix = flow.getProject().getName() + "|" + effectiveEngineQName(flow) + "|" + flow.getFullQName() + "|";
 			catalogCache.keySet().removeIf(key -> key.startsWith(flowPrefix));
@@ -3652,6 +3652,7 @@ public class FlowStudioSupport {
 			String sourcePath, JSONObject mutation, FlowEngineBridge bridge) throws Exception {
 		var cleanMutation = cleanFrontendMutation(mutation);
 		var projectionRoot = frontendProjectionRoot(targetDbo, sourcePath);
+		var requestableRevision = flowEngine.requestableRevision();
 		var projectionSnapshot = projectionRoot == null ? null : flowEngine.snapshotFlowVirtualChildrenCache();
 		performanceProfileMark("sourceMutation.resolveProjection");
 		var response = bridge.applySourceMutation(flowEngine, sourcePath, cleanMutation,
@@ -3660,7 +3661,7 @@ public class FlowStudioSupport {
 		if (response.optBoolean("ok", false) && sourceMutationChanged(response)) {
 			var projectionApplied = applyFrontendProjection(projectionRoot, sourcePath, response);
 			if (projectionApplied) {
-				flowEngine.restoreFlowVirtualChildrenCache(projectionSnapshot);
+				projectionApplied = flowEngine.restoreFlowVirtualChildrenCache(projectionSnapshot, requestableRevision);
 			}
 			performanceProfileMark("sourceMutation.applyProjection");
 			afterSourceMutation(flowEngine, sourcePath, projectionApplied);

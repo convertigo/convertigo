@@ -26,6 +26,7 @@ const SILENT_ERROR_OPTIONS = {
  * @property {boolean=} optimistic
  * @property {string=} selectionSourcePath
  * @property {string=} projectedSourcePath
+ * @property {string=} requestableProjectionId
  * @property {DropPosition=} position
  * @property {string=} source
  * @property {DboDragPayload=} payload

@@ -24,6 +24,7 @@
 	import {
 		appliedSourceBranchIds,
 		applyProjectedTreeMutation,
+		loadedBranchIds,
 		remapExpandedTreeIds,
 		removeProjectedTreeNode
 	} from './studioTreeMutation';
@@ -1053,12 +1054,17 @@
 			return;
 		}
 		keepExpanded(parentIds);
+		const projectionId = mutation.requestableProjectionId;
 		// with what the tree read below an object whose source was applied
 		await refreshAffectedParents([
 			...parentIds,
-			...appliedSourceBranchIds(rootChildren, mutation, areEquivalentDboObjectIds)
+			...appliedSourceBranchIds(rootChildren, mutation, areEquivalentDboObjectIds),
+			...(projectionId
+				? loadedBranchIds(rootChildren, projectionId, areEquivalentDboObjectIds)
+				: [])
 		]);
 		if (serial === lastRefreshMutationSerial) {
+			if (projectionId) await refreshTagRoots();
 			dataSerial += 1;
 		}
 	}

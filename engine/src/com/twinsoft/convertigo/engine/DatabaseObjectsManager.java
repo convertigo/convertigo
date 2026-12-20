@@ -1090,6 +1090,8 @@ public class DatabaseObjectsManager implements AbstractManager {
 				? "Converting project \"" + projectName + "\" to standard YAML, saving it to: "
 				: "Saving project \"" + projectName + "\" to: ") + exportedProjectFileName);
 		var readFormat = project.getYamlFormat();
+		var flowEngine = project.getFlowEngine();
+		var requestableRevision = flowEngine == null ? null : flowEngine.requestableRevision();
 		try {
 			CarUtils.exportProject(project, exportedProjectFileName, format);
 			project.migrationSaveError = null;
@@ -1103,6 +1105,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 		}
 		// its descriptor and beans written: the authoring keys walk the project again
 		com.twinsoft.convertigo.engine.flow.FlowEngineBridge.projectFilesWritten(project.getDirFile());
+		if (flowEngine != null) {
+			flowEngine.requestablesSaved(requestableRevision);
+		}
 		if (exportedProjectFileName.endsWith(".xml")) {
 			File yaml = new File(new File(exportedProjectFileName).getParentFile(), "c8oProject.yaml");
 			Engine.logDatabaseObjectManager

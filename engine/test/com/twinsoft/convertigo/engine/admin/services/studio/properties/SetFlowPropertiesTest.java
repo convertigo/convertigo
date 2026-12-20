@@ -2,13 +2,18 @@ package com.twinsoft.convertigo.engine.admin.services.studio.properties;
 
 import static org.junit.Assert.*;
 import java.lang.reflect.Proxy;
+import java.util.List;
 import java.util.Map;
 import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 import jakarta.servlet.http.HttpServletRequest;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.sequences.GenericSequence;
+import com.twinsoft.convertigo.beans.flow.Flow;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
+import com.twinsoft.convertigo.engine.enums.Accessibility;
 
 public class SetFlowPropertiesTest {
 	private static class Target extends FlowVirtualObject {
@@ -34,8 +39,9 @@ public class SetFlowPropertiesTest {
 
 	private static class Service extends Set {
 		final Target target = new Target();
+		DatabaseObject resolved = target;
 		int exports;
-		@Override protected DatabaseObject resolveTarget(String id) { return target; }
+		@Override protected DatabaseObject resolveTarget(String id) { return resolved; }
 		@Override protected void saveProject(Project project) { exports++; }
 		JSONObject apply(String save, String props) throws Exception {
 			var parameters = Map.of("id", "Project.before", "props", props, "save", save);
@@ -78,5 +84,51 @@ public class SetFlowPropertiesTest {
 		assertEquals(2, response.getInt("revision"));
 		assertEquals("Project.before", response.getString("previousId"));
 		assertEquals(0, service.exports);
+	}
+
+	@Test public void changingAccessibilityInvalidatesTheProjectProjection() throws Exception {
+		var engine = new FlowEngine();
+		var project = new Project() {
+			@Override public FlowEngine getFlowEngine() { return engine; }
+		};
+		var requestable = new Flow() {
+			@Override public String getFlowSource() { return "function Requestable() {}"; }
+			@Override public boolean compilesGlobalSymbols() { return false; } // no engine in this test
+		};
+		requestable.setParent(project);
+		var service = new Service();
+		service.resolved = requestable;
+		var projected = new FlowVirtualObject();
+		engine.restoreFlowVirtualChildrenCache(List.of(projected));
+		var revision = engine.requestableRevision();
+
+		var comment = service.apply("false", "[{\"name\":\"comment\",\"value\":\"A comment\"}]");
+		assertFalse(comment.has("requestableProjectionId"));
+		assertSame(projected, engine.snapshotFlowVirtualChildrenCache().get(0));
+		assertSame(revision, engine.requestableRevision());
+
+		var changed = service.apply("false", "[{\"name\":\"accessibility\",\"value\":\"Hidden\"}]");
+		assertTrue(changed.getBoolean("done"));
+		assertEquals(Accessibility.Hidden, requestable.getAccessibility());
+		assertEquals(engine.getFullQName(), changed.getString("requestableProjectionId"));
+		assertNull(engine.snapshotFlowVirtualChildrenCache());
+		assertTrue(engine.requestableRevision().number() > revision.number());
+		assertTrue(engine.requestableRevision().pendingSave());
+		assertFalse(engine.restoreFlowVirtualChildrenCache(List.of(projected), revision));
+	}
+
+	@Test public void aClassicProjectKeepsItsPropertiesResponse() throws Exception {
+		var project = new Project();
+		var requestable = new GenericSequence() {
+			@Override public boolean compilesGlobalSymbols() { return false; } // no engine in this test
+		};
+		requestable.setAccessibility(Accessibility.Private);
+		project.add(requestable);
+		var service = new Service();
+		service.resolved = requestable;
+		var changed = service.apply("false", "[{\"name\":\"accessibility\",\"value\":\"Hidden\"}]");
+		assertTrue(changed.getBoolean("done"));
+		assertEquals(Accessibility.Hidden, requestable.getAccessibility());
+		assertFalse(changed.has("requestableProjectionId"));
 	}
 }

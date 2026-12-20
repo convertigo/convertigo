@@ -177,11 +177,22 @@ function remapExpandedTreeIds(expanded, mutation, equivalentIds) {
  * @returns {string[]} the ids of these branches, none for another change
  */
 function appliedSourceBranchIds(roots, mutation, idsEqual) {
+	if (mutation?.payload?.type !== 'sourceData') {
+		return [];
+	}
+	return loadedBranchIds(roots, mutation.id, idsEqual);
+}
+
+/**
+ * @param {any[]} roots
+ * @param {string | undefined} target
+ * @param {Parameters<typeof appliedSourceBranchIds>[2]} idsEqual
+ * @returns {string[]}
+ */
+function loadedBranchIds(roots, target, idsEqual) {
+	if (!target) return [];
 	/** @type {string[]} */
 	const ids = [];
-	if (mutation?.payload?.type !== 'sourceData') {
-		return ids;
-	}
 	/**
 	 * @param {any[]} nodes
 	 * @param {boolean} below whether the nodes are below the object
@@ -191,7 +202,7 @@ function appliedSourceBranchIds(roots, mutation, idsEqual) {
 			if (!Array.isArray(node?.children)) {
 				continue;
 			}
-			const inBranch = below || (!node.tagGroup && idsEqual(node.id, mutation.id));
+			const inBranch = below || (!node.tagGroup && idsEqual(node.id, target));
 			if (inBranch && !ids.includes(node.id)) {
 				ids.push(node.id);
 			}
@@ -205,6 +216,7 @@ function appliedSourceBranchIds(roots, mutation, idsEqual) {
 export {
 	appliedSourceBranchIds,
 	applyProjectedTreeMutation,
+	loadedBranchIds,
 	removeProjectedTreeNode,
 	remapExpandedTreeIds
 };

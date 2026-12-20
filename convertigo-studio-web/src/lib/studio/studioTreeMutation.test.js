@@ -7,6 +7,7 @@ import { COMPONENT_CODE } from './editorTarget.js';
 import {
 	appliedSourceBranchIds,
 	applyProjectedTreeMutation,
+	loadedBranchIds,
 	remapExpandedTreeIds
 } from './studioTreeMutation';
 
@@ -367,6 +368,55 @@ function componentFunction(component, name, env) {
 	expect(start).toBeGreaterThan(-1);
 	return Function('env', `with (env) { return (${source.slice(start, end)}); }`)(env);
 }
+
+it('refreshes the loaded page branches after editing a call target in Properties', async () => {
+	const projectionId = 'Project.Engine';
+	const page = `${projectionId}.frontends.builder.routes.home`;
+	const target = 'Project.sq:Target';
+	const env = {
+		rootChildren: [
+			{
+				id: 'Project',
+				children: [
+					{
+						id: projectionId,
+						children: [
+							{ id: page, children: [{ id: `${page}.actions`, children: [] }] },
+							{ id: `${page}.unopened`, children: true }
+						]
+					},
+					{ id: target, children: [] }
+				]
+			},
+			{ id: 'Other.Engine', children: [] }
+		],
+		expandedNodeIds: new Set(),
+		equivalentDboObjectIds,
+		areEquivalentDboObjectIds,
+		remapExpandedTreeIds,
+		mutationDboContextIds,
+		appliedSourceBranchIds,
+		loadedBranchIds,
+		keepExpanded: vi.fn(),
+		refreshAffectedParents: vi.fn(),
+		refreshTagRoots: vi.fn(),
+		lastRefreshMutationSerial: 1,
+		dataSerial: 0
+	};
+	const mutation = {
+		target,
+		selectedId: target,
+		requestableProjectionId: projectionId,
+		payload: { type: 'propertyData', data: { id: target } }
+	};
+	await componentFunction('tree', 'refreshMutationContext', env)(1, mutation);
+	expect(env.refreshAffectedParents).toHaveBeenCalledWith(
+		expect.arrayContaining([projectionId, page, `${page}.actions`])
+	);
+	expect(env.refreshAffectedParents.mock.calls[0][0]).not.toContain(`${page}.unopened`);
+	expect(env.refreshAffectedParents.mock.calls[0][0]).not.toContain('Other.Engine');
+	expect(env.refreshTagRoots).toHaveBeenCalledOnce();
+});
 
 describe('The tree of the Studio after an Apply of the code editor', () => {
 	const step = (/** @type {string} */ name, /** @type {any} */ children = false) => ({

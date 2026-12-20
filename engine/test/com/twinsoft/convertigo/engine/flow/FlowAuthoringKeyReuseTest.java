@@ -131,7 +131,8 @@ public class FlowAuthoringKeyReuseTest {
 				continue;
 			}
 			var walk = new FlowSourceFingerprint(root).summarizing("node_modules", ".package-lock.json").header("authoring")
-					.entry("c8oProject.yaml").entry("_c8oProject").entry(FlowSourceLayout.current().root()).entry("libs");
+					.entry("c8oProject.yaml").entry("_c8oProject").entry(FlowSourceLayout.current().root()).entry("libs")
+					.entry("xsd/internal");
 			text.append(walk.text());
 		}
 		for (var label : List.of("sourceFile", "sourcePath")) {

@@ -2,7 +2,9 @@ package com.twinsoft.convertigo.engine.admin.services.studio.treeview;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
@@ -12,12 +14,34 @@ import org.junit.Test;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.sequences.GenericSequence;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.steps.SimpleStep;
 
 public class GetChildrenStateTest {
+	@Test
+	public void rejectsAnOldProjectionWhenRequestablesAreAddedOrRemoved() throws Exception {
+		var engine = new FlowEngine();
+		var project = new Project() {
+			@Override public FlowEngine getFlowEngine() { return engine; }
+		};
+		var requestable = new GenericSequence();
+		var projection = List.<DatabaseObject>of(new FlowVirtualObject());
+		engine.restoreFlowVirtualChildrenCache(projection);
+		var beforeAdd = engine.requestableRevision();
+		project.add(requestable);
+		assertNull(engine.snapshotFlowVirtualChildrenCache());
+		assertTrue(engine.requestableRevision().number() > beforeAdd.number());
+
+		engine.restoreFlowVirtualChildrenCache(projection);
+		var beforeRemove = engine.requestableRevision();
+		project.remove(requestable);
+		assertNull(engine.snapshotFlowVirtualChildrenCache());
+		assertFalse(engine.restoreFlowVirtualChildrenCache(projection, beforeRemove));
+	}
+
 	@Test
 	public void distinguishesEmptyContainersFromLeaves() throws Exception {
 		var container = new FlowVirtualObject();

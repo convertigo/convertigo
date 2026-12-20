@@ -23,6 +23,7 @@ import java.beans.BeanInfo;
 import java.beans.Introspector;
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.Method;
+import java.util.Objects;
 
 import javax.xml.namespace.QName;
 
@@ -40,12 +41,14 @@ import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.IDynamicPropertyContainer;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.Transaction;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType;
 import com.twinsoft.convertigo.beans.ngx.components.UIDynamicElement;
 import com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType.Mode;
 import com.twinsoft.convertigo.beans.ngx.components.dynamic.IonBean;
 import com.twinsoft.convertigo.beans.steps.SmartType;
+import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
@@ -166,6 +169,7 @@ public class Set extends JSonService {
 					// the default value of a variable, null or a text, a list for a multi-valued one
 					done = true;
 					dbo.hasChanged = true;
+					refreshRequestableProjection(dbo, pname, response);
 					continue;
 				}
 
@@ -182,7 +186,11 @@ public class Set extends JSonService {
 
 				if (dbo instanceof Transaction transaction && "handlers".equals(pname)) {
 					// the JavaScript handlers of a transaction, which are not a property of its bean
+					var changed = !Objects.equals(transaction.getExpression(), pvalue);
 					transaction.setExpression(pvalue);
+					if (changed) {
+						refreshRequestableProjection(dbo, pname, response);
+					}
 					done = true;
 					dbo.hasChanged = true;
 					continue;
@@ -192,6 +200,7 @@ public class Set extends JSonService {
 						&& dynamicPropertyContainer.setDynamicProperty(pname, pvalue)) {
 					done = true;
 					dbo.hasChanged = true;
+					refreshRequestableProjection(dbo, pname, response);
 					BuilderUtils.dboChanged(dbo, pname, jsonObject.has("originalValue") ? jsonObject.opt("originalValue") : "", pvalue);
 					continue;
 				}
@@ -269,6 +278,9 @@ public class Set extends JSonService {
 					}
 				}
 
+				if (!Objects.equals(oldValue, newValue)) {
+					refreshRequestableProjection(dbo, pname, response);
+				}
 				if (oldValue != null && newValue != null) {
 					done = true;
 					dbo.hasChanged = true;
@@ -333,6 +345,16 @@ public class Set extends JSonService {
 
 	protected DatabaseObject resolveTarget(String id) throws Exception {
 		return Utils.getDbo(id);
+	}
+
+	private static void refreshRequestableProjection(DatabaseObject dbo, String name, JSONObject response) throws Exception {
+		if ("comment".equals(name) || dbo instanceof RequestableVariable && "value".equals(name)) {
+			return;
+		}
+		var engine = FlowEngine.requestableChanged(dbo, dbo.getParent());
+		if (engine != null) {
+			response.put("requestableProjectionId", engine.getFullQName());
+		}
 	}
 
 	protected void saveProject(Project project) throws Exception {

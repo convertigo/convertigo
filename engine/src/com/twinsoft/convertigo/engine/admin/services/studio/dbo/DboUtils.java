@@ -72,6 +72,7 @@ import com.twinsoft.convertigo.beans.variables.StepVariable;
 import com.twinsoft.convertigo.beans.variables.TestCaseVariable;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 import com.twinsoft.convertigo.engine.ObjectWithSameNameException;
@@ -462,6 +463,7 @@ public class DboUtils {
 			databaseObject.isImporting = false; // needed
 			databaseObject.isSubLoaded = true;
 			com.twinsoft.convertigo.engine.tags.TagManager.get().pasteFromClipboard((Element) node, databaseObject);
+			FlowEngine.requestableChanged(databaseObject, parentDbo);
 			return databaseObject;
 		}
 		return null;
