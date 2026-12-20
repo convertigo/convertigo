@@ -168,14 +168,45 @@ public class GetTest {
 	}
 
 	@Test
-	public void theDiagnosticsOfAFlowScriptGetTheLinesOfItsFile() throws Exception {
-		var content = "// c8o: header\nconst _flow = {\n  sourceVersion: 2,\n}\n\n// above\nfunction Seed({ input }) {\n  local.a = nope.missing({})\n}\n";
-		var diagnostics = new JSONArray()
-				.put(new JSONObject().put("line", 2).put("code", "UNKNOWN_BLOCK"))
-				.put(new JSONObject().put("code", "NO_LINE"));
-		Get.fileLines(diagnostics, content);
-		assertEquals(8, diagnostics.getJSONObject(0).getInt("line"));
-		assertEquals(2, diagnostics.getJSONObject(0).getInt("flowLine"));
-		assertFalse(diagnostics.getJSONObject(1).has("line"));
+	public void theDiagnosticsOfAFlowScriptKeepTheLinesOfItsFile() throws Exception {
+		var lines = new String[] {
+				"const _flow = { sourceVersion: 3, inputs: { status: { type: \"string\", default: \"open\" } } }",
+				"",
+				"const { get: httpGet } = flow.import(\"http\")",
+				"",
+				"function ListOrders({ input, config, result }) {",
+				"  const page = httpGet({ url: \"http://localhost:18104/orders.json\" })",
+				"  const orders = nope.missing({ rows: page.body.orders })",
+				"  return { orders }",
+				"}"
+		};
+		// the answer of the code-check for this source: it counts the lines from the top of the file, the header
+		// and the imports included, for a warning of a valid source as for the errors of a refused one
+		var warning = new JSONObject().put("severity", "warning").put("code", "FLOWSCRIPT_HARDCODED_SERVICE_URL")
+				.put("line", 6).put("message", "FlowScript contains 1 hard-coded service URL.");
+		var valid = Get.flowCheck(new JSONObject().put("ok", true).put("diagnosticCount", 1)
+				.put("diagnostics", new JSONArray().put(warning).put(new JSONObject().put("code", "NO_LINE"))));
+		assertTrue(valid.getBoolean("valid"));
+		assertEquals(1, valid.getInt("diagnosticCount"));
+		assertFalse(valid.has("message"));
+		var shown = valid.getJSONArray("diagnostics").getJSONObject(0);
+		assertEquals("the line of the URL, not that line plus the line of the function", 6, shown.getInt("line"));
+		assertTrue(lines[shown.getInt("line") - 1].contains("http://localhost:18104"));
+		assertFalse(valid.getJSONArray("diagnostics").getJSONObject(1).has("line"));
+
+		var error = new JSONObject().put("severity", "error").put("code", "UNKNOWN_BLOCK").put("line", 7);
+		var refused = Get.flowCheck(new JSONObject().put("ok", false).put("error", new JSONObject()
+				.put("message", "FlowScript validation failed at line 7: UNKNOWN_BLOCK")
+				.put("details", new JSONObject().put("diagnosticCount", 2)
+						.put("diagnostics", new JSONArray().put(error).put(warning)))));
+		assertFalse(refused.getBoolean("valid"));
+		assertEquals("FlowScript validation failed at line 7: UNKNOWN_BLOCK", refused.getString("message"));
+		assertEquals(2, refused.getInt("diagnosticCount"));
+		assertEquals(7, refused.getJSONArray("diagnostics").getJSONObject(0).getInt("line"));
+		assertTrue(lines[6].contains("nope.missing"));
+		assertEquals(6, refused.getJSONArray("diagnostics").getJSONObject(1).getInt("line"));
+
+		// a check that answers nothing to show
+		assertEquals(0, Get.flowCheck(new JSONObject().put("ok", true)).getJSONArray("diagnostics").length());
 	}
 }

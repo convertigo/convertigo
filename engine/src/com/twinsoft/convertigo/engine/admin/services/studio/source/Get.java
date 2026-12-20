@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.HexFormat;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -116,22 +115,29 @@ public class Get extends JSonService {
 	 */
 	static void putFlowCheck(JSONObject response, Flow flow, String content) {
 		try {
-			var result = new FlowEngineBridge().flowCodeCheck(flow, content);
-			var error = result.optJSONObject("error");
-			var report = error != null ? error.optJSONObject("details") : result;
-			var diagnostics = report == null ? null : report.optJSONArray("diagnostics");
-			fileLines(diagnostics, content);
-			var check = new JSONObject()
-					.put("valid", result.optBoolean("ok", false))
-					.put("diagnostics", diagnostics == null ? new JSONArray() : diagnostics)
-					.put("diagnosticCount", report == null ? 0 : report.optInt("diagnosticCount", diagnostics == null ? 0 : diagnostics.length()));
-			if (error != null) {
-				check.put("message", error.optString("message", ""));
-			}
-			response.put("check", check);
+			response.put("check", flowCheck(new FlowEngineBridge().flowCodeCheck(flow, content)));
 		} catch (Exception e) {
 			Engine.logStudio.debug("Unable to check the FlowScript of " + flow.getQName(), e);
 		}
+	}
+
+	/**
+	 * @param result the answer of the code-check of a FlowScript, whose diagnostics name the lines of its file, its
+	 *  header included: the lines the editor shows
+	 * @return the check the code editor shows: "valid", the "diagnostics" and, for a refused FlowScript, the "message"
+	 */
+	static JSONObject flowCheck(JSONObject result) throws Exception {
+		var error = result.optJSONObject("error");
+		var report = error != null ? error.optJSONObject("details") : result;
+		var diagnostics = report == null ? null : report.optJSONArray("diagnostics");
+		var check = new JSONObject()
+				.put("valid", result.optBoolean("ok", false))
+				.put("diagnostics", diagnostics == null ? new JSONArray() : diagnostics)
+				.put("diagnosticCount", report == null ? 0 : report.optInt("diagnosticCount", diagnostics == null ? 0 : diagnostics.length()));
+		if (error != null) {
+			check.put("message", error.optString("message", ""));
+		}
+		return check;
 	}
 
 	static SourceDocument sourceDocument(DatabaseObject dbo) throws Exception {
@@ -194,28 +200,6 @@ public class Get extends JSonService {
 		return dbo instanceof FlowVirtualObject flowObject
 				&& java.util.List.of("frontendPage", "frontendRouteLayout", "frontendComponent").contains(flowObject.getVirtualKind());
 	}
-
-	/**
-	 * FlowScript diagnostics number the lines from the function of the Flow: gives them the lines of its file,
-	 * the editor shows, keeping theirs as "flowLine".
-	 */
-	static void fileLines(JSONArray diagnostics, String content) throws Exception {
-		var matcher = FLOW_FUNCTION.matcher(content == null ? "" : content);
-		if (diagnostics == null || !matcher.find()) {
-			return;
-		}
-		var functionLine = content.substring(0, matcher.start()).split("\n", -1).length;
-		for (int i = 0; i < diagnostics.length(); i++) {
-			var diagnostic = diagnostics.optJSONObject(i);
-			if (diagnostic != null && diagnostic.has("line")) {
-				var line = diagnostic.optInt("line", 0);
-				diagnostic.put("flowLine", line);
-				diagnostic.put("line", Math.max(1, functionLine + line - 1));
-			}
-		}
-	}
-
-	private static final Pattern FLOW_FUNCTION = Pattern.compile("^[ \\t]*(?:export\\s+)?(?:async\\s+)?function\\s", Pattern.MULTILINE);
 
 	static FlowEngine owningFlowEngine(FlowVirtualObject flowObject) {
 		var project = flowObject.getProject();
