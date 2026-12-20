@@ -7,6 +7,7 @@
 	import { fromAction } from 'svelte/attachments';
 	import { debugHover } from './debugHover.js';
 	import { changesInZones, findZones, generatedRuns, zoneAt } from './editableZones.js';
+	import { flowScriptSupport, scriptLibrary } from './flowScript.js';
 
 	/**
 	 * breakpoints: the lines holding a breakpoint, shown in a margin whose clicks call onBreakpointToggle;
@@ -17,8 +18,10 @@
 	 * generated class whose zones between its Begin_c8o and End_c8o comments only are editable, and
 	 * zonesFocus folds its generated code; zoneReveal: a zone to show and write in, once for each serial;
 	 * documentKey: the document the content is the one of, which keeps its cursor and its scroll when its
-	 * content is replaced, as a source read again
-	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[]}}
+	 * content is replaced, as a source read again; flowScript: the content is the FlowScript of a Flow, whose
+	 * long lines wrap, whose `input.` and `config.` propose what its header declares, and whose blocks are
+	 * completed and documented from their declaration, generated from the block catalog of its project
+	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null}}
 	 */
 	let {
 		content = $bindable('/* Loading... */'),
@@ -40,7 +43,8 @@
 		editableZones = false,
 		zonesFocus = false,
 		zoneReveal = { name: '', serial: 0 },
-		markers = []
+		markers = [],
+		flowScript = null
 	} = $props();
 
 	function onEditorContentChange(nextContent) {
@@ -73,6 +77,7 @@
 		zonesFocus,
 		zoneReveal,
 		markers,
+		flowScript,
 		onContentChange: onEditorContentChange,
 		onContentHeightChange: onEditorContentHeightChange
 	}));
@@ -174,6 +179,9 @@
 				serial: Number(value?.zoneReveal?.serial) || 0
 			},
 			markers: Array.isArray(value?.markers) ? value.markers : [],
+			flowScript: value?.flowScript
+				? { declaration: String(value.flowScript.declaration ?? '') }
+				: null,
 			onContentChange:
 				typeof value?.onContentChange == 'function' ? value.onContentChange : undefined,
 			onContentHeightChange:
@@ -183,7 +191,7 @@
 
 	/**
 	 * @param {HTMLDivElement} node
-	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
+	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
 	 */
 	function mountMonaco(node, value) {
 		/** @type {any} */
@@ -541,6 +549,24 @@
 			}
 		}
 
+		/**
+		 * Tells what the editor shows to the holder of the declaration of FlowScript: the JavaScript checker,
+		 * which all the JavaScript editors share, has it for the one used last only.
+		 * @param {boolean} [used] the editor is used now: it shows another document, or it takes the focus
+		 */
+		function tellScript(used = false) {
+			const javascript = globalThis.monaco?.languages?.typescript?.javascriptDefaults;
+			if (!javascript || !editor) return;
+			scriptLibrary(
+				javascript,
+				editor,
+				disposed || pending.language !== 'javascript'
+					? undefined
+					: (pending.flowScript?.declaration ?? null),
+				used
+			);
+		}
+
 		function apply(nextValue) {
 			pending = normalizeOptions(nextValue);
 			if (!editor) return;
@@ -549,8 +575,10 @@
 				readOnly: pending.readOnly,
 				domReadOnly: pending.readOnly,
 				scrollBeyondLastLine: pending.scrollBeyondLastLine,
-				glyphMargin: pending.breakpoints !== null
+				glyphMargin: pending.breakpoints !== null,
+				wordWrap: pending.flowScript ? 'on' : 'off'
 			});
+			tellScript(pending.documentKey !== shownDocument);
 			breakpointDecorations?.set(
 				(pending.breakpoints ?? []).map((line) => ({
 					range: new globalThis.monaco.Range(line, 1, line, 1),
@@ -665,6 +693,7 @@
 					readOnly: pending.readOnly,
 					domReadOnly: pending.readOnly,
 					scrollBeyondLastLine: pending.scrollBeyondLastLine,
+					wordWrap: pending.flowScript ? 'on' : 'off',
 					automaticLayout: false
 				});
 				changeSubscription = editor.onDidChangeModelContent((/** @type {any} */ event) => {
@@ -706,7 +735,9 @@
 							() => editor.getModel(),
 							() => pending.debugValues
 						)
-					)
+					),
+					...flowScriptSupport(Monaco, () => (pending.flowScript ? editor.getModel() : null)),
+					editor.onDidFocusEditorText(() => tellScript(true))
 				);
 				breakpointDecorations = editor.createDecorationsCollection();
 				currentLineDecorations = editor.createDecorationsCollection();
@@ -780,6 +811,7 @@
 			},
 			destroy() {
 				disposed = true;
+				tellScript();
 				clearScheduledLayout();
 				resizeObserver?.disconnect();
 				intersectionObserver?.disconnect();

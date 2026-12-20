@@ -20,6 +20,7 @@
 		variablePreviews
 	} from './debugSession.svelte.js';
 	import { findZones } from './editor/editableZones.js';
+	import { blockDeclarations } from './editor/flowScript.js';
 	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import StudioIconButton from './StudioIconButton.svelte';
@@ -52,6 +53,7 @@
 	 * @property {number=} revealLine a line to show, as a line a search found
 	 * @property {number=} revealSerial when the line was asked, the editor shows it once for each
 	 * @property {SourceCheck | null=} check the check of a FlowScript, as it was opened or applied
+	 * @property {boolean=} flowScript the source is the FlowScript of a Flow, which the editor completes
 	 */
 
 	/**
@@ -115,6 +117,15 @@
 			: ''
 	);
 	let activeTab = $derived(editorTabs.find((tab) => tab.key === activeTabKey) ?? null);
+	/**
+	 * reads the declaration of the blocks of a project, once and then when they changed; blocks that cannot
+	 * be read leave the editor without them, as a check that cannot run leaves it without problems
+	 */
+	const blockDeclaration = blockDeclarations((service, data) =>
+		call(service, data, { silentError: () => true })
+	);
+	/** @type {Record<string, string>} the declaration of the blocks of the projects, for their FlowScript */
+	let blockDeclarationOf = $state({});
 	let activeTabDirty = $derived(
 		Boolean(activeTab && !activeTab.readOnly && activeTab.content !== activeTab.originalValue)
 	);
@@ -234,6 +245,18 @@
 				void syncSourceDocument(tab, serial);
 			}
 		});
+	});
+
+	$effect(() => {
+		// a FlowScript is written with the blocks of its project: their declaration is read when its tab is
+		// shown, and after a change in the Studio, which may be a block of the project
+		void refreshSerial;
+		const tab = active ? activeTab : null;
+		if (!tab?.flowScript) {
+			return;
+		}
+		const id = tab.id;
+		untrack(() => void readBlockDeclaration(id));
 	});
 
 	$effect(() => {
@@ -649,6 +672,7 @@
 				revision: String(response?.revision ?? ''),
 				sourceSerial: serial,
 				check: response?.check ?? null,
+				flowScript: response?.flowScript === true,
 				focused: false,
 				...(line ? { revealLine: line, revealSerial: Date.now() } : {})
 			});
@@ -675,8 +699,18 @@
 		tab.revision = String(response?.revision ?? '');
 		tab.language = String(response?.language ?? 'text');
 		tab.check = response?.check ?? null;
+		tab.flowScript = response?.flowScript === true;
 		tab.sourceSerial = serial;
 		tab.changedElsewhere = false;
+	}
+
+	/**
+	 * Reads the declaration of the blocks the FlowScript of a Flow calls, the ones of its project.
+	 * @param {string} id the id of the Flow
+	 */
+	async function readBlockDeclaration(id) {
+		const declaration = await blockDeclaration(id);
+		blockDeclarationOf[id.split(/[.:/]/)[0]] = declaration;
 	}
 
 	/**
@@ -1251,6 +1285,9 @@
 					{zonesFocus}
 					{zoneReveal}
 					markers={activeTab.check?.diagnostics ?? []}
+					flowScript={activeTab.flowScript
+						? { declaration: blockDeclarationOf[activeTab.id.split(/[.:/]/)[0]] ?? '' }
+						: null}
 				/>
 			</div>
 		</div>
