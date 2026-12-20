@@ -197,8 +197,52 @@ public class Get extends JSonService {
 			}
 			putInfoProperty(dbo, props, "Type", makeInfoProperty(info, "P_Type", type));
 
+			if (dbo instanceof com.twinsoft.convertigo.beans.flow.Flow) {
+				// what the data pickers of the pages know of its result, and how it gets known
+				putInfoProperty(dbo, props, "Output schema", outputSchemaProperty(info, dbo.getName(),
+						com.twinsoft.convertigo.engine.flow.FlowStudioSupport.outputSchema(dbo)));
+			}
 		} catch (Exception e) {
 		}
+	}
+
+	/**
+	 * The schema of the result of a script-based requestable, as the data pickers of the pages that call it read it:
+	 * declared by its header, learned from its runs in the Studio, or read from its code. Shown read-only, with what
+	 * to do to learn it or to complete it: run the requestable in the Execution tab.
+	 *
+	 * @param info the base of an information property
+	 * @param name the name of the requestable, which names the file of its learned schema
+	 * @param response the effective output schema, with its sources, as the engine library answers it
+	 */
+	static JSONObject outputSchemaProperty(JSONObject info, String name, JSONObject response) throws Exception {
+		var schema = response == null ? null : response.optJSONObject("schema");
+		var type = schema == null ? "" : schema.optString("type", "");
+		var properties = schema == null ? null : schema.optJSONObject("properties");
+		// an object known as a map (keys that are data) has no field to list, and is known
+		var known = schema != null && !"unknown".equals(type) && (!type.isEmpty() && !"object".equals(type)
+				|| properties != null && properties.length() > 0 || schema.optJSONObject("additionalProperties") != null);
+		String description;
+		if (response != null && response.optBoolean("declared", false)) {
+			description = "The schema of its result, declared by the outputs of its header.";
+		} else if (response != null && response.optBoolean("learned", false) && "learned".equals(response.optString("source"))) {
+			// the learned schema is the one shown: one that tells less than the code (a script changed since its last
+			// run) is not, and the row then says to run it
+			description = "The schema of its result, learned from its runs in the Studio: the data pickers of the pages that call it"
+					+ " list its paths. Run it again in the Execution tab to complete it: a later run adds what it sees and removes"
+					+ " nothing, so the fields of an older version stay until the file _flow/schemas/" + name
+					+ "/result.out.schema.json is removed. An object whose keys are data is shown as a map, without its keys.";
+		} else if (known) {
+			description = "The schema of its result, read from its code only: run it once in the Execution tab to learn the schema"
+					+ " of its real result, which the data pickers of the pages that call it list.";
+		} else {
+			description = "Run it once in the Execution tab: the schema of its result is learned, and the data pickers of the pages"
+					+ " that call it list its paths.";
+		}
+		return JsonUtils.copy(info).put("name", "P_OutputSchema")
+				.put("value", known ? schema.toString(2) : "Not known yet: run it once in the Execution tab.")
+				.put("isMultiline", known)
+				.put("shortDescription", description);
 	}
 
 	private void putInfoProperty(DatabaseObject dbo, JSONObject props, String label, JSONObject property) throws Exception {
