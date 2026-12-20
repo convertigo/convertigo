@@ -1726,6 +1726,10 @@ public class FlowStudioSupport {
 					.put("error", done ? JSONObject.NULL : response.opt("error"));
 			var projectionPath = response.optString("selectionMutationPath", path);
 			var tree = findTreeNode(response, projectionPath.split("[.\\[]", 2)[0]);
+			if (tree == null) {
+				// an entry of the header (flow.inputs.name): its node of the returned tree is named by a longer path
+				tree = holdingTreeNode(response, projectionPath);
+			}
 			if (done && tree != null) {
 				var projection = new FlowVirtualObject();
 				projection.setParent(flow);
@@ -3911,6 +3915,21 @@ public class FlowStudioSupport {
 			}
 		}
 		return null;
+	}
+
+	/** The first-level node of a returned tree that holds a mutation path: the one with the longest path leading to it. */
+	private static JSONObject holdingTreeNode(JSONObject tree, String mutationPath) {
+		var children = tree == null ? null : tree.optJSONArray("children");
+		JSONObject found = null;
+		for (int i = 0; children != null && i < children.length(); i++) {
+			var child = children.optJSONObject(i);
+			var path = child == null ? "" : child.optString("path", "");
+			if (!path.isEmpty() && (mutationPath.equals(path) || mutationPath.startsWith(path + ".") || mutationPath.startsWith(path + "["))
+					&& (found == null || path.length() > found.optString("path", "").length())) {
+				found = child;
+			}
+		}
+		return found;
 	}
 
 	private static JSONObject cleanFrontendMutation(JSONObject mutation) throws Exception {

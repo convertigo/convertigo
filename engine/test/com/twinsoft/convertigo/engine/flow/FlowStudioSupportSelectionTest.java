@@ -112,6 +112,48 @@ public class FlowStudioSupportSelectionTest {
 		}
 	}
 
+	// A palette entry that creates an entry of the header (an input, a configuration group): the provider names it by a
+	// path below a first-level node of its tree (flow.inputs.input under flow.inputs), which becomes the projection.
+	@Test
+	public void backendPaletteActionOnAHeaderEntrySelectsTheCreatedEntry() throws Exception {
+		var flow = new Flow() {
+			@Override public List<DatabaseObject> getDatabaseObjectChildren() { return List.of(); }
+		};
+		flow.setName("backend");
+		var inputs = new FlowVirtualObject();
+		inputs.setParent(flow);
+		inputs.setVirtualPath("flow.inputs");
+		var data = new JSONObject().put("authoringAction", new JSONObject().put("id", "provider.entry"))
+				.put("targetSlot", new JSONObject().put("id", "entries"));
+		var transfer = new JSONObject().put("data", data);
+		assertTrue(FlowStudioSupport.canAddFromPalette(inputs, "inside", transfer));
+		var bridge = new FlowEngineBridge() {
+			@Override public JSONObject authoringMutate(Flow owner, JSONObject options) {
+				assertSame(flow, owner);
+				assertEquals("flow.inputs", options.optJSONObject("action").optString("targetPath"));
+				assertEquals("entries", options.optJSONObject("action").optString("targetSlotId"));
+				try {
+					var created = new JSONObject().put("name", "input").put("path", "flow.inputs.input")
+							.put("kind", "input").put("type", "string")
+							.put("info", new JSONObject().put("sourceMutationPath", "flow.inputs.input").toString());
+					var entries = new JSONObject().put("name", "inputs").put("path", "flow.inputs").put("kind", "schema")
+							.put("children", new org.codehaus.jettison.json.JSONArray().put(created));
+					// neighbours whose path begins alike without holding the entry
+					var former = new JSONObject().put("name", "inputs").put("path", "flow.input").put("kind", "schema");
+					var nodes = new JSONObject().put("name", "flow").put("path", "nodes").put("kind", "folder");
+					return new JSONObject().put("ok", true).put("selectionMutationPath", "flow.inputs.input")
+							.put("children", new org.codehaus.jettison.json.JSONArray().put(former).put(entries).put(nodes));
+				} catch (Exception e) { throw new AssertionError(e); }
+			}
+		};
+		var result = FlowStudioSupport.addFromPalette(inputs, "inside", transfer, bridge);
+		assertTrue(result.getBoolean("done"));
+		assertTrue(result.getBoolean("projected"));
+		assertEquals("flow.inputs", result.getString("projectedRootPath"));
+		assertEquals("flow.inputs.input", result.getString("selectionVirtualPath"));
+		assertNotEquals(flow.getFullQName(), result.getString("id"));
+	}
+
 	@Test
 	public void sourceCreationActionUsesProviderSelectionWithoutJavaRecipes() throws Exception {
 		var projection = new FlowVirtualObject();
