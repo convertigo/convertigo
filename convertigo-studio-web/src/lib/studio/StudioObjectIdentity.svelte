@@ -2,10 +2,11 @@
 	import AutoSvg from '#lib/utils/AutoSvg.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { getUrl } from '#lib/utils/service.js';
+	import { paletteIconPath } from './paletteContext';
 
 	/**
 	 * @type {{
-	 *  item?: { name?: string, classname?: string, id?: string, instanceName?: string, summary?: string, icon?: string, iconUrl?: string, iconify?: string } | null,
+	 *  item?: (import('./paletteContext').PaletteItem & { instanceName?: string, summary?: string, iconUrl?: string }) | null,
 	 *  compact?: boolean,
 	 *  inline?: boolean
 	 * }}
@@ -14,8 +15,10 @@
 
 	let title = $derived(item?.name || item?.classname || 'Component');
 	let subtitle = $derived(item?.instanceName || item?.classname || item?.id || '');
-	let iconUrl = $derived(item?.iconUrl || iconSource(item?.icon));
+	// as the palette draws its items: the icon service gives a file, never the icon a name tells
+	let iconUrl = $derived(item?.iconUrl || iconSource(item ? paletteIconPath(item) : ''));
 
+	/** @param {string} icon */
 	function iconSource(icon) {
 		if (!icon) return '';
 		return `${getUrl()}studio.dbo.GetIcon?iconPath=${encodeURIComponent(icon)}`;
@@ -37,10 +40,8 @@
 					src={iconUrl}
 					alt=""
 				/>
-			{:else if item.iconify}
-				<Ico icon={item.iconify} size={compact ? 4 : 5} />
 			{:else}
-				<Ico icon="mdi:cube-outline" size={compact ? 4 : 5} />
+				<Ico icon={item.iconify || item.icon || 'mdi:cube-outline'} size={compact ? 4 : 5} />
 			{/if}
 		</span>
 		<div class="studio-object-identity__title">
