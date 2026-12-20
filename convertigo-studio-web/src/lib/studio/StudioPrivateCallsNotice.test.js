@@ -59,3 +59,10 @@ it('names a requestable it cannot select without a button', () => {
 	expect(text).toMatch(/^Replay is private: /);
 	expect(html).not.toContain('<button');
 });
+
+it('shows two requestables whose names are written the same', () => {
+	// a transaction of a connector Erp of the project, and a sequence of a project Erp
+	const { html, text } = read([stock, { requestable: 'Erp.Stock', project: 'Erp', name: 'Stock' }]);
+	expect(text).toMatch(/^Erp\.Stock and Erp\.Stock are private: /);
+	expect(html.match(/<button /g)).toHaveLength(2);
+});

@@ -151,6 +151,7 @@ describe('The sentence of the preview for the private calls of its application',
 			{
 				before: '',
 				label: 'Replay',
+				requestable: 'Shop.Replay',
 				id: 'Shop.sq:Replay',
 				title:
 					'Select Shop.Replay in the tree\nCalled by routes/+page.flow.svelte, routes/orders/+page.flow.svelte'
@@ -196,6 +197,26 @@ describe('The sentence of the preview for the private calls of its application',
 
 	it('names a requestable whose names are not told, without a node to select', () => {
 		const notice = privateCallsNotice([{ requestable: 'Shop.Replay' }], 'Shop');
-		expect(notice?.names).toEqual([{ before: '', label: 'Replay', id: '', title: 'Shop.Replay' }]);
+		expect(notice?.names).toEqual([
+			{ before: '', label: 'Replay', requestable: 'Shop.Replay', id: '', title: 'Shop.Replay' }
+		]);
+	});
+
+	it('tells each requestable apart when their names are written the same', () => {
+		// a transaction of a connector Erp of the project, and a sequence of a project Erp
+		const sequence = { requestable: 'Erp.Stock', project: 'Erp', name: 'Stock' };
+		const notice = privateCallsNotice([stock, sequence], 'Shop');
+		expect(notice?.names.map((name) => name.label)).toEqual(['Erp.Stock', 'Erp.Stock']);
+		expect(notice?.names.map((name) => name.requestable)).toEqual(['Shop.Erp.Stock', 'Erp.Stock']);
+	});
+
+	it('names a source from the src folder of its application, a folder of its own named src kept', () => {
+		const notice = privateCallsNotice(
+			[{ ...replay, sources: [`${routes}/src/+page.flow.svelte`] }],
+			'Shop'
+		);
+		expect(notice?.names[0].title).toBe(
+			'Select Shop.Replay in the tree\nCalled by routes/src/+page.flow.svelte'
+		);
 	});
 });

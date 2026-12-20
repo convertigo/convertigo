@@ -14,7 +14,7 @@
  * What the preview tells of these calls: the names that begin its sentence, each with what is written
  * before it, the id of its requestable in the tree and its title; the ones not named; the end of the
  * sentence; and what each accessibility allows.
- * @typedef {{ names: { before: string, label: string, id: string, title: string }[], more: string, moreTitle: string, text: string, hint: string }} PrivateCallsNotice
+ * @typedef {{ names: { before: string, label: string, requestable: string, id: string, title: string }[], more: string, moreTitle: string, text: string, hint: string }} PrivateCallsNotice
  */
 
 /** the names the preview shows, as the warnings of the editor: the next ones come as these are opened */
@@ -140,10 +140,12 @@ export function privateCallsNotice(calls, projectName) {
 	return {
 		names: shown.map((call, index) => {
 			const id = requestableTreeId(call);
-			const sources = (call.sources ?? []).map((source) => source.replace(/^.*\/src\//, ''));
+			// the path of a source in its application, from the src folder of the application on
+			const sources = (call.sources ?? []).map((source) => source.replace(/^.*?\/src\//, ''));
 			return {
 				before: index === 0 ? '' : index === shown.length - 1 && !others.length ? ' and ' : ', ',
 				label: callLabel(call, projectName),
+				requestable: call.requestable,
 				id,
 				title: [
 					id ? `Select ${call.requestable} in the tree` : call.requestable,

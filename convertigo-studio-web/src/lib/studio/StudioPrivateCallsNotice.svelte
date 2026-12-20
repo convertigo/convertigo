@@ -12,7 +12,7 @@
 <p class="studio-private-calls" role="status" title={notice.hint}>
 	<Ico icon="mdi:alert-outline" size={3.4} class="studio-private-calls__icon" />
 	<span>
-		{#each notice.names as name (name.label)}
+		{#each notice.names as name (name.requestable)}
 			{name.before}{#if name.id}<button
 					type="button"
 					class="studio-private-calls__name"
