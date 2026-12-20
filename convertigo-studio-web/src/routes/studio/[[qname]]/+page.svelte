@@ -28,6 +28,7 @@
 		shouldStartInlineRename
 	} from '#lib/studio/dnd.js';
 	import StudioDock from '#lib/studio/dock/StudioDock.svelte';
+	import { isEditorTargetOf } from '#lib/studio/editorTarget.js';
 	import {
 		experimentalFeatures,
 		syncExperimentalFeatures
@@ -2139,6 +2140,22 @@
 		);
 	}
 
+	/** the selected object whose source was asked to the code editor, once for its selection */
+	let sourceSelectionId = '';
+	// what the code editor is asked to show is asked for the selected object: it is forgotten once another
+	// object is selected, shown by the tree or not, so that the object selected again asks for its code again
+	$effect(() => {
+		const id = selectedId;
+		untrack(() => {
+			if (editorTarget && !isEditorTargetOf(editorTarget, id)) {
+				editorTarget = null;
+			}
+			if (id !== sourceSelectionId) {
+				sourceSelectionId = '';
+			}
+		});
+	});
+
 	// a file of a project selected in the tree opens in the code editor, as in the Eclipse Studio
 	$effect(() => {
 		const id = selectedId;
@@ -2160,7 +2177,6 @@
 
 	// the code of a Flow or of a block is its source: the code editor shows it once the object is
 	// selected, where a property edited as code may replace it until another object is selected
-	let sourceSelectionId = '';
 	$effect(() => {
 		const id = selectedId;
 		const node = selectedTrail.at(-1);

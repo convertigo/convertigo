@@ -21,12 +21,11 @@
 	} from './debugSession.svelte.js';
 	import { findZones } from './editor/editableZones.js';
 	import { blockDeclarations } from './editor/flowScript.js';
+	import { COMPONENT_CODE } from './editorTarget.js';
 	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import StudioIconButton from './StudioIconButton.svelte';
 
-	/** the code documents of an NGX component: its class, the function of an action, a template, a style */
-	const COMPONENT_CODE = /#(class|action|html|style)$/;
 	/** whether the generated code of the classes is folded, around the zones where the code is written */
 	const ZONES_FOCUS_KEY = 'convertigo.studio.editor.zonesFocus';
 
@@ -650,7 +649,10 @@
 			closeUnfocusedEditorTabs(key);
 			const existing = editorTabs.find((tab) => tab.key === key);
 			if (existing) {
-				showStoredSource(existing, response, serial);
+				// what was typed in the tab while its source was read stays, as changes not applied
+				if (existing.content === existing.originalValue) {
+					showStoredSource(existing, response, serial);
+				}
 				if (line) {
 					existing.revealLine = line;
 					existing.revealSerial = Date.now();
