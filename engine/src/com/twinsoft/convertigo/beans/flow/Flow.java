@@ -477,8 +477,9 @@ public class Flow extends Sequence {
 		if (state != null && state.succeeded() && source.equals(state.source())) return stored;
 		var contract = viewHeader(source).contract();
 		if (contract == null) return stored;
+		var ruled = headerRulesVariables(source);
 		var inputs = contract.has("inputs") ? contract.opt("inputs") : contract.opt("input");
-		if (!(inputs instanceof JSONObject definitions) || definitions.length() == 0) return stored;
+		if (!(inputs instanceof JSONObject definitions) || !ruled && definitions.length() == 0) return stored;
 		try {
 			validateFlowInputDefinitions(definitions);
 			var projected = new java.util.LinkedHashMap<String, RequestableVariable>();
@@ -492,14 +493,16 @@ public class Flow extends Sequence {
 				var variable = multiValued ? new RequestableMultiValuedVariable() : new RequestableVariable();
 				variable.setName(key);
 				variable.setParent(this);
+				// the inputs entry rules these three: what it does not say is none, whatever the stored variable holds
+				var kept = ruled ? null : existing;
 				variable.setDescription(definition.has("description") ? definition.getString("description")
-						: existing != null ? existing.getDescription() : "Flow input " + key);
+						: kept != null ? kept.getDescription() : "Flow input " + key);
 				if (definition.has("default")) {
 					setDefaultIfChanged(variable, flowInputDefaultValue(definition.opt("default"), variable instanceof RequestableMultiValuedVariable));
-				} else if (existing != null) {
-					variable.setValueOrNull(existing.getValueOrNull());
+				} else if (kept != null) {
+					variable.setValueOrNull(kept.getValueOrNull());
 				}
-				variable.setRequired(definition.has("required") ? (Boolean) definition.get("required") : existing != null && existing.isRequired());
+				variable.setRequired(definition.has("required") ? (Boolean) definition.get("required") : kept != null && kept.isRequired());
 				variable.setIsFileUpload(definition.has("isFileUpload") ? (Boolean) definition.get("isFileUpload") : existing != null && existing.getIsFileUpload());
 				if (definition.has("visibility")) variable.setVisibility(((Number) definition.get("visibility")).intValue());
 				else if (existing != null) variable.setVisibility(existing.getVisibility());
@@ -517,6 +520,16 @@ public class Flow extends Sequence {
 		} catch (Exception notReplayable) {
 			return stored;
 		}
+	}
+
+	/**
+	 * Whether the header, read with certainty, holds the inputs entry, an empty one included: it then rules the
+	 * variables, down to none. Without that entry the variables are not those of the header and stay as they are, and
+	 * the former input entry is replayed over them as it always was: what it says is set, the rest is kept.
+	 */
+	private boolean headerRulesVariables(String source) {
+		var contract = viewHeader(source).contract();
+		return contract != null && contract.opt("inputs") instanceof JSONObject;
 	}
 
 	public List<DatabaseObject> getFlowVirtualChildren() {
@@ -597,9 +610,11 @@ public class Flow extends Sequence {
 					setAuthenticatedContextRequired(metadata.getBoolean("authenticatedContextRequired"));
 				}
 				var inputDefinitions = response.optJSONObject("inputDefinitions");
-				var hasInputs = inputDefinitions != null && inputDefinitions.length() > 0;
-				if (hasInputs) {
-					syncFlowInputDefinitions(inputDefinitions);
+				// An inputs entry emptied of its last input declares none and leaves no variable. The answer does not
+				// tell it from a header without inputs, which leaves the variables as they are: the header does.
+				var ruled = headerRulesVariables(source);
+				if (inputDefinitions != null && (inputDefinitions.length() > 0 || ruled)) {
+					syncFlowInputDefinitions(inputDefinitions, ruled);
 				}
 				// jettison reads a JSON null as a null text
 				var accessibility = response.optString("accessibility", "");
@@ -654,7 +669,7 @@ public class Flow extends Sequence {
 		}
 	}
 
-	private void syncFlowInputDefinitions(JSONObject inputDefinitions) throws EngineException, JSONException {
+	private void syncFlowInputDefinitions(JSONObject inputDefinitions, boolean ruled) throws EngineException, JSONException {
 		// Complete validation precedes removals too: a bad later input must leave
 		// every previously loaded variable and property untouched.
 		validateFlowInputDefinitions(inputDefinitions);
@@ -687,17 +702,22 @@ public class Flow extends Sequence {
 				variable.setName(key);
 				variableChanged = true;
 			}
-			if (definition.has("description")) {
-				variableChanged |= setStringIfChanged(variable.getDescription(), definition.getString("description"), variable::setDescription);
+			// The inputs entry rules the description, the default value and required of the inputs it declares: a key
+			// it does not hold is none, as on a new variable, so a key removed from the header leaves nothing behind.
+			// The former input entry sets what it holds and keeps the rest.
+			if (definition.has("description") || ruled) {
+				variableChanged |= setStringIfChanged(variable.getDescription(),
+						definition.has("description") ? definition.getString("description") : "Flow input " + key, variable::setDescription);
 			} else if (existing == null) {
 				variable.setDescription("Flow input " + key);
 			}
-			if (definition.has("default")) {
-				variableChanged |= setDefaultIfChanged(variable,
-						flowInputDefaultValue(definition.opt("default"), variable instanceof RequestableMultiValuedVariable));
+			if (definition.has("default") || ruled) {
+				variableChanged |= setDefaultIfChanged(variable, definition.has("default")
+						? flowInputDefaultValue(definition.opt("default"), variable instanceof RequestableMultiValuedVariable) : null);
 			}
-			if (definition.has("required")) {
-				variableChanged |= setBooleanIfChanged(variable.isRequired(), (Boolean) definition.get("required"), variable::setRequired);
+			if (definition.has("required") || ruled) {
+				variableChanged |= setBooleanIfChanged(variable.isRequired(),
+						definition.has("required") && (Boolean) definition.get("required"), variable::setRequired);
 			}
 			if (definition.has("isFileUpload")) {
 				variableChanged |= setBooleanIfChanged(variable.getIsFileUpload(), (Boolean) definition.get("isFileUpload"), variable::setIsFileUpload);

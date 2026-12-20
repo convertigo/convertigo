@@ -51,9 +51,14 @@ public class FlowNativeInputContractTest {
 	}
 
 	private void sync(Flow flow, JSONObject definitions) throws Throwable {
-		var method = Flow.class.getDeclaredMethod("syncFlowInputDefinitions", JSONObject.class);
+		sync(flow, definitions, false);
+	}
+
+	/** ruled: the definitions are those of the inputs entry of the header, which rules what they do not say. */
+	private void sync(Flow flow, JSONObject definitions, boolean ruled) throws Throwable {
+		var method = Flow.class.getDeclaredMethod("syncFlowInputDefinitions", JSONObject.class, boolean.class);
 		method.setAccessible(true);
-		try { method.invoke(flow, definitions); }
+		try { method.invoke(flow, definitions, ruled); }
 		catch (InvocationTargetException e) { throw e.getCause(); }
 	}
 
@@ -126,6 +131,37 @@ public class FlowNativeInputContractTest {
 		definitions.getJSONObject("upload").put("isFileUpload", false);
 		sync(flow, definitions);
 		assertEquals(0, flow.getVariable("records").getVisibility()); assertTrue(flow.getVariable("records").isRequired()); assertFalse(flow.getVariable("upload").getIsFileUpload());
+	}
+
+	// The definitions rule the default value, required and the description of their variables: a key they no longer
+	// hold leaves nothing on the variable, which is then as a new one. Without any definition no variable stays.
+	@Test public void aKeyRemovedFromADefinitionLeavesNothingOnItsVariable() throws Throwable {
+		var flow = new Flow();
+		sync(flow, new JSONObject()
+				.put("limit", new JSONObject().put("type", "integer").put("default", 10).put("required", true).put("description", "Rows to read"))
+				.put("tags", new JSONObject().put("type", "array").put("default", new JSONArray().put("a").put("b")))
+				.put("zone", new JSONObject().put("type", "string").put("default", "${zone=eu}")));
+		var limit = (RequestableVariable) flow.getVariable("limit");
+		var zone = (RequestableVariable) flow.getVariable("zone");
+		assertEquals("10", limit.getValueOrNull()); assertTrue(limit.isRequired()); assertEquals("Rows to read", limit.getDescription());
+		assertEquals(List.of("a", "b"), flow.getVariable("tags").getValueOrNull());
+		assertEquals("${zone=eu}", zone.getCompilablePropertySourceValue("value"));
+		var bare = new JSONObject().put("limit", new JSONObject().put("type", "integer"))
+				.put("tags", new JSONObject().put("type", "array")).put("zone", new JSONObject().put("type", "string"));
+		// the former input entry: what a definition does not say stays on its variable
+		sync(flow, bare);
+		assertEquals("10", limit.getValueOrNull()); assertTrue(limit.isRequired()); assertEquals("Rows to read", limit.getDescription());
+		assertEquals(List.of("a", "b"), flow.getVariable("tags").getValueOrNull());
+		assertEquals("${zone=eu}", zone.getCompilablePropertySourceValue("value"));
+		// the inputs entry rules its variables: nothing stays
+		sync(flow, bare, true);
+		assertSame(limit, flow.getVariable("limit"));
+		assertNull(limit.getValueOrNull()); assertFalse(limit.isRequired()); assertEquals("Flow input limit", limit.getDescription());
+		assertNull(flow.getVariable("tags").getValueOrNull());
+		assertNull(zone.getValueOrNull()); assertNull(zone.getCompilablePropertySourceValue("value"));
+		var internal = new RequestableVariable(); internal.setName("__internal"); flow.addVariable(internal);
+		sync(flow, new JSONObject(), true);
+		assertNull(flow.getVariable("limit")); assertNull(flow.getVariable("tags")); assertSame(internal, flow.getVariable("__internal"));
 	}
 
 	// JSON null is literal data: in an object, in an array or as the whole default, as the JS contract answers it
