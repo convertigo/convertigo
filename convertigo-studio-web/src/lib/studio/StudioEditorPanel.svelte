@@ -736,14 +736,19 @@
 		) {
 			return;
 		}
+		const storedRevision = String(response.revision ?? '');
 		const action = storedSourceAction({
 			revision,
-			storedRevision: String(response.revision ?? ''),
+			storedRevision,
 			dirty: tab.content !== tab.originalValue
 		});
 		if (action === 'reload') {
 			showStoredSource(tab, response, serial);
 		} else {
+			// A target can change the diagnostics without changing the source.
+			if (revision && storedRevision === revision) {
+				tab.check = response.check ?? null;
+			}
 			tab.changedElsewhere = action === 'warn';
 		}
 	}

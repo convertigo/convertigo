@@ -127,6 +127,29 @@ describe('The tab of a source read again by the code editor', () => {
 		});
 	});
 
+	it.each(['old', 'typed'])(
+		'refreshes diagnostics at the same revision with content %s',
+		async (content) => {
+			const check = { valid: true, diagnostics: [] };
+			const env = environment({ content: 'old', revision: 'a', check });
+			const tab = openedTab({
+				content,
+				check: {
+					valid: false,
+					diagnostics: [{ severity: 'error', line: 2, message: 'Private requestable' }]
+				}
+			});
+			await env.syncSourceDocument(tab, 4);
+			expect(tab).toMatchObject({
+				content,
+				originalValue: 'old',
+				revision: 'a',
+				sourceSerial: 4,
+				check
+			});
+		}
+	);
+
 	it('stays as it is when its source cannot be read', async () => {
 		const env = environment({ error: { message: 'The selected object has no source.' } });
 		const tab = openedTab();
