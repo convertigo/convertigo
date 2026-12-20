@@ -140,6 +140,12 @@ public class FlowEngine extends DatabaseObject {
 				: null;
 	}
 
+	/** @return the worst diagnostic in the current projection, or an empty string on a cache miss */
+	public String projectedDiagnosticSeverity() {
+		var children = currentFlowVirtualChildren();
+		return children == null ? "" : FlowVirtualObject.diagnosticSeverityOf(children);
+	}
+
 	/**
 	 * Captures the already projected virtual tree without causing a projection on a
 	 * cache miss. The snapshot can be restored after a source mutation when the

@@ -503,7 +503,7 @@ public class FlowStudioCallParametersTest {
 		assertEquals(unknown.toString(), "warning", unknown.getString("severity"));
 		assertEquals(unknown.toString(), "FRONTEND_CALLS_UNKNOWN_FLOW", unknown.getString("code"));
 		assertTrue(unknown.toString(), unknown.getString("message").startsWith("CallSequence calls .Missing, which does not exist"));
-		assertTrue(unknown.toString(), unknown.getString("hint").startsWith("Write the Flow with this name"));
+		assertEquals(unknown.toString(), "Create the requestable with this name, or correct the name in Sequence.", unknown.getString("hint"));
 		assertEquals(unknown.toString(), "requestable", unknown.getString("property"));
 		assertEquals(unknown.toString(), 6, unknown.getInt("line"));
 		assertFalse("a call without anything below tells of below: " + missing, missing.has("diagnosticsBelow"));
@@ -518,7 +518,7 @@ public class FlowStudioCallParametersTest {
 		assertEquals(undeclared.toString(), "warning", undeclared.getString("severity"));
 		assertEquals(undeclared.toString(), "FRONTEND_CALLSEQUENCE_VARIABLE_UNKNOWN", undeclared.getString("code"));
 		assertTrue(undeclared.toString(), undeclared.getString("message").contains("\"region\" is not an input declared by .Replay (declared inputs: limit, minTotal)"));
-		assertTrue(undeclared.toString(), undeclared.getString("hint").startsWith("Choose a declared input, or declare \"region\""));
+		assertTrue(undeclared.toString(), undeclared.getString("hint").contains("Add input under the Inputs node of .Replay"));
 		assertEquals(undeclared.toString(), "name", undeclared.getString("property"));
 		var declared = row(object("byLimit"));
 		assertFalse("a declared parameter tells something: " + declared, declared.has("diagnostics") || declared.has("diagnosticsBelow"));

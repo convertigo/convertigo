@@ -4,9 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 
+import java.util.List;
+
 import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 
+import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
@@ -54,6 +59,60 @@ public class GetChildrenStateTest {
 		var children = new JSONArray().put("child");
 
 		assertSame(children, Get.loadedChildrenState(container, children, false));
+	}
+
+	@Test
+	public void marksEngineAndProjectRowsFromTheCurrentProjection() throws Exception {
+		var engine = new FlowEngine() {
+			@Override
+			public List<DatabaseObject> getFlowVirtualChildren() {
+				throw new AssertionError("serializing a badge must not project the tree");
+			}
+		};
+		var project = new Project() {
+			@Override
+			public FlowEngine getFlowEngine() {
+				return engine;
+			}
+		};
+		var warning = new FlowVirtualObject();
+		warning.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"warning\"}]}");
+		var error = new FlowVirtualObject();
+		error.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"error\"}]}");
+		var parent = new FlowVirtualObject() {
+			@Override
+			public List<DatabaseObject> getDatabaseObjectChildren() {
+				return List.of(warning, error);
+			}
+		};
+		var rows = List.<DatabaseObject>of(engine, project);
+		for (var object : rows) {
+			var row = new JSONObject().put("children", true);
+			Get.putDiagnostics(object, row);
+			assertEquals("{\"children\":true}", row.toString());
+		}
+
+		engine.restoreFlowVirtualChildrenCache(List.of(parent));
+		for (var object : rows) {
+			var row = new JSONObject().put("children", true);
+			Get.putDiagnostics(object, row);
+			assertEquals("error", row.getString("diagnosticsBelow"));
+			assertFalse(row.has("diagnostics"));
+		}
+		error.setVirtualInfo("");
+		for (var object : rows) {
+			var row = new JSONObject();
+			Get.putDiagnostics(object, row);
+			assertEquals("warning", row.getString("diagnosticsBelow"));
+		}
+
+		engine.clearFlowVirtualChildrenCache();
+		var row = new JSONObject().put("children", true);
+		var unchanged = row.toString();
+		Get.putDiagnostics(project, row);
+		assertEquals(unchanged, row.toString());
+		Get.putDiagnostics(new Project(), row);
+		assertEquals(unchanged, row.toString());
 	}
 
 	@Test

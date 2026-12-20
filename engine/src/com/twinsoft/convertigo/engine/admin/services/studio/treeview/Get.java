@@ -219,6 +219,7 @@ public class Get extends JSonService {
 		obj.put("tags", new JSONObject(com.twinsoft.convertigo.engine.tags.TagManager.get().projectBadges(projectName).toString()).getJSONArray("tags"));
 		var loaded = Engine.theApp.databaseObjectsManager.getLoadedProjectByName(projectName);
 		if (loaded != null && loaded.hasChanged) obj.put("modified", true);
+		putDiagnostics(loaded, obj);
 		var yamlFile = Engine.projectYamlFile(projectName);
 		if (loaded != null || yamlFile.isFile()) {
 			obj.put("yamlFormat", (loaded != null ? loaded.getYamlFormat()
@@ -565,15 +566,23 @@ public class Get extends JSonService {
 	 * show them. Read from the objects the tree already holds; an object that tells nothing gets neither.
 	 */
 	static void putDiagnostics(DatabaseObject dbo, JSONObject node) throws Exception {
+		var below = "";
 		if (dbo instanceof FlowVirtualObject virtual) {
 			var diagnostics = virtual.getDiagnostics();
 			if (diagnostics != null) {
 				node.put("diagnostics", diagnostics);
 			}
-			var below = virtual.getDiagnosticSeverityBelow();
-			if (!below.isEmpty()) {
-				node.put("diagnosticsBelow", below);
+			below = virtual.getDiagnosticSeverityBelow();
+		} else if (dbo instanceof FlowEngine engine) {
+			below = engine.projectedDiagnosticSeverity();
+		} else if (dbo instanceof Project project && (project.isOriginal() || project.isSubLoaded)) {
+			var engine = project.getFlowEngine();
+			if (engine != null) {
+				below = engine.projectedDiagnosticSeverity();
 			}
+		}
+		if (!below.isEmpty()) {
+			node.put("diagnosticsBelow", below);
 		}
 	}
 

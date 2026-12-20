@@ -234,8 +234,12 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	 *  when nothing is told below
 	 */
 	public String getDiagnosticSeverityBelow() {
+		return diagnosticSeverityOf(getDatabaseObjectChildren());
+	}
+
+	static String diagnosticSeverityOf(List<DatabaseObject> children) {
 		var worst = "";
-		for (var child : getDatabaseObjectChildren()) {
+		for (var child : children) {
 			if (child instanceof FlowVirtualObject virtual) {
 				var severity = virtual.diagnosticSeverity();
 				if (!"error".equals(severity)) {
