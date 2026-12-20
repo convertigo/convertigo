@@ -46,7 +46,7 @@
 		servesFrontend,
 		startsFrontend
 	} from '#lib/studio/frontendLaunch.js';
-	import { frontendPrivateCalls } from '#lib/studio/frontendPrivateCalls.js';
+	import { frontendPrivateCalls, latestPrivateCalls } from '#lib/studio/frontendPrivateCalls.js';
 	import { loadPaletteContext, parentPaletteId } from '#lib/studio/paletteContext.js';
 	import { projectFileFolders } from '#lib/studio/projectFileFolders.js';
 	import { mustConfirmProjectReload, projectReloadQuestion } from '#lib/studio/projectReload.js';
@@ -357,7 +357,6 @@
 	 * @type {import('#lib/studio/frontendPrivateCalls.js').PrivateCallsTold}
 	 */
 	let applicationPrivateCalls = $state({ projectName: '', calls: [] });
-	let privateCallsSerial = 0;
 	/** @type {{ projectName: string, sourcePath: string } | null} */
 	let pendingStudioNavigation = null;
 	let frontendTheme = $state(
@@ -832,7 +831,13 @@
 		// project, as a page or the accessibility of a requestable may have changed, and never in between
 		void flowRefreshSerial;
 		const projectName = applicationShown ? applicationProjectName : '';
-		untrack(() => void readApplicationPrivateCalls(projectName));
+		untrack(() =>
+			readApplicationPrivateCalls(projectName).then((told) => {
+				if (told) {
+					applicationPrivateCalls = told;
+				}
+			})
+		);
 	});
 
 	$effect(() => {
@@ -2653,30 +2658,18 @@
 
 	/**
 	 * Reads the private requestables the application of a project calls in the menu of its frontend builder,
-	 * for its preview. A read in the background: a failure tells nothing, at this refresh or the next ones.
-	 * @param {string} projectName empty when no application is shown
+	 * for its preview. A read in the background: the latest one alone is told, and a failure tells nothing,
+	 * at this refresh or the next ones.
 	 */
-	async function readApplicationPrivateCalls(projectName) {
-		const serial = ++privateCallsSerial;
-		/** @type {import('#lib/studio/frontendPrivateCalls.js').PrivateCall[]} */
-		let calls = [];
-		try {
-			if (projectName) {
-				calls = await frontendPrivateCalls(
-					frontendBuilderCandidates(
-						projectName,
-						parseSelection(selectedId).projectName === projectName ? selectedId : projectName
-					),
-					(id) => getStudioContextMenu(id, { silentError: () => true })
-				);
-			}
-		} catch {
-			// nothing is told of calls that could not be read
-		}
-		if (serial === privateCallsSerial) {
-			applicationPrivateCalls = { projectName, calls };
-		}
-	}
+	const readApplicationPrivateCalls = latestPrivateCalls((projectName) =>
+		frontendPrivateCalls(
+			frontendBuilderCandidates(
+				projectName,
+				parseSelection(selectedId).projectName === projectName ? selectedId : projectName
+			),
+			(id) => getStudioContextMenu(id, { silentError: () => true })
+		)
+	);
 
 	/**
 	 * Prefer the builder encoded in the current source selection. The two

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	frontendPrivateCalls,
+	latestPrivateCalls,
 	privateCallsNotice,
 	privateCallsOf,
 	requestableTreeId
@@ -78,6 +79,48 @@ describe('The private requestables the application of a project calls', () => {
 		const menu = vi.fn(async () => ({ menu: { ok: true, items: [] } }));
 		await expect(frontendPrivateCalls(['Ngx.FlowEngine', 'Ngx.Engine'], menu)).resolves.toEqual([]);
 		expect(menu).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('The private calls of the shown application, read in the background', () => {
+	/** a read whose answer comes when the test gives it */
+	function pending() {
+		/** @type {Map<string, { resolve: (calls: any[]) => void, reject: (error: Error) => void }>} */
+		const answers = new Map();
+		const read = vi.fn(
+			(/** @type {string} */ projectName) =>
+				new Promise((resolve, reject) => answers.set(projectName, { resolve, reject }))
+		);
+		return { read, answers };
+	}
+
+	it('tell the latest read only: an answer that comes after a later read began is dropped', async () => {
+		const { read, answers } = pending();
+		const readCalls = latestPrivateCalls(read);
+		const first = readCalls('Shop');
+		const second = readCalls('Other');
+		answers.get('Other')?.resolve([me]);
+		answers.get('Shop')?.resolve([replay]);
+		await expect(second).resolves.toEqual({ projectName: 'Other', calls: [me] });
+		await expect(first).resolves.toBeNull();
+	});
+
+	it('are none when no application is shown, which clears what a read still running would tell', async () => {
+		const { read, answers } = pending();
+		const readCalls = latestPrivateCalls(read);
+		const shown = readCalls('Shop');
+		const hidden = readCalls('');
+		answers.get('Shop')?.resolve([replay]);
+		await expect(hidden).resolves.toEqual({ projectName: '', calls: [] });
+		await expect(shown).resolves.toBeNull();
+		expect(read).toHaveBeenCalledTimes(1);
+	});
+
+	it('are none, without an error, when the read fails', async () => {
+		const readCalls = latestPrivateCalls(async () => {
+			throw new Error('service unavailable');
+		});
+		await expect(readCalls('Shop')).resolves.toEqual({ projectName: 'Shop', calls: [] });
 	});
 });
 

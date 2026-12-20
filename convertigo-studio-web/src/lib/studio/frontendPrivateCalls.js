@@ -70,6 +70,30 @@ export async function frontendPrivateCalls(candidates, menu) {
 }
 
 /**
+ * Reads the private calls of the shown application in the background, the latest read alone being told: an
+ * answer that comes after a later read began is dropped, as the project shown or refreshed since.
+ * @param {(projectName: string) => Promise<PrivateCall[]>} read reads them for the application of a project
+ * @returns {(projectName: string) => Promise<PrivateCallsTold | null>} reads them for a project; null when a
+ *  later read began. No project (no application shown) tells no call, and a read that fails tells none either
+ */
+export function latestPrivateCalls(read) {
+	let serial = 0;
+	return async (projectName) => {
+		const mine = ++serial;
+		/** @type {PrivateCall[]} */
+		let calls = [];
+		try {
+			if (projectName) {
+				calls = await read(projectName);
+			}
+		} catch {
+			// nothing is told of calls that could not be read
+		}
+		return mine === serial ? { projectName, calls } : null;
+	};
+}
+
+/**
  * @param {PrivateCall} call
  * @returns {string} the id of its requestable in the tree, the one of a sequence or of a transaction of a
  *  connector; empty when its names are not told
