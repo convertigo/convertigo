@@ -220,27 +220,33 @@ public class Get extends JSonService {
 		var type = schema == null ? "" : schema.optString("type", "");
 		var properties = schema == null ? null : schema.optJSONObject("properties");
 		// an object known as a map (keys that are data) has no field to list, and is known
-		var known = schema != null && !"unknown".equals(type) && (!type.isEmpty() && !"object".equals(type)
+		var known = schema != null && !"unknown".equals(type) && !"null".equals(type) && (!type.isEmpty() && !"object".equals(type)
 				|| properties != null && properties.length() > 0 || schema.optJSONObject("additionalProperties") != null);
+		// a run already learned a result, which may tell nothing (an empty or null result) or less than the code
+		var ran = response != null && response.optBoolean("learned", false);
 		String description;
 		if (response != null && response.optBoolean("declared", false)) {
 			description = "The schema of its result, declared by the outputs of its header.";
-		} else if (response != null && response.optBoolean("learned", false) && "learned".equals(response.optString("source"))) {
+		} else if (ran && known && "learned".equals(response.optString("source"))) {
 			// the learned schema is the one shown: one that tells less than the code (a script changed since its last
-			// run) is not, and the row then says to run it
+			// run) or nothing is not, and the row then says to run it with data
 			description = "The schema of its result, learned from its runs in the Studio: the data pickers of the pages that call it"
 					+ " list its paths. Run it again in the Execution tab to complete it: a later run adds what it sees and removes"
 					+ " nothing, so the fields of an older version stay until the file _flow/schemas/" + name
 					+ "/result.out.schema.json is removed. An object whose keys are data is shown as a map, without its keys.";
 		} else if (known) {
-			description = "The schema of its result, read from its code only: run it once in the Execution tab to learn the schema"
-					+ " of its real result, which the data pickers of the pages that call it list.";
+			description = "The schema of its result, read from its code only: run it " + (ran ? "again, with data," : "once")
+					+ " in the Execution tab to learn the schema of its real result, which the data pickers of the pages that call it list.";
+		} else if (ran) {
+			description = "Its runs in the Studio returned no field to list (an empty or null result): run it in the Execution tab"
+					+ " with data, and the data pickers of the pages that call it list the paths of its result.";
 		} else {
 			description = "Run it once in the Execution tab: the schema of its result is learned, and the data pickers of the pages"
 					+ " that call it list its paths.";
 		}
 		return JsonUtils.copy(info).put("name", "P_OutputSchema")
-				.put("value", known ? schema.toString(2) : "Not known yet: run it once in the Execution tab.")
+				.put("value", known ? schema.toString(2)
+						: ran ? "Not known yet: run it in the Execution tab with data." : "Not known yet: run it once in the Execution tab.")
 				.put("isMultiline", known)
 				.put("shortDescription", description);
 	}

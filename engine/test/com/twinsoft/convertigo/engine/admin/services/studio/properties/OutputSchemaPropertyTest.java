@@ -51,6 +51,24 @@ public class OutputSchemaPropertyTest {
 			var shown = Get.outputSchemaProperty(info, "ListOrders", new JSONObject(answer)).getString("shortDescription");
 			assertEquals(shown, true, shown.contains("read from its code only") && !shown.contains("learned from its runs"));
 		}
+		// runs that returned no field ({} or null) tell nothing: the row says to run it with data, not to run it once, and
+		// shows no null schema
+		for (var answer : new String[] {
+				"{\"ok\":true,\"source\":\"static\",\"learned\":true,\"schema\":{\"type\":\"object\",\"properties\":{}}}",
+				"{\"ok\":true,\"source\":\"learned\",\"learned\":true,\"schema\":{\"type\":\"object\",\"properties\":{}}}",
+				"{\"ok\":true,\"source\":\"learned\",\"learned\":true,\"schema\":{\"type\":\"null\"}}" }) {
+			var empty = Get.outputSchemaProperty(info, "ListOrders", new JSONObject(answer));
+			assertEquals(answer, "Not known yet: run it in the Execution tab with data.", empty.getString("value"));
+			assertEquals(answer, false, empty.getBoolean("isMultiline"));
+			var said = empty.getString("shortDescription");
+			assertEquals(said, true, said.startsWith("Its runs in the Studio returned no field to list") && said.contains("with data")
+					&& !said.contains("once") && !said.contains("learned from its runs"));
+		}
+		// the code tells more than the runs so far: run it again, with data
+		var lessThanCode = Get.outputSchemaProperty(info, "ListOrders", new JSONObject(
+				"{\"ok\":true,\"source\":\"static\",\"learned\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"orders\":{\"type\":\"integer\"}}}}"))
+				.getString("shortDescription");
+		assertEquals(lessThanCode, true, lessThanCode.contains("run it again, with data,") && !lessThanCode.contains("once"));
 		// a result that is a map (keys that are data) is a known result
 		var map = Get.outputSchemaProperty(info, "ListOrders", new JSONObject(
 				"{\"ok\":true,\"source\":\"learned\",\"learned\":true,"
