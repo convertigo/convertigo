@@ -46,9 +46,11 @@ import org.eclipse.jgit.api.ResetCommand.ResetType;
 import org.eclipse.jgit.diff.DiffFormatter;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.GpgConfig;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
+import org.eclipse.jgit.lib.Signers;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.RemoteRefUpdate;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
@@ -243,6 +245,20 @@ public class SourceControl extends JSonService {
 		return false;
 	}
 
+	/**
+	 * Makes the first commit of a new repository, with all its files. When Git signs the commits and the engine
+	 * has no signer for their format, this commit is made unsigned; a signer that fails still fails it.
+	 */
+	static void initialCommit(Git git) throws Exception {
+		git.add().addFilepattern(".").call();
+		var commit = git.commit().setMessage("Initial commit");
+		var gpgConfig = new GpgConfig(git.getRepository().getConfig());
+		if (gpgConfig.isSignCommits() && Signers.get(gpgConfig.getKeyFormat()) == null) {
+			commit.setSign(Boolean.FALSE);
+		}
+		commit.call();
+	}
+
 	@Override
 	protected void getServiceResult(HttpServletRequest request, JSONObject response) throws Exception {
 		if ("decorations".equals(request.getParameter("action"))) {
@@ -259,8 +275,7 @@ public class SourceControl extends JSonService {
 		if ("init".equals(action)) {
 			if (GitUtils.getWorkingDir(projectDir) == null) {
 				try (var git = Git.init().setDirectory(projectDir).call()) {
-					git.add().addFilepattern(".").call();
-					git.commit().setMessage("Initial commit").call();
+					initialCommit(git);
 				}
 			}
 			action = "status";
