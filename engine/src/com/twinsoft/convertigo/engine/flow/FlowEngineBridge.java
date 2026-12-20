@@ -3712,6 +3712,9 @@ public class FlowEngineBridge {
 		case "preload", "run", "analyze", "search", "resourceSearch", "resourceList", "resourceGet", "flowSourceGet", "flowSourceValidate",
 				"flowCodeGet", "flowCodeStatus", "flowCodeCheck", "flowCodeRg", "flowCodeRun", "flowCodeAnalyze", "blockCodeGet",
 				"blockCodeRg", "requestableList", "requestableSchema", "types" -> true;
+		// a menu tells what may be done and does none of it: the one of a frontend node, asked again each time as its
+		// state changes without a source (isCacheableMethod), leaves the kept responses and the walk of its project
+		case "contextMenu" -> true;
 		default -> false;
 		};
 	}

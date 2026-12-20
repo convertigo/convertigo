@@ -267,4 +267,20 @@ public class FlowEngineBridgeCacheTest {
 		assertTrue((boolean) method.invoke(null, "authoringTree", request));
 		assertFalse((boolean) method.invoke(null, "applySourceMutation", request));
 	}
+
+	@Test
+	public void asksTheMenuOfAFrontendNodeAgainAsARead() throws Exception {
+		var kept = FlowEngineBridge.class.getDeclaredMethod("isCacheableMethod", String.class, JSONObject.class);
+		kept.setAccessible(true);
+		var invalidates = FlowEngineBridge.class.getDeclaredMethod("invalidatesMethodResponseCache", String.class, JSONObject.class);
+		invalidates.setAccessible(true);
+		var request = new JSONObject()
+				.put("frontendSourceDrafts", new JSONObject())
+				.put("targetObject", new JSONObject().put("kind", "frontendBuilder").put("path", "frontends.builder_svelte"));
+
+		assertFalse("its state changes without a source: asked again", (boolean) kept.invoke(null, "contextMenu", request));
+		assertFalse("a read: the kept responses stay", (boolean) invalidates.invoke(null, "contextMenu", request));
+		assertTrue("an action of the same node may write", (boolean) invalidates.invoke(null, "contextAction", request));
+		assertTrue("the menu of the engine is kept", (boolean) kept.invoke(null, "contextMenu", new JSONObject()));
+	}
 }

@@ -217,6 +217,45 @@ public class FlowAuthoringDiskCacheBridgeTest {
 		assertNotEquals("its project walked again", before, key());
 	}
 
+	private static int keptResponses() throws Exception {
+		var field = FlowEngineBridge.class.getDeclaredField("methodResponseCache");
+		field.setAccessible(true);
+		return ((BoundedResponseCache<?>) field.get(null)).size();
+	}
+
+	private static long memoryHits() throws Exception {
+		var field = FlowEngineBridge.class.getDeclaredField("methodResponseCacheHits");
+		field.setAccessible(true);
+		return ((java.util.concurrent.atomic.LongAdder) field.get(null)).sum();
+	}
+
+	@Test
+	public void theMenuOfAFrontendNodeLeavesTheKeptResponsesInPlace() throws Exception {
+		provider();
+		var before = key();
+		Assume.assumeNotNull("files of the provider modified in the last seconds: not kept on disk", before);
+		var bridge = new FlowEngineBridge();
+		assertTrue(bridge.describeTree(owner).optBoolean("ok"));
+		var kept = keptResponses();
+		assertTrue("the tree is kept", kept > 0);
+		// a file changed within the delay of the changes made outside the engine: a project walked again would show it
+		var block = project.resolve("_flow/blocks/proof/outside.block.js");
+		Files.writeString(block, "written outside the engine");
+		Files.setLastModifiedTime(block, FileTime.fromMillis(System.currentTimeMillis() - 30_000));
+		assertEquals(before, key());
+
+		// what the Studio asks at each refresh of the preview of an application
+		var menu = bridge.contextMenu(owner, new JSONObject().put("targetObject", new JSONObject()
+				.put("kind", "frontendBuilder").put("type", "svelte").put("path", "frontends.builder_svelte")));
+		assertTrue(menu.toString(), menu.optBoolean("ok"));
+		assertEquals("the kept responses stay", kept, keptResponses());
+		assertEquals("its project is not walked again", before, key());
+		var hits = memoryHits();
+		bridge.describeTree(owner);
+		assertEquals("the tree is served as kept", hits + 1, memoryHits());
+		assertEquals("the menu itself is asked again each time", kept, keptResponses());
+	}
+
 	@Test
 	public void theSharedDefinitionsOfAResponseTravelWithIt() throws Exception {
 		var shared = Engine.theApp.getShareServerMap();

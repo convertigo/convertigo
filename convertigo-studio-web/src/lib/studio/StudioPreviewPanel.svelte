@@ -29,6 +29,7 @@
 		themeContextRequestMessage
 	} from './flowAuthoring';
 	import { frontendPreviewState } from './frontendLaunch';
+	import { privateCallsNotice } from './frontendPrivateCalls';
 	import { attachNgxAuthoring } from './ngxAuthoring';
 	import {
 		addCustomDevice,
@@ -43,6 +44,7 @@
 	import StudioCaptureDialog from './StudioCaptureDialog.svelte';
 	import StudioDevicePanel from './StudioDevicePanel.svelte';
 	import StudioEmptyState from './StudioEmptyState.svelte';
+	import StudioPrivateCallsNotice from './StudioPrivateCallsNotice.svelte';
 	import { studioPrompt } from './studioPrompt.svelte.js';
 	import StudioShareQr from './StudioShareQr.svelte';
 
@@ -80,7 +82,7 @@
 	const labeledButtonClasses =
 		'button-ico-secondary studio-preview__labeled h-8! w-fit! justify-center px-2!';
 
-	/** @type {{ projectName?: string, previewUrlOverride?: string, previewMode?: 'production' | 'development', previewModeBusy?: boolean, onPreviewModeChange?: (mode: 'production' | 'development') => void | Promise<void>, launch?: import('./frontendLaunch').FrontendLaunch, selectedDeviceId?: string, landscape?: boolean, showDeviceSelector?: boolean, showDeviceDrawer?: boolean, authoringMode?: 'browse' | 'select' | 'move', selectedAuthoringReference?: import('./flowAuthoring').FlowAuthoringReference | null, onAuthoringSelect?: (reference: import('./flowAuthoring').FlowAuthoringReference) => void | Promise<void>, onAuthoringDrop?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after', payload: any }) => void | Promise<void>, onAuthoringMove?: (request: { source: import('./flowAuthoring').FlowAuthoringReference, reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, onAuthoringActions?: (reference: import('./flowAuthoring').FlowAuthoringReference) => import('./flowAuthoring').FlowAuthoringAction[] | Promise<import('./flowAuthoring').FlowAuthoringAction[]>, onAuthoringAction?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, action: string }) => void | Promise<void>, onThemeContext?: (context: { mode: string, palette: string, tokens: any[] }) => void, reloadSerial?: number, ngxReference?: { id: string, classes: string[], segment: string } | null, onNgxSelect?: (priority: string) => void | Promise<void>, onNgxDrop?: (request: { priority: string, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, ngxCanDrop?: () => boolean, onNgxDragStart?: (priority: string) => void, onNgxDragEnd?: () => void, activity?: { phase: string, progress: number, result?: string, serial?: number } }} */
+	/** @type {{ projectName?: string, previewUrlOverride?: string, previewMode?: 'production' | 'development', previewModeBusy?: boolean, onPreviewModeChange?: (mode: 'production' | 'development') => void | Promise<void>, launch?: import('./frontendLaunch').FrontendLaunch, privateCalls?: import('./frontendPrivateCalls').PrivateCallsTold, onRevealRequestable?: (id: string) => void | Promise<void>, selectedDeviceId?: string, landscape?: boolean, showDeviceSelector?: boolean, showDeviceDrawer?: boolean, authoringMode?: 'browse' | 'select' | 'move', selectedAuthoringReference?: import('./flowAuthoring').FlowAuthoringReference | null, onAuthoringSelect?: (reference: import('./flowAuthoring').FlowAuthoringReference) => void | Promise<void>, onAuthoringDrop?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after', payload: any }) => void | Promise<void>, onAuthoringMove?: (request: { source: import('./flowAuthoring').FlowAuthoringReference, reference: import('./flowAuthoring').FlowAuthoringReference, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, onAuthoringActions?: (reference: import('./flowAuthoring').FlowAuthoringReference) => import('./flowAuthoring').FlowAuthoringAction[] | Promise<import('./flowAuthoring').FlowAuthoringAction[]>, onAuthoringAction?: (request: { reference: import('./flowAuthoring').FlowAuthoringReference, action: string }) => void | Promise<void>, onThemeContext?: (context: { mode: string, palette: string, tokens: any[] }) => void, reloadSerial?: number, ngxReference?: { id: string, classes: string[], segment: string } | null, onNgxSelect?: (priority: string) => void | Promise<void>, onNgxDrop?: (request: { priority: string, position: 'before' | 'inside' | 'after' }) => void | Promise<void>, ngxCanDrop?: () => boolean, onNgxDragStart?: (priority: string) => void, onNgxDragEnd?: () => void, activity?: { phase: string, progress: number, result?: string, serial?: number } }} */
 	let {
 		projectName = '',
 		previewUrlOverride = '',
@@ -88,6 +90,8 @@
 		previewModeBusy = false,
 		onPreviewModeChange,
 		launch,
+		privateCalls = { projectName: '', calls: [] },
+		onRevealRequestable,
 		selectedDeviceId = $bindable('none'),
 		landscape = $bindable(false),
 		showDeviceSelector = true,
@@ -216,6 +220,15 @@
 			built: !notBuilt,
 			launch: launch?.status
 		})
+	);
+	/**
+	 * the private requestables the application calls, which refuse its users: the ones told for the project
+	 * of this preview, not the ones of the project previewed before
+	 */
+	let privateNotice = $derived(
+		privateCalls?.projectName === projectName
+			? privateCallsNotice(privateCalls.calls, projectName)
+			: null
 	);
 	/** the development server asked and not served yet: the preview tells it, rather than show the built application */
 	let devStarting = $derived(previewMode === 'development' && !previewUrlOverride);
@@ -1572,6 +1585,11 @@
 					/>
 				{/if}
 			</div>
+			{#if privateNotice}
+				<!-- a line of the toolbar, whose height the device drawer follows: the application stays whole;
+				     it leaves with the toolbar when the application stops -->
+				<StudioPrivateCallsNotice notice={privateNotice} onReveal={onRevealRequestable} />
+			{/if}
 		</form>
 
 		{#if moreOpen}

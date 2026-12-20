@@ -46,6 +46,7 @@
 		servesFrontend,
 		startsFrontend
 	} from '#lib/studio/frontendLaunch.js';
+	import { frontendPrivateCalls } from '#lib/studio/frontendPrivateCalls.js';
 	import { loadPaletteContext, parentPaletteId } from '#lib/studio/paletteContext.js';
 	import { projectFileFolders } from '#lib/studio/projectFileFolders.js';
 	import { mustConfirmProjectReload, projectReloadQuestion } from '#lib/studio/projectReload.js';
@@ -350,6 +351,13 @@
 	 * @type {SvelteMap<string, import('#lib/studio/frontendLaunch.js').FrontendLaunch>}
 	 */
 	const frontendLaunches = new SvelteMap();
+	/**
+	 * the private requestables the application of a project calls, as its frontend builder told them at the
+	 * last refresh of the project: its preview tells them
+	 * @type {import('#lib/studio/frontendPrivateCalls.js').PrivateCallsTold}
+	 */
+	let applicationPrivateCalls = $state({ projectName: '', calls: [] });
+	let privateCallsSerial = 0;
 	/** @type {{ projectName: string, sourcePath: string } | null} */
 	let pendingStudioNavigation = null;
 	let frontendTheme = $state(
@@ -539,6 +547,12 @@
 	);
 	/** what the preview tells of the launch of the application of its project */
 	let frontendLaunch = $derived(frontendLaunches.get(applicationProjectName));
+	/** whether the preview shows the application of its project, rather than what is known of its launch */
+	let applicationShown = $derived(
+		studioReady &&
+			Boolean(dockOpen.frontend) &&
+			frontendPreviewShows(applicationProjectName) === 'application'
+	);
 	let frontendThemeContext = $derived(
 		frontendTheme.projectName === applicationProjectName ? frontendTheme.context : null
 	);
@@ -799,16 +813,7 @@
 		if (
 			!studioReady ||
 			!dockOpen.frontend ||
-			!['none', 'failed'].includes(
-				frontendPreviewState({
-					projectName,
-					served: Boolean(frontendPreviewUrl),
-					built:
-						Projects.projects.find((project) => project?.name === projectName)?.hasFrontend !==
-						'false',
-					launch: frontendLaunches.get(projectName)?.status
-				})
-			)
+			!['none', 'failed'].includes(frontendPreviewShows(projectName))
 		) {
 			return;
 		}
@@ -820,6 +825,14 @@
 				false
 			);
 		});
+	});
+
+	$effect(() => {
+		// the private requestables the shown application calls are asked when it shows and at each refresh of its
+		// project, as a page or the accessibility of a requestable may have changed, and never in between
+		void flowRefreshSerial;
+		const projectName = applicationShown ? applicationProjectName : '';
+		untrack(() => void readApplicationPrivateCalls(projectName));
 	});
 
 	$effect(() => {
@@ -2625,6 +2638,47 @@
 	}
 
 	/**
+	 * @param {string} projectName
+	 * @returns what the preview shows of the application of a project, as its panel tells it
+	 */
+	function frontendPreviewShows(projectName) {
+		return frontendPreviewState({
+			projectName,
+			served: Boolean(frontendPreviewUrl),
+			built:
+				Projects.projects.find((project) => project?.name === projectName)?.hasFrontend !== 'false',
+			launch: frontendLaunches.get(projectName)?.status
+		});
+	}
+
+	/**
+	 * Reads the private requestables the application of a project calls in the menu of its frontend builder,
+	 * for its preview. A read in the background: a failure tells nothing, at this refresh or the next ones.
+	 * @param {string} projectName empty when no application is shown
+	 */
+	async function readApplicationPrivateCalls(projectName) {
+		const serial = ++privateCallsSerial;
+		/** @type {import('#lib/studio/frontendPrivateCalls.js').PrivateCall[]} */
+		let calls = [];
+		try {
+			if (projectName) {
+				calls = await frontendPrivateCalls(
+					frontendBuilderCandidates(
+						projectName,
+						parseSelection(selectedId).projectName === projectName ? selectedId : projectName
+					),
+					(id) => getStudioContextMenu(id, { silentError: () => true })
+				);
+			}
+		} catch {
+			// nothing is told of calls that could not be read
+		}
+		if (serial === privateCallsSerial) {
+			applicationPrivateCalls = { projectName, calls };
+		}
+	}
+
+	/**
 	 * Prefer the builder encoded in the current source selection. The two
 	 * conventional fallbacks keep old Flow projects and tests discoverable
 	 * when only the project root is selected.
@@ -4269,6 +4323,8 @@
 		previewModeBusy={frontendPreviewBusy}
 		onPreviewModeChange={changeFrontendPreviewMode}
 		launch={frontendLaunch}
+		privateCalls={applicationPrivateCalls}
+		onRevealRequestable={revealTarget}
 		bind:selectedDeviceId={frontendDeviceId}
 		bind:landscape={frontendLandscape}
 		showDeviceSelector={false}
