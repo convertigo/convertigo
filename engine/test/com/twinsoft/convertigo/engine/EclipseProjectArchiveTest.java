@@ -84,6 +84,26 @@ public class EclipseProjectArchiveTest {
 		}
 	}
 
+	@Test public void aProjectWithNothingButItsYamlIsExportedWithoutItsTestCases() throws Exception {
+		Project project = new Project();
+		project.setName("Demo");
+		Files.createDirectories(Path.of(Engine.projectDir("Demo")));
+		write(Path.of(Engine.projectDir("Demo")), "c8oProject.yaml", "with the test cases");
+		var options = EnumSet.copyOf(ArchiveExportOption.all);
+		options.remove(ArchiveExportOption.includeTestCase);
+
+		File archive = CarUtils.makeArchive(folder.newFile("yaml-only.car"), project, options);
+
+		try (ZipFile zip = new ZipFile(archive)) {
+			assertEquals(java.util.List.of("Demo/c8oProject.yaml"),
+					zip.stream().filter(entry -> !entry.isDirectory()).map(ZipEntry::getName).toList());
+			try (var yaml = zip.getInputStream(zip.getEntry("Demo/c8oProject.yaml"))) {
+				var text = new String(yaml.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+				assertTrue(text, text.contains("Demo [core.Project]"));
+			}
+		}
+	}
+
 	@Test public void legacyArchiveStillDeploysAndRenamesItsEclipseDescription() throws Exception {
 		for (String target : new String[] {"Legacy", "Renamed"}) {
 			Path archive = folder.newFile(target + ".car").toPath();

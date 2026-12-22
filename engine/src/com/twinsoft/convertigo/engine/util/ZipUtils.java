@@ -54,8 +54,9 @@ public class ZipUtils {
 		File file = new File(archiveFileName);
 		try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(file))) {
 			ZipOutputStream zos = new ZipOutputStream(bos, Charset.forName("UTF-8"));
-			int nbZipEntries = ZipUtils.putEntries(zos, sDir, sRelativeDir, excludedFiles == null ? Collections.<File>emptySet() : excludedFiles);
-			if (nbZipEntries > 0) zos.close();
+			ZipUtils.putEntries(zos, sDir, sRelativeDir, excludedFiles == null ? Collections.<File>emptySet() : excludedFiles);
+			// without any entry too: a file of 0 bytes is not an archive
+			zos.close();
 			return file;
 		}
 	}

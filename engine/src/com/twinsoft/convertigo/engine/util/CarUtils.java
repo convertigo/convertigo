@@ -105,6 +105,8 @@ public class CarUtils {
 				URI zip_disk = URI.create("jar:" + f.toURI());
 				try (FileSystem zipfs = FileSystems.newFileSystem(zip_disk, zip_properties)) {
 					Path addNewFile = skipTestCase.getParentFile().toPath();
+					// missing when the project has nothing but its YAML files, which the archive does not have yet
+					Files.createDirectories(zipfs.getPath(projectName));
 					try (var walk = Files.walk(addNewFile)) {
 						walk.forEach(p -> {
 							try {
