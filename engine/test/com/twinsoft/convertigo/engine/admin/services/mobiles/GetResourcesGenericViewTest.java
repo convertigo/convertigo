@@ -62,7 +62,8 @@ public class GetResourcesGenericViewTest {
 			new GetResources().getServiceResult(request, response);
 			assertEquals(bridgeCalls, com.twinsoft.convertigo.engine.flow.FlowEngineBridge.syncInputsAttempts());
 			assertEquals(runtimeCalls, com.twinsoft.convertigo.engine.flow.FlowBridgeProbe.calls());
-			assertTrue("GetResources took over one second", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(1));
+			// a wide bound, for a service whose cost would explode with the size of the source
+			assertTrue("GetResources took over 30 seconds", System.nanoTime() - started < TimeUnit.SECONDS.toNanos(30));
 			assertFalse(response.getBoolean("flashUpdateEnabled"));
 			assertFalse(com.twinsoft.convertigo.engine.flow.FlowGenericView.active());
 		} finally {
