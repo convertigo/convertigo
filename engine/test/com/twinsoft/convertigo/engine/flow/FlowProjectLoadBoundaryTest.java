@@ -119,6 +119,46 @@ public class FlowProjectLoadBoundaryTest {
 		FlowProjectLoadBoundary.beforeImport(ordinary, manager);
 	}
 
+	@Test public void anUnreadableProjectTellsWhy() throws Exception {
+		var duplicate = unreadable("Duplicate", "convertigo: 8.5.0.m006\nDuplicate [core.Project]:\n  comment: one\n  comment: two\n");
+		var truncated = unreadable("Truncated", "convertigo: 8.5.0.m006\nTruncated [core.Project]:\n  comment: \"cut");
+
+		var error = assertThrows(EngineException.class, () -> FlowProjectLoadBoundary.beforeImport(duplicate, manager));
+		assertEquals("Unable to read the project \"Duplicate\": Cannot read standard YAML c8oProject.yaml: Duplicate mapping key at line 4, column 12",
+				error.getMessage());
+		error = assertThrows(EngineException.class, () -> FlowProjectLoadBoundary.beforeImport(truncated, manager));
+		assertTrue(error.getMessage(), error.getMessage()
+				.startsWith("Unable to read the project \"Truncated\": Invalid standard YAML in c8oProject.yaml at line "));
+	}
+
+	@Test public void anUnreadableReferenceDoesNotPreventAProjectFromLoading() throws Exception {
+		unreadable("Broken", "convertigo: 8.5.0.m006\nBroken [core.Project]:\n  comment: one\n  comment: two\n");
+
+		FlowProjectLoadBoundary.beforeImport(project("Ordinary", "Broken"), manager);
+	}
+
+	@Test public void anOrdinaryProjectMayKeepItsPrivateFolderBehindALink() throws Exception {
+		var ordinary = project("Ordinary");
+		var elsewhere = folder.newFolder("elsewhere").toPath();
+		var link = ordinary.toPath().getParent().resolve("_private");
+		Files.createSymbolicLink(link, elsewhere);
+		FlowProjectLoadBoundary.beforeImport(ordinary, manager);
+
+		write(ordinary, FlowProjectLoadBoundary.PENDING_FILE, "pending");
+		expectCode("FLOW_PROJECT_RECOVERY_REQUIRED", () -> FlowProjectLoadBoundary.beforeImport(ordinary, manager));
+
+		Files.delete(link);
+		Files.createSymbolicLink(link, Path.of("missing"));
+		FlowProjectLoadBoundary.beforeImport(ordinary, manager);
+	}
+
+	private File unreadable(String name, String yaml) throws Exception {
+		var descriptor = folder.newFolder(name).toPath().resolve("c8oProject.yaml");
+		Files.writeString(descriptor, yaml);
+		descriptors.put(name, descriptor.toFile());
+		return descriptor.toFile();
+	}
+
 	private File project(String name, String... references) throws Exception {
 		var root = folder.newFolder(name).toPath();
 		var text = new StringBuilder("↑convertigo: 8.5.0.m006\n↓" + name + " [core.Project]: \n");

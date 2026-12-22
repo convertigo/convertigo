@@ -1514,7 +1514,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 							if (YamlConverter.getFormat(projectFile) == YamlConverter.Format.STANDARD) {
 								projectName = YamlConverter.projectName(YamlConverter.readYaml(projectFile, true));
 							}
-						} catch (Exception e) { throw new EngineException("Unable to read standard YAML project metadata", e); }
+						} catch (Exception e) { throw new EngineException("Unable to read the project file: " + e.getMessage(), e); }
 						if (projectName == null) try (BufferedReader br = new BufferedReader(
 								new InputStreamReader(new FileInputStream(projectFile), StandardCharsets.UTF_8))) {
 							String line = br.readLine();
@@ -1560,7 +1560,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 					if (YamlConverter.getFormat(projectFile) == YamlConverter.Format.STANDARD) {
 						return YamlConverter.readYaml(projectFile, true).getDocumentElement().getAttribute("convertigo");
 					}
-				} catch (Exception e) { throw new EngineException("Unable to read standard YAML project metadata", e); }
+				} catch (Exception e) { throw new EngineException("Unable to read the project file: " + e.getMessage(), e); }
 				try (BufferedReader br = new BufferedReader(
 						new InputStreamReader(new FileInputStream(projectFile), StandardCharsets.UTF_8))) {
 					String line = br.readLine();

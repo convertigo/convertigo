@@ -42,10 +42,11 @@ public final class FlowProjectLoadBoundary {
 			}
 			checkLocalAdmission(descriptor.getAbsoluteFile().getParentFile().toPath());
 			if (descriptor.isFile()) checkReferences(descriptor, manager, new HashSet<>(), 0);
-		} catch (EngineException e) {
+		} catch (Refusal e) {
 			throw e;
 		} catch (Exception e) {
-			throw new EngineException("FLOW_PROJECT_IMPORT_PREFLIGHT_FAILED", e);
+			throw new EngineException("Unable to read the project \"" + descriptor.getAbsoluteFile().getParentFile().getName() + "\": "
+					+ (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), e);
 		}
 	}
 
@@ -55,9 +56,15 @@ public final class FlowProjectLoadBoundary {
 		if (depth > MAX_REFERENCE_DEPTH) fail("MIGRATION_WORKSPACE_LIMIT", "references");
 		for (var name : ReferencedProjectManager.references(descriptor)) {
 			var reference = registeredDescriptor(name.getParser().getProjectName(), manager);
-			if (reference != null) {
+			if (reference == null) continue;
+			try {
 				checkLocalAdmission(reference.getAbsoluteFile().getParentFile().toPath());
 				if (reference.isFile()) checkReferences(reference, manager, seen, depth + 1);
+			} catch (Refusal e) {
+				throw e;
+			} catch (Exception e) {
+				// an unreadable reference does not prevent a project from loading: its own import tells why
+				Engine.logEngine.warn("Unable to check the referenced project " + reference + ": " + e);
 			}
 		}
 	}
@@ -68,14 +75,15 @@ public final class FlowProjectLoadBoundary {
 
 	/** Package-visible layout seam for import-boundary tests. */
 	static void checkLocalAdmission(Path directory, FlowSourceLayout layout) throws Exception {
-		// Registered project-root links are legitimate, but no marker may be a link.
+		// Registered project-root links are legitimate, but no marker of a Flow project may be a link.
 		var root = directory.toFile().getCanonicalFile().toPath();
-		if (safeEntry(root, PENDING_FILE) != null) fail("FLOW_PROJECT_RECOVERY_REQUIRED", root.getFileName().toString());
+		if (Files.exists(root.resolve(PENDING_FILE))) fail("FLOW_PROJECT_RECOVERY_REQUIRED", root.getFileName().toString());
 		var canonical = safeEntry(root, "_flow");
 		if (canonical != null && !canonical.isDirectory()) fail("FLOW_PROJECT_EXPECTED_DIRECTORY", "_flow");
-		if (canonical == null && isFlowDefinition(root.resolve("c8oProject.yaml").toFile())) {
-			fail("FLOW_PROJECT_SOURCE_REQUIRED", root.getFileName().toString());
-		}
+		// any other project may keep its _private folder behind a link, as before 8.5.0
+		if (canonical == null && !isFlowDefinition(root.resolve("c8oProject.yaml").toFile())) return;
+		safeEntry(root, PENDING_FILE);
+		if (canonical == null) fail("FLOW_PROJECT_SOURCE_REQUIRED", root.getFileName().toString());
 	}
 
 	/** Reads the same YAML bean structure used by normal project loading. */
@@ -118,7 +126,14 @@ public final class FlowProjectLoadBoundary {
 		return null;
 	}
 
-	private static void fail(String code, String identity) throws EngineException {
-		throw new EngineException(code + ": " + identity);
+	private static void fail(String code, String identity) throws Refusal {
+		throw new Refusal(code + ": " + identity);
+	}
+
+	/** The project is readable and must not be loaded, unlike a failure to read it. */
+	private static final class Refusal extends EngineException {
+		private static final long serialVersionUID = 1L;
+
+		Refusal(String message) { super(message); }
 	}
 }
