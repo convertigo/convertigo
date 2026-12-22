@@ -19,11 +19,11 @@
 
 package com.twinsoft.convertigo.engine.util;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.LineNumberReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -60,7 +60,8 @@ public class LegacyYamlConverter {
 	private final String[] groups = new String[P_VALUE + 1];
 
 	private StringBuilder sb;
-	private BufferedReader br;
+	private LineNumberReader br;
+	private String source;
 	private Document doc;
 	private String line = "";
 	private String lastLine = null;
@@ -203,7 +204,7 @@ public class LegacyYamlConverter {
 	private void readYamlArray(Node parent, String indent, int depth) throws Exception {
 		while(checkLine()) {
 			if (!parseLine()) {
-				throw new Exception("no match: " + line);
+				throw invalidLine();
 			}
 			if (groups[P_INDENT].length() == indent.length()) {
 				RecursionGuard.checkDepth(READ_OPERATION, readDepthLimit, depth + 1);
@@ -227,7 +228,7 @@ public class LegacyYamlConverter {
 	private void readYamlElement(Element elt, String indent, boolean isBean, int depth) throws Exception {
 		while(checkLine()) {
 			if (!parseLine()) {
-				throw new Exception("no match: " + line);
+				throw invalidLine();
 			}
 			if (groups[P_INDENT].length() != indent.length()) {
 				restoreLine();
@@ -256,13 +257,16 @@ public class LegacyYamlConverter {
 					if (groups[P_FILE] != null && subdir != null) {
 						String value = groups[P_VALUE];
 						File subfile = new File(subdir, value);
-						BufferedReader brSaved = br;
+						LineNumberReader brSaved = br;
+						String sourceSaved = source;
 						String lineSaved = line;
-						try (BufferedReader brSub = new BufferedReader(new InputStreamReader(new FileInputStream(subfile), "UTF-8"))) {
+						try (LineNumberReader brSub = new LineNumberReader(new InputStreamReader(new FileInputStream(subfile), "UTF-8"))) {
 							br = brSub;
+							source = value;
 							readYamlElement(nElt, "", isBean, depth + 1);
 						} finally {
 							br = brSaved;
+							source = sourceSaved;
 							line = lineSaved;
 						}
 					} else {
@@ -353,6 +357,11 @@ public class LegacyYamlConverter {
 		return groups[group] == null ? i : i + prefix.length();
 	}
 
+	/** Tells where, never the text of the line: it may hold the value of a property */
+	private Exception invalidLine() {
+		return new Exception("Invalid line " + br.getLineNumber() + " in " + source);
+	}
+
 	private void restoreLine() {
 		lastLine = line;
 	}
@@ -371,12 +380,13 @@ public class LegacyYamlConverter {
 	}
 	
 	public static Document readYaml(File yaml, boolean onlyRoot) throws Exception {
-		try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(yaml), "UTF-8"))) {
+		try (LineNumberReader br = new LineNumberReader(new InputStreamReader(new FileInputStream(yaml), "UTF-8"))) {
 			LegacyYamlConverter y = new LegacyYamlConverter();
 			y.subdir = onlyRoot ? null : new File(yaml.getParentFile(), "_c8oProject");
 			y.doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
 			y.doc.appendChild(y.doc.createElement("convertigo"));
 			y.br = br;
+			y.source = yaml.getName();
 			y.readDepthLimit = RecursionGuard.getLimit();
 			y.readYamlElement(y.doc.getDocumentElement(), "", true, 0);
 			y.br.close();

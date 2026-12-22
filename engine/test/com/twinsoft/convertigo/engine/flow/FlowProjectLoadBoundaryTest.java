@@ -120,8 +120,8 @@ public class FlowProjectLoadBoundaryTest {
 	}
 
 	@Test public void anUnreadableProjectTellsWhy() throws Exception {
-		var duplicate = unreadable("Duplicate", "convertigo: 8.5.0.m006\nDuplicate [core.Project]:\n  comment: one\n  comment: two\n");
-		var truncated = unreadable("Truncated", "convertigo: 8.5.0.m006\nTruncated [core.Project]:\n  comment: \"cut");
+		var duplicate = descriptor("Duplicate", "convertigo: 8.5.0.m006\nDuplicate [core.Project]:\n  comment: one\n  comment: two\n");
+		var truncated = descriptor("Truncated", "convertigo: 8.5.0.m006\nTruncated [core.Project]:\n  comment: \"cut");
 
 		var error = assertThrows(EngineException.class, () -> FlowProjectLoadBoundary.beforeImport(duplicate, manager));
 		assertEquals("Unable to read the project \"Duplicate\": Cannot read standard YAML c8oProject.yaml: Duplicate mapping key at line 4, column 12",
@@ -131,8 +131,28 @@ public class FlowProjectLoadBoundaryTest {
 				.startsWith("Unable to read the project \"Truncated\": Invalid standard YAML in c8oProject.yaml at line "));
 	}
 
+	@Test public void anInvalidLineOfALegacyProjectIsToldByItsNumberOnly() throws Exception {
+		var broken = descriptor("Broken", "↑convertigo: 8.4.0.m006\n↓Broken [core.Project]: \n  comment: |\n    first\n  s3cr3t value\n");
+
+		var error = assertThrows(EngineException.class, () -> FlowProjectLoadBoundary.beforeImport(broken, manager));
+		assertEquals("Unable to read the project \"Broken\": Invalid line 5 in c8oProject.yaml", error.getMessage());
+
+		var sub = descriptor("Sub", "↑convertigo: 8.4.0.m006\n↓Sub [core.Project]: \n  ↓sequence [sequences.GenericSequence]: 🗏 sequences/sequence.yaml\n");
+		write(sub, "_c8oProject/sequences/sequence.yaml", "comment: one\ns3cr3t value\n");
+		error = assertThrows(EngineException.class, () -> FlowProjectLoadBoundary.beforeImport(sub, manager));
+		assertEquals("Unable to read the project \"Sub\": Invalid line 2 in sequences/sequence.yaml", error.getMessage());
+	}
+
+	@Test public void aLegacyProjectWithAnInvalidByteStillLoads() throws Exception {
+		var latin = descriptor("Latin", "↑convertigo: 8.4.0.m006\n↓Latin [core.Project]: \n  comment: caf");
+		Files.write(latin.toPath(), new byte[] { (byte) 0xe9, '\n' }, java.nio.file.StandardOpenOption.APPEND);
+
+		FlowProjectLoadBoundary.beforeImport(latin, manager);
+		assertEquals("Latin", DatabaseObjectsManager.getProjectName(latin));
+	}
+
 	@Test public void anUnreadableReferenceDoesNotPreventAProjectFromLoading() throws Exception {
-		unreadable("Broken", "convertigo: 8.5.0.m006\nBroken [core.Project]:\n  comment: one\n  comment: two\n");
+		descriptor("Broken", "convertigo: 8.5.0.m006\nBroken [core.Project]:\n  comment: one\n  comment: two\n");
 
 		FlowProjectLoadBoundary.beforeImport(project("Ordinary", "Broken"), manager);
 	}
@@ -152,7 +172,7 @@ public class FlowProjectLoadBoundaryTest {
 		FlowProjectLoadBoundary.beforeImport(ordinary, manager);
 	}
 
-	private File unreadable(String name, String yaml) throws Exception {
+	private File descriptor(String name, String yaml) throws Exception {
 		var descriptor = folder.newFolder(name).toPath().resolve("c8oProject.yaml");
 		Files.writeString(descriptor, yaml);
 		descriptors.put(name, descriptor.toFile());

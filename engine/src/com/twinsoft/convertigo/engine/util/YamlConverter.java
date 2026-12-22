@@ -19,10 +19,12 @@
 
 package com.twinsoft.convertigo.engine.util;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Set;
 
 import org.w3c.dom.Document;
@@ -44,7 +46,8 @@ public class YamlConverter {
 	private YamlConverter() { }
 
 	public static Format getFormat(File yaml) throws IOException {
-		try (var reader = Files.newBufferedReader(yaml.toPath(), StandardCharsets.UTF_8)) {
+		// as lenient as the legacy reader: an invalid byte is replaced, it does not refuse the project
+		try (var reader = new BufferedReader(new InputStreamReader(new FileInputStream(yaml), StandardCharsets.UTF_8))) {
 			String first = reader.readLine();
 			// Standard tools may insert a document start, comments, quotes or flow style.
 			// No such first line is a valid legacy project header.
