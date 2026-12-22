@@ -78,14 +78,14 @@ RUN sed -i.bak \
         -e '/protocol="AJP/d' \
         -e '/JasperListener/d' \
         -e 's,VersionLoggerListener" />,VersionLoggerListener" logArgs="false" />,' \
-        -e 's/port="8080"/port="28080" maxThreads="64000" relaxedQueryChars="{}[]|" relaxedPathChars="[]"/' \
+        -e 's/port="8080"/port="28080" maxThreads="64000" relaxedQueryChars="{}[]|" relaxedPathChars="[]" encodedSolidusHandling="decode" allowBackslash="true"/' \
         -e 's,</Host>,  <Valve className="org.apache.catalina.valves.RemoteIpValve" />\n\
         <Valve className="org.apache.catalina.valves.ErrorReportValve" \
  errorCode.404="webapps/convertigo/404.html"\
  errorCode.0="webapps/convertigo/error.html"\
  showReport="false" showServerInfo="false" />\n\
       </Host>,' \
-        -e 's,</Service>,<!--SSL<Connector port="28443" protocol="org.apache.coyote.http11.Http11NioProtocol" SSLEnabled="true" maxThreads="64000" relaxedQueryChars="{}[]|" relaxedPathChars="[]">\n\
+        -e 's,</Service>,<!--SSL<Connector port="28443" protocol="org.apache.coyote.http11.Http11NioProtocol" SSLEnabled="true" maxThreads="64000" relaxedQueryChars="{}[]|" relaxedPathChars="[]" encodedSolidusHandling="decode" allowBackslash="true">\n\
       <UpgradeProtocol className="org.apache.coyote.http2.Http2Protocol" />\n\
       <SSLHostConfig>\n\
         <Certificate certificateKeyFile="/certs/key.pem"\n\

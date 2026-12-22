@@ -64,8 +64,6 @@ public class EmbeddedTomcat implements Runnable {
 
 			System.out.println("(EmbeddedTomcat) Catalina home: " + tomcatHome);
 			System.setProperty("catalina.home", tomcatHome);
-			System.setProperty("org.apache.catalina.connector.CoyoteAdapter.ALLOW_BACKSLASH", "true");
-			System.setProperty("org.apache.tomcat.util.buf.UDecoder.ALLOW_ENCODED_SLASH", "true");
 
 			// Create an embedded server
 			System.out.println("(EmbeddedTomcat) Creating a new instance of EmbeddedTomcat");
@@ -126,6 +124,9 @@ public class EmbeddedTomcat implements Runnable {
 			// the development server of a Flow frontend serves its sources by their path, with the brackets of
 			// the SvelteKit route directories (/src/routes/product/[id]/+page.svelte)
 			connector.setProperty("relaxedPathChars", "[]");
+			// as the server images: an encoded slash is part of a path, as in the identifier of a FullSync document
+			connector.setEncodedSolidusHandling("decode");
+			connector.setAllowBackslash(true);
 			embedded.getService().addConnector(connector);
 			
 			int httpsConnectorPort = httpConnectorPort + 1;
@@ -136,6 +137,9 @@ public class EmbeddedTomcat implements Runnable {
 			connector.setSecure(true);
 			connector.setScheme("https");
 			connector.setProperty("relaxedPathChars", "[]");
+			// as the server images: an encoded slash is part of a path, as in the identifier of a FullSync document
+			connector.setEncodedSolidusHandling("decode");
+			connector.setAllowBackslash(true);
 			SSLHostConfig sslHostconfig = new SSLHostConfig();
 			SSLHostConfigCertificate certificate = new SSLHostConfigCertificate(sslHostconfig, SSLHostConfigCertificate.Type.RSA);
 			// openssl req -x509 -days 3650 -out localhost.crt -keyout localhost.key   -newkey rsa:2048 -nodes -sha256   -subj '/CN=localhost' -extensions EXT -config <( \

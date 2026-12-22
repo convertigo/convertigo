@@ -34,6 +34,9 @@ public class DevEngine {
 		// as the Eclipse Studio: the development server of a Flow frontend serves its sources by their path, with
 		// the brackets of the SvelteKit route directories (/src/routes/product/[id]/+page.svelte)
 		connector.setProperty("relaxedPathChars", "[]");
+		// as the server images: an encoded slash is part of a path, as in the identifier of a FullSync document
+		connector.setEncodedSolidusHandling("decode");
+		connector.setAllowBackslash(true);
 		tomcat.getService().addConnector(connector);
 		tomcat.setConnector(connector);
 		Context context = tomcat.addWebapp("/convertigo", war);

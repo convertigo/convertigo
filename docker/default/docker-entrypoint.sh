@@ -121,8 +121,6 @@ if [ "$1" = "convertigo" ]; then
         --enable-native-access=ALL-UNNAMED \
         -XX:+UseG1GC \
         -XX:+UseStringDeduplication \
-        -Dorg.apache.catalina.connector.CoyoteAdapter.ALLOW_BACKSLASH=true \
-        -Dorg.apache.tomcat.util.buf.UDecoder.ALLOW_ENCODED_SLASH=true \
         -Dconvertigo.cems.user_workspace_path=/workspace"
     
     if [ "$COOKIE_PATH" != "" ]; then
