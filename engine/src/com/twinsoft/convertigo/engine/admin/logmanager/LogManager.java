@@ -39,6 +39,7 @@ import org.apache.log4j.spi.LoggingEvent;
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONException;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.EvaluatorException;
 import org.mozilla.javascript.Script;
 import org.mozilla.javascript.Scriptable;
@@ -54,6 +55,12 @@ public class LogManager implements Closeable {
 	public static final Date date_last = new Date(Long.MAX_VALUE);
 	public static final DateFormat date_format = new SimpleDateFormat(" yyyy-MM-dd HH:mm:ss,SSS ");
 	private static final int date_format_offset = 31;
+	private static final long filter_timeout = 1000;
+	
+	/** An Error, as the filter can catch the exceptions */
+	private static class FilterTimeoutError extends Error {
+		private static final long serialVersionUID = 1L;
+	}
 	
 	private final Matcher delim = Pattern.compile("[! ]([^\\|]*[^|\\s])\\|?").matcher("");
 	private final Matcher delim_extra = Pattern.compile("([^=]*)=(.*)").matcher("");
@@ -70,6 +77,25 @@ public class LogManager implements Closeable {
 
 	private BufferedReader br = null;
 	private TemporalInputStream is = null;
+	private long js_deadline = 0;
+	private final ContextFactory js_factory = new ContextFactory() {
+		
+		@Override
+		protected Context makeContext() {
+			Context js_context = super.makeContext();
+			js_context.setLanguageVersion(Context.VERSION_ES6);
+			js_context.setClassShutter(className -> false);
+			js_context.setInstructionObserverThreshold(10000);
+			return js_context;
+		}
+		
+		@Override
+		protected void observeInstructionCount(Context js_context, int instructionCount) {
+			if (System.nanoTime() - js_deadline > 0) {
+				throw new FilterTimeoutError();
+			}
+		}
+	};
 	private Script js_filter = null;
 	private Scriptable js_utils = null;
 	private boolean has_more_results = true;
@@ -98,9 +124,10 @@ public class LogManager implements Closeable {
 	};
 	
 	public LogManager() {
-		Context js_context = Context.enter();
+		Context js_context = js_factory.enterContext();
 		try {
-			js_utils = js_context.initStandardObjects();
+			js_utils = js_context.initSafeStandardObjects();
+			startFilterTimeout();
 			js_context.compileString(
 				"String.prototype.startsWith = function(str) {return this.indexOf(str)==0};"
 					+ "String.prototype.endsWith = function(str) {return this.lastIndexOf(str)+str.length==this.length};"
@@ -136,7 +163,7 @@ public class LogManager implements Closeable {
 		JSONArray json_array = new JSONArray();
 		Context js_context = null;
 		if (js_filter != null) {
-			js_context = Context.enter();
+			js_context = js_factory.enterContext();
 		}
 		try {
 			if (need_renew) {
@@ -179,6 +206,8 @@ public class LogManager implements Closeable {
 			}
 		} catch (JSONException e) {
 			throw new IOException("unlikely JSONException : " + e.getMessage());
+		} catch (FilterTimeoutError e) {
+			throw new IOException("The log filter was stopped: it ran more than " + filter_timeout + " ms on a log line");
 		} finally {
 			if (js_context != null) {
 				Context.exit();
@@ -236,7 +265,7 @@ public class LogManager implements Closeable {
 		if (!this.filter.equals(filter)) {
 			this.filter = filter;
 			if (filter.length() != 0) {
-				Context js_context = Context.enter();
+				Context js_context = js_factory.enterContext();
 				try {
 					js_and.reset(filter);
 					js_or.reset(js_and.replaceAll(" && "));
@@ -275,11 +304,15 @@ public class LogManager implements Closeable {
 		return is.getTimedFiles();
 	}
 	
+	private void startFilterTimeout() {
+		js_deadline = System.nanoTime() + filter_timeout * 1000000;
+	}
+	
 	private void addCandidate(Context js_context, JSONArray result) {
 		if (candidate != null) {
 			if (js_filter != null) {
 				try {
-					Scriptable scope = js_context.initStandardObjects(null, true);
+					Scriptable scope = js_context.initSafeStandardObjects(null, true);
 					scope.put("category", scope, candidate.getString(0));
 					scope.put("time", scope, candidate.getString(1));
 					scope.put("level", scope, candidate.getString(2));
@@ -298,6 +331,7 @@ public class LogManager implements Closeable {
 						scope.put("extra", scope, extra.substring(0, extra.length() - 1));
 					}
 					scope.setParentScope(js_utils);
+					startFilterTimeout();
 					if (Context.toBoolean(js_filter.exec(js_context, scope, scope))) {
 						result.put(candidate);
 					}

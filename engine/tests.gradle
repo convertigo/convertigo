@@ -79,6 +79,7 @@ tasks.named('check') {
 	dependsOn 'contextManagerPoolUnloadedProjectTest'
 	dependsOn 'sharedWorkspaceConcurrentUpdatesTest'
 	dependsOn 'sharedWorkspaceDelayedFilesTest'
+	dependsOn 'logManagerFilterTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -985,4 +986,13 @@ tasks.register('sharedWorkspaceDelayedFilesTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.util.SharedFileUtilsTest', 'com.twinsoft.convertigo.engine.sync.SharedWorkspaceDelayedFilesTest'
+}
+
+tasks.register('logManagerFilterTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the conditions on the fields of the log lines keep their results, and a filter that never ends is stopped.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.logmanager.LogManagerFilterTest'
 }
