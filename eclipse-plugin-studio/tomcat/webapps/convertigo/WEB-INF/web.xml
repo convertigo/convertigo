@@ -101,6 +101,16 @@
 	</filter-mapping>
 
 	<filter>
+		<filter-name>ProjectInstanceForwardFilter</filter-name>
+		<filter-class>com.twinsoft.convertigo.engine.servlets.ProjectInstanceForwardFilter</filter-class>
+	</filter>
+	<filter-mapping>
+		<filter-name>ProjectInstanceForwardFilter</filter-name>
+		<url-pattern>/projects/*</url-pattern>
+		<url-pattern>/system/projects/*</url-pattern>
+	</filter-mapping>
+
+	<filter>
 		<filter-name>CacheControlFilter</filter-name>
 		<filter-class>com.twinsoft.convertigo.engine.servlets.CacheControlFilter</filter-class>
 	</filter>

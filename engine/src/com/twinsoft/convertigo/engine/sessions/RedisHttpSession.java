@@ -165,6 +165,9 @@ final class RedisHttpSession implements HttpSession, Serializable {
 
 			var handled = new HashSet<String>();
 			var mutable = new HashSet<String>();
+			// values that failed their serialization, kept on this instance (session.redis.pin_on_serialization_failure)
+			var keptHere = new HashSet<String>();
+			var autoPin = InstancePins.pinOnSerializationFailure();
 			for (var name : dirtyAttributes) {
 				if (name == null) {
 					continue;
@@ -199,8 +202,12 @@ final class RedisHttpSession implements HttpSession, Serializable {
 					}
 					hset.put(name, serialized);
 				} catch (Exception e) {
-					Engine.logRedis.warn("(RedisHttpSession) Skip attribute '" + name + "' serialization failure", e);
 					hdel.add(name);
+					if (autoPin && !InstancePins.ATTRIBUTE.equals(name)) {
+						keepHere(name, value, keptHere, e);
+						continue;
+					}
+					Engine.logRedis.warn("(RedisHttpSession) Skip attribute '" + name + "' serialization failure", e);
 					if (last) {
 						cache.put(name, NULL);
 					}
@@ -222,11 +229,17 @@ final class RedisHttpSession implements HttpSession, Serializable {
 							hset.put(name, serialized);
 						}
 					} catch (Exception e) {
-						Engine.logRedis.warn("(RedisHttpSession) Skip attribute '" + name + "' serialization failure", e);
 						hdel.add(name);
+						if (autoPin) {
+							keepHere(name, value, keptHere, e);
+							continue;
+						}
+						Engine.logRedis.warn("(RedisHttpSession) Skip attribute '" + name + "' serialization failure", e);
 					}
 				}
 			}
+
+			updateAutoPin(hset, hdel, keptHere, last);
 
 			hdel.remove(SessionStoreKeys.META_CREATION);
 			hdel.remove(SessionStoreKeys.META_LAST_ACCESS);
@@ -273,6 +286,60 @@ final class RedisHttpSession implements HttpSession, Serializable {
 				mutableWrittenEarly.removeAll(hdel);
 				mutableWrittenEarly.addAll(mutable);
 			}
+		}
+	}
+
+	/**
+	 * A value that fails its serialization stays on this instance, as a stateful attribute that this session reads
+	 * first, instead of being lost for the next requests: the pin of the engine sends them here.
+	 */
+	private void keepHere(String name, Object value, Set<String> keptHere, Exception cause) {
+		LOCAL_STORE.setAttribute(id, name, value, resolveLocalTtlSeconds());
+		keptHere.add(name);
+		if (Engine.logRedis.isDebugEnabled()) {
+			Engine.logRedis.debug("(RedisHttpSession) Attribute '" + name + "' kept on this instance: serialization failure", cause);
+		}
+	}
+
+	/**
+	 * Updates the pin of the engine in this write: the attributes kept here are added to it, those written to Redis or
+	 * removed since are taken away; the pin is dropped once it keeps nothing.
+	 */
+	private void updateAutoPin(Map<String, String> hset, Set<String> hdel, Set<String> keptHere, boolean last) {
+		var current = cache.containsKey(InstancePins.ATTRIBUTE) ? cache.get(InstancePins.ATTRIBUTE) : null;
+		if (current == null && keptHere.isEmpty() && !storedForms.containsKey(InstancePins.ATTRIBUTE)
+				&& !prefetched.containsKey(InstancePins.ATTRIBUTE)) {
+			// no pin read nor written by this session, nothing kept here: nothing to update
+			return;
+		}
+		var currentJson = current == null || current == NULL ? null : current.toString();
+		if (current == null) {
+			var pins = getAttribute(InstancePins.ATTRIBUTE);
+			currentJson = pins == null ? null : pins.toString();
+		}
+		var notKeptAnyMore = new HashSet<String>(hset.keySet());
+		for (var name : hdel) {
+			if (!keptHere.contains(name)) {
+				notKeptAnyMore.add(name);
+			}
+		}
+		var json = InstancePins.autoPinJson(currentJson, keptHere, notKeptAnyMore, id);
+		if (json == null) {
+			return;
+		}
+		try {
+			if (InstancePins.parse(json).isEmpty()) {
+				hdel.add(InstancePins.ATTRIBUTE);
+				hset.remove(InstancePins.ATTRIBUTE);
+				cache.put(InstancePins.ATTRIBUTE, NULL);
+			} else {
+				hset.put(InstancePins.ATTRIBUTE, codec.serialize(InstancePins.ATTRIBUTE, json));
+				hdel.remove(InstancePins.ATTRIBUTE);
+				cache.put(InstancePins.ATTRIBUTE, json);
+			}
+			dirtyAttributes.remove(InstancePins.ATTRIBUTE);
+		} catch (Exception e) {
+			Engine.logRedis.warn("(RedisHttpSession) Failed to write the serialization pin of session " + id, e);
 		}
 	}
 

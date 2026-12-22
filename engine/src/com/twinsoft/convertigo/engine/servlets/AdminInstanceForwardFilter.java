@@ -22,10 +22,14 @@ package com.twinsoft.convertigo.engine.servlets;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.HttpURLConnection;
+import java.net.NoRouteToHostException;
 import java.net.Proxy;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLDecoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Map;
@@ -74,9 +78,9 @@ import com.twinsoft.convertigo.engine.util.AdminUploadLimits;
  * this limit (default), the body is only limited by the frontends and by the target instance.
  */
 public class AdminInstanceForwardFilter implements Filter {
-	private static final String HEADER_INSTANCE = "X-C8O-Instance";
+	static final String HEADER_INSTANCE = "X-C8O-Instance";
 	private static final String PARAM_INSTANCE = "__instance";
-	private static final String HEADER_FORWARDED_BY = "X-C8O-Forwarded-By";
+	static final String HEADER_FORWARDED_BY = "X-C8O-Forwarded-By";
 	private static final String HEADER_X_FORWARDED_FOR = "X-Forwarded-For";
 	private static final String HEADER_INSTANCE_UNREACHABLE = "X-C8O-Instance-Unreachable";
 	private static final String HEADER_INSTANCE_LOCAL = "X-C8O-Instance-Local";
@@ -191,17 +195,28 @@ public class AdminInstanceForwardFilter implements Filter {
 	static void forward(HttpServletRequest request, HttpServletResponse response, String targetUrl, String baseUrl,
 			String requestedInstance, String targetInstance, String localInstance, String forwardedBy, long maxBytes)
 			throws IOException, ServletException {
+		forward(request, response, targetUrl, baseUrl, requestedInstance, targetInstance, localInstance, forwardedBy, maxBytes, false);
+	}
+
+	/**
+	 * The same; with reportDown, a target that cannot be connected to (refused, no route, connect timeout) gets no answer
+	 * here: false is returned, nothing of the request was read or sent and the response is untouched, so that the caller
+	 * can serve the request itself.
+	 */
+	static boolean forward(HttpServletRequest request, HttpServletResponse response, String targetUrl, String baseUrl,
+			String requestedInstance, String targetInstance, String localInstance, String forwardedBy, long maxBytes, boolean reportDown)
+			throws IOException, ServletException {
 		var hasBody = hasRequestBody(request.getMethod());
 		var declared = hasBody ? request.getContentLengthLong() : -1;
 		if (maxBytes > 0 && declared > maxBytes) {
 			// refused before contacting the target: nothing of the body is read
 			respondTooLarge(request, response, requestedInstance, localInstance, declared, maxBytes);
-			return;
+			return true;
 		}
 		ForwardedBody body = null;
 		try {
 			if (hasBody) {
-				body = new ForwardedBody(request.getInputStream(), maxBytes);
+				body = new ForwardedBody(request, maxBytes);
 			}
 			response.setHeader(HEADER_INSTANCE, targetInstance);
 			proxy(request, body, response, targetUrl, localInstance, forwardedBy);
@@ -219,12 +234,27 @@ public class AdminInstanceForwardFilter implements Filter {
 			if (response.isCommitted()) {
 				throw e;
 			}
+			if (reportDown && isConnectFailure(e)) {
+				// the connection is opened before the body is read: the request is still whole
+				response.reset();
+				return false;
+			}
 			if (body != null) {
 				// read the rest of the body, without storing it, so that the client receives the answer
 				body.drain();
 			}
 			respondUnreachable(response, requestedInstance, localInstance, baseUrl, e);
 		}
+		return true;
+	}
+
+	/** A failure to open the connection to the target, before anything was sent: the target is down or gone. */
+	static boolean isConnectFailure(Throwable e) {
+		if (e instanceof ConnectException || e instanceof NoRouteToHostException || e instanceof UnknownHostException) {
+			return true;
+		}
+		return e instanceof SocketTimeoutException && e.getMessage() != null
+				&& e.getMessage().toLowerCase().startsWith("connect");
 	}
 
 	private static void respondTooLarge(HttpServletRequest request, HttpServletResponse response, String requestedInstance,
@@ -234,8 +264,14 @@ public class AdminInstanceForwardFilter implements Filter {
 				+ " bytes with its multipart envelope, engine property " + PropertyName.ADMIN_UPLOAD_MAX_SIZE.getKey() + ")");
 	}
 
-	private static void respondUnreachable(HttpServletResponse response, String requestedInstance, String localInstance,
+	static void respondUnreachable(HttpServletResponse response, String requestedInstance, String localInstance,
 			String baseUrl, Exception e) throws IOException {
+		respondUnreachable(response, requestedInstance, localInstance, baseUrl, e, null, null);
+	}
+
+	/** The same, with one more header of the caller, set after the response is reset. */
+	static void respondUnreachable(HttpServletResponse response, String requestedInstance, String localInstance,
+			String baseUrl, Exception e, String extraHeader, String extraValue) throws IOException {
 		var cause = RedisHealth.describe(e);
 		long now = System.currentTimeMillis();
 		var last = lastUnreachableWarn.get(requestedInstance);
@@ -256,6 +292,9 @@ public class AdminInstanceForwardFilter implements Filter {
 		response.setHeader(HEADER_INSTANCE_ERROR, headerCause.length() > 300 ? headerCause.substring(0, 300) : headerCause);
 		if (localInstance != null && !localInstance.isBlank()) {
 			response.setHeader(HEADER_INSTANCE_LOCAL, localInstance);
+		}
+		if (extraHeader != null && extraValue != null) {
+			response.setHeader(extraHeader, extraValue);
 		}
 		response.setHeader("Cache-Control", "no-store");
 		response.setContentType("application/json");
@@ -315,7 +354,7 @@ public class AdminInstanceForwardFilter implements Filter {
 		return null;
 	}
 
-	private static String buildTargetUrl(String baseUrl, HttpServletRequest request) {
+	static String buildTargetUrl(String baseUrl, HttpServletRequest request) {
 		var uri = request.getRequestURI();
 		if (uri == null) {
 			return null;
@@ -569,7 +608,7 @@ public class AdminInstanceForwardFilter implements Filter {
 		return s.isEmpty() ? null : s;
 	}
 
-	private static boolean containsForwardedId(String forwardedBy, String id) {
+	static boolean containsForwardedId(String forwardedBy, String id) {
 		if (forwardedBy == null || forwardedBy.isBlank() || id == null || id.isBlank()) {
 			return false;
 		}
@@ -608,13 +647,19 @@ public class AdminInstanceForwardFilter implements Filter {
 	 * from those of the target instance. Nothing is kept.
 	 */
 	private static final class ForwardedBody extends InputStream {
-		private final InputStream in;
+		private final HttpServletRequest request;
 		private final long maxBytes;
+		private InputStream in;
 		private long count;
 
-		/** @param maxBytes the limit of the body, or -1 without limit */
-		ForwardedBody(InputStream in, long maxBytes) {
-			this.in = in;
+		/**
+		 * The body is opened at its first read, once the target accepted the connection: a request whose target cannot be
+		 * connected to keeps its body, and its parameters, for the instance that serves it instead.
+		 *
+		 * @param maxBytes the limit of the body, or -1 without limit
+		 */
+		ForwardedBody(HttpServletRequest request, long maxBytes) {
+			this.request = request;
 			this.maxBytes = maxBytes;
 		}
 
@@ -629,6 +674,9 @@ public class AdminInstanceForwardFilter implements Filter {
 		public int read(byte[] b, int off, int len) throws IOException {
 			int r;
 			try {
+				if (in == null) {
+					in = request.getInputStream();
+				}
 				r = in.read(b, off, len);
 			} catch (IOException e) {
 				throw new ClientBodyException(e);
