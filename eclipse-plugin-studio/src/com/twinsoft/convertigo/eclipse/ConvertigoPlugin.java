@@ -960,6 +960,8 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		} catch (PscException e) {
 			studioLog.message("No valid PSC, the Engine will start after the registration wizard.\nFailure message : " + e.getMessage());
 			Engine.isStartFailed = true;
+			// Eclipse asks at startup whether Microsoft Defender should ignore the Studio: not over the registration wizard, but at the next start
+			DefaultScope.INSTANCE.getNode(PlatformUI.PLUGIN_ID).putBoolean("windows.defender.startup.check.skip", true);
 			asyncExec(() -> runSetup());
 		}
 
