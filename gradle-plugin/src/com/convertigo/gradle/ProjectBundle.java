@@ -26,10 +26,12 @@ import java.util.HashSet;
 
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.TaskAction;
+import org.gradle.work.DisableCachingByDefault;
 
 import com.twinsoft.convertigo.engine.enums.ArchiveExportOption;
 
 /** Produces the same bundle format as the administration console. */
+@DisableCachingByDefault(because = "Exports the current mutable Convertigo projects")
 public class ProjectBundle extends ProjectCar {
 	private List<String> projects = new ArrayList<>();
 	private boolean includeDependencies;
