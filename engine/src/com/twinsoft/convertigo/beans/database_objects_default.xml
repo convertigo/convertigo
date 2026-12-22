@@ -13743,7 +13743,7 @@
             <java.lang.String value="xsd:string"/>
         </property>
         <property name="stopWithSequence">
-            <java.lang.Boolean value="true"/>
+            <java.lang.Boolean value="false"/>
         </property>
         <property name="waitForProcessEnd">
             <java.lang.Boolean value="true"/>

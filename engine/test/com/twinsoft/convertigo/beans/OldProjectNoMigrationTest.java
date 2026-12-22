@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Properties;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
@@ -24,8 +25,13 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.w3c.dom.Document;
+import org.w3c.dom.NodeList;
 
+import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.steps.ProcessExecStep;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.util.YamlConverter;
 
 /**
@@ -76,6 +82,52 @@ public class OldProjectNoMigrationTest {
 		assertNotEquals("the option is read", -1, roundtrip.unshrunk.indexOf("name=\"nativeExecution\"><java.lang.Boolean value=\"true\""));
 	}
 
+	@Test
+	public void aProcessTheSequenceDoesNotWaitForGoesOnInAProjectSavedBeforeStopWithSequence() throws Exception {
+		Map<String, String> old = processProject("");
+		Roundtrip roundtrip = roundtrip("Process", old);
+		assertEquals(null, roundtrip.migrating);
+		assertEquals("the files written again are the same", old, roundtrip.written);
+		assertEquals("the process goes on after the sequence, as before", false, processStep(roundtrip).isStopWithSequence());
+	}
+
+	@Test
+	public void aNewProcessStepStopsWithItsSequenceAndSaysItInItsFile() throws Exception {
+		assertEquals(true, new ProcessExecStep().isStopWithSequence());
+		Map<String, String> project = processProject("\n  stopWithSequence: true");
+		Roundtrip roundtrip = roundtrip("Process", project);
+		assertEquals("a project of an older version keeps its version", null, roundtrip.migrating);
+		assertEquals("the option is written, a file without it means false", project, roundtrip.written);
+		assertEquals(true, processStep(roundtrip).isStopWithSequence());
+	}
+
+	private static Map<String, String> processProject(String option) {
+		Map<String, String> project = new TreeMap<String, String>();
+		project.put("c8oProject.yaml", lines(
+				"↑convertigo: 7.9.0.m006",
+				"↓Process [core.Project]: ",
+				"  ↓Run [sequences.GenericSequence]: 🗏 sequences/Run.yaml"));
+		project.put("_c8oProject/sequences/Run.yaml", lines(
+				"↓Exec [steps.ProcessExecStep-1001]: ",
+				"  commandLine: command" + option,
+				"  waitForProcessEnd: false"));
+		return project;
+	}
+
+	private static ProcessExecStep processStep(Roundtrip roundtrip) throws Exception {
+		EnginePropertiesManager.initProperties();
+		NodeList steps = roundtrip.document.getElementsByTagName("step");
+		assertEquals(1, steps.getLength());
+		Engine previous = Engine.theApp;
+		try {
+			Engine.theApp = new Engine();
+			Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {{ symbolsProperties = new Properties(); }};
+			return (ProcessExecStep) DatabaseObject.read(steps.item(0));
+		} finally {
+			Engine.theApp = previous;
+		}
+	}
+
 	private static String lines(String... lines) {
 		// the engine writes no line break after the last line
 		return String.join("\n", lines);
@@ -85,6 +137,7 @@ public class OldProjectNoMigrationTest {
 		String migrating;
 		Map<String, String> written = new TreeMap<String, String>();
 		String unshrunk;
+		Document document;
 	}
 
 	/** what loading (DatabaseObjectsManager) and saving (CarUtils.exportProject) do with the project files */
@@ -102,6 +155,7 @@ public class OldProjectNoMigrationTest {
 
 		Document document = BeansDefaultValues.unshrinkProject(YamlConverter.readYaml(new File(project, "c8oProject.yaml")));
 		Roundtrip roundtrip = new Roundtrip();
+		roundtrip.document = document;
 		roundtrip.migrating = (String) document.getUserData("isMigrating");
 		roundtrip.unshrunk = com.twinsoft.convertigo.engine.util.XMLUtils.prettyPrintDOM(document).replaceAll(">\\s+<", "><");
 

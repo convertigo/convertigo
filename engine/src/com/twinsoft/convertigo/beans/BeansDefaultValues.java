@@ -49,6 +49,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.steps.ProcessExecStep;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
@@ -1001,6 +1002,10 @@ public class BeansDefaultValues {
 				String classname = node.getNodeValue();
 				try {
 					DatabaseObject dbo = (DatabaseObject) Class.forName(classname).getConstructor().newInstance();
+					if (dbo instanceof ProcessExecStep step) {
+						// true for a new step, which writes it: a file without it means false, as before 8.5.0
+						step.setStopWithSequence(false);
+					}
 					Element def = dbo.toXml(document);
 					((Element) xpath.selectNode(def, "property[@name='name']/*")).setAttribute("value", "");
 					if (def.hasAttribute("priority")) {
