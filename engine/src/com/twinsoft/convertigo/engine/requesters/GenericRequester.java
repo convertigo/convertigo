@@ -47,6 +47,7 @@ import org.w3c.dom.ProcessingInstruction;
 import org.xml.sax.InputSource;
 
 import com.twinsoft.convertigo.beans.common.XMLVector;
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.ISheetContainer;
 import com.twinsoft.convertigo.beans.core.Project;
@@ -321,10 +322,16 @@ public abstract class GenericRequester extends Requester {
 					Engine.logContext.debug("[" + getName() + "] Working semaphore locked (" + context.waitingRequests
 							+ " requests(s) pending) [" + context.hashCode() + "]");
 
+					boolean connectionOpened = false;
 					boolean shouldEvictFromCache = false;
 					boolean shouldSaveBeforeUnlock = false;
 					HttpServletRequest sessionRequest = null;
 					try {
+						if (ConvertigoHttpSessionManager.isRedisMode()) {
+							// a sequence may have a connection here, between two of its steps
+							connectionOpened = context.getOpenedConnectors().stream()
+									.anyMatch(c -> c instanceof SqlConnector sqlConnector && sqlConnector.connection != null);
+						}
 						// Update log4j context infos
 						Log4jHelper.mdcInit(context);
 						long uniqueRequestID = System.currentTimeMillis() + (long) (Math.random() * 1261440000000L);
@@ -398,6 +405,15 @@ public abstract class GenericRequester extends Requester {
 						Engine.logContext.debug("[" + getName() + "] Working semaphore released (" + context.waitingRequests
 								+ " request(s) pending) [" + context.hashCode() + "]");
 						if (shouldEvictFromCache) {
+							if (!connectionOpened && !context.isAsync && inputData instanceof HttpServletRequest
+									&& context.getConnector() instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
+								// the next request of the context reads it from the store, without this connector: its
+								// connection would stay open until a garbage collection
+								var closer = sqlConnector.detachConnection();
+								if (closer != null) {
+									Engine.execute(closer::clean);
+								}
+							}
 							Engine.theApp.contextManager.evictFromCache(context);
 						} else if (shouldSaveBeforeUnlock
 								&& Engine.theApp.contextManager.isLastHoldOfContextLock(context.contextID)) {

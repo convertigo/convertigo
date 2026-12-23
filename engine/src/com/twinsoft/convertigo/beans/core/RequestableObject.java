@@ -50,6 +50,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.steps.StepException;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.Engine;
@@ -1012,6 +1013,11 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
         	
 			context.steps = new ArrayList<String>(8);
         	
+			// counted from the first handler to the last one: both may use the connection
+			var sqlConnector = getParent() instanceof SqlConnector connector ? connector : null;
+			if (sqlConnector != null) {
+				sqlConnector.runningTransactions.incrementAndGet();
+			}
             try {
     			// Set HTTP session timeout using front project defined value
             	// - the front project is the project for which the session has been created at first request
@@ -1101,6 +1107,9 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
 				}
 				
 				Engine.logContext.debug("(RequestableObject) End of requested object thread");
+				if (sqlConnector != null) {
+					sqlConnector.runningTransactions.decrementAndGet();
+				}
 
                 synchronized(this) {
                 	if (runningThread == null) {

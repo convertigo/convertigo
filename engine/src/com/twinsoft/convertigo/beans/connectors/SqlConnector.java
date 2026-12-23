@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import javax.naming.NamingException;
@@ -88,6 +89,9 @@ public class SqlConnector extends Connector {
 	transient public Connection connection = null;
 	transient private java.lang.ref.Cleaner.Cleanable connectionCleanable;
 
+	/** The transactions that run on this connector: one may go on after its timeout. */
+	transient public AtomicInteger runningTransactions = new AtomicInteger();
+
 	transient private boolean needReset = false;
 
 	transient private String realJdbcURL = null;
@@ -131,6 +135,7 @@ public class SqlConnector extends Connector {
 		SqlConnector clonedObject = (SqlConnector) super.clone();
 		clonedObject.jdbc = new HashMap<String, String>();
 		clonedObject.connection = null;
+		clonedObject.runningTransactions = new AtomicInteger();
 		clonedObject.realJdbcURL = null;
 		clonedObject.overJdbcUrl = null;
 		clonedObject.needReset = false;
@@ -321,6 +326,27 @@ public class SqlConnector extends Connector {
 			connection = null;
 			overJdbcUrl = null;
 			needReset = false;
+		}
+	}
+
+	/**
+	 * Takes the connection out of this connector, which opens another one at its next use. Its pool and its database stay
+	 * as they are for the others.
+	 *
+	 * @return closes the connection, or gives it back to its pool; null without connection, or if a transaction still runs
+	 */
+	public java.lang.ref.Cleaner.Cleanable detachConnection() {
+		// checked without the lock, that a late transaction holds while it waits for its connection
+		if (runningTransactions.get() > 0) {
+			return null;
+		}
+		synchronized (this) {
+			var closer = connectionCleanable;
+			connectionCleanable = null;
+			connection = null;
+			overJdbcUrl = null;
+			needReset = false;
+			return closer;
 		}
 	}
 
