@@ -615,26 +615,30 @@ public class Get extends JSonService {
 	 * Puts on the node of a script-based object what its source has to fix, as its library tells it: "diagnostics",
 	 * its own errors and warnings (severity, code, message and, when told, hint and property), and
 	 * "diagnosticsBelow", the worst severity told below it ("error" or "warning"), for the mark of a row that does not
-	 * show them. Read from the objects the tree already holds; an object that tells nothing gets neither.
+	 * show them, with "diagnosticBelow", the object that tells it (id, label) and what it tells (message, hint). Read from the objects the tree already holds; an object that tells nothing gets neither.
 	 */
 	static void putDiagnostics(DatabaseObject dbo, JSONObject node) throws Exception {
-		var below = "";
+		FlowVirtualObject below = null;
 		if (dbo instanceof FlowVirtualObject virtual) {
 			var diagnostics = virtual.getDiagnostics();
 			if (diagnostics != null) {
 				node.put("diagnostics", diagnostics);
 			}
-			below = virtual.getDiagnosticSeverityBelow();
+			below = virtual.worstDiagnosticBelow();
 		} else if (dbo instanceof FlowEngine engine) {
-			below = engine.projectedDiagnosticSeverity();
+			below = engine.projectedWorstDiagnostic();
 		} else if (dbo instanceof Project project && (project.isOriginal() || project.isSubLoaded)) {
 			var engine = project.getFlowEngine();
 			if (engine != null) {
-				below = engine.projectedDiagnosticSeverity();
+				below = engine.projectedWorstDiagnostic();
 			}
 		}
-		if (!below.isEmpty()) {
-			node.put("diagnosticsBelow", below);
+		// a source corrected meanwhile no longer tells it
+		var told = below == null ? null : below.worstDiagnostic();
+		if (told != null) {
+			node.put("diagnosticsBelow", "error".equals(told.optString("severity")) ? "error" : "warning");
+			node.put("diagnosticBelow", new JSONObject().put("id", below.getFullQName()).put("label", below.toString())
+					.put("message", told.optString("message")).put("hint", told.optString("hint")));
 		}
 	}
 

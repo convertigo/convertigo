@@ -531,6 +531,10 @@ public class FlowStudioCallParametersTest {
 		var call = row(object("listOrders"));
 		assertEquals(call.toString(), "warning", call.optString("diagnosticsBelow"));
 		assertFalse("the call tells the problem of its parameter as its own: " + call, call.has("diagnostics"));
+		// it names that object, and says why
+		var told = call.getJSONObject("diagnosticBelow");
+		assertEquals(object("byRegion").getFullQName(), told.getString("id"));
+		assertEquals(undeclared.getString("message"), told.getString("message"));
 		assertEquals("error", row(object("loadOrders")).optString("diagnosticsBelow"));
 		assertEquals("error", row(object("orders")).optString("diagnosticsBelow"));
 		assertFalse(row(object("orders")).has("diagnostics"));

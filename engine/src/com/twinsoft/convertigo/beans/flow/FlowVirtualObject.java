@@ -230,29 +230,44 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	}
 
 	/**
-	 * @return the worst severity told below this object, among the objects it holds: "error", else "warning", and ""
-	 *  when nothing is told below
+	 * @return the object below this one that tells the worst: the first with an error, else the first with a warning;
+	 *  null when nothing is told below
 	 */
-	public String getDiagnosticSeverityBelow() {
-		return diagnosticSeverityOf(getDatabaseObjectChildren());
+	public FlowVirtualObject worstDiagnosticBelow() {
+		return worstDiagnosticOf(getDatabaseObjectChildren());
 	}
 
-	static String diagnosticSeverityOf(List<DatabaseObject> children) {
-		var worst = "";
+	static FlowVirtualObject worstDiagnosticOf(List<DatabaseObject> children) {
+		FlowVirtualObject worst = null;
 		for (var child : children) {
 			if (child instanceof FlowVirtualObject virtual) {
 				var severity = virtual.diagnosticSeverity();
+				var told = severity.isEmpty() ? null : virtual;
 				if (!"error".equals(severity)) {
-					var below = virtual.getDiagnosticSeverityBelow();
-					severity = below.isEmpty() ? severity : below;
+					var below = virtual.worstDiagnosticBelow();
+					if (below != null && (told == null || "error".equals(below.diagnosticSeverity()))) {
+						told = below;
+					}
 				}
-				if ("error".equals(severity)) {
-					return severity;
+				if (told != null && "error".equals(told.diagnosticSeverity())) {
+					return told;
 				}
-				if (!severity.isEmpty()) {
-					worst = severity;
-				}
+				worst = worst == null ? told : worst;
 			}
+		}
+		return worst;
+	}
+
+	/** @return what this object tells first of its worst: an error, else a warning; null when it tells nothing */
+	public JSONObject worstDiagnostic() {
+		var diagnostics = getDiagnostics();
+		JSONObject worst = null;
+		for (var i = 0; diagnostics != null && i < diagnostics.length(); i++) {
+			var diagnostic = diagnostics.optJSONObject(i);
+			if (diagnostic != null && "error".equals(diagnostic.optString("severity"))) {
+				return diagnostic;
+			}
+			worst = worst == null ? diagnostic : worst;
 		}
 		return worst;
 	}
@@ -261,20 +276,12 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	 * The worst severity this object tells itself: "error", "warning" or "". Kept for its information, which each
 	 * row of the tree above it reads again.
 	 */
-	private String diagnosticSeverity() {
+	public String diagnosticSeverity() {
 		var known = ownSeverity;
 		if (known == null || known.info() != virtualInfo) {
 			var info = virtualInfo;
-			var diagnostics = getDiagnostics();
-			var worst = diagnostics == null ? "" : "warning";
-			for (var i = 0; diagnostics != null && i < diagnostics.length(); i++) {
-				var diagnostic = diagnostics.optJSONObject(i);
-				if (diagnostic != null && "error".equals(diagnostic.optString("severity"))) {
-					worst = "error";
-					break;
-				}
-			}
-			known = ownSeverity = new OwnSeverity(info, worst);
+			var worst = worstDiagnostic();
+			known = ownSeverity = new OwnSeverity(info, worst == null ? "" : "error".equals(worst.optString("severity")) ? "error" : "warning");
 		}
 		return known.value();
 	}

@@ -17,7 +17,7 @@ export const PROBLEM_LABELS = {
 	warning: 'Warning'
 };
 
-/** what the mark of an object tells when what it holds has a problem */
+/** what the mark of an object tells when what it holds has a problem, from an engine that does not name it */
 const BELOW_TITLES = {
 	error: 'An object below has an error to fix',
 	warning: 'An object below has a warning'
@@ -40,9 +40,10 @@ export function problemsOf(diagnostics) {
 /**
  * The marks of a row of the tree: the worst problem of the object, with its problems as its title, and the worst
  * problem below it when it is worse than its own.
- * @param {any} node a row of studio.treeview.Get, whose "diagnosticsBelow" is the worst severity below it
+ * @param {any} node a row of studio.treeview.Get, whose "diagnosticsBelow" is the worst severity below it, and
+ *  "diagnosticBelow" the object that has it and what it tells
  * @returns {{ severity: '' | 'error' | 'warning', title: string, below: '' | 'error' | 'warning',
- *  belowTitle: string }}
+ *  belowTitle: string, belowId: string }}
  */
 export function problemMarks(node) {
 	const problems = problemsOf(node?.diagnostics);
@@ -50,6 +51,7 @@ export function problemMarks(node) {
 	const held = node?.diagnosticsBelow;
 	const below =
 		(held === 'error' && severity !== 'error') || (held === 'warning' && !severity) ? held : '';
+	const told = below ? node.diagnosticBelow : null;
 	return {
 		severity,
 		title: problems
@@ -59,7 +61,18 @@ export function problemMarks(node) {
 			)
 			.join('\n'),
 		below,
-		belowTitle: below ? BELOW_TITLES[below] : ''
+		belowTitle: told?.id
+			? [
+					`${PROBLEM_LABELS[below]} below, on ${told.label}: ${told.message}`,
+					told.hint,
+					'Click to go to it.'
+				]
+					.filter(Boolean)
+					.join('\n')
+			: below
+				? BELOW_TITLES[below]
+				: '',
+		belowId: told?.id ?? ''
 	};
 }
 

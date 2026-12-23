@@ -149,10 +149,10 @@ public class FlowEngine extends DatabaseObject {
 				: null;
 	}
 
-	/** @return the worst diagnostic in the current projection, or an empty string on a cache miss */
-	public String projectedDiagnosticSeverity() {
+	/** @return the object that tells the worst in the current projection, or null, as on a cache miss */
+	public FlowVirtualObject projectedWorstDiagnostic() {
 		var children = currentFlowVirtualChildren();
-		return children == null ? "" : FlowVirtualObject.diagnosticSeverityOf(children);
+		return children == null ? null : FlowVirtualObject.worstDiagnosticOf(children);
 	}
 
 	/**

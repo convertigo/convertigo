@@ -747,6 +747,12 @@
 		) {
 			return;
 		}
+		// the mark of a problem below goes to the object that has it: Enter is its own, the other keys act on
+		// the selected object, not on the row of the mark
+		const mark = target?.closest('[data-problem-below]');
+		if (mark && event.key === 'Enter') {
+			return;
+		}
 		const mod = event.metaKey || event.ctrlKey;
 		const key = event.key.toLowerCase();
 		if (!mod && !event.altKey && event.key.startsWith('Arrow')) {
@@ -815,7 +821,7 @@
 				!isFolderId(selectedId)
 			) {
 				const row = target?.closest('[data-row-id]')?.getAttribute('data-row-id');
-				if (row) {
+				if (row && !mark) {
 					renameTargetId = row;
 					return;
 				}

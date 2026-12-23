@@ -4485,6 +4485,65 @@ test('studio opens the menu of a tree object on a right click', async ({ page })
 	expect(Math.abs((menu?.x ?? 0) - ((box?.x ?? 0) + 24))).toBeLessThan(16);
 });
 
+test('studio goes from the mark of an object to the object below that has the problem', async ({
+	page
+}) => {
+	const state = createStudioState();
+	await mockStudioServices(page, { state });
+	/** @param {string} id @param {boolean} flow */
+	const children = (id, flow) =>
+		treeviewChildren(id, flow, state).map((node) =>
+			node.id === sequenceId
+				? {
+						...node,
+						diagnosticsBelow: 'warning',
+						diagnosticBelow: { id: initStepId, label: 'Init', message: 'Nothing reads it.' }
+					}
+				: node
+		);
+	await page.route('**/admin/services/studio.treeview.Get**', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		const flow = params.get('flow') === 'true';
+		const ids = JSON.parse(params.get('ids') ?? '[]');
+		if (!ids.length && !params.has('id')) {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({
+			headers: { 'x-xsrf-token': 'studio-test-token' },
+			json: ids.length
+				? Object.fromEntries(ids.map((/** @type {string} */ id) => [id, children(id, flow)]))
+				: { children: children(String(params.get('id')), flow) }
+		});
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+
+	const row = (/** @type {string} */ id) =>
+		page.locator(`button.studio-tree-node__content[data-node-id="${id}"]`);
+	const mark = page.getByRole('button', { name: /^Warning below, on Init: Nothing reads it\./ });
+	await expect(row(initStepId)).toHaveCount(0);
+	await mark.focus();
+	// Enter goes to the object, and does not open the selected one as it does in the tree
+	await page.keyboard.press('Enter');
+	await expect(row(initStepId).locator('xpath=..')).toHaveClass(/studio-tree-node__row--selected/);
+	// F2 then renames the object the mark went to, not the one that has the mark
+	await page.keyboard.press('F2');
+	await expect(page.getByRole('textbox', { name: 'Rename object' })).toHaveValue('Init');
+	await page.keyboard.press('Escape');
+
+	// as with a click, after which the arrows move from the object the mark went to
+	await row(sequenceId).click();
+	await mark.click();
+	await expect(row(initStepId).locator('xpath=..')).toHaveClass(/studio-tree-node__row--selected/);
+	await page.keyboard.press('ArrowUp');
+	await expect(row(`${sequenceId}:st`)).toBeFocused();
+	await expect(row(`${sequenceId}:st`).locator('xpath=..')).toHaveClass(
+		/studio-tree-node__row--selected/
+	);
+});
+
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {
 	const state = createStudioState();
 	await mockStudioServices(page, { state });

@@ -102,7 +102,7 @@ public class GetChildrenStateTest {
 		var warning = new FlowVirtualObject();
 		warning.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"warning\"}]}");
 		var error = new FlowVirtualObject();
-		error.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"error\"}]}");
+		error.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"error\",\"message\":\"refused\"}]}");
 		var parent = new FlowVirtualObject() {
 			@Override
 			public List<DatabaseObject> getDatabaseObjectChildren() {
@@ -121,6 +121,7 @@ public class GetChildrenStateTest {
 			var row = new JSONObject().put("children", true);
 			Get.putDiagnostics(object, row);
 			assertEquals("error", row.getString("diagnosticsBelow"));
+			assertEquals("refused", row.getJSONObject("diagnosticBelow").getString("message"));
 			assertFalse(row.has("diagnostics"));
 		}
 		error.setVirtualInfo("");

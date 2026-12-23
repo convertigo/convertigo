@@ -121,6 +121,21 @@ describe('the tree marks the problems', () => {
 		expect(body).toContain('studio-tree-node__mark--below');
 		expect(body).toContain('title="An object below has an error to fix"');
 		expect(body).not.toContain('data-problem="');
+		expect(body).toMatch(/<span[^>]*data-problem-below/);
+	});
+
+	it('goes to the object below that has the problem', () => {
+		const { body } = render(StudioTreeNode, {
+			props: {
+				node: {
+					id: 'Project.engine.page',
+					label: 'Orders',
+					diagnosticsBelow: 'warning',
+					diagnosticBelow: { id: 'Project.engine.page.call', label: 'loadOrders', ...warning }
+				}
+			}
+		});
+		expect(body).toMatch(/<button[^>]*title="Warning below, on loadOrders: /);
 	});
 
 	it('marks nothing on an object without problems', () => {

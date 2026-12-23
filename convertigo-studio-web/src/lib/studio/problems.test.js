@@ -49,7 +49,13 @@ describe('problems of an object of a frontend page', () => {
 			severity: '',
 			title: '',
 			below: '',
-			belowTitle: ''
+			belowTitle: '',
+			belowId: ''
+		});
+		const diagnosticBelow = { id: 'P.engine.call', label: 'loadOrders', ...undeclared };
+		expect(problemMarks({ diagnosticsBelow: 'warning', diagnosticBelow })).toMatchObject({
+			belowId: 'P.engine.call',
+			belowTitle: `Warning below, on loadOrders: ${undeclared.message}\n${undeclared.hint}\nClick to go to it.`
 		});
 	});
 

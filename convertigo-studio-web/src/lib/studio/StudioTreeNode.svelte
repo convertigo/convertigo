@@ -1557,7 +1557,7 @@
 							{tag.label}
 						</span>
 					{/each}
-					{#if marks.accessibility === 'Private' || marks.accessibility === 'Hidden' || marks.autoStart || marks.symbolError || problems.severity || problems.below}
+					{#if marks.accessibility === 'Private' || marks.accessibility === 'Hidden' || marks.autoStart || marks.symbolError || problems.severity}
 						<span class="studio-tree-node__marks">
 							{#if marks.symbolError}
 								<span class="studio-tree-node__mark--error" title="Undefined global symbol">
@@ -1572,17 +1572,6 @@
 									data-problem={problems.severity}
 								>
 									<Ico icon={PROBLEM_ICONS[problems.severity]} size={3} />
-								</span>
-							{/if}
-							{#if problems.below}
-								<span
-									class="studio-tree-node__mark--below"
-									class:studio-tree-node__mark--error={problems.below === 'error'}
-									class:studio-tree-node__mark--warning={problems.below === 'warning'}
-									title={problems.belowTitle}
-									data-problem-below={problems.below}
-								>
-									<Ico icon={PROBLEM_ICONS[problems.below]} size={3} />
 								</span>
 							{/if}
 							{#if marks.accessibility === 'Private'}
@@ -1688,6 +1677,24 @@
 						</span>
 					{/if}
 				</button>
+			{/if}
+			{#if problems.below}
+				<svelte:element
+					this={problems.belowId ? 'button' : 'span'}
+					role={problems.belowId ? 'button' : 'img'}
+					type={problems.belowId ? 'button' : undefined}
+					class={[
+						'studio-tree-node__mark--below',
+						problems.below === 'error'
+							? 'studio-tree-node__mark--error'
+							: 'studio-tree-node__mark--warning'
+					]}
+					title={problems.belowTitle}
+					data-problem-below={problems.below}
+					onclick={problems.belowId ? () => onRevealTarget?.(problems.belowId) : undefined}
+				>
+					<Ico icon={PROBLEM_ICONS[problems.below]} size={3} />
+				</svelte:element>
 			{/if}
 			{#if showSelectedActions}
 				<div class="studio-tree-node__actions">
@@ -2144,7 +2151,23 @@
 
 	/* the problem of an object below, lighter than one of the object itself */
 	.studio-tree-node__mark--below {
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 0.25rem;
+		background: transparent;
+		margin-inline-start: 0.2rem;
+		padding: 0.15rem;
 		opacity: 0.6;
+	}
+
+	button.studio-tree-node__mark--below {
+		cursor: pointer;
+	}
+
+	button.studio-tree-node__mark--below:hover,
+	button.studio-tree-node__mark--below:focus-visible {
+		opacity: 1;
 	}
 
 	/* the small green square of the Eclipse Studio, of its color, over the bottom right corner of the icon */

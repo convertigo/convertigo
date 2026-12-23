@@ -24,6 +24,7 @@ const OPTIONAL_MARKS = [
 	'tags',
 	'diagnostics',
 	'diagnosticsBelow',
+	'diagnosticBelow',
 	'display'
 ];
 
