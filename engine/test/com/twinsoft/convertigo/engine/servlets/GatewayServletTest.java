@@ -12,6 +12,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.lang.reflect.Proxy;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -22,6 +24,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.http.HttpHost;
 import org.junit.Test;
+
+import com.twinsoft.convertigo.engine.ReverseProxyManager;
 
 public class GatewayServletTest {
 	@Test
@@ -51,6 +55,29 @@ public class GatewayServletTest {
 				});
 		assertTrue(GatewayServlet.refusedUntilListening(new HttpHost("127.0.0.1", port, "http"), response));
 		assertEquals(List.of(HttpServletResponse.SC_SERVICE_UNAVAILABLE), errors);
+	}
+
+	@Test
+	public void theAddressOfAStoppedDevelopmentServerTellsABrowserHowItAnswersAgain() throws Exception {
+		var status = new ArrayList<Integer>();
+		var page = new StringWriter();
+		var writer = new PrintWriter(page, true);
+		var response = (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { HttpServletResponse.class }, (proxy, method, args) -> {
+					if ("setStatus".equals(method.getName())) {
+						status.add((Integer) args[0]);
+					}
+					return "getWriter".equals(method.getName()) ? writer : null;
+				});
+		var key = ReverseProxyManager.createManagedRouteKey("instance");
+		assertFalse(GatewayServlet.stoppedPage(key, "application/json", response));
+		assertFalse(GatewayServlet.stoppedPage(key, null, response));
+		assertFalse(GatewayServlet.stoppedPage("other", "text/html", response));
+		assertEquals("", page.toString());
+		assertTrue(GatewayServlet.stoppedPage(key, "text/html,*/*;q=0.8", response));
+		writer.flush();
+		assertEquals(List.of(HttpServletResponse.SC_NOT_FOUND), status);
+		assertTrue(page.toString().contains("Frontend view of the Studio"));
 	}
 
 	@Test

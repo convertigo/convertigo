@@ -100,7 +100,9 @@ public class GatewayServlet extends org.mitre.dsmiley.httpproxy.ProxyServlet {
 			}
 			var route = resolveRoute(mKey.group(1));
 			if (route == null) {
-				servletResponse.sendError(HttpServletResponse.SC_NOT_FOUND);
+				if (!stoppedPage(mKey.group(1), HeaderName.Accept.getHeader(servletRequest), servletResponse)) {
+					servletResponse.sendError(HttpServletResponse.SC_NOT_FOUND);
+				}
 				return;
 			}
 			targetHost = route.host;
@@ -154,6 +156,33 @@ public class GatewayServlet extends org.mitre.dsmiley.httpproxy.ProxyServlet {
 			servletRequest.setAttribute(ATTR_TARGET_HOST, targetHost);
 			super.service(servletRequest, servletResponse);
 		}
+	}
+
+	/**
+	 * The address of an application whose development server is stopped answers 404: a browser is told how it answers again.
+	 * @return whether the page is written
+	 */
+	static boolean stoppedPage(String key, String accept, HttpServletResponse response) throws IOException {
+		if (!ReverseProxyManager.isManagedRouteKey(key) || accept == null || !accept.contains("text/html")) {
+			return false;
+		}
+		response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+		response.setContentType("text/html;charset=UTF-8");
+		response.setHeader("Cache-Control", "no-store");
+		response.getWriter().write("""
+				<!doctype html>
+				<html lang="en">
+				<head><meta charset="utf-8"><title>Development server stopped</title></head>
+				<body style="font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 15vh auto; padding: 0 1rem">
+				<h1 style="font-size: 1.4rem">No development server answers at this address</h1>
+				<p>The development server of an application stops when its preview is closed.
+				Open the application in the Frontend view of the Studio, with Dev selected, then reload this page.</p>
+				<p>The published application, Prod in the same view, does not need this server.</p>
+				<button type="button" onclick="location.reload()">Reload</button>
+				</body>
+				</html>
+				""");
+		return true;
 	}
 
 	/**

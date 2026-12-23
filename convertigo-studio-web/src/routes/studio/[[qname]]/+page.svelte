@@ -3402,6 +3402,8 @@
 			// the objects the selected one takes, as the New submenu of the tree of the Eclipse Studio
 			selectedId = nodeId;
 			setSidePanel('palette');
+			// a palette already open says it is the answer; the menu gives the focus back as it closes
+			setTimeout(() => document.getElementById('studio-palette-search')?.focus(), 150);
 		} else if (action === 'tree.refresh') {
 			// F5 refreshes the tree, as in the Eclipse Studio
 			await Projects.refresh();
