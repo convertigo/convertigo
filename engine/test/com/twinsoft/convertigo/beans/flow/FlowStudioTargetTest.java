@@ -164,12 +164,14 @@ public class FlowStudioTargetTest {
 		var other = writable("flow.call", "{\"props\":{\"requestable\":\".Orders2\"}}");
 		var transaction = writable("flow.call", "{\"props\":{\"requestable\":\".Orders.List\"}}");
 		var bare = writable("flow.call", "{\"props\":{\"requestable\":\"Orders\"}}");
-		var root = writable("flow", "{}", local, qualified, called, other, transaction, bare);
+		var synonym = writable("CallSequence", "{\"props\":{\"sequence\":\"Orders\"}}");
+		var root = writable("flow", "{}", local, qualified, called, other, transaction, bare, synonym);
 		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
 		assertEquals(".Sales", local.getDefinitionProperty("requestable"));
 		assertEquals("Shop.Sales", qualified.getDefinitionProperty("requestable"));
 		assertEquals("Sales", called.getDefinitionProperty("flow"));
 		assertEquals("Sales", bare.getDefinitionProperty("requestable"));
+		assertEquals("Sales", synonym.getDefinitionProperty("sequence"));
 		assertEquals(".Orders2", other.getDefinitionProperty("requestable"));
 		// the connector of the same name is another object
 		assertEquals(".Orders.List", transaction.getDefinitionProperty("requestable"));

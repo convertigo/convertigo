@@ -768,7 +768,7 @@ public class FlowStudioSupport {
 				return "";
 			}
 			var project = fvo.getProject().getName();
-			var requestable = props.opt("requestable") instanceof String value ? value.strip() : "";
+			var requestable = props.opt(requestableProperty(fvo, props)) instanceof String value ? value.strip() : "";
 			if (!requestable.isEmpty()) {
 				var qname = requestable.startsWith(".") ? project + requestable : requestable;
 				if (!qname.contains(".")) {
@@ -782,6 +782,11 @@ public class FlowStudioSupport {
 		} catch (Exception e) {
 			return "";
 		}
+	}
+
+	/** The property of a node that names its requestable: a call of a page accepts "sequence" for it. */
+	private static String requestableProperty(FlowVirtualObject node, JSONObject props) {
+		return "CallSequence".equals(node.getVirtualType()) && props.optString("requestable").isBlank() ? "sequence" : "requestable";
 	}
 
 	/**
@@ -856,8 +861,9 @@ public class FlowStudioSupport {
 			var node = entry.getKey();
 			var name = entry.getValue();
 			var local = name.substring(name.indexOf('.') + 1);
-			if (node.getDefinitionProperty("requestable") instanceof String requestable && !requestable.isBlank()) {
-				node.setDefinitionProperty("requestable", requestable.strip().startsWith(".") ? "." + local
+			var property = requestableProperty(node, node.getDefinitionObject().getJSONObject("props"));
+			if (node.getDefinitionProperty(property) instanceof String requestable && !requestable.isBlank()) {
+				node.setDefinitionProperty(property, requestable.strip().startsWith(".") ? "." + local
 						: requestable.contains(".") ? name : local);
 			} else {
 				node.setDefinitionProperty("flow", local);
