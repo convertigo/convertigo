@@ -311,7 +311,7 @@
 
 	let profile = $state('backend');
 	let selectedId = $state(initialSelectedId);
-	/** @type {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, flowType?: string }[]} the nodes from the project to the selection, as the tree names them */
+	/** @type {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[]} the nodes from the project to the selection, as the tree names them */
 	let selectedTrail = $state([]);
 	/** the side view shown last, which the activity bar shows again */
 	let activeSidePanel = $state('properties');
@@ -1640,7 +1640,11 @@
 		frontendAuthoringMode = 'select';
 	}
 
-	/** @param {any} item Palette insertion uses the same acceptance and mutation path as a drop. */
+	/**
+	 * @param {any} item Palette insertion uses the same acceptance and mutation path as a drop.
+	 * @param {string} [parentId]
+	 * @param {import('#lib/studio/dnd.js').DropPosition} [position]
+	 */
 	async function addPaletteItem(item, parentId = '', position = 'inside') {
 		const target = parentId || selectedId;
 		if (!target) return;

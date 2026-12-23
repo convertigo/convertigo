@@ -400,7 +400,7 @@ describe('createDatabaseObjectProperties', () => {
 		comment.name = 'comment';
 		comment.value = 'new comment';
 		await editor.save();
-		expect(JSON.parse(vi.mocked(call).mock.lastCall[1].props)).toMatchObject([
+		expect(JSON.parse(vi.mocked(call).mock.lastCall?.[1].props)).toMatchObject([
 			{ name: 'comment', value: 'new comment' }
 		]);
 	});
@@ -428,7 +428,7 @@ describe('createDatabaseObjectProperties', () => {
 		expect(editor.hasChanges).toBe(false);
 		masked.value = '';
 		await editor.save();
-		expect(JSON.parse(vi.mocked(call).mock.lastCall[1].props)).toEqual([
+		expect(JSON.parse(vi.mocked(call).mock.lastCall?.[1].props)).toEqual([
 			{ name: 'smtpPassword', value: '' }
 		]);
 		expect(masked.hasMaskedValue).toBe(false);
@@ -436,7 +436,7 @@ describe('createDatabaseObjectProperties', () => {
 		for (const replacement of [randomUUID(), '${mail.fixture.secret}']) {
 			masked.value = replacement;
 			await editor.save();
-			expect(JSON.parse(vi.mocked(call).mock.lastCall[1].props)[0].value === replacement).toBe(
+			expect(JSON.parse(vi.mocked(call).mock.lastCall?.[1].props)[0].value === replacement).toBe(
 				true
 			);
 			expect(masked.hasMaskedValue).toBe(true);

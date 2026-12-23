@@ -63,7 +63,7 @@
 	/**
 	 * @type {{
 	 *  selectedId?: string,
-	 *  editorTarget?: { id?: string, propertyName?: string, displayName?: string, value?: any, persisted?: boolean, sourceDocument?: boolean, serial?: number, line?: number } | null,
+	 *  editorTarget?: { id?: string, propertyName?: string, displayName?: string, value?: any, persisted?: boolean, sourceDocument?: boolean, serial?: number, line?: number, file?: string, path?: string } | null,
 	 *  active?: boolean,
 	 *  onSave?: (id: string, result?: any) => void | Promise<void>,
 	 *  onFileSave?: (id: string, projectionId: string) => void,

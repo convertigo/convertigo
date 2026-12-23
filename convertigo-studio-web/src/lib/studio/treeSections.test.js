@@ -17,6 +17,7 @@ test('an object the tree shows under the project is not below the settings', () 
 });
 
 test('a category takes its place, its label and its icon from its provider', () => {
+	/** @type {any} */
 	const project = { id: 'P', children: true };
 	applyProjectTreeChildren(project, [
 		{

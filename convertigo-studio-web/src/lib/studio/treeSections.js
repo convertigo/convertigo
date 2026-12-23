@@ -34,7 +34,7 @@ export function placeRows(node) {
 }
 
 /**
- * @param {{ sections?: string[] } | null | undefined} node
+ * @param {{ id?: string, sections?: string[] } | null | undefined} node
  * @param {string | undefined} target
  * @returns {boolean} whether the target shows under the project instead of below the node
  */
