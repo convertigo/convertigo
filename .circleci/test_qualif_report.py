@@ -90,6 +90,18 @@ class QualificationReportTest(unittest.TestCase):
         self.assertEqual(result["status"], "incomplete")
         self.assertEqual(result["suites"], "incomplete")
 
+    def test_plans_run_before_the_suite_count_in_its_totals(self):
+        self.write_result("A_init", "true", "10")
+        self.write_result("main", "true", "10")
+        self.write_result("setup", "false", "10")
+        collect(SUITES[1], self.repo, 0, self.reports)
+        report = json.loads((self.reports / f"{SUITES[1]}.json").read_text())
+        self.assertEqual(report, dict(tests=3, failures=1, missingPlans=0, status="failed", totalTimeMs=30))
+        (self.jtl / "setup.jtl").write_text("<testResults><httpSample")
+        collect(SUITES[1], self.repo, 0, self.reports)
+        report = json.loads((self.reports / f"{SUITES[1]}.json").read_text())
+        self.assertEqual((report["failures"], report["missingPlans"], report["status"]), (0, 1, "incomplete"))
+
     def test_evaluation_license_keeps_a_warning_with_passing_samples(self):
         self.write_result("A_init", "true")
         self.write_result("main", "true")
@@ -240,7 +252,7 @@ class QualificationReportTest(unittest.TestCase):
         }):
             collect(SUITES[0], self.repo, 1, self.reports)
         result = self.summary()
-        self.assertEqual(result["reports"][0]["tests"], 6)
+        self.assertEqual(result["reports"][0]["tests"], 7)
         self.assertEqual(result["reports"][0]["failures"], 1)
         self.assertNotIn("totalTimeMs", result["reports"][0])
         html = (self.public / f"{SUITES[0]}.html").read_text()
@@ -253,7 +265,6 @@ class QualificationReportTest(unittest.TestCase):
         self.assertIn("<details><summary>Other samples (6)</summary>", html)
         self.assertLess(html.index("Failed &amp; recorded"), html.index("First passing sample"))
         self.assertIn("Nested passing sample", html)
-        self.assertIn("setup or teardown", html)
         self.assertIn("S3 folder", html)
         self.assertIn("aws s3 presign", html)
         receipt = (self.reports / f"{SUITES[0]}-samples.json").read_text()

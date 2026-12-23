@@ -75,6 +75,7 @@ import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.JsonLogLayout;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
+import com.twinsoft.convertigo.engine.util.RecursionGuard;
 import com.twinsoft.convertigo.engine.util.RequiredProjects;
 
 public class EnginePropertiesManager {
@@ -1314,6 +1315,7 @@ public class EnginePropertiesManager {
 			exvalue = (String) properties.put(property.getKey(), value);
 		}
 		refreshAllocationTraceEnabled();
+		RecursionGuard.applyLimitToJettison();
 		if (!value.equals(exvalue) && Engine.isStarted) {
 			if (property == PropertyName.CONVERTIGO_PRODUCT_VERSION_CHECK) {
 				if ("false".equals(value)) {
@@ -1373,6 +1375,7 @@ public class EnginePropertiesManager {
 	public static synchronized void initProperties() throws EngineException {
 		properties = new Properties();
 		refreshAllocationTraceEnabled();
+		RecursionGuard.applyLimitToJettison();
 	}
 
 	public static synchronized void loadProperties() throws EngineException {
@@ -1431,6 +1434,7 @@ public class EnginePropertiesManager {
 			System.out.println("  Adding webapp path: " + webappPath);
 
 			refreshAllocationTraceEnabled();
+			RecursionGuard.applyLimitToJettison();
 			System.out.println("Properties loaded!");
 
 			if (configureLog4J) {
@@ -1598,6 +1602,7 @@ public class EnginePropertiesManager {
 		String defaultValue = property.getDefaultValue();
 		String exvalue = (String) properties.remove(property.getKey());
 		refreshAllocationTraceEnabled();
+		RecursionGuard.applyLimitToJettison();
 		boolean changed = exvalue != null && !defaultValue.equals(exvalue);
 		if (changed && Engine.isStarted) {
 			Engine.theApp.eventManager.dispatchEvent(new PropertyChangeEvent(property, defaultValue), PropertyChangeEventListener.class);
