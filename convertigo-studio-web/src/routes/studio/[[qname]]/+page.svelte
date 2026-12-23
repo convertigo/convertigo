@@ -4484,6 +4484,7 @@
 {#snippet palettePane()}
 	<StudioPalettePanel
 		selectedId={viewSelectedId}
+		trail={selectedTrail}
 		active={Boolean(dockVisible.palette)}
 		{selectedPaletteItem}
 		revealRequest={paletteRevealRequest}

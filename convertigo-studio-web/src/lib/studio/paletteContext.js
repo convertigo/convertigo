@@ -195,16 +195,17 @@ function palettePlaces(context) {
 /**
  * @param {{ id: string, fallbackFrom?: string, positions?: string[] }} context
  * @param {PalettePlace | undefined} place
+ * @param {{ id: string, label: string }[]} [trail] the nodes from the project to the selection, as the tree names them
  * @returns {string} where the Add button of the palette adds, as "after Save", "in Else of If" or "to Flow"
  */
-function palettePlaceLabel(context, place) {
-	const step = paletteTargetLabel(context.fallbackFrom || context.id);
+function palettePlaceLabel(context, place, trail) {
+	const step = paletteTargetLabel(context.fallbackFrom || context.id, trail);
 	if (place?.position) {
 		return `${place.position} ${step}`;
 	}
 	return context.positions?.length && place
 		? `${place.label[0].toLowerCase()}${place.label.slice(1)} of ${step}`
-		: `to ${paletteTargetLabel(context.id)}`;
+		: `to ${paletteTargetLabel(context.id, trail)}`;
 }
 
 /**
@@ -297,11 +298,17 @@ function paletteContextLabel(id) {
 }
 
 /**
- * The object the blocks of the palette are added to, a folder of the tree being the selection itself.
+ * The object the blocks of the palette are added to, a folder of the tree being the selection itself. The id of an
+ * object of a page tells its file: the name the tree gives it is told instead.
  * @param {string} id
+ * @param {{ id: string, label: string }[]} [trail]
  * @returns {string}
  */
-function paletteTargetLabel(id) {
+function paletteTargetLabel(id, trail = []) {
+	const shown = /\.authoring_[^.]+$/.test(id) && trail.find((node) => node.id === id)?.label;
+	if (shown) {
+		return shown;
+	}
 	return !id || /:[a-z]{2,4}$/.test(id)
 		? 'selection'
 		: paletteContextLabel(id.replace(/\.(?:entity|field)_([^.]+)$/, '.$1'));

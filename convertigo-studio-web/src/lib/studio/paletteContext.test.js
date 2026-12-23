@@ -84,6 +84,13 @@ describe('Studio palette parent context', () => {
 		);
 		expect(paletteTargetLabel('Project.sq:Sequence')).toBe('Sequence');
 		expect(paletteTargetLabel('Project:sq')).toBe('selection');
+		const page = 'P.FlowEngine.frontends.web.authoring_page_src_routes_page_flow_svelte';
+		const trail = [
+			{ id: 'P', label: 'P' },
+			{ id: page, label: 'Orders' }
+		];
+		expect(paletteTargetLabel(page, trail)).toBe('Orders');
+		expect(paletteTargetLabel(`${page}.authoring_title`, trail)).toBe('Title');
 		expect(paletteTargetLabel('')).toBe('selection');
 	});
 

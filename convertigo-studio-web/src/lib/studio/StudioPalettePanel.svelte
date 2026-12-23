@@ -64,6 +64,7 @@
 	/**
 	 * @type {{
 	 * 	selectedId?: string,
+	 * 	trail?: { id: string, label: string }[],
 	 * 	active?: boolean,
 	 * 	selectedPaletteItem?: PaletteItem | null,
 	 * 	revealRequest?: { key?: string, contextId?: string, serial?: number },
@@ -74,6 +75,7 @@
 	 */
 	let {
 		selectedId = '',
+		trail = [],
 		active = true,
 		selectedPaletteItem = null,
 		revealRequest = { key: '', contextId: '', serial: 0 },
@@ -501,7 +503,7 @@
 					<Button
 						label={adding
 							? 'Adding…'
-							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${palettePlaceLabel(paletteContext, place)}`}
+							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${palettePlaceLabel(paletteContext, place, trail)}`}
 						icon="mdi:plus"
 						class={addableItem ? 'button-primary' : 'button-secondary'}
 						disabled={!addableItem || adding || paletteLoading}
