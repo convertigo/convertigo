@@ -1092,19 +1092,30 @@ public class ContextManager extends AbstractRunnableManager {
 
 		// Dynamic context name
 		if (contextName.endsWith("*")) {
-			String contextID;
 			String prefix = contextName.substring(0, contextName.length() - 1);
-			// The free name is looked for and its context added under the creation lock: concurrent requests of a
-			// session asking for a dynamic context must not take the same name, and then wait for each other on the
-			// lock of this context, the first one also waiting at its end for the second one to remove it.
-			synchronized (contextCreationMutex) {
-				int i = 1;
+			String prefixID = (contextIdPrefix == null ? "" : contextIdPrefix  + "_") + prefix;
+			long number = 0;
+			if (contextStore != null && !isLocalOnlyContextId(prefixID)) {
+				// The contexts of the other requests are in the store, here only while a request uses them: the store
+				// gives the number
 				do {
-					contextName = prefix + i;
-					contextID = (contextIdPrefix == null ? "" : contextIdPrefix  + "_") + contextName;
-					i++;
-				} while (get(contextID) != null);
-				context = get(contextID, contextName, projectName);
+					number = contextStore.nextDynamicContext(prefixID);
+				} while (number > 0 && get(prefixID + number) != null);
+			}
+			if (number > 0) {
+				contextName = prefix + number;
+				context = create(prefixID + number, contextName, projectName);
+			} else {
+				// The free name is looked for and its context added under the creation lock: concurrent requests of a
+				// session asking for a dynamic context must not take the same name, and then wait for each other on the
+				// lock of this context, the first one also waiting at its end for the second one to remove it.
+				synchronized (contextCreationMutex) {
+					do {
+						number++;
+						contextName = prefix + number;
+					} while (get(prefixID + number) != null);
+					context = get(prefixID + number, contextName, projectName);
+				}
 			}
 			Engine.logContextManager.info("Dynamic context name computed: " + contextName);
 		}
@@ -1139,40 +1150,43 @@ public class ContextManager extends AbstractRunnableManager {
 				}
 			}
 		}
-		// Create a new context
 		if (context == null) {
-			long numberOfContext = contexts.size();
-			long maxNumberOfContext = EnginePropertiesManager.getPropertyAsLong(PropertyName.CONVERTIGO_MAX_CONTEXTS);
-			if (numberOfContext >= maxNumberOfContext) {
-				Engine.logContextManager.warn("Max number of contexts reached: " + numberOfContext + "/" + maxNumberOfContext);
-				throw new MaxNumberOfContextsException("Maximum number of contexts reached, please try later");
-			} else {
-				Engine.logContextManager.debug("Current number of contexts: " + numberOfContext + "/" + maxNumberOfContext);
-			}
+			return create(contextID, contextName, projectName);
+		}
+		Engine.logContextManager.debug("Context \"" + contextName + "\" found.");
+		return context;
+	}
 
-			context = new Context(contextID);
-			context.name = contextName;
-			context.cacheEntry = null;
-			currentContextNum++;
-			context.contextNum = currentContextNum;
-			long creationTime = System.currentTimeMillis();
-			context.creationTime = creationTime;
-			context.lastAccessTime = creationTime;
-			context.projectName = projectName;
-
-			synchronized (contextCreationMutex) {
-				Context existing = contexts.get(context.contextID);
-				if (existing == null) {
-					Engine.logContextManager.debug("Context \"" + contextName + "\" not found; creating the execution context");
-					Engine.logContextManager.debug("Setting the creation time for context " + contextID + ": " + creationTime);
-					add(context);
-				} else {
-					Engine.logContextManager.debug("Context \"" + contextName + "\" found (prevented parallel creation).");
-					context = existing;
-				}
-			}
+	private Context create(String contextID, String contextName, String projectName) throws EngineException {
+		long numberOfContext = contexts.size();
+		long maxNumberOfContext = EnginePropertiesManager.getPropertyAsLong(PropertyName.CONVERTIGO_MAX_CONTEXTS);
+		if (numberOfContext >= maxNumberOfContext) {
+			Engine.logContextManager.warn("Max number of contexts reached: " + numberOfContext + "/" + maxNumberOfContext);
+			throw new MaxNumberOfContextsException("Maximum number of contexts reached, please try later");
 		} else {
-			Engine.logContextManager.debug("Context \"" + contextName + "\" found.");
+			Engine.logContextManager.debug("Current number of contexts: " + numberOfContext + "/" + maxNumberOfContext);
+		}
+
+		Context context = new Context(contextID);
+		context.name = contextName;
+		context.cacheEntry = null;
+		currentContextNum++;
+		context.contextNum = currentContextNum;
+		long creationTime = System.currentTimeMillis();
+		context.creationTime = creationTime;
+		context.lastAccessTime = creationTime;
+		context.projectName = projectName;
+
+		synchronized (contextCreationMutex) {
+			Context existing = contexts.get(context.contextID);
+			if (existing == null) {
+				Engine.logContextManager.debug("Context \"" + contextName + "\" not found; creating the execution context");
+				Engine.logContextManager.debug("Setting the creation time for context " + contextID + ": " + creationTime);
+				add(context);
+			} else {
+				Engine.logContextManager.debug("Context \"" + contextName + "\" found (prevented parallel creation).");
+				context = existing;
+			}
 		}
 		return context;
 	}

@@ -48,6 +48,7 @@ public final class RedisContextStore implements ContextStore {
 	private static final String INDEX_CONTEXTS_FORMER = "index:contexts";
 	private static final String INDEX_CONTEXTS_BY_EXPIRY = "index:contextsByExpiry";
 	private static final String INDEX_SESSION_CONTEXTS = "index:sessionContexts:";
+	private static final String DYNAMIC_CONTEXTS = "dynamicContexts:";
 	private static final String DATA_PREFIX = "__data:";
 	private static final int FORMER_INDEX_BATCH = 500;
 	private static final long PURGE_EVERY_MILLIS = 60_000L;
@@ -110,6 +111,13 @@ public final class RedisContextStore implements ContextStore {
 			+ "end\n"
 			+ "return moved\n";
 
+	// Gives the next number of a dynamic context, not used by a stored context (such as the ones of a former version, which
+	// did not count them): KEYS = counter; ARGV = its ttl, 0 without, prefix of the key of the contexts.
+	private static final String LUA_NEXT_DYNAMIC = ""
+			+ "local n; repeat n=redis.call('INCR', KEYS[1]) until redis.call('EXISTS', ARGV[2] .. n) == 0\n"
+			+ "local ttl=tonumber(ARGV[1]); if ttl>0 then redis.call('PEXPIRE', KEYS[1], ttl) end\n"
+			+ "return n\n";
+
 	private final RedissonClient client;
 	private final RedisSessionConfiguration configuration;
 	private final StoreSerializer serializer = new StoreSerializer();
@@ -161,6 +169,18 @@ public final class RedisContextStore implements ContextStore {
 
 	private RMap<String, String> map(String contextId) {
 		return this.client.getMap(this.configuration.contextKey(contextId), StringCodec.INSTANCE);
+	}
+
+	@Override public long nextDynamicContext(String prefix) {
+		try {
+			Number next = client.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, LUA_NEXT_DYNAMIC,
+					RScript.ReturnType.LONG, java.util.List.of(configuration.getContextKeyPrefix() + DYNAMIC_CONTEXTS + prefix),
+					Math.max(configuration.getDefaultTtlSeconds(), 0) * 1000L, configuration.contextKey(prefix));
+			return next.longValue();
+		} catch (Exception e) {
+			Engine.logRedis.warn("(RedisContextStore) Failed to number a dynamic context " + prefix, e);
+			return 0;
+		}
 	}
 
 	@Override public void touch(String contextId, int ttlSeconds) {

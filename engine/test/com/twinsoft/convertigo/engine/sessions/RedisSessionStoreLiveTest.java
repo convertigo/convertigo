@@ -12,6 +12,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Proxy;
@@ -436,6 +437,54 @@ public class RedisSessionStoreLiveTest {
 			storeMode.set(ConvertigoHttpSessionManager.getInstance(), previousMode);
 			Engine.theApp.contextManager = previousManager;
 		}
+	}
+
+	private static Context dynamicContext(ContextManager instance, String sessionId) throws Exception {
+		return instance.get(null, "default*", sessionId, null, "ContextTest", null, null);
+	}
+
+	@Test public void eachDynamicContextOfASessionIsANewOne() throws Exception {
+		var logger = Engine.logRedis;
+		Engine.logContextManager = Engine.logContext = Engine.logUsageMonitor = logger;
+		if (Engine.theApp == null) {
+			Engine.theApp = new Engine();
+		}
+		Engine.isEngineMode();
+		var contexts = new RedisContextStore(configuration);
+		var a = new LiveContextManager(contexts);
+		var b = new LiveContextManager(new RedisContextStore(configuration));
+		var sessionId = newId();
+		// as stored by a former version, which does not count them
+		saveContext(contexts, sessionId + "_default2", 60);
+
+		var first = dynamicContext(a, sessionId);
+		assertEquals("default1", first.name);
+		first.set("n", 1);
+		// used at the same time by a request on another instance, not stored yet
+		assertEquals("default3", dynamicContext(b, sessionId).name);
+		a.evictFromCache(first);
+		assertNotNull(contexts.read(first.contextID));
+
+		var next = dynamicContext(a, sessionId);
+		assertEquals("default4", next.name);
+		assertNull("without the variables of the previous request", next.get("n"));
+		assertEquals("the ones of another session", "default1", dynamicContext(b, newId()).name);
+
+		// a context in use here whose name was asked for as it is
+		var named = a.get(null, "default5", sessionId, null, "ContextTest", null, null);
+		assertEquals("default6", dynamicContext(a, sessionId).name);
+		assertSame(named, a.get(named.contextID));
+
+		// the store does not answer: the name is looked for here, as before
+		var offline = new LiveContextManager(new ContextStore() {
+			@Override public Context read(String contextId) { return null; }
+			@Override public void save(Context context, int ttlSeconds) {}
+			@Override public void delete(String contextId) {}
+			@Override public void deleteBySessionPrefix(String sessionIdPrefix) {}
+			@Override public void shutdown() {}
+		});
+		assertEquals("default1", dynamicContext(offline, sessionId).name);
+		assertEquals("default2", dynamicContext(offline, sessionId).name);
 	}
 
 	/** The real context manager on the Redis context store, with local locks only, which another thread cannot take. */
