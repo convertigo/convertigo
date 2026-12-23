@@ -6,6 +6,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 
@@ -79,6 +81,39 @@ public class StandardYamlConverterTest {
 				Files.writeString(path, "# Rewritten by a standard YAML tool\n" + content);
 			}
 		}
+	}
+
+	@Test public void newYamlUsesTheSamePermissionsAsARegularFile() throws Exception {
+		var ordinary = folder.newFolder().toPath().resolve("ordinary.yaml");
+		org.junit.Assume.assumeNotNull(Files.getFileAttributeView(ordinary, PosixFileAttributeView.class));
+		Files.createFile(ordinary);
+		assertEquals(Files.getPosixFilePermissions(ordinary), Files.getPosixFilePermissions(write(project()).toPath()));
+	}
+
+	@Test public void savingYamlPreservesGroupPermissions() throws Exception {
+		var document = project();
+		var yaml = write(document).toPath();
+		org.junit.Assume.assumeNotNull(Files.getFileAttributeView(yaml, PosixFileAttributeView.class));
+		var permissions = PosixFilePermissions.fromString("rw-rw-r--");
+		Files.setPosixFilePermissions(yaml, permissions);
+		document.getDocumentElement().setAttribute("changed", "yes");
+		YamlConverter.writeYaml(document, yaml.toFile(), null);
+		assertEquals(permissions, Files.getPosixFilePermissions(yaml));
+		assertEquals("yes", YamlConverter.readYaml(yaml.toFile()).getDocumentElement().getAttribute("changed"));
+	}
+
+	@Test public void savingYamlWritesThroughARelativeSymbolicLink() throws Exception {
+		var document = project();
+		var yaml = write(document).toPath();
+		org.junit.Assume.assumeNotNull(Files.getFileAttributeView(yaml, PosixFileAttributeView.class));
+		var target = folder.newFolder().toPath().resolve("target.yaml");
+		Files.move(yaml, target);
+		var relative = yaml.getParent().relativize(target);
+		Files.createSymbolicLink(yaml, relative);
+		document.getDocumentElement().setAttribute("changed", "yes");
+		YamlConverter.writeYaml(document, yaml.toFile(), null);
+		assertEquals(relative, Files.readSymbolicLink(yaml));
+		assertEquals("yes", YamlConverter.readYaml(target.toFile()).getDocumentElement().getAttribute("changed"));
 	}
 
 	@Test public void emptyScalarsRemainDistinctFromEmptyElementsAndMetadata() throws Exception {

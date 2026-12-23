@@ -7,8 +7,11 @@ package com.twinsoft.convertigo.engine.util;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -290,12 +293,13 @@ final class StandardYamlConverter {
 				|| !path.startsWith(base) || path.equals(base) || !reference.endsWith(".yaml")) {
 			throw new IOException("Invalid YAML source path");
 		}
-		Path ancestor = path;
+		Path target = writeTarget(path);
+		Path ancestor = target;
 		while (ancestor != null && !Files.exists(ancestor)) ancestor = ancestor.getParent();
 		Path baseAncestor = base;
 		while (!Files.exists(baseAncestor)) baseAncestor = baseAncestor.getParent();
 		Path realBase = baseAncestor.toRealPath().resolve(baseAncestor.relativize(base));
-		if (ancestor != null && !ancestor.toRealPath().resolve(ancestor.relativize(path)).startsWith(realBase)) {
+		if (ancestor != null && !ancestor.toRealPath().resolve(ancestor.relativize(target)).normalize().startsWith(realBase)) {
 			throw new IOException("YAML source path escapes the project directory");
 		}
 		return path;
@@ -327,13 +331,18 @@ final class StandardYamlConverter {
 		var existing = subdir == null ? new HashSet<File>() : FileUtils.indexExistingFiles(subdir);
 		existing.removeIf(file -> !file.getName().endsWith(".yaml"));
 		var backups = new LinkedHashMap<Path, byte[]>();
-		for (Path path : outputs.keySet()) backups.put(path, Files.exists(path) ? Files.readAllBytes(path) : null);
+		var targets = new LinkedHashMap<Path, Path>();
+		for (Path path : outputs.keySet()) {
+			Path target = writeTarget(path);
+			targets.put(path, target);
+			backups.put(path, Files.exists(target) ? Files.readAllBytes(target) : null);
+		}
 		var changed = new ArrayList<Path>();
 		try {
 			for (var output : outputs.entrySet()) {
 				byte[] bytes = output.getValue().getBytes(StandardCharsets.UTF_8);
 				if (!java.util.Arrays.equals(bytes, backups.get(output.getKey()))) {
-					replace(output.getKey(), bytes);
+					replace(targets.get(output.getKey()), bytes);
 					changed.add(output.getKey());
 				}
 				existing.removeIf(file -> file.toPath().toAbsolutePath().normalize().equals(output.getKey()));
@@ -343,7 +352,8 @@ final class StandardYamlConverter {
 				Path path = changed.get(i);
 				try {
 					byte[] before = backups.get(path);
-					if (before == null) Files.deleteIfExists(path); else replace(path, before);
+					Path target = targets.get(path);
+					if (before == null) Files.deleteIfExists(target); else replace(target, before);
 				} catch (IOException rollback) { failure.addSuppressed(rollback); }
 			}
 			throw failure;
@@ -351,12 +361,40 @@ final class StandardYamlConverter {
 		FileUtils.deleteFiles(existing);
 	}
 
+	private static Path writeTarget(Path path) throws IOException {
+		if (Files.getFileAttributeView(path, PosixFileAttributeView.class) != null) {
+			var links = new HashSet<Path>();
+			while (Files.isSymbolicLink(path)) {
+				Path parent = path.getParent().toRealPath();
+				if (!links.add(parent.resolve(path.getFileName()))) {
+					throw new FileSystemLoopException(path.toString());
+				}
+				path = parent.resolve(Files.readSymbolicLink(path));
+			}
+		}
+		return path;
+	}
+
 	/** Replace complete files; restore earlier files if a subsequent write fails. */
 	private static void replace(Path path, byte[] bytes) throws IOException {
 		Files.createDirectories(path.getParent());
-		Path temporary = Files.createTempFile(path.getParent(), ".c8o-yaml-", ".tmp");
+		var posix = Files.getFileAttributeView(path, PosixFileAttributeView.class);
+		var permissions = posix != null && Files.exists(path) ? posix.readAttributes().permissions() : null;
+		Path temporary = posix != null && permissions == null
+				? Files.createTempFile(path.getParent(), ".c8o-yaml-", ".tmp",
+						PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-rw-rw-")))
+				: Files.createTempFile(path.getParent(), ".c8o-yaml-", ".tmp");
 		try {
 			Files.write(temporary, bytes);
+			if (permissions != null) {
+				try {
+					if (!permissions.equals(Files.getPosixFilePermissions(temporary))) {
+						Files.setPosixFilePermissions(temporary, permissions);
+					}
+				} catch (IOException | UnsupportedOperationException ignored) {
+					// The file system can allow replacements without allowing permission changes.
+				}
+			}
 			try {
 				Files.move(temporary, path, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
