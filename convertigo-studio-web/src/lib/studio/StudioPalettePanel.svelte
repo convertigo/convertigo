@@ -10,13 +10,13 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { experimentalFeatures } from './experimentalFeatures.svelte.js';
 	import {
-		findPaletteItem,
 		paletteItemKey as itemKey,
 		loadPaletteContext,
 		paletteCategoriesForSlot,
 		paletteChoosableSlots,
 		paletteContextLabel,
 		paletteIconPath,
+		paletteItemToAdd,
 		paletteSlotId,
 		paletteTargetLabel,
 		uniquePaletteItems
@@ -94,7 +94,7 @@
 	let slotId = $derived(paletteSlotId(slots, chosenSlotId));
 	/** each block once, as its entry for the chosen slot: the one the palette adds and drags */
 	let slotCategories = $derived(paletteCategoriesForSlot(paletteContext.categories, slotId));
-	let addableItem = $derived(findPaletteItem(slotCategories, itemKey(selectedPaletteItem)));
+	let addableItem = $derived(paletteItemToAdd(slotCategories, itemKey(selectedPaletteItem)));
 	let paletteRequestId = $state('');
 	let paletteLoadSerial = 0;
 	let paletteExperimentalSerial = 0;
@@ -484,9 +484,11 @@
 			<div class="studio-palette__actions">
 				{#if onPaletteItemAdd}
 					<Button
-						label={adding ? 'Adding…' : `Add to ${paletteTargetLabel(paletteContext.id)}`}
+						label={adding
+							? 'Adding…'
+							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}to ${paletteTargetLabel(paletteContext.id)}`}
 						icon="mdi:plus"
-						class="button-secondary"
+						class={addableItem ? 'button-primary' : 'button-secondary'}
 						disabled={!addableItem || adding || paletteLoading}
 						onclick={addSelectedItem}
 					/>

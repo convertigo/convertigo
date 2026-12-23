@@ -7,6 +7,7 @@ import {
 	paletteContextLabel,
 	paletteIconPath,
 	paletteItemKey,
+	paletteItemToAdd,
 	paletteSlotId,
 	paletteSlots,
 	paletteTargetLabel,
@@ -82,6 +83,15 @@ describe('Studio palette parent context', () => {
 		expect(paletteTargetLabel('Project.sq:Sequence')).toBe('Sequence');
 		expect(paletteTargetLabel('Project:sq')).toBe('selection');
 		expect(paletteTargetLabel('')).toBe('selection');
+	});
+
+	it('adds the selected block, or the only one there is without a choice', () => {
+		const field = { id: 'entity.field.create', name: 'Field' };
+		const other = { id: 'core.set', name: 'Set' };
+		expect(paletteItemToAdd([{ name: 'Data model', items: [field] }], '')).toBe(field);
+		expect(paletteItemToAdd([{ name: 'Flow', items: [field, other] }], '')).toBe(undefined);
+		expect(paletteItemToAdd([{ name: 'Flow', items: [field, other] }], 'core.set')).toBe(other);
+		expect(paletteItemToAdd([], 'core.set')).toBe(undefined);
 	});
 
 	it('falls back until the first parent with palette items', async () => {

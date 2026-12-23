@@ -195,6 +195,16 @@ function findPaletteItem(categories, key) {
 }
 
 /**
+ * @param {PaletteCategory[]} categories
+ * @param {string} key the key of the selected block
+ * @returns {PaletteItem | undefined} the selected block, or the only one there is: it needs no choice
+ */
+function paletteItemToAdd(categories, key) {
+	const items = uniquePaletteItems(categories.flatMap((category) => category.items ?? []));
+	return items.length === 1 ? items[0] : findPaletteItem(categories, key);
+}
+
+/**
  * Resolved assets take precedence over the symbolic icon name of a descriptor.
  * An Iconify identifier is not a file accepted by studio.dbo.GetIcon.
  * @param {PaletteItem} item
@@ -290,6 +300,7 @@ export {
 	paletteContextLabel,
 	paletteTargetLabel,
 	paletteIconPath,
+	paletteItemToAdd,
 	paletteItemKey,
 	paletteSlotId,
 	paletteSlots,
