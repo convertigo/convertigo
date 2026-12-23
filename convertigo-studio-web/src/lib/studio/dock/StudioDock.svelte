@@ -1233,6 +1233,11 @@
 		color: var(--studio-text-strong);
 	}
 
+	/* above the views (40), below the menus (60) and the dialogs (90): 99 by default, it takes the clicks of a dialog */
+	:global(.studio-dock-theme .dv-split-view-container .dv-sash-container .dv-sash) {
+		z-index: 50;
+	}
+
 	.studio-dock-menu-backdrop {
 		position: fixed;
 		z-index: 60;
