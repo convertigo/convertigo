@@ -2412,39 +2412,29 @@ public class DatabaseObjectsManager implements AbstractManager {
 				return;
 			}
 
-			symbolsLoad(prop, false);
+			symbolsLoad(prop);
 
 			Engine.logEngine
 			.info("Symbols file \"" + globalSymbolsFilePath + "\" loaded! [" + symbolsProperties.size() + "]");
 		}
 	}
 
-	private void symbolsLoad(Properties map, boolean store) {
+	private void symbolsLoad(Properties map) {
 		// Enumeration of the properties
 		Enumeration<String> propsEnum = GenericUtils.cast(map.propertyNames());
-		boolean needUpdate = false;
 		while (propsEnum.hasMoreElements()) {
 			String propertyName = propsEnum.nextElement();
 			try {
 				symbolsAdd(propertyName, uncipherSymbol(map, propertyName), false);
-				needUpdate = true;
 			} catch (Exception e) {
 				Engine.logEngine.info("Don't add invalid symbol '" + propertyName + "'", e);
 			}
 		}
-		symbolsGeneration.incrementAndGet();
-		if (needUpdate) {
-			if (store) {
-				symbolsUpdated();
-			} else {
-				symbolsCheck();
-			}
-		} else if (!store) {
-			symbolsCheck();
-		}
+		symbolsCheck();
 	}
 
-	public void symbolsUpdate(Properties map, String importAction) {
+	/** @return the names of the symbols that are not valid, which are not imported */
+	public Set<String> symbolsUpdate(Properties map, String importAction) {
 		synchronized (symbolsMutex) {
 			symbolsReadSharedFile();
 			if (importAction == null) {
@@ -2475,19 +2465,19 @@ public class DatabaseObjectsManager implements AbstractManager {
 			}
 			// Remove all symbols & import symbols from file
 			if (importAction.equals("clear-import")) {
-				symbolsProperties.clear();
-				symbolsLoad(map, true);
+				return symbolsFileImport(map, false, true);
 			}
 			// Add symbols from imported file and merge with existing symbols from server
 			// (priority to server if same key)
 			if (importAction.equals("priority-server")) {
-				symbolsFileImport(map, true);
+				return symbolsFileImport(map, true, false);
 			}
 			// Add symbols from imported file and merge with existing symbols from server
 			// (priority to import symbols if same key)
 			if (importAction.equals("priority-import")) {
-				symbolsFileImport(map, false);
+				return symbolsFileImport(map, false, false);
 			}
+			return Set.of();
 		}
 	}
 
@@ -2499,32 +2489,36 @@ public class DatabaseObjectsManager implements AbstractManager {
 		return value;
 	}
 
-	private void symbolsFileImport(Properties map, boolean keepServerSymbols) {
+	private Set<String> symbolsFileImport(Properties map, boolean keepServerSymbols, boolean clear) {
 		// Enumeration of the properties
 		Enumeration<String> propsEnum = GenericUtils.cast(map.propertyNames());
-		boolean needUpdate = false;
+		Set<String> refused = new TreeSet<>();
+		Properties imported = new Properties();
 		while (propsEnum.hasMoreElements()) {
 			String propertyName = propsEnum.nextElement();
+			if (keepServerSymbols && symbolsProperties.containsKey(propertyName)) {
+				continue;
+			}
 			try {
-				if (keepServerSymbols) {
-					if (!symbolsProperties.containsKey(propertyName)) {
-						symbolsAdd(propertyName, uncipherSymbol(map, propertyName), false);
-						needUpdate = true;
-					}
-				} else {
-					if (symbolsProperties.containsKey(propertyName)) {
-						symbolsProperties.remove(propertyName);
-					}
-					symbolsAdd(propertyName, uncipherSymbol(map, propertyName), false);
-					needUpdate = true;
-				}
+				symbolsValidName(propertyName);
+				// a value that cannot be read is null, which is refused
+				imported.put(propertyName, uncipherSymbol(map, propertyName));
 			} catch (Exception e) {
 				Engine.logEngine.info("Don't add invalid symbol '" + propertyName + "'", e);
+				refused.add(propertyName);
 			}
 		}
-		if (needUpdate) {
+		if (!imported.isEmpty()) {
+			synchronized (symbolsProperties) {
+				if (clear) {
+					// a refused symbol keeps the value it has on the server
+					symbolsProperties.keySet().retainAll(map.keySet());
+				}
+				symbolsProperties.putAll(imported);
+			}
 			symbolsUpdated();
 		}
+		return refused;
 	}
 
 	private void symbolsUpdated() {
@@ -2717,11 +2711,22 @@ public class DatabaseObjectsManager implements AbstractManager {
 		}
 	}
 
+	/** @param symbolValue null to keep the value of the symbol */
 	public void symbolsEdit(String oldSymbolName, String symbolName, String symbolValue) {
 		symbolsValidName(symbolName);
 		synchronized (symbolsMutex) {
 			symbolsReadSharedFile();
 			synchronized (symbolsProperties) {
+				if (!symbolName.equals(oldSymbolName) && symbolsProperties.containsKey(symbolName)) {
+					throw new IllegalArgumentException("The symbol name is already defined");
+				}
+				if (symbolValue == null) {
+					symbolValue = symbolsGetValue(oldSymbolName);
+					// a masked value does not follow a name that would show it
+					if (symbolValue == null || oldSymbolName.endsWith(".secret") && !symbolName.endsWith(".secret")) {
+						throw new IllegalArgumentException("The symbol value is missing");
+					}
+				}
 				symbolsProperties.remove(oldSymbolName);
 				symbolsProperties.put(symbolName, symbolValue);
 			}

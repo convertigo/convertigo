@@ -478,7 +478,7 @@
 					allowDrop
 					dropIcon="mdi:application-outline"
 					title="Drop or choose .car/.zip files or a bundle"
-					hint="Up to 64 files and 1 GiB in total, then press Deploy"
+					hint="Up to 64 files in total, then press Deploy"
 				/>
 				<CheckState name="bAssembleXsl" value="false">
 					Assemble XSL files included in style sheets when deploying

@@ -91,8 +91,16 @@ public class Import extends UploadService {
 			throw new EngineException("Unable to load property file", ioe);
 		}
 		
-		Engine.theApp.databaseObjectsManager.symbolsUpdate(prop, actionImport);	
+		var refused = Engine.theApp.databaseObjectsManager.symbolsUpdate(prop, actionImport);
 		SharedWorkspaceSyncManager.markSymbolsChanged();
+		
+		if (!refused.isEmpty()) {
+			String message = "Some symbols are not imported, their name or their value cannot be read by this server: "
+					+ String.join(", ", refused);
+			Engine.logAdmin.warn(message);
+			ServiceUtils.addMessage(document, document.getDocumentElement(), message, "error", false);
+			return;
+		}
 		
 		String message = "The global symbols file has been successfully imported.";
 		Engine.logAdmin.info(message);

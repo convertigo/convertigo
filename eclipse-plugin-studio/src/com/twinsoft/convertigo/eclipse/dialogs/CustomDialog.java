@@ -64,6 +64,13 @@ public class CustomDialog extends MyAbstractDialog {
 		close();
 	}
 
+	/** Closing the window or Escape answers as the last button, the one that does nothing, and not as the second one */
+	@Override
+	protected void handleShellCloseEvent() {
+		setReturnCode(buttonSpecs.size() - 1);
+		close();
+	}
+
 	@Override
 	protected int getShellStyle() {
 		return super.getShellStyle() & (~SWT.RESIZE);

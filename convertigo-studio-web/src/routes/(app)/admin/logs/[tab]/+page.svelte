@@ -19,6 +19,7 @@
 	import SaveCancelButtons from '#lib/admin/components/SaveCancelButtons.svelte';
 	import TimePicker from '#lib/admin/components/TimePicker.svelte';
 	import Configuration from '#lib/admin/Configuration.svelte.js';
+	import { toServerFilter } from '#lib/admin/logFilter.js';
 	import LogsPurge from '#lib/admin/LogsPurge.svelte.js';
 	import {
 		maxLoadedLogLinesState,
@@ -306,36 +307,10 @@
 		await Configuration.refresh();
 	}
 
-	const normalizeLevel = (value) => String(value ?? '').toUpperCase();
-
 	function copyFilters() {
-		let rangeFilter = /** @type {{ start?: string, end?: string } | null} */ (null);
-		let filterString = Object.entries(filters)
-			.filter(([, array]) => array.length > 0)
-			.map(([name, array]) => {
-				const field = name.toLowerCase();
-				return array
-					.map(({ mode, value, not, sensitive, levels, start, end }) => {
-						if (mode === 'range') {
-							rangeFilter ??= { start, end };
-							return '';
-						}
-						if (field === 'level' || mode === 'level' || (levels?.length ?? 0) > 0) {
-							const selected = [...new Set((levels ?? (value ? [value] : [])).map(normalizeLevel))];
-							if (selected.length === 0) return '';
-							return selected.map((lvl) => `${field} == '${lvl}'`).join(' or ');
-						}
-						const safeValue = String(value ?? '');
-						if (!safeValue) return '';
-						return mode == 'equals'
-							? `${field}${sensitive ? '' : '.toLowerCase()'} ${not ? '!' : '='}= '${sensitive ? safeValue : safeValue.toLowerCase()}'`
-							: `${not ? '!' : ''}${field}${sensitive ? '' : '.toLowerCase()'}.${mode}('${sensitive ? safeValue : safeValue.toLowerCase()}')`;
-					})
-					.filter(Boolean)
-					.join(' or ');
-			})
-			.filter(Boolean)
-			.join(' and ');
+		const rangeFilter = Object.values(filters)
+			.flat()
+			.find(({ mode, disabled }) => mode === 'range' && !disabled);
 		if (rangeFilter) {
 			const { date: startDay, time: startTime } = splitDateTime(rangeFilter.start);
 			const { date: endDay, time: endTime } = splitDateTime(rangeFilter.end);
@@ -359,7 +334,7 @@
 				live = true;
 			}
 		}
-		serverFilter = filterString;
+		serverFilter = toServerFilter(filters);
 	}
 
 	let hasViewerConfigurationChanges = $derived(
@@ -471,7 +446,7 @@
 								size={4}
 								label="Server filter"
 								icon="mdi:filter-cog{serverFilterVisible ? '' : '-outline'}"
-								onmousedown={() =>
+								onclick={() =>
 									(serverFilterVisibleState.current = !serverFilterVisibleState.current)}
 								class="button-secondary h-9! w-fit!"
 							/>
@@ -479,7 +454,7 @@
 								<Button
 									size={4}
 									icon="mdi:cloud-sync-outline"
-									onmousedown={copyFilters}
+									onclick={copyFilters}
 									class="button-secondary h-9! w-fit!"
 									label="Copy client filters"
 									disabled={Object.keys(filters).length == 0}

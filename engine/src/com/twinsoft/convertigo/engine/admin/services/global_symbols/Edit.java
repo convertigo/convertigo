@@ -47,8 +47,7 @@ import com.twinsoft.convertigo.engine.sync.SharedWorkspaceSyncManager;
 					),
 				@ServiceParameterDefinition(
 						name = "symbolValue",
-						description = "the new value of the symbol",
-						required = true
+						description = "the new value of the symbol; the symbol keeps the one it has when it is absent"
 					)
 		},
 		returnValue = "the response state and message",

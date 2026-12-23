@@ -176,7 +176,7 @@ final class RedisHttpSession implements HttpSession, Serializable {
 					continue;
 				}
 				if (!last && SessionAttributeFilter.isNeverStored(name)) {
-					// nothing to write, and the contexts are persisted at the end of the request
+					// nothing to write
 					continue;
 				}
 				handled.add(name);

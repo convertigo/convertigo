@@ -227,8 +227,7 @@
 	{/snippet}
 </Toast.Group>
 {#if authBootstrapped}
-	<!-- Logout clears the selection itself; remounting it would start logout again. -->
-	{#key page.route.id === '/(root)/logout' ? null : Instances.revision}
+	{#key Instances.viewKey(page.route.id)}
 		{@render children?.()}
 	{/key}
 {:else}

@@ -2,6 +2,7 @@
 	import { Popover, Portal, Tooltip, useTooltip } from '@skeletonlabs/skeleton-svelte';
 	import DraggableValue from '#lib/admin/components/DraggableValue.svelte';
 	import MovableContent from '#lib/admin/components/MovableContent.svelte';
+	import { awaitsFilteredLines } from '#lib/admin/logFilter.js';
 	import Logs from '#lib/admin/Logs.svelte.js';
 	import {
 		maxLoadedLogLinesState,
@@ -504,16 +505,6 @@
 				await list(false);
 			}
 		}, delay);
-	}
-
-	function shouldContinueLoadingFilteredLogs(filterResult) {
-		return (
-			filterResult?.active &&
-			!filterResult.canceled &&
-			filterResult.filteredRows === 0 &&
-			autoScroll &&
-			(live || Logs.moreResults)
-		);
 	}
 
 	function addFilter({
@@ -1064,15 +1055,16 @@
 		if (destroyed || result?.canceled || result?.skipped) {
 			return;
 		}
+		const previousRows = logs.length;
 		const filterResult = await scheduleFiltering(false, renew);
 		if (destroyed || filterResult?.canceled) {
 			return;
 		}
-		// If no raw lines arrived, or client filters hide all rows while tailing,
+		// If no raw lines arrived, or client filters hide the ones that did,
 		// schedule a delayed retry instead of immediate recursion to prevent UI freeze.
 		if (
-			(Logs.logs.length == len && (live || Logs.moreResults)) ||
-			shouldContinueLoadingFilteredLogs(filterResult)
+			(live || Logs.moreResults) &&
+			(Logs.logs.length == len || awaitsFilteredLines(filterResult, previousRows, showedLines.end))
 		) {
 			scheduleRetry(result?.retryDelay ?? 200);
 		}
@@ -1359,7 +1351,7 @@
 						icon="mdi:fullscreen{!browser && fullscreen ? '-exit' : ''}"
 						title={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
 						cls="log-toolbar-button"
-						onmousedown={() => (fullscreenRequested = !fullscreenRequested)}
+						onclick={() => (fullscreenRequested = !fullscreenRequested)}
 					/>
 				{/if}
 				<Popover
@@ -1457,7 +1449,7 @@
 					icon="mdi:filter-cog{showFilters.current ? '' : '-outline'}"
 					title={showFilters.current ? 'Hide filters panel' : 'Show filters panel'}
 					cls={showFilters.current ? 'log-toolbar-button-active' : 'log-toolbar-button'}
-					onmousedown={() => (showFilters.current = !showFilters.current)}
+					onclick={() => (showFilters.current = !showFilters.current)}
 				/>
 				{#if onConfigureLevels}
 					<Button

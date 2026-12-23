@@ -21,7 +21,8 @@ async function doCall(action, param) {
 			`global_symbols.${action}`,
 			param?.target ? new FormData(param?.target) : param
 		);
-		if (!res.isError) {
+		// an import that refuses some symbols adds the others
+		if (!res.isError || action == 'Import') {
 			values.refresh();
 		}
 		return res;

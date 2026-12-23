@@ -10,7 +10,6 @@ package com.twinsoft.convertigo.engine.sessions;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -28,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
 
 import jakarta.servlet.FilterChain;
@@ -109,6 +110,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		final Map<String, Map<String, Object>> data = new ConcurrentHashMap<>();
 		final List<String> events = new CopyOnWriteArrayList<>();
 		final List<Integer> ttls = new CopyOnWriteArrayList<>();
+		final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 
 		@Override public Context read(String contextId) {
 			var stored = data.get(contextId);
@@ -133,7 +135,9 @@ public class RedisContextSavedBeforeUnlockTest {
 			stored.put("n", context.get("n"));
 			data.put(context.contextID, stored);
 			ttls.add(ttlSeconds);
-			events.add("save " + context.contextID + " " + context.get("n"));
+			var lock = locks.get(context.contextID);
+			events.add((lock != null && lock.isHeldByCurrentThread() ? "save " : "unlocked save ") + context.contextID + " "
+					+ context.get("n"));
 		}
 
 		@Override public void delete(String contextId) {
@@ -155,7 +159,11 @@ public class RedisContextSavedBeforeUnlockTest {
 		}
 
 		long saves() {
-			return events.stream().filter(e -> e.startsWith("save ")).count();
+			return events.stream().filter(e -> e.contains("save ")).count();
+		}
+
+		List<String> unlockedSaves() {
+			return events.stream().filter(e -> e.startsWith("unlocked save ")).toList();
 		}
 
 		long savesAfterTheLastRelease() {
@@ -165,17 +173,18 @@ public class RedisContextSavedBeforeUnlockTest {
 					last = i;
 				}
 			}
-			return events.subList(last + 1, events.size()).stream().filter(e -> e.startsWith("save ")).count();
+			return events.subList(last + 1, events.size()).stream().filter(e -> e.contains("save ")).count();
 		}
 	}
 
 	/** The real context manager, with a lock per context shared by all the requests, as the Redis lock is. */
 	private static final class TestContextManager extends ContextManager {
-		final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+		final Map<String, ReentrantLock> locks;
 		final MemoryContextStore store;
 
 		TestContextManager(MemoryContextStore store) {
 			this.store = store;
+			locks = store == null ? new ConcurrentHashMap<>() : store.locks;
 		}
 
 		void store(ContextStore contextStore) throws Exception {
@@ -460,7 +469,85 @@ public class RedisContextSavedBeforeUnlockTest {
 			thread.join();
 		}
 		assertTrue(failures.toString(), failures.isEmpty());
+		assertEquals("a context is only saved with its lock", List.of(), contexts.unlockedSaves());
 		assertEquals(200, contexts.stored(contextId(name), "n"));
+	}
+
+	@Test public void aRequestEndingWhileAnotherOneUsesTheContextDoesNotSaveIt() throws Exception {
+		var name = "half-way";
+		var id = contextId(name);
+		var inside = new CountDownLatch(1);
+		var firstOver = new CountDownLatch(1);
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var second = new Thread(() -> {
+			try {
+				incr(name, false, Map.of(), requester -> {
+					inside.countDown();
+					firstOver.await();
+				}, null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		incr(name, true, Map.of(), null, (request, context) -> {
+			// the lock is released: the second request takes it, then this one ends
+			second.start();
+			inside.await();
+		});
+		// a request on another instance reads the context meanwhile, then waits for its lock
+		var other = contexts.read(id);
+		other.storedAccessTime = other.lastAccessTime;
+		firstOver.countDown();
+		second.join();
+		assertTrue(failures.toString(), failures.isEmpty());
+		assertEquals(2, contexts.stored(id, "n"));
+		manager.refreshContextFromStoreIfNeeded(other);
+		assertEquals("the request on the other instance sees what the second one changed", 2, other.get("n"));
+	}
+
+	@Test public void theEndOfARequestKeepsWhatAnotherInstanceSavedMeanwhile() throws Exception {
+		// an internal request; a servlet request that calls a sequence in its own context
+		for (var internal : BOTH_KINDS) {
+			var name = "other-instance-" + internal;
+			var id = contextId(name);
+			WhileLocked call = internal ? null
+					: requester -> new IncrRequester(requester.request, name, true, null).processRequest(requester.request);
+			var otherInstance = Executors.newSingleThreadExecutor();
+			try {
+				var held = new AutoCloseable[1];
+				var failures = new CopyOnWriteArrayList<Throwable>();
+				var waiting = new Thread(() -> {
+					try {
+						incr(name, internal);
+					} catch (Throwable e) {
+						failures.add(e);
+					}
+				});
+				incr(name, internal, Map.of(), call, (request, context) -> {
+					// the lock is released: another instance takes it, and a request of this one waits for it
+					held[0] = otherInstance.submit(() -> manager.lockContext(id)).get();
+					waiting.start();
+					while (!manager.locks.get(id).hasQueuedThreads()) {
+						Thread.sleep(1);
+					}
+					var other = contexts.read(id);
+					other.set("n", 100);
+					other.lastAccessTime += 5;
+					otherInstance.submit(() -> contexts.save(other, 300)).get();
+				});
+				assertEquals("the end of the first request does not overwrite it (" + contexts.events + ")", 100,
+						contexts.stored(id, "n"));
+				otherInstance.submit(() -> {
+					held[0].close();
+					return null;
+				}).get();
+				waiting.join();
+				assertTrue(failures.toString(), failures.isEmpty());
+				assertEquals(101, contexts.stored(id, "n"));
+			} finally {
+				otherInstance.shutdownNow();
+			}
+		}
 	}
 
 	@Test public void aContextRemovedAtTheEndOfTheRequestIsNotSaved() throws Exception {
@@ -631,8 +718,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		var second = incr("tomcat", false);
 		assertSame("the same context object for the requests of the context", first, second);
 		assertEquals(2, second.get("n"));
-		assertTrue(tomcat.isHeld(second));
 		assertTrue("no context store in Tomcat mode", contexts.events.isEmpty());
-		assertNotNull(tomcat.get(contextId("tomcat")));
+		assertSame(second, tomcat.get(contextId("tomcat")));
 	}
 }

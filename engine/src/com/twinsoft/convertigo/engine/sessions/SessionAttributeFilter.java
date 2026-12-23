@@ -19,13 +19,8 @@
 
 package com.twinsoft.convertigo.engine.sessions;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Set;
 
-import com.twinsoft.convertigo.engine.Context;
-import com.twinsoft.convertigo.engine.ContextManager;
-import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute.KeepMode;
 
@@ -41,10 +36,6 @@ final class SessionAttributeFilter {
 		if (name == null || value == null) {
 			return null;
 		}
-		if (SessionAttribute.contexts.value().equals(name) && value instanceof List<?> list) {
-			persistContexts(session, list);
-			return null;
-		}
 		if (isTechnicalAttribute(name)) {
 			return null;
 		}
@@ -52,66 +43,6 @@ final class SessionAttributeFilter {
 			return null;
 		}
 		return value;
-	}
-
-	private static void persistContexts(RedisHttpSession session, List<?> list) {
-		try {
-			int ttl = resolveContextTtl(session, list);
-			Engine.logRedis.debug(
-					"(SessionAttributeFilter) Persist contexts separately, ttl=" + ttl + ", sessionTtl="
-							+ session.getMaxInactiveInterval());
-				var contexts = new ArrayList<Context>(list.size());
-				for (var item : list) {
-					if (item instanceof Context ctx) {
-						if (ctx.isMarkedForRemoval()) {
-							continue;
-						}
-						if (ContextManager.isContainerContextName(ctx.name)) {
-							continue;
-						}
-						// A context released by the request was saved before its lock was released, then evicted:
-						// saving it again now could overwrite what the request that took the lock after saved
-						if (!Engine.theApp.contextManager.isHeld(ctx)) {
-							continue;
-						}
-						contexts.add(ctx);
-					}
-				}
-			if (!contexts.isEmpty()) {
-				Engine.theApp.contextManager.saveContexts(contexts, ttl);
-			}
-		} catch (Exception e) {
-			Engine.logRedis.warn("(SessionAttributeFilter) Failed to persist contexts for redis store", e);
-		}
-	}
-
-	private static int resolveContextTtl(RedisHttpSession session, List<?> list) {
-		int sessionTtl = session.getMaxInactiveInterval();
-		int projectContextTtl = 0;
-		if (!list.isEmpty()) {
-			Object first = list.get(0);
-			String projectName = null;
-			if (first instanceof Context ctx) {
-				projectName = ctx.projectName;
-				if (ctx.project != null) {
-					projectContextTtl = ctx.project.getContextTimeout();
-				}
-			}
-			if (projectName != null && projectContextTtl <= 0) {
-				try {
-					var project = Engine.theApp.databaseObjectsManager.getProjectByName(projectName);
-					if (project != null) {
-						projectContextTtl = project.getContextTimeout();
-					}
-				} catch (Exception ignore) {
-					// ignore resolution error
-				}
-			}
-		}
-		if (sessionTtl > 0 && projectContextTtl > 0) {
-			return Math.min(sessionTtl, projectContextTtl);
-		}
-		return sessionTtl > 0 ? sessionTtl : projectContextTtl;
 	}
 
 	/**

@@ -139,11 +139,9 @@ public class List extends XmlService{
 						parameter.setAttribute("name", entry.getKey());
 
 						for (String value : entry.getValue()) {
-							if (!value.isEmpty()){
-								Element parameter_value = document.createElement("value");
-								parameter_value.setTextContent(value);
-								parameter.appendChild(parameter_value);
-							}
+							Element parameter_value = document.createElement("value");
+							parameter_value.setTextContent(value);
+							parameter.appendChild(parameter_value);
 						}
 
 						element.appendChild(parameter);

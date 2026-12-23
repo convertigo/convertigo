@@ -32,6 +32,7 @@
 	let filterState = persistedState('admin.symbols.filter', '', { syncTabs: false });
 	let filter = $derived(filterState.current);
 	let secretName = $state('');
+	let secretTyped = $state(false);
 	let exporting = $state(false);
 	onMount(() => guardUnsavedChanges(() => exporting && symbols.some((s) => s.export), modalYesNo));
 	let modalImport = $state();
@@ -45,6 +46,7 @@
 
 	function modalOpen(params) {
 		secretName = '';
+		secretTyped = false;
 		modal.open(params);
 	}
 </script>
@@ -81,7 +83,17 @@
 				{:else}
 					<PropertyType name="symbolName" label="Name" value={row?.name} />
 				{/if}
-				{#if sec}
+				{#if sec && edit}
+					<!-- the value is not known here: the server keeps it unless another one is typed -->
+					<PropertyType
+						type="password"
+						name={secretTyped ? 'symbolValue' : undefined}
+						label="Value"
+						placeholder="Value set"
+						value=""
+						oninput={() => (secretTyped = true)}
+					/>
+				{:else if sec}
 					<PropertyType type="password" name="symbolValue" label="Value" value={row?.value} />
 				{:else}
 					<PropertyType type="textarea" name="symbolValue" label="Value" value={row?.value} />
