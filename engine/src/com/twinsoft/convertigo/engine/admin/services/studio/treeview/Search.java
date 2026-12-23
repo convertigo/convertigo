@@ -31,6 +31,7 @@ import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
@@ -178,22 +179,20 @@ public class Search extends JSonService {
 				break;
 			}
 			new WalkHelper() {
+				{
+					walkFlowVirtualObjects = true;
+				}
 
 				@Override
 				protected void walk(DatabaseObject databaseObject) throws Exception {
 					if (databaseObject == null || truncated[0]) {
 						return;
 					}
-					if (("*".equals(objectType) || objectType.equals(databaseObject.getDatabaseType()))
+					if (!isView(databaseObject) && ("*".equals(objectType) || objectType.equals(databaseObject.getDatabaseType()))
 							&& filters.matches(databaseObject)) {
 						var found = text.isEmpty();
 						if (!found) {
-							String definition;
-							try {
-								definition = YamlConverter.toYaml(databaseObject.toXml(XMLUtils.createDom()));
-							} catch (Exception e) {
-								definition = databaseObject.toString();
-							}
+							var definition = definition(databaseObject);
 							found = matcher != null
 									? matcher.reset(definition).find()
 									: (matchCase ? definition : definition.toLowerCase()).contains(searched);
@@ -214,15 +213,40 @@ public class Search extends JSonService {
 		response.put("truncated", truncated[0]);
 	}
 
+	private static String definition(DatabaseObject dbo) {
+		if (dbo instanceof FlowVirtualObject node) {
+			// what its source declares and what the tree shows, without the catalog that describes its properties;
+			// a branch declares only its nodes, which are searched themselves
+			var own = node.getDefinitionValue() instanceof JSONArray && node.hasDatabaseObjectChildren() ? "" : node.getDefinition();
+			return node + "\n" + node.getName() + "\n" + own;
+		}
+		try {
+			return YamlConverter.toYaml(dbo.toXml(XMLUtils.createDom()));
+		} catch (Exception e) {
+			return dbo.toString();
+		}
+	}
+
+	/** A read-only node without a source shows what others declare, as the effective configuration of a Flow. */
+	private static boolean isView(DatabaseObject dbo) {
+		var info = dbo instanceof FlowVirtualObject node ? node.getVirtualInfoObject() : null;
+		return info != null && info.optBoolean("readOnly") && !info.has("sourceRelativePath");
+	}
+
+	/** The name the tree shows. */
+	private static String label(DatabaseObject dbo) {
+		return dbo instanceof FlowVirtualObject ? dbo.toString() : dbo.getName();
+	}
+
 	private static JSONObject result(DatabaseObject dbo) throws Exception {
 		var names = new ArrayList<String>();
 		for (var parent = dbo.getParent(); parent != null; parent = parent.getParent()) {
-			names.add(0, parent.getName());
+			names.add(0, label(parent));
 		}
 		var path = new JSONArray(names);
 		return new JSONObject()
 				.put("id", dbo.getQName(true))
-				.put("name", dbo.getName())
+				.put("name", label(dbo))
 				.put("type", dbo.getDatabaseType())
 				.put("project", dbo.getProject() == null ? "" : dbo.getProject().getName())
 				.put("path", path)

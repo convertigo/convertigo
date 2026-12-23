@@ -30,6 +30,8 @@ import org.junit.Test;
 import com.twinsoft.convertigo.beans.common.XMLVector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.flow.Flow;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.sequences.GenericSequence;
 import com.twinsoft.convertigo.beans.steps.PdfFormStep;
 import com.twinsoft.convertigo.beans.steps.IfStep;
@@ -231,5 +233,34 @@ public class SearchTest {
 		var response = new JSONObject();
 		new Search().getServiceResult(request, response);
 		return response;
+	}
+
+	@Test
+	public void textSearchReadsTheNodesOfAFlowButNotAView() throws Exception {
+		var nodes = new java.util.ArrayList<DatabaseObject>();
+		var flow = new Flow() {
+			@Override
+			public List<DatabaseObject> getFlowVirtualChildren() {
+				return nodes;
+			}
+		};
+		flow.setName("Lending");
+		flow.isSubLoaded = true;
+		project.add(flow);
+		var refused = new FlowVirtualObject();
+		refused.setName("refuse");
+		refused.setParent(flow);
+		refused.setDefinition("{\"message\":\"Already lent\"}");
+		var view = new FlowVirtualObject();
+		view.setName("effective");
+		view.setParent(flow);
+		view.setDefinition(refused.getDefinition());
+		view.setVirtualInfo("{\"readOnly\":true}");
+		nodes.add(refused);
+		nodes.add(view);
+		var results = search(Map.of("text", "already lent")).getJSONArray("results");
+		assertEquals(1, results.length());
+		assertEquals(refused.getQName(true), results.getJSONObject(0).getString("id"));
+		assertEquals(refused.toString(), results.getJSONObject(0).getString("name"));
 	}
 }

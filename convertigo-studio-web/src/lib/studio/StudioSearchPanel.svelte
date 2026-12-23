@@ -498,8 +498,16 @@
 		background: var(--studio-hover-bg);
 	}
 
-	.studio-search__name {
+	.studio-search__result > :global(svg) {
 		flex: 0 0 auto;
+	}
+
+	/* a long name keeps a little room for the path of the object */
+	.studio-search__name {
+		max-width: 80%;
+		flex: 0 0 auto;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 

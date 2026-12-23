@@ -34,6 +34,7 @@ import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.ScreenClass;
 import com.twinsoft.convertigo.beans.core.UrlMappingOperation;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.ngx.components.ApplicationComponent;
 import com.twinsoft.convertigo.beans.ngx.components.UIActionStack;
 import com.twinsoft.convertigo.beans.ngx.components.UIDynamicAction;
@@ -50,13 +51,15 @@ import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.Utils;
+import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 
 /**
  * The references of an object, as the References view of the Eclipse Studio shows them: the objects it
  * requires, grouped by the project that holds them, and the objects that use it, grouped by their
  * project. A reference is a call step, a URL mapping operation, a use of a shared component, an
- * invocation of a shared action, a call action of an application or a Javelin handler of a screen class.
+ * invocation of a shared action, a call action of an application, a node of a Flow or of a FlowEngine that
+ * names a requestable, or a Javelin handler of a screen class.
  * <ul>
  * <li>id: the tree id of the object</li>
  * </ul>
@@ -130,6 +133,9 @@ public class References extends JSonService {
 	 */
 	private static void walk(DatabaseObject root, ReferenceConsumer consumer) throws Exception {
 		new WalkHelper() {
+			{
+				walkFlowVirtualObjects = true;
+			}
 
 			@Override
 			protected void walk(DatabaseObject databaseObject) throws Exception {
@@ -156,6 +162,9 @@ public class References extends JSonService {
 			if (source instanceof TransactionStep step) {
 				return requestable(orDefault(step.getProjectName(), ownProject), step.getConnectorName(),
 						step.getTransactionName());
+			}
+			if (source instanceof FlowVirtualObject node) {
+				return FlowStudioSupport.targetObject(node);
 			}
 			if (source instanceof UrlMappingOperation operation) {
 				return requestable(operation.getTargetRequestable());
