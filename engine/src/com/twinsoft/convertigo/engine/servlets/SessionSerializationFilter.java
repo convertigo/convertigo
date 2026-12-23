@@ -71,7 +71,7 @@ public class SessionSerializationFilter implements Filter {
 					}
 				} finally {
 					// Redis: the contexts of the request were saved before their lock was released, they are only
-					// evicted here, before the last write of the session, which saves the contexts still held only
+					// evicted here
 					if (ConvertigoHttpSessionManager.isRedisMode()) {
 						try {
 							ContextManager.flushRequestContextCache(effectiveRequest);

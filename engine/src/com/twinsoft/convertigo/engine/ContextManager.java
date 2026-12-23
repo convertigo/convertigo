@@ -271,11 +271,6 @@ public class ContextManager extends AbstractRunnableManager {
 		return entry == null || entry.lock.getHoldCount() <= 1;
 	}
 
-	/** True if the context is the one this manager holds for its id. */
-	public boolean isHeld(Context context) {
-		return context != null && contexts != null && contexts.get(context.contextID) == context;
-	}
-
 	public static void flushRequestContextCache(HttpServletRequest request) {
 		var cache = requestContextCache(request);
 		if (cache == null || cache.isEmpty()) {
@@ -295,17 +290,17 @@ public class ContextManager extends AbstractRunnableManager {
 				if (ctx == null || isContainerContextName(ctx.name) || isRequestScopedContextId(ctx.contextID)) {
 					continue;
 				}
-				// saved before its lock was released: what the store holds may already be newer, from the request
-				// that took the lock after this one
-				boolean saved = Boolean.TRUE.equals(entry.getValue());
-				if (ctx.isDestroying || (!saved && ctx.isMarkedForRemoval())) {
+				// Without its lock, a context is never saved here: what the store holds may already be newer, from the
+				// request that took the lock after this one. One that this request did not save is left as it is: it is
+				// to be removed, or is the copy of another request, made since this one released its own.
+				if (ctx.isDestroying || !Boolean.TRUE.equals(entry.getValue())) {
 					continue;
 				}
 				if (ctx.httpSession != null) {
 					// in use by another request of the context, which evicts it: it must keep finding it meanwhile
 					continue;
 				}
-				manager.evictFromCache(ctx, !saved);
+				manager.evictFromCache(ctx, false);
 			}
 		} finally {
 			try {
@@ -1301,59 +1296,6 @@ public class ContextManager extends AbstractRunnableManager {
 
 	public int getNumberOfContexts() {
 		return contexts.size();
-	}
-
-	public void saveContexts(List<Context> ctxs, int ttlSeconds) {
-		if (contextStore == null || ctxs == null) {
-			return;
-		}
-		int ttl = ttlSeconds;
-		int projectTtl = 0;
-		int httpSessionTtl = 0;
-		if (!ctxs.isEmpty()) {
-			Context first = ctxs.get(0);
-			try {
-				if (first.project != null) {
-					projectTtl = first.project.getContextTimeout();
-				} else if (first.projectName != null) {
-					var project = Engine.theApp.databaseObjectsManager.getProjectByName(first.projectName);
-					if (project != null) {
-						projectTtl = project.getContextTimeout();
-					}
-				}
-				if (first.httpSession != null) {
-					httpSessionTtl = first.httpSession.getMaxInactiveInterval();
-				}
-			} catch (Exception e) {
-				Engine.logContextManager.debug("Failed to resolve project for context TTL, using defaults", e);
-			}
-		}
-		if (ttl <= 0) {
-			ttl = httpSessionTtl > 0 ? httpSessionTtl : ttl;
-		}
-		if (ttl > 0 && httpSessionTtl > 0) {
-			ttl = Math.min(ttl, httpSessionTtl);
-		}
-		if (ttl > 0 && projectTtl > 0) {
-			ttl = Math.min(ttl, projectTtl);
-		} else if (ttl <= 0) {
-			ttl = projectTtl;
-		}
-		if (Engine.logContextManager.isDebugEnabled()) {
-			Engine.logContextManager.debug("(ContextManager) saveContexts ttl=" + ttl + " projectTtl=" + projectTtl + " httpSessionTtl=" + httpSessionTtl + " ttlSecondsArg=" + ttlSeconds);
-		}
-		for (Context c : ctxs) {
-			if (c != null) {
-				if (isContainerContextName(c.name) || isRequestScopedContextId(c.contextID)) {
-					continue;
-				}
-				try {
-					store(c, ttl);
-				} catch (Exception e) {
-					Engine.logContextManager.warn("Failed to save context " + c.contextID, e);
-				}
-			}
-		}
 	}
 
 	public void remove(String contextID) {
