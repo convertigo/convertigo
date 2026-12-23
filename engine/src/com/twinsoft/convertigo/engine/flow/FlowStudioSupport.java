@@ -781,6 +781,11 @@ public class FlowStudioSupport {
 			if (flow.isEmpty() && fvo.getVirtualInfoObject() instanceof JSONObject info && info.optString("calls").startsWith(".")) {
 				// a component says the Flow it calls when its properties name none
 				flow = info.optString("calls").substring(1);
+				var target = props.opt("targetProject");
+				if (target instanceof String other ? !other.isBlank() : target != null && target != JSONObject.NULL) {
+					// the Flow of another project, unless this project is computed
+					return (target + "." + flow).matches("[A-Za-z0-9_$-]+\\.[A-Za-z0-9_$-]+") ? target + "." + flow : "";
+				}
 			}
 			return flow.matches("[A-Za-z0-9_$-]+") ? project + "." + flow : "";
 		} catch (Exception e) {

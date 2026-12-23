@@ -303,7 +303,11 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 			return false;
 		}
 		try {
-			setName(projected.getName());
+			var name = safeName(source.optString("name", "item"));
+			// beside a sibling of the same name, the name this node was given stays
+			if (name.equals(projected.getName()) || !getName().startsWith(name + "_")) {
+				setName(projected.getName());
+			}
 		} catch (EngineException e) {
 			return false;
 		}

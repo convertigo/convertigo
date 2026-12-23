@@ -238,7 +238,7 @@ describe('JavaScript debugger component and session', () => {
 		expect(call).toHaveBeenCalledTimes(1);
 		expect(javascriptDebugParameters()).toEqual({});
 	});
-	it('follows the calls of the application while the panel of the Studio page is mounted', () => {
+	it('follows the calls of the application while the panel of the Studio page is mounted', async () => {
 		const sent = (value) => [
 			'studio.debug.Debugger',
 			{ action: 'applicationRequests', value: String(value) }
@@ -247,10 +247,10 @@ describe('JavaScript debugger component and session', () => {
 		watchDebugger()();
 		expect(call).not.toHaveBeenCalledWith(...sent(true));
 		const stop = watchDebugger(undefined, true);
-		expect(call).toHaveBeenCalledWith(...sent(true));
+		await vi.waitFor(() => expect(call).toHaveBeenCalledWith(...sent(true)));
 		followDebugger(state({ serial: 3, applicationRequests: true }));
 		stop();
-		expect(call).toHaveBeenLastCalledWith(...sent(false));
+		await vi.waitFor(() => expect(call).toHaveBeenLastCalledWith(...sent(false)));
 	});
 	it('does not reattach from a source response arriving after stop', async () => {
 		let resolve = (_value) => {};

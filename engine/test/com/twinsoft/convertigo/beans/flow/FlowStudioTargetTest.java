@@ -101,6 +101,12 @@ public class FlowStudioTargetTest {
 		assertEquals("", FlowStudioSupport.targetName(component));
 		component.setVirtualInfo("{\"calls\":\".Customers\"}");
 		assertEquals("Shop.Customers", FlowStudioSupport.targetName(component));
+		var other = node("{\"props\":{\"targetProject\":\"Stock\"}}");
+		other.setVirtualInfo("{\"calls\":\".Customers\"}");
+		assertEquals("Stock.Customers", FlowStudioSupport.targetName(other));
+		var computed = node("{\"props\":{\"targetProject\":{\"mode\":\"source\"}}}");
+		computed.setVirtualInfo("{\"calls\":\".Customers\"}");
+		assertEquals("", FlowStudioSupport.targetName(computed));
 	}
 
 	@Test public void aComputedOrMissingNameLeadsNowhere() {

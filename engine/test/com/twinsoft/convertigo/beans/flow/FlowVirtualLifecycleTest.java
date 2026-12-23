@@ -83,5 +83,12 @@ public class FlowVirtualLifecycleTest {
 		assertTrue(field.replaceProjectedTree(new JSONObject("{name:'priority',path:'entity.priority',kind:'field',type:'enum'}")));
 		assertEquals("enum", field.getVirtualType());
 		assertEquals(qname, field.getFullQName());
+
+		var twins = FlowVirtualProjector.projectedObject(null, new JSONObject("{name:'entity',path:'entity',children:["
+				+ "{name:'a-b',path:'entity.a-b',type:'string'},{name:'a_b',path:'entity.a_b',type:'string'}]}"), 0);
+		var second = (FlowVirtualObject) twins.getDatabaseObjectChildren().get(1);
+		var name = second.getName();
+		assertTrue(second.replaceProjectedTree(new JSONObject("{name:'a_b',path:'entity.a_b',type:'date'}")));
+		assertEquals("the name given beside its twin", name, second.getName());
 	}
 }

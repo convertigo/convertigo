@@ -165,7 +165,7 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 	}
 	/** The running request is a call of the application: a request the Studio starts waits for its end. */
 	private boolean applicationRunning;
-	void applicationRunning() { synchronized (lock) { applicationRunning = !workers.isEmpty(); } }
+	void applicationRunning(boolean starts) { synchronized (lock) { applicationRunning = starts || applicationRunning && !workers.isEmpty(); lock.notifyAll(); } }
 	/** A call of the application that is paused keeps the debugger: the developer is reading it. */
 	void awaitApplicationRequest() {
 		synchronized (lock) {

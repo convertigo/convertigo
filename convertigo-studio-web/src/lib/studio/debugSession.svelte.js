@@ -41,9 +41,15 @@ export async function refreshDebugger() {
 	const result = await call('studio.debug.Debugger', { action: 'state' });
 	if (expected === generation && followers) followDebugger(result?.state);
 }
+/** The last answer decides on the server: these commands arrive in their order. */
+let applicationCommands = Promise.resolve();
 /** @param {boolean} value */
 function followApplication(value) {
-	void call('studio.debug.Debugger', { action: 'applicationRequests', value: String(value) });
+	applicationCommands = applicationCommands
+		.then(async () => {
+			await call('studio.debug.Debugger', { action: 'applicationRequests', value: String(value) });
+		})
+		.catch(() => {});
 }
 /**
  * Follow only while a debugger panel is mounted; abandonment expires on the server.
