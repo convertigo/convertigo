@@ -52,6 +52,7 @@ public class JdbcConnectionManager implements AbstractManager {
 	private static Method dataSourceSetUsername = null;
 	private static Method dataSourceSetPassword = null;
 	private static Method dataSourceSetMaxActive = null;
+	private static Method dataSourceSetMaxIdle = null;
 	private static Method dataSourceSetValidationQuery = null;
 	private static Method dataSourceSetTestOnBorrow = null;
 	private static Method dataSourceSetTestOnReturn = null;
@@ -78,8 +79,8 @@ public class JdbcConnectionManager implements AbstractManager {
 		try {
 			try {
 				dataSourceCls = Class.forName("org.apache.tomcat.dbcp.dbcp2.BasicDataSource");
-				dataSourceSetMaxActive = dataSourceCls.getMethod("setMaxOpenPreparedStatements", int.class);
-				dataSourceGetMaxActive = dataSourceCls.getMethod("getMaxOpenPreparedStatements");
+				dataSourceSetMaxActive = dataSourceCls.getMethod("setMaxTotal", int.class);
+				dataSourceGetMaxActive = dataSourceCls.getMethod("getMaxTotal");
 			} catch (ClassNotFoundException e) {
 				dataSourceCls = Class.forName("org.apache.tomcat.dbcp.dbcp.BasicDataSource");
 				dataSourceSetMaxActive = dataSourceCls.getMethod("setMaxActive", int.class);
@@ -87,6 +88,7 @@ public class JdbcConnectionManager implements AbstractManager {
 			}
 			dataSourceClose = dataSourceCls.getMethod("close");
 			dataSourceSetDriverClassLoader = dataSourceCls.getMethod("setDriverClassLoader", ClassLoader.class);
+			dataSourceSetMaxIdle = dataSourceCls.getMethod("setMaxIdle", int.class);
 			dataSourceSetDriverClassName = dataSourceCls.getMethod("setDriverClassName", String.class);
 			dataSourceSetUrl = dataSourceCls.getMethod("setUrl", String.class);
 			dataSourceSetUsername = dataSourceCls.getMethod("setUsername", String.class);
@@ -202,9 +204,11 @@ public class JdbcConnectionManager implements AbstractManager {
 		String password = connector.getRealJdbcUserPassword();
 		dataSourceSetPassword.invoke(pool, password);
 
-		int maxConnections = connector.getJdbcMaxConnection();
+		// A live context can keep its connection, so preserve the historical capacity of eight.
+		int maxConnections = Math.max(8, connector.getJdbcMaxConnection());
 		Engine.logEngine.debug("(JdbcConnectionManager) maxConnections: " + maxConnections);
 		dataSourceSetMaxActive.invoke(pool, maxConnections);
+		dataSourceSetMaxIdle.invoke(pool, maxConnections);
 
 		/* Database query to list tables
 			*JDBC Drivers
