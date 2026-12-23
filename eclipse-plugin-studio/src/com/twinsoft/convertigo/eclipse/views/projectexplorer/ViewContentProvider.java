@@ -211,7 +211,7 @@ public class ViewContentProvider implements IStructuredContentProvider, ITreeCon
 						Engine.logStudio.info("[reloadProject] Project '" + projectName + "' is still loading in the Projects view: reloaded once loaded");
 					}
 					else {
-						UnloadedProjectTreeObject treeObject = projectExplorerView.unloadProjectTreeObject((ProjectTreeObject) projectTreeObject);
+						UnloadedProjectTreeObject treeObject = projectExplorerView.unloadProjectTreeObject((ProjectTreeObject) projectTreeObject, interactive);
 						if (treeObject != null) {
 							ProjectLoadingJob job = new ProjectLoadingJob(projectExplorerView.viewer, treeObject, true, isCopy, originalName, interactive);
 							job.setUser(true);

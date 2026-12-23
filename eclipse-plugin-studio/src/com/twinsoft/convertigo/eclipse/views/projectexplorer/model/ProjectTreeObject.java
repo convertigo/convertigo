@@ -162,8 +162,9 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		}
 	}
 	
-	public boolean close() {
-		if (!saveBeforeClose()) {
+	/** @param interactive false for a reload or a close the user did not ask for: it asks to save only if a window of the Studio is active */
+	public boolean close(boolean interactive) {
+		if (!saveBeforeClose(interactive)) {
 			return false;
 		}
 		unload();
@@ -171,18 +172,21 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 	}
 
 	/** @return <code>false</code> if the save asked was refused or failed: closing the project would lose its changes */
-	public boolean saveBeforeClose() {
+	public boolean saveBeforeClose(boolean interactive) {
 		Engine.logStudio.info("Closing ProjectTree: " + this);
 		
 		// close opened editors
 		closeAllEditors();
 		
 		// save project and copy temporary files to project files
-		save(true);
+		saveFailed = false;
+		if (interactive || Display.getDefault().getActiveShell() != null) {
+			save(true);
+		}
 		return !saveFailed;
 	}
 
-	/** Releases the project, without asking to save it: {@link #saveBeforeClose()} did. */
+	/** Releases the project, without asking to save it: {@link #saveBeforeClose(boolean)} did. */
 	public void unload() {
 		ResourcesPlugin.getWorkspace().removeResourceChangeListener(this);
 
@@ -338,8 +342,11 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		Display display = Display.getDefault();
 		Cursor waitCursor = new Cursor(display, SWT.CURSOR_WAIT);
 		
-		Shell shell = display.getActiveShell();
-		if (shell != null) {
+		// no window is active just after a question, or behind another application: the project is saved all the same
+		Shell activeShell = display.getActiveShell();
+		Shell parentShell = activeShell != null ? activeShell : ConvertigoPlugin.getMainShell();
+		Shell shell = parentShell != null ? parentShell : new Shell(display);
+		try {
 			shell.setCursor(waitCursor);
 			
 			try {
@@ -387,6 +394,10 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 			} finally {
 				shell.setCursor(null);
 				waitCursor.dispose();
+			}
+		} finally {
+			if (parentShell == null) {
+				shell.dispose();
 			}
 		}
 		

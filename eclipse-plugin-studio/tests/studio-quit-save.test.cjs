@@ -29,7 +29,7 @@ public class StudioQuitTest {
   static class ProjectTreeObject extends TreeObject {
     String name; boolean refused;
     ProjectTreeObject(String name) { this.name = name; }
-    boolean saveBeforeClose() { calls.add("save " + name); return !refused; }
+    boolean saveBeforeClose(boolean interactive) { calls.add("save " + name); return !refused; }
     void unload() { calls.add("unload " + name); }
   }
   static class Root { List<TreeObject> children = new ArrayList<>(); List<TreeObject> getChildren() { return children; } }

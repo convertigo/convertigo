@@ -32,8 +32,8 @@ public class ProjectCloseTest {
   static class Project { String getName() { return "AnyProject"; } boolean changed = true; }
   static class SWT { static final int CURSOR_WAIT = 1, YES = 2, NO = 4, ICON_QUESTION = 8, APPLICATION_MODAL = 16; }
   static class Cursor { Cursor(Display d, int s) {} void dispose() {} }
-  static class Shell { void setCursor(Cursor c) {} }
-  static class Display { static Display getDefault() { return new Display(); } Shell getActiveShell() { return new Shell(); } }
+  static class Shell { Shell(Display d) {} void setCursor(Cursor c) {} void dispose() {} }
+  static class Display { static Display getDefault() { return new Display(); } Shell getActiveShell() { return new Shell(this); } }
   static class MessageBox {
     MessageBox(Shell s, int o) {}
     void setMessage(String m) {}
@@ -46,6 +46,7 @@ public class ProjectCloseTest {
   static class ConvertigoPlugin {
     static final String PREFERENCE_AUTO_UPDATE_README = "";
     static ConvertigoPlugin getDefault() { return new ConvertigoPlugin(); }
+    static Shell getMainShell() { return null; }
     static void logInfo(String m) {}
     static void logException(Exception e, String m) { calls.add("error"); }
     static String getProperty(String n) { return "false"; }
@@ -79,12 +80,12 @@ public class ProjectCloseTest {
   void closeAllEditors() {}
   void clearSourcePickerView() {}
   void clearSavedTreeState(Object o) {}
-  ${extract('\tpublic boolean close() {')}
-  ${extract('\tpublic boolean saveBeforeClose() {')}
+  ${extract('\tpublic boolean close(boolean interactive) {')}
+  ${extract('\tpublic boolean saveBeforeClose(boolean interactive) {')}
   ${extract('\tpublic void unload() {')}
   ${extract('\tpublic boolean save(boolean bDialog) {')}
   static void check(ProjectCloseTest tree, boolean closed, String... expected) {
-    if (tree.close() != closed || !calls.equals(List.of(expected))) throw new AssertionError(calls + " != " + List.of(expected));
+    if (tree.close(true) != closed || !calls.equals(List.of(expected))) throw new AssertionError(calls + " != " + List.of(expected));
     calls.clear();
   }
   public static void main(String[] args) {

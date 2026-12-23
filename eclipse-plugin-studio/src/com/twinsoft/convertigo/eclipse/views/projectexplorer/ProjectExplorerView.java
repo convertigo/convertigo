@@ -3154,7 +3154,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		for (var object : provider.getTreeRoot().getChildren().toArray()) {
 			if (closed && object instanceof ProjectTreeObject project
 					&& projectName.equals(project.getObject().getName())) {
-				return unloadProjectTreeObject(project) != null;
+				return unloadProjectTreeObject(project, false) != null;
 			}
 			if (!closed && object instanceof UnloadedProjectTreeObject unloaded
 					&& projectName.equals(unloaded.toString())) {
@@ -3205,7 +3205,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 			// save them all before unloading any: the Studio stays usable if one cannot be saved
 			for (ProjectTreeObject projectTreeObject : projects) {
 				ConvertigoPlugin.projectManager.setCurrentProject(projectTreeObject);//
-				if (!projectTreeObject.saveBeforeClose() && !forced) {// close all editors
+				if (!projectTreeObject.saveBeforeClose(true) && !forced) {// close all editors
 					return false;
 				}
 			}
@@ -3249,17 +3249,17 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		if ((treeObjects != null)) {
 			for (TreeObject treeObject :treeObjects) {
 				if (treeObject instanceof ProjectTreeObject) {
-					unloadProjectTreeObject((ProjectTreeObject)treeObject);
+					unloadProjectTreeObject((ProjectTreeObject)treeObject, true);
 				}
 			}
 		}
 	}
 
-	protected UnloadedProjectTreeObject unloadProjectTreeObject(ProjectTreeObject projectTreeObject) {
+	protected UnloadedProjectTreeObject unloadProjectTreeObject(ProjectTreeObject projectTreeObject, boolean interactive) {
 		if (projectTreeObject == null) throw new IllegalArgumentException("ProjectExplorerView.unloadProjectTreeObject(): project tree object cannot be null!");
 		String projectName = projectTreeObject.getName();
 		TreeParent invisibleRoot = projectTreeObject.getParent();
-		if (projectTreeObject.close()) {
+		if (projectTreeObject.close(interactive)) {
 			UnloadedProjectTreeObject unloadedProjectTreeObject = new UnloadedProjectTreeObject(viewer, projectName);
 			invisibleRoot.addChild(unloadedProjectTreeObject);
 			invisibleRoot.removeChild(projectTreeObject);
@@ -4354,7 +4354,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 				DatabaseObjectsManager.deleteDir(new File(Engine.projectDir(targetProjectName) + "/_private"));
 			}
 			if (projectTreeObject[0] instanceof ProjectTreeObject) {
-				projectTreeObject[0] = unloadProjectTreeObject((ProjectTreeObject) projectTreeObject[0]);
+				projectTreeObject[0] = unloadProjectTreeObject((ProjectTreeObject) projectTreeObject[0], true);
 			}
 		}
 
