@@ -4,6 +4,7 @@
 	import MdiAccountSupervisorCircleOutline from '~icons/mdi/account-supervisor-circle-outline';
 	import MdiAlertCircleOutline from '~icons/mdi/alert-circle-outline';
 	import MdiAlertOctagonOutline from '~icons/mdi/alert-octagon-outline';
+	import MdiAlertOutline from '~icons/mdi/alert-outline';
 	import MdiApi from '~icons/mdi/api';
 	import MdiApplicationBracesOutline from '~icons/mdi/application-braces-outline';
 	import MdiApplicationOutline from '~icons/mdi/application-outline';
@@ -42,6 +43,8 @@
 	import MdiCheck from '~icons/mdi/check';
 	import MdiCheckAll from '~icons/mdi/check-all';
 	import MdiCheckCircleOutline from '~icons/mdi/check-circle-outline';
+	import MdiCheckDecagram from '~icons/mdi/check-decagram';
+	import MdiCheckDecagramOutline from '~icons/mdi/check-decagram-outline';
 	import MdiChevronDown from '~icons/mdi/chevron-down';
 	import MdiChevronLeft from '~icons/mdi/chevron-left';
 	import MdiChevronRight from '~icons/mdi/chevron-right';
@@ -56,6 +59,7 @@
 	import MdiCloudUploadOutline from '~icons/mdi/cloud-upload-outline';
 	import MdiCodeBlockBraces from '~icons/mdi/code-block-braces';
 	import MdiCodeBraces from '~icons/mdi/code-braces';
+	import MdiCodeJson from '~icons/mdi/code-json';
 	import MdiCodeTags from '~icons/mdi/code-tags';
 	import MdiCoffee from '~icons/mdi/coffee';
 	import MdiCog from '~icons/mdi/cog';
@@ -133,6 +137,7 @@
 	import MdiInvoiceScheduledOutline from '~icons/mdi/invoice-scheduled-outline';
 	import MdiKeyOutline from '~icons/mdi/key-outline';
 	import MdiKeyboardReturn from '~icons/mdi/keyboard-return';
+	import MdiLabelOutline from '~icons/mdi/label-outline';
 	import MdiLanConnect from '~icons/mdi/lan-connect';
 	import MdiLandPlots from '~icons/mdi/land-plots';
 	import MdiLanguageCss3 from '~icons/mdi/language-css3';
@@ -157,11 +162,13 @@
 	import MdiMarketplaceOutline from '~icons/mdi/marketplace-outline';
 	import MdiMenu from '~icons/mdi/menu';
 	import MdiMinus from '~icons/mdi/minus';
+	import MdiMinusCircleOutline from '~icons/mdi/minus-circle-outline';
 	import MdiMonitor from '~icons/mdi/monitor';
 	import MdiMonitorDashboard from '~icons/mdi/monitor-dashboard';
 	import MdiMoonAndStars from '~icons/mdi/moon-and-stars';
 	import MdiNull from '~icons/mdi/null';
 	import MdiOpenInNew from '~icons/mdi/open-in-new';
+	import MdiPackageUp from '~icons/mdi/package-up';
 	import MdiPackageVariantClosed from '~icons/mdi/package-variant-closed';
 	import MdiPaletteOutline from '~icons/mdi/palette-outline';
 	import MdiPaletteSwatchOutline from '~icons/mdi/palette-swatch-outline';
@@ -173,6 +180,7 @@
 	import MdiPlay from '~icons/mdi/play';
 	import MdiPlayCircleOutline from '~icons/mdi/play-circle-outline';
 	import MdiPlus from '~icons/mdi/plus';
+	import MdiPlusBoxOutline from '~icons/mdi/plus-box-outline';
 	import MdiPlusCircleOutline from '~icons/mdi/plus-circle-outline';
 	import MdiPowerPlug from '~icons/mdi/power-plug';
 	import MdiQrcode from '~icons/mdi/qrcode';
@@ -191,6 +199,7 @@
 	import MdiServerNetwork from '~icons/mdi/server-network';
 	import MdiShapeSquareRoundedPlus from '~icons/mdi/shape-square-rounded-plus';
 	import MdiShareVariantOutline from '~icons/mdi/share-variant-outline';
+	import MdiSigma from '~icons/mdi/sigma';
 	import MdiSkipNext from '~icons/mdi/skip-next';
 	import MdiSmartphoneLink from '~icons/mdi/smartphone-link';
 	import MdiSourceBranch from '~icons/mdi/source-branch';
@@ -209,6 +218,7 @@
 	import MdiSwapHorizontal from '~icons/mdi/swap-horizontal';
 	import MdiSync from '~icons/mdi/sync';
 	import MdiTable from '~icons/mdi/table';
+	import MdiTableColumn from '~icons/mdi/table-column';
 	import MdiTableColumnPlusAfter from '~icons/mdi/table-column-plus-after';
 	import MdiTablet from '~icons/mdi/tablet';
 	import MdiTagOutline from '~icons/mdi/tag-outline';
@@ -244,6 +254,10 @@
 		'mdi:account-outline': MdiAccountOutline,
 		'mdi:account-supervisor-circle-outline': MdiAccountSupervisorCircleOutline,
 		'mdi:alert-circle-outline': MdiAlertCircleOutline,
+		'mdi:alert-outline': MdiAlertOutline,
+		'mdi:check-decagram': MdiCheckDecagram,
+		'mdi:check-decagram-outline': MdiCheckDecagramOutline,
+		'mdi:code-json': MdiCodeJson,
 		'mdi:delete-sweep-outline': MdiDeleteSweepOutline,
 		'mdi:bug-play-outline': MdiBugPlayOutline,
 		'mdi:arrow-collapse-up': MdiArrowCollapseUp,
@@ -287,6 +301,10 @@
 		'mdi:code-block-braces': MdiCodeBlockBraces,
 		'mdi:code-braces': MdiCodeBraces,
 		'mdi:dock-window': MdiDockWindow,
+		'mdi:label-outline': MdiLabelOutline,
+		'mdi:minus-circle-outline': MdiMinusCircleOutline,
+		'mdi:plus-box-outline': MdiPlusBoxOutline,
+		'mdi:sigma': MdiSigma,
 		'mdi:swagger': MdiCodeBraces,
 		'mdi:code-tags': MdiCodeTags,
 		'mdi:coffee': MdiCoffee,
@@ -305,6 +323,7 @@
 		'mdi:folder-plus-outline': MdiFolderPlusOutline,
 		'mdi:cellphone-link': MdiCellphoneLink,
 		'mdi:chart-box-outline': MdiChartBoxOutline,
+		'mdi:table-column': MdiTableColumn,
 		'mdi:view-dashboard-edit-outline': MdiViewDashboardEditOutline,
 		'mdi:web': MdiWeb,
 		'mdi:server-network': MdiServerNetwork,
@@ -405,6 +424,7 @@
 		'mdi:moon-and-stars': MdiMoonAndStars,
 		'mdi:monitor': MdiMonitor,
 		'mdi:monitor-dashboard': MdiMonitorDashboard,
+		'mdi:package-up': MdiPackageUp,
 		'mdi:package-variant-closed': MdiPackageVariantClosed,
 		'mdi:paperclip': MdiPaperclip,
 		'mdi:attachment': MdiPaperclip,
