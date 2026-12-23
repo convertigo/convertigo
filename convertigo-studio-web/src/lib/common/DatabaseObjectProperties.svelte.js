@@ -69,6 +69,14 @@ export function createDatabaseObjectProperties() {
 		);
 	}
 
+	/** Changes the value of a property: typing in a null value gives it one, the original value makes it null again. */
+	function setValue(property, value) {
+		property.value = value;
+		if ('isNull' in property) {
+			property.isNull = property.originalIsNull && value == property.originalValue;
+		}
+	}
+
 	async function onSelectionChange(e) {
 		const nextId = e.selectedValue[0];
 		const serial = ++selectionLoadSerial;
@@ -262,6 +270,7 @@ export function createDatabaseObjectProperties() {
 		},
 		onSelectionChange,
 		updateDraft,
+		setValue,
 		cancel,
 		getChanges,
 		save

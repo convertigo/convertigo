@@ -24,6 +24,7 @@
 		onSelectionChange: onChange,
 		hasChanges,
 		getChanges,
+		setValue,
 		save,
 		cancel
 	} = $derived(createDatabaseObjectProperties());
@@ -155,7 +156,7 @@
 	}
 
 	function onSwitchSymbols(row) {
-		row.value = `{${project}.${row.name}=${row.value}}`;
+		setValue(row, `{${project}.${row.name}=${row.value}}`);
 		row.symbols = true;
 	}
 
@@ -285,12 +286,12 @@
 									{#if category == 'Information'}
 										<span>{value}</span>
 									{:else if row.maskedString}
-										<MaskedPropertyInput {row} onChange={(value) => (row.value = value)} />
+										<MaskedPropertyInput {row} onChange={(value) => setValue(row, value)} />
 									{:else if cls?.startsWith('java.lang.')}
 										{@const type = getType(row)}
 										<PropertyType
 											{type}
-											bind:value={() => value, (v) => (row.value = v)}
+											bind:value={() => value, (v) => setValue(row, v)}
 											item={values}
 											{originalValue}
 											actionsHorizontal={true}

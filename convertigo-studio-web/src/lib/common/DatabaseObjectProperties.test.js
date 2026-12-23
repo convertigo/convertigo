@@ -165,6 +165,47 @@ describe('createDatabaseObjectProperties', () => {
 		expect(model.hasChanges).toBe(false);
 	});
 
+	it('gives a null value the text typed in it, and makes it null again with its original text', async () => {
+		vi.mocked(call).mockResolvedValueOnce({
+			properties: {
+				'Default value': {
+					name: 'value',
+					category: 'Base properties',
+					class: 'java.lang.String',
+					value: '',
+					nillable: true,
+					isNull: true
+				}
+			}
+		});
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.sequence.variable'] });
+		const [row] = model.properties;
+		model.setValue(row, 'typed');
+		expect(row.isNull).toBe(false);
+		model.setValue(row, '');
+		expect(row.isNull).toBe(true);
+		expect(model.hasChanges).toBe(false);
+		model.setValue(row, 'typed');
+		vi.mocked(call).mockResolvedValueOnce({ done: true });
+		expect(await model.save()).toBe(true);
+		expect(JSON.parse(vi.mocked(call).mock.calls.at(-1)?.[1]?.props ?? '[]')[0]).toMatchObject({
+			name: 'value',
+			value: 'typed',
+			isNull: false
+		});
+		expect(model.hasChanges).toBe(false);
+	});
+
+	it('changes a property that cannot be null without giving it a null state', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.setValue(model.properties[0], 'after');
+		expect(model.properties[0].value).toBe('after');
+		expect(model.properties[0]).not.toHaveProperty('isNull');
+	});
+
 	it('offers to create the undefined global symbols of the saved properties', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
 		const model = createDatabaseObjectProperties();
