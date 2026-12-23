@@ -82,6 +82,7 @@ import com.twinsoft.convertigo.beans.couchdb.JsonIndex;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowTreeRefreshQueue;
+import com.twinsoft.convertigo.beans.flow.FlowWorkingCopies;
 import com.twinsoft.convertigo.beans.references.ProjectSchemaReference;
 import com.twinsoft.convertigo.beans.steps.SequenceStep;
 import com.twinsoft.convertigo.beans.steps.TransactionStep;
@@ -1079,7 +1080,15 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 				}
 			}
 		}
-		if (!changed && texts.isEmpty() && allKept[0]) {
+		// the sources of the Flows not saved yet are not in the project itself
+		Map<String, String> sources = new HashMap<>();
+		try {
+			sources.putAll(FlowWorkingCopies.of(project));
+		} catch (Exception e) {
+			allKept[0] = false;
+			ConvertigoPlugin.logException(e, "Unable to keep the unsaved Flow sources of " + project.getName(), false);
+		}
+		if (!changed && sources.isEmpty() && texts.isEmpty() && allKept[0]) {
 			return;
 		}
 		String folder = DatabaseObjectsManager.UNSAVED_FOLDER + "/" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
@@ -1089,7 +1098,7 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 			try {
 				File dir = new File(project.getDirFile(), folder);
 				try {
-					if (changed) {
+					if (changed || !sources.isEmpty()) {
 						// not an export, which would also write the files of the project just deployed
 						dir.mkdirs();
 						YamlConverter.writeYaml(BeansDefaultValues.shrinkProject(CarUtils.exportProjectDocument(project)),
@@ -1098,6 +1107,12 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 				} catch (Exception e) {
 					allKept[0] = false;
 					ConvertigoPlugin.logException(e, "Unable to keep the unsaved project " + project.getName(), false);
+				}
+				try {
+					FlowWorkingCopies.write(sources, new File(dir, "editors"));
+				} catch (Exception e) {
+					allKept[0] = false;
+					ConvertigoPlugin.logException(e, "Unable to keep the unsaved Flow sources of " + project.getName(), false);
 				}
 				for (var text : texts.entrySet()) {
 					try {

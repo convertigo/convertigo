@@ -767,15 +767,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 			}
 			var dir = new File(project.getDirFile(), folder);
 			dir.mkdirs();
-			for (var source : sources.entrySet()) {
-				if (source.getKey().startsWith("removed-")) {
-					continue;
-				}
-				// by kind, as a Flow can have the name of another source
-				var file = dir.toPath().resolve("editors/" + source.getKey().replaceFirst(":", "/"));
-				Files.createDirectories(file.getParent());
-				Files.writeString(file, source.getValue());
-			}
+			FlowWorkingCopies.write(sources, new File(dir, "editors"));
 			YamlConverter.writeYaml(BeansDefaultValues.shrinkProject(CarUtils.exportProjectDocument(project)),
 					new File(dir, "c8oProject.yaml"), new File(dir, "_c8oProject"));
 			// the project shows until it is replaced: no longer as modified

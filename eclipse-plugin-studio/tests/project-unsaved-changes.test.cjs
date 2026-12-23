@@ -28,6 +28,7 @@ public class ProjectUnsavedTest {
   static List<IEditorPart> dirty = new ArrayList<>();
   static File root;
   static boolean broken;
+  static Map<String, String> flows = Map.of();
   static class Project { String getName() { return "Demo"; } File getDirFile() { return root; } }
   record IPath(String value) { String segment(int i) { return value.split("/")[1]; } }
   record IFile(String path) {
@@ -57,6 +58,15 @@ public class ProjectUnsavedTest {
     static void writeYaml(String d, File yaml, File sub) throws IOException {
       if (broken) throw new IOException("disk");
       Files.writeString(yaml.toPath(), d);
+    }
+  }
+  static class FlowWorkingCopies {
+    static Map<String, String> of(Project p) { return flows; }
+    static void write(Map<String, String> copies, File folder) throws IOException {
+      for (var copy : copies.entrySet()) {
+        Files.createDirectories(folder.toPath());
+        Files.writeString(folder.toPath().resolve(copy.getKey()), copy.getValue());
+      }
     }
   }
   static class DatabaseObjectsManager { static final String UNSAVED_FOLDER = "_private/unsaved"; }
@@ -110,6 +120,9 @@ public class ProjectUnsavedTest {
     dirty.add(editor("/Other/a.js", "other")); dirty.add(new ITextEditor(new OtherInput(), "x"));
     expect(run(false, null), Map.of()); // Nothing unsaved in this project: neither a file nor a notification.
     expect(run(true, "are kept in its folder\\n_private/unsaved/"), Map.of("c8oProject.yaml", "old model"));
+    flows = Map.of("engine", "applied, not saved"); // Not in the project itself, even when nothing else changed.
+    expect(run(false, "are kept"), Map.of("c8oProject.yaml", "old model", "editors/engine", "applied, not saved"));
+    flows = Map.of();
     dirty.add(editor("/Demo/js/a.js", "draft"));
     expect(run(false, "are kept"), Map.of("editors/js/a.js", "draft"));
     expect(run(true, "are kept"), Map.of("c8oProject.yaml", "old model", "editors/js/a.js", "draft"));
@@ -119,7 +132,7 @@ public class ProjectUnsavedTest {
         Map.of("c8oProject.yaml", "old model", "editors/js/a.js", "draft", "editors/js/b.js", "second"));
     broken = true; // Neither the project nor an editor in error prevents the others from being kept.
     expect(run(true, "could not all be kept"), Map.of("editors/js/a.js", "draft", "editors/js/b.js", "second"));
-    System.out.println("6 unsaved changes scenarios passed");
+    System.out.println("7 unsaved changes scenarios passed");
   }
 }
 `);

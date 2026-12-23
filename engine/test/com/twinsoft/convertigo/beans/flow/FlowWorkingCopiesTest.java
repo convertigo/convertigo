@@ -128,6 +128,43 @@ public class FlowWorkingCopiesTest {
 	}
 
 	@Test
+	public void aReplacedProjectStillGivesItsSourcesNotSavedToTheStudioWhichKeepsThem() throws Exception {
+		var directory = saved();
+		var removed = directory.toPath().resolve("_flow/frontbuilder/removed.flow.svelte");
+		Files.writeString(removed, "saved removed");
+		var replaced = new Loaded(directory);
+		replaced.engine.applySourceChanges(Map.of(page.toString(), "draft page"), List.of(removed.toString()));
+		replaced.engine.setEngineSource("draft engine");
+		replaced.flow.setFlowSource("draft flow");
+		// the Eclipse Studio is told once the new project is loaded, and may already be changed
+		Flow.projectUnloaded(replaced.project);
+		var loaded = new Loaded(directory);
+		loaded.engine.setFrontendSource(page.toString(), "draft of the new project");
+
+		var kept = folder.newFolder().toPath();
+		FlowWorkingCopies.write(FlowWorkingCopies.of(replaced.project), kept.toFile());
+		var texts = new java.util.TreeMap<String, String>();
+		try (var files = Files.walk(kept)) {
+			for (var file : files.filter(Files::isRegularFile).toList()) {
+				texts.put(kept.relativize(file).toString().replace('\\', '/'), Files.readString(file));
+			}
+		}
+		assertEquals(Map.of("engine", "draft engine", "flow/probe", "draft flow",
+				"file/_flow/frontbuilder/page.flow.svelte", "draft page"), texts);
+		assertEquals(Map.of("file:_flow/frontbuilder/page.flow.svelte", "draft of the new project"),
+				FlowWorkingCopies.of(loaded.project));
+		Flow.projectUnloaded(loaded.project);
+
+		// a replaced project without any never takes those of the new one
+		var clean = new Loaded(directory);
+		Flow.projectUnloaded(clean.project);
+		loaded = new Loaded(directory);
+		loaded.engine.setFrontendSource(page.toString(), "draft of the new project");
+		assertEquals(Map.of(), FlowWorkingCopies.of(clean.project));
+		Flow.projectUnloaded(loaded.project);
+	}
+
+	@Test
 	public void aCopyEqualToTheSavedSourceIsNotAChange() throws Exception {
 		var directory = saved();
 		var restored = new Loaded(directory);

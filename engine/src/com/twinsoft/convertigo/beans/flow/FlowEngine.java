@@ -81,6 +81,8 @@ public class FlowEngine extends DatabaseObject {
 	private transient boolean engineSourceDirty = false;
 	/** The change flag only reflects source working copies: it goes with the last of them, saved or discarded. */
 	private transient boolean changedBySourceDraftsOnly = false;
+	/** The source drafts dropped when the project of this instance was unloaded, gone with it: the Eclipse Studio keeps them in a folder. */
+	private transient volatile Map<String, SourceDraft> unloadedSourceDrafts = null;
 	private transient long engineSourceFileLastModified = -1;
 	// One immutable value: the projection may now be computed off the UI thread (ProjectTreeObject) while the UI reads it.
 	private transient volatile FlowVirtualChildren flowVirtualChildrenCache = null;
@@ -702,11 +704,14 @@ public class FlowEngine extends DatabaseObject {
 		}
 	}
 
-	/** @return the sources removed here, each with its text when it was removed */
-	Map<String, String> removedSources() {
-		var removed = new LinkedHashMap<String, String>();
-		sourceChanges().forEach((path, draft) -> { if (draft.removed()) removed.put(path, draft.source()); });
-		return removed;
+	/**
+	 * Gives the sources written and removed here, a removed one with its text when it was removed. Once the project
+	 * of this instance is unloaded, those it had then: the project loaded again has its own.
+	 */
+	void collectSources(Map<String, String> written, Map<String, String> removed) {
+		var unloaded = unloadedSourceDrafts;
+		(unloaded != null ? unloaded : sourceChanges())
+				.forEach((path, draft) -> (draft.removed() ? removed : written).put(path, draft.source()));
 	}
 
 	/** Applies the sources of a former state: a source removed then keeps the text it had, which the save compares. */
@@ -788,11 +793,17 @@ public class FlowEngine extends DatabaseObject {
 			var prefix = root + File.separator;
 			synchronized (sourceLock(root)) {
 				var removed = new LinkedHashSet<String>();
-				sourceDrafts.keySet().removeIf(path -> {
+				var unloaded = new LinkedHashMap<String, SourceDraft>();
+				sourceDrafts.entrySet().removeIf(entry -> {
+					var path = entry.getKey();
 					if (!path.startsWith(prefix)) return false;
+					unloaded.put(path, entry.getValue());
 					removed.add(path);
 					return true;
 				});
+				// also when it has none, as the project loaded again may soon have its own
+				var flowEngine = project.getFlowEngine();
+				if (flowEngine != null) flowEngine.unloadedSourceDrafts = unloaded;
 				if (!removed.isEmpty()) {
 					discardedSourcePaths.merge(root, removed, (before, after) -> {
 						var all = new LinkedHashSet<>(before);

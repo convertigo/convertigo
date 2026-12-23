@@ -20,6 +20,8 @@
 package com.twinsoft.convertigo.beans.flow;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,18 +117,20 @@ public final class FlowWorkingCopies {
 	/**
 	 * @return the working copies of the project, by kind and name (a file by its path in the project,
 	 *         a removed one with its text at that time),
-	 *         sorted, so that two states compare
+	 *         sorted, so that two states compare; those it had when it was unloaded, if it is
 	 */
 	public static Map<String, String> of(Project project) throws EngineException {
 		var copies = new TreeMap<String, String>();
 		var flowEngine = project.getFlowEngine();
 		if (flowEngine != null) {
 			var root = rootPath(project);
-			var changes = flowEngine.getSourceChanges();
-			for (var entry : changes.writes().entrySet()) {
+			var written = new LinkedHashMap<String, String>();
+			var removed = new LinkedHashMap<String, String>();
+			flowEngine.collectSources(written, removed);
+			for (var entry : written.entrySet()) {
 				copies.put(FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
 			}
-			for (var entry : flowEngine.removedSources().entrySet()) {
+			for (var entry : removed.entrySet()) {
 				copies.put(REMOVED_FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
 			}
 			if (flowEngine.isEngineSourceDirty()) {
@@ -139,6 +143,17 @@ public final class FlowWorkingCopies {
 			}
 		}
 		return copies;
+	}
+
+	/** Writes in a folder the texts of the working copies of a project about to be lost, by kind as a Flow can have the name of a file. */
+	public static void write(Map<String, String> copies, File folder) throws IOException {
+		for (var copy : copies.entrySet()) {
+			if (!copy.getKey().startsWith(REMOVED_FILE)) {
+				var file = folder.toPath().resolve(copy.getKey().replaceFirst(":", "/"));
+				Files.createDirectories(file.getParent());
+				Files.writeString(file, copy.getValue());
+			}
+		}
 	}
 
 	/**
