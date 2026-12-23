@@ -19,17 +19,14 @@
 
 package com.twinsoft.convertigo.beans.flow;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import org.apache.commons.io.FileUtils;
+import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.beans.core.Project;
@@ -37,85 +34,111 @@ import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 
 /**
- * The entity model of a project is written to its file by each change of the Studio, without a working copy. The
- * undo history of the web Studio takes its text with each state, and gives a former one back only when the Studio
- * itself made the changes between the two: what an editor, an agent or git wrote is never undone.
+ * The changes of the entity model of a project made by the Studio, which each writes to the files at once, without a
+ * working copy: the model, and the sources that name a renamed field. The undo history of the web Studio takes with
+ * each state the change it follows, and comes back by giving the files their former texts. A file written since by
+ * an editor, an agent, git or a save is never overwritten: the undo is refused instead.
  */
 public final class FlowModelChanges {
-	private static final String MODEL = "_flow/data/model.yaml";
 	private static final int MAX_CHANGES = 200;
-	/** By model file: each text the Studio read or wrote, with the ones a single change of the Studio leads to. */
-	private static final Map<String, Map<String, Set<String>>> changes = new LinkedHashMap<>();
+
+	/** texts: the files as this change found and left them, [{path, before, after}]; none for the state before the first one */
+	private record Change(int id, Change previous, JSONArray texts) {
+	}
+
+	private static final class Log {
+		private int last;
+		private Change current = new Change(0, null, null);
+		private final Map<Integer, Change> changes = new HashMap<>(Map.of(0, current));
+	}
+
+	private static final Map<String, Log> logs = new HashMap<>();
 
 	private FlowModelChanges() {
 	}
 
-	/** @return the text of the entity model, empty without one */
-	public static String text(Project project) throws EngineException {
-		var file = new File(project.getDirFile(), MODEL);
-		try {
-			return file.isFile() ? FileUtils.readFileToString(file, StandardCharsets.UTF_8) : "";
-		} catch (IOException e) {
-			throw new EngineException("Unable to read the entity model \"" + file + "\".", e);
+	private static Log log(Project project) {
+		return logs.computeIfAbsent(project.getDirFile().getAbsolutePath(), k -> new Log());
+	}
+
+	/** @return the last change of the entity model the project follows, 0 before the first one */
+	public static int current(Project project) {
+		synchronized (logs) {
+			return log(project).current.id;
 		}
 	}
 
-	/** Records a change the Studio wrote. */
-	public static void written(Project project, String before, String after) {
-		synchronized (changes) {
-			var texts = changes.computeIfAbsent(new File(project.getDirFile(), MODEL).getAbsolutePath(), k -> new LinkedHashMap<>());
-			texts.computeIfAbsent(before, k -> new LinkedHashSet<>()).add(after);
-			texts.computeIfAbsent(after, k -> new LinkedHashSet<>()).add(before);
-			while (texts.size() > MAX_CHANGES) {
-				var oldest = texts.keySet().iterator().next();
-				texts.remove(oldest);
-				texts.values().forEach(next -> next.remove(oldest));
-			}
-		}
-	}
-
-	/** @return whether changes of the Studio alone, or their undo, lead from a text to the other one */
-	public static boolean madeByStudio(Project project, String from, String to) {
-		synchronized (changes) {
-			var texts = changes.get(new File(project.getDirFile(), MODEL).getAbsolutePath());
-			if (texts == null || !texts.containsKey(from)) {
-				return from.equals(to);
-			}
-			var seen = new HashSet<String>(Set.of(from));
-			var next = new ArrayDeque<String>(seen);
-			while (!next.isEmpty()) {
-				var text = next.poll();
-				if (text.equals(to)) {
-					return true;
-				}
-				for (var other : texts.getOrDefault(text, Set.of())) {
-					if (seen.add(other)) {
-						next.add(other);
-					}
-				}
-			}
-			return false;
+	/** Records the files a change of the Studio wrote. */
+	public static void written(Project project, JSONArray texts) {
+		synchronized (logs) {
+			var log = log(project);
+			log.current = new Change(++log.last, log.current, texts);
+			log.changes.put(log.last, log.current);
+			// a forgotten change is not undone any more
+			log.changes.remove(log.last - MAX_CHANGES);
 		}
 	}
 
 	/**
-	 * Gives the entity model the text of another state of the undo history, checked as any change of the model: the
-	 * one the database can no longer follow is refused with its reason, and nothing is undone.
+	 * Brings the files of the entity model from the change the project follows to the one of another state of the
+	 * undo history. The provider checks the model as after any change: the one the database can no longer follow is
+	 * refused with its reason.
 	 */
-	public static void restore(Project project, FlowEngineBridge bridge, String from, String to) throws EngineException {
-		if (from.equals(to) || !madeByStudio(project, from, to)) {
-			return;
-		}
-		try {
-			var response = bridge.applyMutation(project.getFlowEngine(), new JSONObject().put("op", "restoreText")
-					.put("path", "entities").put("value", to).put("expected", from), false);
-			if (!response.optBoolean("ok", false)) {
-				var error = response.optJSONObject("error");
-				throw new EngineException("The change of the data model cannot be undone or redone: "
-						+ (error == null ? "unknown error" : error.optString("message")));
+	public static void restore(Project project, FlowEngineBridge bridge, int id) throws EngineException {
+		synchronized (logs) {
+			var log = log(project);
+			var target = log.changes.get(id);
+			if (target == log.current) {
+				return;
 			}
-		} catch (org.codehaus.jettison.json.JSONException e) {
-			throw new EngineException("Unable to restore the entity model.", e);
+			var undone = target == null ? null : between(log.current, target);
+			var redone = target == null ? null : between(target, log.current);
+			if (undone == null) {
+				throw new EngineException("This change of the data model is too old to be undone or redone.");
+			}
+			try {
+				for (var change : undone) {
+					restore(project, bridge, change.texts, "after", "before");
+					log.current = change.previous;
+				}
+				for (var change : redone.reversed()) {
+					restore(project, bridge, change.texts, "before", "after");
+					log.current = change;
+				}
+			} catch (JSONException e) {
+				throw new EngineException("Unable to restore the entity model.", e);
+			}
+		}
+	}
+
+	/** @return the changes from one, included, back to the last one it shares with another; null when one is forgotten */
+	private static List<Change> between(Change from, Change other) {
+		var shared = new ArrayDeque<Change>();
+		for (var change = other; change != null; change = change.previous) {
+			shared.add(change);
+		}
+		var changes = new ArrayList<Change>();
+		for (var change = from; change != null; change = change.previous) {
+			if (shared.contains(change)) {
+				return changes;
+			}
+			changes.add(change);
+		}
+		return null;
+	}
+
+	private static void restore(Project project, FlowEngineBridge bridge, JSONArray texts, String expected, String value)
+			throws EngineException, JSONException {
+		var files = new JSONArray();
+		for (var i = 0; i < texts.length(); i++) {
+			var text = texts.getJSONObject(i);
+			files.put(new JSONObject().put("path", text.getString("path")).put("expected", text.getString(expected))
+					.put("value", text.getString(value)));
+		}
+		var response = bridge.restoreModel(project.getFlowEngine(), files);
+		if (!response.optBoolean("ok", false)) {
+			var error = response.optJSONObject("error");
+			throw new EngineException(error == null ? "Unable to restore the entity model." : error.optString("message"));
 		}
 	}
 }

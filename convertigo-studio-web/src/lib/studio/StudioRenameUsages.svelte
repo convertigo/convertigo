@@ -41,7 +41,7 @@
 			Nothing says whether '{name}' is this field in these places. Change the name there first, then
 			rename the field.
 		{:else}
-			These places change with it. Save the project to keep them.
+			These places change with it at once. What you have not saved yet still needs a Save.
 		{/if}
 	</p>
 	{@render sources(shown)}

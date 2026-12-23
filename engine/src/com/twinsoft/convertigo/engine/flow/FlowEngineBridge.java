@@ -1455,6 +1455,15 @@ public class FlowEngineBridge {
 		return applyMutation(flowEngine, mutation, includeTree, "");
 	}
 
+	/** Gives back their former texts to the files a change of the entity model wrote: [{path, expected, value}]. */
+	public JSONObject restoreModel(FlowEngine flowEngine, JSONArray files) throws EngineException {
+		try {
+			return applyMutation(flowEngine, new JSONObject().put("op", "restoreTexts").put("value", files), false);
+		} catch (JSONException e) {
+			throw new EngineException("Unable to build FlowEngine mutation request.", e);
+		}
+	}
+
 	/** What a mutation would change, without changing it. */
 	JSONObject previewMutation(FlowEngine flowEngine, JSONObject mutation) throws EngineException {
 		return applyMutation(flowEngine, mutation, false, "", true);
@@ -1487,19 +1496,29 @@ public class FlowEngineBridge {
 			if (response.optBoolean("written", false)) {
 				// a change of another file, as the entity model, leaves the Engine source as it was
 				flowEngine.clearFlowVirtualChildrenCache();
-				var text = response.optJSONObject("writtenText");
-				if (text != null && flowEngine.getProject() != null) {
-					com.twinsoft.convertigo.beans.flow.FlowModelChanges.written(flowEngine.getProject(), text.getString("before"),
-							text.getString("after"));
-				}
+				invalidateProjectDataCaches(request.getString("projectDir"));
 			}
-			response.remove("writtenText");
+			var texts = (JSONArray) response.remove("writtenTexts");
+			if (texts != null && flowEngine.getProject() != null) {
+				if (!"restoreTexts".equals(request.getJSONObject("mutation").optString("op"))) {
+					com.twinsoft.convertigo.beans.flow.FlowModelChanges.written(flowEngine.getProject(), texts);
+				}
+				var paths = new ArrayList<String>();
+				for (var i = 0; i < texts.length(); i++) {
+					paths.add(new File(request.getString("projectDir"), texts.getJSONObject(i).getString("path")).getPath());
+				}
+				FlowStudioSupport.afterSourceMutations(flowEngine, paths);
+			}
 			var sources = (JSONObject) response.remove("sourceChanges");
 			if (sources != null && response.optBoolean("ok", false)) {
-				// the pages and the Flows that name what was renamed
+				// the working copies that name what was renamed
 				var writes = new LinkedHashMap<String, String>();
+				var now = com.twinsoft.convertigo.beans.flow.FlowWorkingCopies.sourceChanges(flowEngine).writes();
 				for (var keys = sources.keys(); keys.hasNext();) {
 					var path = keys.next().toString();
+					if (!request.getJSONObject("frontendSourceDrafts").optString(path).equals(now.get(path))) {
+						throw new EngineException("\"" + new File(path).getName() + "\" was edited during this change: undo the change, then make it again.");
+					}
 					writes.put(path, sources.getString(path));
 				}
 				com.twinsoft.convertigo.beans.flow.FlowWorkingCopies.apply(flowEngine, writes, List.of());

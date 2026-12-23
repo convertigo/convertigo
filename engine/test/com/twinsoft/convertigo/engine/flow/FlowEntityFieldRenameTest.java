@@ -109,40 +109,55 @@ public class FlowEntityFieldRenameTest {
 		var saved = FlowWorkingCopies.of(project);
 		var renamed = provider.applyMutation(owner, rename("due", "deadline"), false);
 		assertTrue(renamed.toString(), renamed.getBoolean("ok"));
-		assertFalse("the sources stay on the server", renamed.has("sourceChanges") || renamed.has("writtenText"));
+		assertFalse("the sources stay on the server", renamed.has("sourceChanges") || renamed.has("writtenTexts"));
 		assertTrue(Files.readString(model).contains("deadline: date"));
 		assertTrue(flow.getFlowSource(), flow.getFlowSource().contains("orderBy: \"deadline\"") && flow.getFlowSource().contains("values.deadline"));
 		assertEquals("<EntityTable entity=\"Item\" columns={[{path:\"deadline\"}]} />", owner.getSource(page.toString()));
-		assertTrue("not saved yet", Files.readString(page).contains("due") && flow.isFlowSourceDirty());
+		// the saved files agree with the model at once, the working copy keeps what was not saved
+		assertTrue(Files.readString(page).contains("deadline") && !owner.isSourceDirty(page.toString()));
+		assertEquals(FLOW.replace("due", "deadline"), Files.readString(flowFile()));
+		assertTrue(flow.isFlowSourceDirty());
 
 		var used = provider.applyMutation(owner, new JSONObject().put("op", "delete").put("path", "entities.Item.fields.deadline"), false);
 		assertEquals("ENTITY_FIELD_USED", used.getJSONObject("error").getString("code"));
 
 		// undone as a whole, then redone
 		var after = Files.readString(model);
-		FlowModelChanges.restore(project, provider, after, MODEL);
+		FlowModelChanges.restore(project, provider, 0);
 		FlowWorkingCopies.replace(project, saved);
 		assertEquals(MODEL, Files.readString(model));
-		assertTrue(flow.getFlowSource().contains("orderBy: \"due\""));
-		assertFalse(owner.isSourceDirty(page.toString()));
-		FlowModelChanges.restore(project, provider, MODEL, after);
+		assertEquals(FLOW, Files.readString(flowFile()));
+		assertTrue(flow.getFlowSource().contains("orderBy: \"due\"") && flow.getFlowSource().contains("values.due"));
+		assertTrue(owner.getSource(page.toString()).contains("due"));
+		FlowModelChanges.restore(project, provider, 1);
 		assertEquals(after, Files.readString(model));
+		assertTrue(Files.readString(page).contains("deadline"));
 	}
 
-	@Test public void onlyTheChangesOfTheStudioAreUndone() throws Exception {
+	private Path flowFile() {
+		return project.getDirFile().toPath().resolve("_flow/flows/late.flow.js");
+	}
+
+	@Test public void aFileChangedSinceIsNeverOverwritten() throws Exception {
 		var provider = new Provider();
 		provider.applyMutation(owner, rename("name", "title"), false);
-		var first = Files.readString(model);
 		provider.applyMutation(owner, rename("title", "label"), false);
 		var second = Files.readString(model);
-		assertTrue("two changes of one state", FlowModelChanges.madeByStudio(project, second, MODEL));
-		var edited = second + "# by hand\n";
-		Files.writeString(model, edited);
-		assertFalse(FlowModelChanges.madeByStudio(project, edited, second));
-		FlowModelChanges.restore(project, provider, edited, first);
-		assertEquals("a change made elsewhere stays", edited, Files.readString(model));
-		assertThrows(EngineException.class, () -> FlowModelChanges.restore(project, provider, second, first));
-		assertEquals(edited, Files.readString(model));
+		assertEquals(2, FlowModelChanges.current(project));
+		FlowModelChanges.restore(project, provider, 0);
+		assertEquals("two changes of one state", MODEL, Files.readString(model));
+		FlowModelChanges.restore(project, provider, 2);
+		assertEquals(second, Files.readString(model));
+		// git gives back the very first text: the change is not redone nor undone over it
+		Files.writeString(model, MODEL);
+		assertThrows(EngineException.class, () -> FlowModelChanges.restore(project, provider, 1));
+		assertEquals(MODEL, Files.readString(model));
+		assertEquals(2, FlowModelChanges.current(project));
+		// a new change starts from this text, and is undone back to it only
+		provider.applyMutation(owner, rename("name", "code"), false);
+		FlowModelChanges.restore(project, provider, 2);
+		assertEquals(MODEL, Files.readString(model));
+		assertThrows(EngineException.class, () -> FlowModelChanges.restore(project, provider, 1));
 	}
 
 	@Test public void theRenameAsksFirstOnlyWhenSomethingNamesTheField() throws Exception {
