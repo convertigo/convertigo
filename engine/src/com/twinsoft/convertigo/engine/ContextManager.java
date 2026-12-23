@@ -53,6 +53,7 @@ import org.redisson.api.RTopic;
 import org.redisson.client.codec.StringCodec;
 
 import com.twinsoft.convertigo.beans.connectors.JavelinConnector;
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.Pool;
 import com.twinsoft.convertigo.beans.core.Project;
@@ -69,6 +70,7 @@ import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.requesters.Requester;
 import com.twinsoft.convertigo.engine.sessions.ContextStore;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
+import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.RedisClients;
 import com.twinsoft.convertigo.engine.sessions.RedisContextStore;
 import com.twinsoft.convertigo.engine.sessions.RequestScopedHttpSession;
@@ -981,6 +983,10 @@ public class ContextManager extends AbstractRunnableManager {
 			copyStoreFields(context, stored);
 			copyContextTable(context, stored);
 			context.storedAccessTime = stored.lastAccessTime;
+			if (!InstancePins.localInstanceId().equals(context.get(Context.SQL_TRANSACTION))) {
+				// another instance has already answered that the transaction left open here is lost
+				context.closeSqlTransactions();
+			}
 		} catch (Exception e) {
 			Engine.logContextManager.debug("(ContextManager) Failed to refresh context " + context.contextID, e);
 		}
@@ -1004,6 +1010,7 @@ public class ContextManager extends AbstractRunnableManager {
 				// waiting for its lock: this request gets a new context, as when the context is removed on this instance
 				context.isDestroying = true;
 				contexts.remove(context.contextID, context);
+				context.closeSqlTransactions();
 				return;
 			}
 		} catch (Exception ignore) {
@@ -1292,11 +1299,46 @@ public class ContextManager extends AbstractRunnableManager {
 		evictFromCache(context, true);
 	}
 
+	/**
+	 * Redis: a context whose SQL transaction is left open at the end of its request stays on this instance with its
+	 * connection, and its session is pinned here until the COMMIT, the ROLLBACK or the removal of the context.
+	 */
+	public void holdSqlTransaction(Context context, HttpServletRequest request, boolean kept) {
+		boolean open = kept && context.hasOpenSqlTransaction();
+		boolean here = InstancePins.localInstanceId().equals(context.get(Context.SQL_TRANSACTION));
+		if (open && here) {
+			return;
+		}
+		var session = request == null ? null : request.getSession(false);
+		var pin = "c8o:sql:" + context.name;
+		if (open) {
+			context.set(Context.SQL_TRANSACTION, InstancePins.localInstanceId());
+			InstancePins.pin(session, pin, null, "open SQL transaction", InstancePins.ON_LOST_RELEASE);
+		} else {
+			// the pin may remain alone, when the context expired or was removed without a request
+			// without its SQL connector, this copy of the context was just read: it did not end the transaction
+			if (here && context.getOpenedConnectors().stream().anyMatch(SqlConnector.class::isInstance)) {
+				context.remove(Context.SQL_TRANSACTION);
+			}
+			// the requests of the session still go to the other instance that holds the transaction
+			var owner = context.get(Context.SQL_TRANSACTION);
+			if (owner == null || here || owner.toString().endsWith(" is lost")) {
+				InstancePins.unpin(session, pin);
+			}
+		}
+	}
+
 	public void evictFromCache(Context context, boolean save) {
 		if (context == null || isContainerContextName(context.name) || isPoolContextId(context.contextID)) {
 			return;
 		}
-		contexts.remove(context.contextID, context);
+		if (isRequestScopedContextId(context.contextID)) {
+			// no other request can end it
+			context.closeSqlTransactions();
+		}
+		if (!context.hasOpenSqlTransaction()) {
+			contexts.remove(context.contextID, context);
+		}
 		if (save && contextStore != null && !isRequestScopedContextId(context.contextID)) {
 			store(context, storeTtlSeconds(context));
 		}
@@ -1988,9 +2030,18 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextLocks.containsKey(contextID) || context.httpSession != null) {
 			return;
 		}
-		if (contexts.remove(contextID, context)) {
-			Engine.logContextManager.debug("The copy of the context " + contextID
-					+ " kept by this instance has expired: dropped, the context store keeps the context");
+		// a request that takes the context meanwhile keeps it, with its open SQL transaction: next pass
+		try (var lock = tryLockContext(context, 0)) {
+			if (lock == null || context.lastAccessTime + context.project.getContextTimeout() * 1000L >= System.currentTimeMillis()) {
+				return;
+			}
+			if (contexts.remove(contextID, context)) {
+				context.closeSqlTransactions();
+				Engine.logContextManager.debug("The copy of the context " + contextID
+						+ " kept by this instance has expired: dropped, the context store keeps the context");
+			}
+		} catch (Exception e) {
+			Engine.logContextManager.warn("Failed to drop the expired copy of the context " + contextID, e);
 		}
 	}
 

@@ -92,6 +92,9 @@ public class SqlConnector extends Connector {
 	/** The transactions that run on this connector: one may go on after its timeout. */
 	transient public AtomicInteger runningTransactions = new AtomicInteger();
 
+	/** Changes made without auto-commit wait for a COMMIT or a ROLLBACK on this connection. */
+	transient public volatile boolean transactionOpen = false;
+
 	transient private boolean needReset = false;
 
 	transient private String realJdbcURL = null;
@@ -136,6 +139,7 @@ public class SqlConnector extends Connector {
 		clonedObject.jdbc = new HashMap<String, String>();
 		clonedObject.connection = null;
 		clonedObject.runningTransactions = new AtomicInteger();
+		clonedObject.transactionOpen = false;
 		clonedObject.realJdbcURL = null;
 		clonedObject.overJdbcUrl = null;
 		clonedObject.needReset = false;
@@ -324,6 +328,7 @@ public class SqlConnector extends Connector {
 				connectionCleanable = null;
 			}
 			connection = null;
+			transactionOpen = false;
 			overJdbcUrl = null;
 			needReset = false;
 		}
@@ -334,10 +339,11 @@ public class SqlConnector extends Connector {
 	 * as they are for the others.
 	 *
 	 * @return closes the connection, or gives it back to its pool; null without connection, or if a transaction still runs
+	 * or is left open
 	 */
 	public java.lang.ref.Cleaner.Cleanable detachConnection() {
 		// checked without the lock, that a late transaction holds while it waits for its connection
-		if (runningTransactions.get() > 0) {
+		if (runningTransactions.get() > 0 || transactionOpen) {
 			return null;
 		}
 		synchronized (this) {

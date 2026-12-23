@@ -330,7 +330,8 @@ public abstract class GenericRequester extends Requester {
 						if (ConvertigoHttpSessionManager.isRedisMode()) {
 							// a sequence may have a connection here, between two of its steps
 							connectionOpened = context.getOpenedConnectors().stream()
-									.anyMatch(c -> c instanceof SqlConnector sqlConnector && sqlConnector.connection != null);
+									.anyMatch(c -> c instanceof SqlConnector sqlConnector && sqlConnector.connection != null
+											&& !sqlConnector.transactionOpen);
 						}
 						// Update log4j context infos
 						Log4jHelper.mdcInit(context);
@@ -404,6 +405,10 @@ public abstract class GenericRequester extends Requester {
 						context.waitingRequests--;
 						Engine.logContext.debug("[" + getName() + "] Working semaphore released (" + context.waitingRequests
 								+ " request(s) pending) [" + context.hashCode() + "]");
+						if (ConvertigoHttpSessionManager.isRedisMode() && !isContainerContext) {
+							Engine.theApp.contextManager.holdSqlTransaction(context, sessionRequest,
+									shouldEvictFromCache || shouldSaveBeforeUnlock);
+						}
 						if (shouldEvictFromCache) {
 							if (!connectionOpened && !context.isAsync && inputData instanceof HttpServletRequest
 									&& context.getConnector() instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {

@@ -13,6 +13,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -35,7 +36,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -149,6 +149,9 @@ public class RedisContextSavedBeforeUnlockTest {
 			if (stored.get("n") != null) {
 				context.set("n", stored.get("n"));
 			}
+			if (stored.get(Context.SQL_TRANSACTION) != null) {
+				context.set(Context.SQL_TRANSACTION, stored.get(Context.SQL_TRANSACTION));
+			}
 			return context;
 		}
 
@@ -158,6 +161,7 @@ public class RedisContextSavedBeforeUnlockTest {
 			stored.put("lastAccessTime", context.lastAccessTime);
 			stored.put("creationTime", context.creationTime);
 			stored.put("n", context.get("n"));
+			stored.put(Context.SQL_TRANSACTION, context.get(Context.SQL_TRANSACTION));
 			data.put(context.contextID, stored);
 			ttls.add(ttlSeconds);
 			var lock = locks.get(context.contextID);
@@ -238,6 +242,11 @@ public class RedisContextSavedBeforeUnlockTest {
 				}
 				lock.unlock();
 			};
+		}
+
+		@Override public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
+			var lock = locks.computeIfAbsent(context.contextID, id -> new ReentrantLock());
+			return lock.tryLock() ? lock::unlock : null;
 		}
 
 		@Override public boolean isLastHoldOfContextLock(String contextID) {
@@ -1192,9 +1201,13 @@ public class RedisContextSavedBeforeUnlockTest {
 
 	/** The SQL transaction of the project, run by the engine in its own thread. */
 	private void transaction(IncrRequester requester) throws Exception {
+		transaction(requester, "insert");
+	}
+
+	private void transaction(IncrRequester requester, String name) throws Exception {
 		var context = requester.context;
 		context.project = context.project == null ? sqlProject.clone() : context.project;
-		var transaction = ((SqlConnector) context.loadConnector("db")).getTransactionByName("insert");
+		var transaction = ((SqlConnector) context.loadConnector("db")).getTransactionByName(name);
 		context.requestedObject = context.transaction = transaction;
 		transaction.context = context;
 		transaction.run(requester, context);
@@ -1268,6 +1281,196 @@ public class RedisContextSavedBeforeUnlockTest {
 				assertEquals("what the handler committed", rows + 1, count("T"));
 			}
 		}
+	}
+
+	private void sqlTransaction(String name, String query, int autoCommit) throws Exception {
+		var transaction = new SqlTransaction();
+		transaction.setName(name);
+		transaction.setSqlQuery(query);
+		transaction.setAutoCommit(autoCommit);
+		sqlProject.getConnectorByName("db").add(transaction);
+	}
+
+	private void manualCommitProject() throws Exception {
+		Engine.theApp.pluginsManager = new PluginsManager();
+		sqlProject(true, true, SQL_URL, new LateConnector());
+		// a table with changes that wait for their commit can be read, as in the usual databases
+		sql(observer, "SET DATABASE TRANSACTION CONTROL MVCC");
+		var devicePools = ContextManager.class.getDeclaredField("devicePools");
+		devicePools.setAccessible(true);
+		devicePools.set(manager, new HashMap<>());
+		sqlTransaction("insert", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("commit", "COMMIT", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("rollback", "ROLLBACK", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("commitEach", "COMMIT", SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("rollbackEach", "ROLLBACK", SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("insertEnd", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_END);
+		sqlTransaction("insertEach", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_EACH);
+	}
+
+	/** One request of the context, direct or as the step of a sequence, that runs this transaction. */
+	private void call(String contextName, boolean step, String transaction) throws Exception {
+		incr(contextName, step, Map.of(), requester -> transaction(requester, transaction), null);
+	}
+
+	private String pins() {
+		return String.valueOf(sessions.sessions.get(sessionId).get(InstancePins.ATTRIBUTE));
+	}
+
+	@Test(timeout = 60000) public void aTransactionLeftOpenIsEndedByTheNextRequest() throws Exception {
+		manualCommitProject();
+		int rows = 0;
+		for (var step : BOTH_KINDS) {
+			var name = "manual-" + step;
+			for (var end : List.of("commit", "commitEach", "rollback", "rollbackEach")) {
+				call(name, step, "insert");
+				assertNotNull("kept on this instance", manager.get(contextId(name)));
+				assertTrue(pins(), pins().contains("c8o:sql:" + name));
+				call(name, step, "insert");
+				assertEquals("not committed yet", rows, count("T"));
+				call(name, step, end);
+				rows += end.startsWith("commit") ? 2 : 0;
+				assertEquals(end, rows, count("T"));
+				assertNull("evicted as the others", manager.get(contextId(name)));
+				assertFalse(pins(), pins().contains("c8o:sql:" + name));
+			}
+		}
+		call("auto", false, "insertEach");
+		call("auto", false, "insertEnd");
+		assertNull(manager.get(contextId("auto")));
+		assertEquals(rows + 2, count("T"));
+	}
+
+	@Test(timeout = 60000) public void theCommitOfALostTransactionFails() throws Exception {
+		manualCommitProject();
+		call("lost", false, "insert");
+		var elsewhere = new TestContextManager(contexts);
+		elsewhere.store(contexts);
+		Engine.theApp.contextManager = elsewhere;
+		var error = assertThrows(RuntimeException.class, () -> call("lost", false, "commit"));
+		assertTrue(error.toString(), error.toString().contains("is lost: its changes are rolled back"));
+		assertFalse(pins(), pins().contains("c8o:sql:lost"));
+		call("lost", false, "commit");
+
+		// the loss told to another request, or a request without SQL here: the COMMIT or the ROLLBACK is refused too, once
+		int rows = 0;
+		for (var end : List.of("commit", "commitEach", "rollback", "rollbackEach")) {
+			for (var first : List.of("insertEach", "insertEnd")) {
+				var name = "lost-" + end + first;
+				Engine.theApp.contextManager = manager;
+				call(name, false, "insert");
+				Engine.theApp.contextManager = elsewhere;
+				incr(name, false);
+				assertThrows(first, RuntimeException.class, () -> call(name, false, first));
+				assertFalse(pins(), pins().contains("c8o:sql:" + name));
+				call(name, false, first);
+				call(name, false, first);
+				error = assertThrows(end, RuntimeException.class, () -> call(name, false, end));
+				assertTrue(error.toString(), error.toString().contains("is lost: its changes are rolled back"));
+				// once: and the first instance, back, does not commit what it had left open
+				Engine.theApp.contextManager = manager;
+				call(name, false, end);
+				rows += 2;
+				assertEquals(rows, count("T"));
+			}
+		}
+		// new changes left open are those that the COMMIT ends
+		Engine.theApp.contextManager = manager;
+		call("again", false, "insert");
+		Engine.theApp.contextManager = elsewhere;
+		assertThrows(RuntimeException.class, () -> call("again", false, "insertEach"));
+		call("again", false, "insert");
+		assertTrue(pins(), pins().contains("c8o:sql:again"));
+		call("again", false, "commit");
+		call("lost", false, "insertEach");
+		assertEquals(rows += 2, count("T"));
+
+		// the first instance answers again: what was said to be lost must not be committed
+		Engine.theApp.contextManager = manager;
+		call("lost", false, "insert");
+		call("lost", false, "commit");
+		call("again", false, "commit");
+		assertEquals(rows + 1, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
+	@Test(timeout = 60000) public void aRequestWithoutSqlElsewhereLeavesTheOpenTransactionToItsInstance() throws Exception {
+		manualCommitProject();
+		call("held", false, "insert");
+		var elsewhere = new TestContextManager(contexts);
+		elsewhere.store(contexts);
+		var instanceId = RedisInstanceDiscovery.class.getDeclaredField("localInstanceId");
+		instanceId.setAccessible(true);
+		var here = instanceId.get(null);
+		try {
+			instanceId.set(null, "elsewhere");
+			Engine.theApp.contextManager = elsewhere;
+			incr("held", false);
+		} finally {
+			instanceId.set(null, here);
+			Engine.theApp.contextManager = manager;
+		}
+		assertTrue(pins(), pins().contains("c8o:sql:held"));
+		call("held", false, "commit");
+		assertEquals(1, count("T"));
+		assertFalse(pins(), pins().contains("c8o:sql:held"));
+	}
+
+	@Test(timeout = 60000) public void theRemovalOfTheContextEndsItsOpenTransaction() throws Exception {
+		manualCommitProject();
+		call("removed", false, "insert");
+		incr("removed", false, Map.of("__removeContext", "true"), null, (request, context) -> manager.remove(context));
+		assertFalse(pins(), pins().contains("c8o:sql:removed"));
+		assertNoConnectionInUse(true);
+		assertEquals(0, count("T"));
+		call("removed", false, "commit");
+		assertEquals(0, count("T"));
+
+		// a context that nobody uses any more gives its connection back too
+		call("expired", false, "insert");
+		expire("expired");
+		assertNull(manager.get(contextId("expired")));
+		assertNoConnectionInUse(true);
+		assertEquals(0, count("T"));
+		// without its context, the next request of this name frees the session
+		contexts.delete(contextId("expired"));
+		assertTrue(pins(), pins().contains("c8o:sql:expired"));
+		call("expired", false, "insertEach");
+		assertFalse(pins(), pins().contains("c8o:sql:expired"));
+	}
+
+	private void expire(String contextName) throws Exception {
+		manager.get(contextId(contextName)).lastAccessTime = 1;
+		var vulture = ContextManager.class.getDeclaredMethod("removeExpiredContexts");
+		vulture.setAccessible(true);
+		vulture.invoke(manager);
+	}
+
+	@Test(timeout = 60000) public void anExpiredContextTakenByARequestKeepsItsOpenTransaction() throws Exception {
+		manualCommitProject();
+		call("taken", false, "insert");
+		var taken = new CountDownLatch(1);
+		var swept = new CountDownLatch(1);
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			// a request that has just taken the lock of the context
+			var request = executor.submit(() -> {
+				try (var lock = manager.lockContext(contextId("taken"))) {
+					taken.countDown();
+					await(swept);
+				}
+				return null;
+			});
+			await(taken);
+			expire("taken");
+			swept.countDown();
+			request.get(10, TimeUnit.SECONDS);
+		} finally {
+			swept.countDown();
+			executor.shutdownNow();
+		}
+		call("taken", false, "commit");
+		assertEquals(1, count("T"));
 	}
 
 	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {
