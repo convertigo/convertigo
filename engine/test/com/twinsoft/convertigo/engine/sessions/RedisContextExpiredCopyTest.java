@@ -81,7 +81,7 @@ public class RedisContextExpiredCopyTest {
 		@Override public void shutdown() {}
 	}
 
-	private static final class TestContextManager extends ContextManager {
+	private static class TestContextManager extends ContextManager {
 		final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 		final Map<String, Context> contexts = new ConcurrentHashMap<>();
 
@@ -162,6 +162,49 @@ public class RedisContextExpiredCopyTest {
 		assertFalse(manager.contexts.containsKey(context.contextID));
 		assertTrue("a pool context belongs to its instance", context.isDestroying);
 		assertTrue("it is not in the store", store.deleted.isEmpty());
+	}
+
+	/** A request takes the context for another project, and ends, when the vulture has already chosen to drop it. */
+	@Test public void theTimeoutOfTheProjectThatUsedTheContextLastApplies() throws Exception {
+		var longer = new Project();
+		longer.setContextTimeout(600);
+		manager = new TestContextManager() {
+			@Override public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
+				context.project = longer;
+				context.lastAccessTime = System.currentTimeMillis() - 2_000;
+				return super.tryLockContext(context, timeoutMillis);
+			}
+		};
+		Engine.theApp.contextManager = manager;
+		manager.store(store);
+		var context = expiredHere("SESSION8_named");
+
+		manager.expire();
+
+		assertSame(longer, context.project);
+		assertSame("this project keeps it 600 s", context, manager.contexts.get(context.contextID));
+	}
+
+	@Test public void aContextWithoutProjectThatIsNotACopyOfAStoredContextIsLeft() throws Exception {
+		var local = expiredHere("SESSION6_named");
+		local.project = null;
+		local.lastAccessTime -= 600_000;
+		manager.expire();
+		assertSame(local, manager.contexts.remove(local.contextID));
+
+		manager.store(store);
+		var pooled = expiredHere("/ContextTest/connector/pool_2");
+		pooled.lockPooledContext = true;
+		var container = expiredHere("SESSION6_Container-1");
+		for (var context : List.of(pooled, container)) {
+			context.project = null;
+			context.lastAccessTime -= 600_000;
+		}
+		var created = expiredHere("SESSION7_named");
+		created.project = null;
+		created.lastAccessTime = System.currentTimeMillis();
+		manager.expire();
+		assertEquals(3, manager.contexts.size());
 	}
 
 	@Test public void withoutContextStoreAnExpiredContextIsRemoved() throws Exception {

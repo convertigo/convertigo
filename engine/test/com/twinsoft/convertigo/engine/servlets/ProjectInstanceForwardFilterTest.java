@@ -21,6 +21,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -109,6 +110,16 @@ public class ProjectInstanceForwardFilterTest {
 		var target = tomcat.addContext("/target", folder.newFolder("target").getAbsolutePath());
 		Tomcat.addServlet(target, "target", new EchoServlet("target"));
 		target.addServletMappingDecoded("/*", "target");
+		// a project that chooses its answer, or an instance that refuses the request
+		Tomcat.addServlet(target, "status", new HttpServlet() {
+			private static final long serialVersionUID = 1L;
+			@Override protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
+				response.setStatus(Integer.parseInt(request.getQueryString()));
+				response.setHeader("Retry-After", "10");
+				response.getWriter().write("answer of the project");
+			}
+		});
+		target.addServletMappingDecoded("/projects/Status/.json", "status");
 
 		tomcat.start();
 		var port = tomcat.getConnector().getLocalPort();
@@ -262,6 +273,27 @@ public class ProjectInstanceForwardFilterTest {
 		var refused = post("/projects/lib_Tigo/.json", "a=1");
 		assertEquals(502, refused.statusCode());
 		assertEquals("down-1", refused.headers().firstValue("X-C8O-Instance-Unreachable").orElse(null));
+	}
+
+	@Test public void theErrorsAnsweredByThePinnedInstanceAreGivenAsTheyAre() throws Exception {
+		for (var onLost : new String[] { "error", "release" }) {
+			pin(pinJson(TARGET, "Status", onLost));
+			for (var status : new int[] { 500, 502, 503, 504 }) {
+				var path = "/projects/Status/.json?" + status;
+				var get = client.send(HttpRequest.newBuilder(URI.create(relayBase + path)).build(), HttpResponse.BodyHandlers.ofString());
+				for (var response : List.of(post(path, "a=1"), get)) {
+					var seen = response.request().method() + " " + status + ": " + response.body();
+					assertEquals(seen, status, response.statusCode());
+					assertEquals(seen, "answer of the project", response.body());
+					assertEquals(seen, "10", response.headers().firstValue("Retry-After").orElse(null));
+					assertFalse(seen, response.headers().firstValue("X-C8O-Instance-Unreachable").isPresent());
+				}
+			}
+			// from a proxy between the instances: nothing that the client can answer
+			var proxy = post("/projects/Status/.json?407", "a=1");
+			assertEquals(502, proxy.statusCode());
+			assertEquals(TARGET, proxy.headers().firstValue("X-C8O-Instance-Unreachable").orElse(null));
+		}
 	}
 
 	@Test public void withoutTheRedisSessionStoreNothingIsForwarded() throws Exception {

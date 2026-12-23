@@ -185,17 +185,18 @@ public class AdminInstanceForwardFilter implements Filter {
 	 */
 	static void forward(HttpServletRequest request, HttpServletResponse response, String targetUrl, String baseUrl,
 			String requestedInstance, String localInstance, String forwardedBy, long maxBytes) throws IOException, ServletException {
-		forward(request, response, targetUrl, baseUrl, requestedInstance, localInstance, forwardedBy, maxBytes, false);
+		forward(request, response, targetUrl, baseUrl, requestedInstance, localInstance, forwardedBy, maxBytes, false, false);
 	}
 
 	/**
 	 * The same; with reportDown, a target that cannot be connected to (refused, no route, connect timeout) gets no answer
 	 * here: false is returned, nothing of the request was read or sent and the response is untouched, so that the caller
-	 * can serve the request itself.
+	 * can serve the request itself. With gatewayStatus, 502, 503 and 504 are given as they are: they come from what the
+	 * target runs, and do not tell that it is unreachable.
 	 */
 	static boolean forward(HttpServletRequest request, HttpServletResponse response, String targetUrl, String baseUrl,
-			String requestedInstance, String localInstance, String forwardedBy, long maxBytes, boolean reportDown)
-			throws IOException, ServletException {
+			String requestedInstance, String localInstance, String forwardedBy, long maxBytes, boolean reportDown,
+			boolean gatewayStatus) throws IOException, ServletException {
 		var hasBody = hasRequestBody(request.getMethod());
 		var declared = hasBody ? request.getContentLengthLong() : -1;
 		if (maxBytes > 0 && declared > maxBytes) {
@@ -209,7 +210,7 @@ public class AdminInstanceForwardFilter implements Filter {
 				body = new ForwardedBody(request, maxBytes);
 			}
 			response.setHeader(HEADER_INSTANCE, requestedInstance);
-			proxy(request, body, response, targetUrl, localInstance, forwardedBy);
+			proxy(request, body, response, targetUrl, localInstance, forwardedBy, gatewayStatus);
 		} catch (BodyTooLargeException e) {
 			// a body of unknown length counted over the limit: the target got an incomplete request and dropped it
 			respondTooLarge(request, response, requestedInstance, localInstance, e.actual, e.permitted);
@@ -357,7 +358,7 @@ public class AdminInstanceForwardFilter implements Filter {
 	}
 
 	private static void proxy(HttpServletRequest request, ForwardedBody body, HttpServletResponse response, String targetUrl,
-			String localInstance, String forwardedBy) throws IOException {
+			String localInstance, String forwardedBy, boolean gatewayStatus) throws IOException {
 		HttpURLConnection conn = null;
 		try {
 			var uri = URI.create(targetUrl);
@@ -400,7 +401,7 @@ public class AdminInstanceForwardFilter implements Filter {
 			}
 
 			var status = conn.getResponseCode();
-			if (status == 407 || status == 502 || status == 503 || status == 504) {
+			if (status == 407 || (!gatewayStatus && (status == 502 || status == 503 || status == 504))) {
 				throw new IOException("Proxy target responded with HTTP " + status);
 			}
 			response.setStatus(status);

@@ -25,6 +25,7 @@ import java.nio.channels.ClosedChannelException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.redisson.RedissonShutdownException;
 import org.redisson.client.RedisConnectionException;
 import org.redisson.client.RedisNodeNotFoundException;
 import org.redisson.client.RedisReadonlyException;
@@ -51,14 +52,16 @@ public final class RedisHealth {
 	}
 
 	/**
-	 * True if a command failed because Redis did not process it: no answer, no connection, or a server that is starting
-	 * or changing role. The client gives the failure of a connection as the cause of a plain RedisException.
+	 * True if a command failed because Redis did not process it: no answer, no connection, a server that is starting or
+	 * changing role, or the client closed by the stop of this engine. The client gives the failure of a connection as the
+	 * cause of a plain RedisException.
 	 */
 	public static boolean isNotAnswering(Throwable t) {
 		for (; t != null; t = t.getCause()) {
 			if (t instanceof RedisTimeoutException || t instanceof RedisConnectionException
 					|| t instanceof RedisNodeNotFoundException || t instanceof RedisReconnectedException
 					|| t instanceof RedisRetryException || t instanceof RedisReadonlyException
+					|| t instanceof RedissonShutdownException
 					|| t instanceof SocketException || t instanceof UnknownHostException || t instanceof ClosedChannelException) {
 				return true;
 			}

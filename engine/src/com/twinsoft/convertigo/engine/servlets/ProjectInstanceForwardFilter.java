@@ -146,7 +146,7 @@ public class ProjectInstanceForwardFilter implements Filter {
 		response.setHeader(HEADER_INSTANCE_PIN, pin.name);
 		// a stopped instance stays registered until its discovery entry expires (30 s): a release pin does not wait for it
 		if (!AdminInstanceForwardFilter.forward(request, response, targetUrl, baseUrl, pin.instance, localInstance, forwardedBy, -1,
-				pin.releasesWhenLost())) {
+				pin.releasesWhenLost(), true)) {
 			release(request, response, chain, session, pin, localInstance, "does not accept connections");
 		}
 	}

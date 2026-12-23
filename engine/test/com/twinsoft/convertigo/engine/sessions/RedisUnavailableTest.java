@@ -11,6 +11,7 @@ package com.twinsoft.convertigo.engine.sessions;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -25,7 +26,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.servlet.FilterChain;
 import javax.servlet.http.Cookie;
@@ -40,6 +43,7 @@ import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.redisson.Redisson;
 import org.redisson.api.RLock;
 import org.redisson.api.RMap;
 import org.redisson.api.RMapCache;
@@ -63,6 +67,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
 import com.twinsoft.convertigo.engine.providers.couchdb.FullSyncClient;
+import com.twinsoft.convertigo.engine.requesters.XmlServletRequester;
 import com.twinsoft.convertigo.engine.servlets.FullSyncServlet;
 import com.twinsoft.convertigo.engine.servlets.ProjectInstanceForwardFilter;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
@@ -94,7 +99,7 @@ public class RedisUnavailableTest {
 	@BeforeClass public static void configure() throws Exception {
 		var logger = Logger.getLogger("redis-unavailable-test");
 		logger.setLevel(Level.OFF);
-		Engine.logRedis = Engine.logEngine = Engine.logContext = Engine.logContextManager = Engine.logUsageMonitor = Engine.logAdmin
+		Engine.logRedis = Engine.logEngine = Engine.logContext = Engine.logStatistics = Engine.logContextManager = Engine.logUsageMonitor = Engine.logAdmin
 				= Engine.logCouchDbManager = logger;
 		EnginePropertiesManager.initProperties();
 		configuration = RedisSessionConfiguration.fromProperties();
@@ -405,6 +410,101 @@ public class RedisUnavailableTest {
 
 
 
+
+	private void vulture() throws Exception {
+		var pass = ContextManager.class.getDeclaredMethod("removeExpiredContexts");
+		pass.setAccessible(true);
+		pass.invoke(manager);
+	}
+
+	/** A request that gets its context, then not the lock of this context. */
+	private Context refusedBeforeItRuns(String sessionId) throws Exception {
+		var refused = new Context[1];
+		request(sessionId, (req, resp) -> new XmlServletRequester() {
+			@Override public Context getContext() throws Exception {
+				refused[0] = context(sessionId);
+				down = true;
+				return refused[0];
+			}
+		}.processRequest(req)).isUnavailable();
+		down = false;
+		assertNull(refused[0].project);
+		assertNull("no request uses it", refused[0].httpSession);
+		return refused[0];
+	}
+
+	@Test public void theContextOfARequestRefusedBeforeItRunsExpires() throws Exception {
+		var sessionId = login();
+		for (var stored : new boolean[] { false, true }) {
+			if (stored) {
+				storedContext(sessionId);
+			}
+			var context = refusedBeforeItRuns(sessionId);
+			context.lastAccessTime = System.currentTimeMillis() - 290_000;
+			vulture();
+			assertSame("another request may still take it", context, manager.get(context.contextID));
+			context.lastAccessTime = System.currentTimeMillis() - 301_000;
+			vulture();
+			assertTrue(manager.getContexts().isEmpty());
+			assertTrue("nothing is written", writes.isEmpty());
+		}
+		assertEquals("the stored context stays", "1", context(sessionId).get("n"));
+	}
+
+	/** The next request takes the context when the vulture has already chosen to drop it. */
+	@Test public void theContextTakenByTheNextRequestStaysInMemory() throws Exception {
+		var release = new CountDownLatch(1);
+		var next = new AtomicReference<CompletableFuture<Void>>();
+		var contexts = new ConcurrentHashMap<String, Context>();
+		manager = new ContextManager() {
+			@Override public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
+				var running = new CountDownLatch(1);
+				next.set(CompletableFuture.runAsync(() -> {
+					try (var lock = lockContext(context)) {
+						holdRunningContext(context);
+						running.countDown();
+						assertTrue(release.await(10, TimeUnit.SECONDS));
+					} catch (Exception e) {
+						throw new RuntimeException(e);
+					}
+				}));
+				try {
+					assertTrue(running.await(10, TimeUnit.SECONDS));
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+				return super.tryLockContext(context, timeoutMillis);
+			}
+		};
+		set(ContextManager.class, manager, "contexts", contexts);
+		set(ContextManager.class, manager, "contextStore", new RedisContextStore(configuration));
+		Engine.theApp.contextManager = manager;
+		var context = refusedBeforeItRuns(login());
+		context.lastAccessTime = System.currentTimeMillis() - 301_000;
+		try {
+			vulture();
+			assertNotNull("the vulture met the next request", next.get());
+			assertSame(context, contexts.get(context.contextID));
+		} finally {
+			release.countDown();
+		}
+		next.get().get(10, TimeUnit.SECONDS);
+	}
+
+	/** The client of Redis is closed while the last requests end: their session is not absent. */
+	@Test public void aRequestInProgressWhenTheEngineStopsIsRefused() throws Exception {
+		var sessionId = login();
+		var client = Redisson.create(RedisClients.createConfig(configuration).setLazyInitialization(true));
+		client.shutdown();
+		for (var command : List.<Runnable>of(() -> client.getMap("session").get("name"), () -> client.getLock("context").lock())) {
+			failure = assertThrows(RedisException.class, command::run);
+			down = true;
+			request(sessionId, (req, resp) -> resp.getWriter().write("" + req.getSession().getAttribute(USER))).isUnavailable();
+			assertThrows(SessionStoreUnavailableException.class, () -> manager.lockContext("session_default"));
+			down = false;
+		}
+		assertTrue(writes.isEmpty());
+	}
 
 	/** Redis gone, starting or changing role: each one is an outage. */
 	@Test public void theRequestsAreRefusedWhateverTheOutage() throws Exception {
