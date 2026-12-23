@@ -355,6 +355,9 @@ public abstract class GenericRequester extends Requester {
 							} else {
 								Engine.logContext.trace("[" + getName() + "] Context is not async and no job are running");
 								initContext(context);
+								if (!(inputData instanceof Context)) {
+									Engine.theApp.contextManager.holdRunningContext(context);
+								}
 
 								if (context.sequenceName != null)
 									Log4jHelper.mdcPut(mdcKeys.Sequence, context.sequenceName);

@@ -558,6 +558,40 @@ public class RedisContextSavedBeforeUnlockTest {
 		}
 	}
 
+	@Test public void aRequestThatWaitedForItsContextIsFoundWhileItRuns() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "queued-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			var found = new CopyOnWriteArrayList<Boolean>();
+			var failures = new CopyOnWriteArrayList<Throwable>();
+			var queued = new Thread(() -> {
+				try {
+					incr(name, requestKnownBeforeTheLock, Map.of(), requester -> {
+						found.add(manager.get(id) == requester.context);
+						// the sequence calls another one in its own context
+						requester.context.set("n", 10);
+						var inner = new IncrRequester(requester.request, name, true, null);
+						inner.processRequest(requester.request);
+						assertSame(requester.context, inner.context);
+					}, null);
+				} catch (Throwable e) {
+					failures.add(e);
+				}
+			});
+			incr(name, false, Map.of(), requester -> {
+				queued.start();
+				while (!manager.locks.get(id).hasQueuedThread(queued)) {
+					Thread.sleep(1);
+				}
+			}, null);
+			queued.join();
+			assertTrue(failures.toString(), failures.isEmpty());
+			assertEquals("an abort finds the running context", List.of(true), found);
+			assertEquals(12, contexts.stored(id, "n"));
+			assertNull("evicted at the end of the request", manager.get(id));
+		}
+	}
+
 	@Test public void aSlowReadOfAContextDoesNotHoldTheRequestsOfTheOtherContexts() throws Exception {
 		incr("slow", false);
 		incr("other", false);

@@ -279,6 +279,17 @@ public class ContextManager extends AbstractRunnableManager {
 		return entry == null || entry.lock.getHoldCount() <= 1;
 	}
 
+	/**
+	 * Redis: the context of the request that runs is the one this manager holds for its id. The previous request of the
+	 * context, which this one waited for, evicted it at its end; it must be found to be aborted, and by the requests that
+	 * this one runs in its own context.
+	 */
+	public void holdRunningContext(Context context) {
+		if (contextStore != null && !isLocalOnlyContextId(context.contextID)) {
+			contexts.put(context.contextID, context);
+		}
+	}
+
 	public static void flushRequestContextCache(HttpServletRequest request) {
 		var cache = requestContextCache(request);
 		if (cache == null || cache.isEmpty()) {
