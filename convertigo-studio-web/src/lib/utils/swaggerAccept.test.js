@@ -74,7 +74,15 @@ describe('Swagger response media type fallback', () => {
 		expect(config.plugins[0]).toBe('download');
 		expect(config.presets).toEqual(['apis', 'standalone']);
 		expect(config.queryConfigEnabled).toBe(true);
-		expect(config.requestInterceptor).toBeUndefined();
+	});
+
+	it('adds the session token to the calls of the admin services only', () => {
+		const { requestInterceptor } = configuration();
+		const project = { url: '/convertigo/api/sample/1', headers: { Accept: '*/*' } };
+		expect(requestInterceptor(project)).toBe(project);
+		expect(project.headers).toEqual({ Accept: '*/*' });
+		const admin = { url: '/convertigo/admin/services/engine.GetStatus' };
+		expect(requestInterceptor(admin).headers).toEqual({ 'X-XSRF-Token': 'Fetch' });
 	});
 
 	it('uses the displayed JSON default before any change event', () => {
