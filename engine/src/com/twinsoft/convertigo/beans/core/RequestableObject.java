@@ -61,6 +61,7 @@ import com.twinsoft.convertigo.engine.EngineStatistics;
 import com.twinsoft.convertigo.engine.enums.Accessibility;
 import com.twinsoft.convertigo.engine.requesters.Requester;
 import com.twinsoft.convertigo.engine.util.FileUtils;
+import com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 import com.twinsoft.convertigo.engine.util.LogWrapper;
 import com.twinsoft.convertigo.engine.util.RhinoUtils;
@@ -1018,7 +1019,12 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
 			if (sqlConnector != null) {
 				sqlConnector.runningTransactions.incrementAndGet();
 			}
+			// kept here: the caller clears the context when it stops waiting for this thread
+			var session = context.httpSession;
             try {
+				// nothing more runs in a request that could not read its session
+				HttpServletRequestTwsWrapper.throwIfSessionUnavailable(session);
+
     			// Set HTTP session timeout using front project defined value
             	// - the front project is the project for which the session has been created at first request
             	// - the timeout is set before requestable execution in case of inner requestable calls
@@ -1098,6 +1104,12 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
                 exception = e;
             } finally {
 				Engine.logContext.debug("(RequestableObject) Final stage for requested object thread");
+
+				// the scripts catch every exception: without this, the request answers an error or a wrong value, not 503
+				var unavailable = HttpServletRequestTwsWrapper.sessionFailure(session);
+				if (unavailable != null) {
+					exception = unavailable;
+				}
 				
 				if (javascriptContext != null) {
 					removeObjectsFromScope();

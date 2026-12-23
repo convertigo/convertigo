@@ -57,22 +57,28 @@ import org.redisson.client.RedisLoadingException;
 import org.redisson.client.RedisReadonlyException;
 import org.redisson.client.RedisTimeoutException;
 
+import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.sequences.GenericSequence;
+import com.twinsoft.convertigo.beans.steps.SimpleStep;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
 import com.twinsoft.convertigo.engine.providers.couchdb.FullSyncClient;
+import com.twinsoft.convertigo.engine.requesters.InternalRequester;
 import com.twinsoft.convertigo.engine.requesters.XmlServletRequester;
 import com.twinsoft.convertigo.engine.servlets.FullSyncServlet;
 import com.twinsoft.convertigo.engine.servlets.ProjectInstanceForwardFilter;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.servlets.WebServiceServlet;
 import com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper;
+import com.twinsoft.convertigo.engine.util.Log4jHelper;
 
 /**
  * A request that needs its session or a stored context while Redis does not answer is answered with 503: the client keeps
@@ -99,7 +105,7 @@ public class RedisUnavailableTest {
 	@BeforeClass public static void configure() throws Exception {
 		var logger = Logger.getLogger("redis-unavailable-test");
 		logger.setLevel(Level.OFF);
-		Engine.logRedis = Engine.logEngine = Engine.logContext = Engine.logStatistics = Engine.logContextManager = Engine.logUsageMonitor = Engine.logAdmin
+		Engine.logRedis = Engine.logBeans = Engine.logEngine = Engine.logContext = Engine.logStatistics = Engine.logContextManager = Engine.logUsageMonitor = Engine.logAdmin
 				= Engine.logCouchDbManager = logger;
 		EnginePropertiesManager.initProperties();
 		configuration = RedisSessionConfiguration.fromProperties();
@@ -693,6 +699,81 @@ public class RedisUnavailableTest {
 			resp.getWriter().write("" + session.getAttribute("business"));
 		});
 		assertEquals("any other failure still gives no value", "null", response.body.toString());
+	}
+
+	/** A context whose request runs a sequence of one script, that can stop Redis itself. */
+	private Context scripted(HttpServletRequest request, String script) throws Exception {
+		var project = new Project() {
+			@Override public ClassLoader getProjectClassLoader() {
+				return RedisUnavailableTest.class.getClassLoader();
+			}
+		};
+		project.setName("Test");
+		var sequence = new GenericSequence();
+		sequence.setName("Read");
+		sequence.add(new SimpleStep(script));
+		project.add(sequence);
+		Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+			@Override public Project getOriginalProjectByName(String name, boolean checkOpenable) {
+				return project;
+			}
+		};
+		var context = new Context("test_default");
+		context.project = project;
+		context.projectName = project.getName();
+		context.sequenceName = sequence.getName();
+		context.requestedObject = sequence;
+		sequence.context = context;
+		context.setRequest(request);
+		context.set("outage", (Runnable) () -> attributesUnreadable = true);
+		return context;
+	}
+
+	private static void run(Context context) throws Exception {
+		var requester = new InternalRequester(new HashMap<>());
+		requester.context = context;
+		Log4jHelper.mdcInit(context);
+		context.requestedObject.run(requester, context);
+	}
+
+	/** The steps only keep the text of the failure of a script, and a script can catch it: the request fails all the same. */
+	@Test public void aScriptThatCannotReadTheSessionFailsTheRequest() throws Exception {
+		var sessionId = login();
+		for (var script : List.of("context.set('read', context.httpSession.getAttribute('business'));",
+				"try { context.set('read', context.httpSession.getAttribute('business')); } catch (e) { context.set('read', 'none'); }")) {
+			request(sessionId, (req, resp) -> {
+				var context = scripted(new HttpServletRequestTwsWrapper(req), script);
+				run(context);
+				assertEquals("value", context.get("read"));
+				resp.getWriter().write("ok");
+			});
+			request(sessionId, (req, resp) -> {
+				var context = scripted(new HttpServletRequestTwsWrapper(req), "context.get('outage').run(); " + script);
+				try {
+					run(context);
+					resp.getWriter().write("answered with " + context.get("read"));
+				} finally {
+					attributesUnreadable = false;
+				}
+			}).isUnavailable();
+		}
+	}
+
+	/** What a sequence calls after the failure: Redis answers again, and it still does not run. */
+	@Test public void nothingMoreRunsInARequestThatCouldNotReadItsSession() throws Exception {
+		var sessionId = login();
+		request(sessionId, (req, resp) -> {
+			var request = new HttpServletRequestTwsWrapper(req);
+			attributesUnreadable = true;
+			assertThrows(SessionStoreUnavailableException.class, () -> request.getSession().getAttribute("business"));
+			attributesUnreadable = false;
+			var context = scripted(request, "context.set('ran', true);");
+			try {
+				run(context);
+			} finally {
+				assertNull(context.get("ran"));
+			}
+		}).isUnavailable();
 	}
 
 	@Test public void aReplicationThatLosesRedisAfterItsSessionIsOpenedIsRefused() throws Exception {
