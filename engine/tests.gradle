@@ -815,6 +815,16 @@ tasks.register('projectMigrationSaveTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'projectMigrationSaveTest' }
 
+tasks.register('globalSymbolsTest', JavaExec) {
+	group = 'verification'
+	description = 'Editing and importing global symbols never lose a value.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.GlobalSymbolsTest'
+}
+tasks.named('check') { dependsOn 'globalSymbolsTest' }
+
 
 tasks.register('requestBodyLoggingTest', JavaExec) {
 	group = 'verification'
