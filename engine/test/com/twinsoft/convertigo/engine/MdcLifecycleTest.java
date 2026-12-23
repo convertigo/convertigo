@@ -20,8 +20,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.lang.reflect.Proxy;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import org.apache.log4j.Logger;
@@ -316,25 +320,55 @@ public class MdcLifecycleTest {
 
 	@Test
 	public void refusedParametersAreLoggedWithTheAddressAndTheCauseButNotTheValue() throws Exception {
-		var httpRequest = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
-					case "getMethod" -> "POST";
-					case "getQueryString" -> "name=private";
-					case "getRequestURI" -> "/convertigo/projects;a=private;b=private/Test%0A%3B/.json;jsessionid=private";
-					default -> null;
-				});
 		var message = "Parameter [name] with value [private] has been ignored";
 		for (var refused : List.of(new InvalidParameterException(message, new java.nio.charset.MalformedInputException(1)),
 				new InvalidParameterException(message), new InvalidParameterException(message, 413))) {
-			appender.lines.clear();
-			assertSame(refused, assertThrows(InvalidParameterException.class,
-					() -> new MdcFilter().doFilter(httpRequest, null, (request, response) -> { throw refused; })));
-			assertEquals(1, appender.lines.size());
-			var line = appender.lines.get(0);
-			assertTrue(line, line.contains("status " + refused.getErrorCode() + ": POST /convertigo/projects/Test%0A%3B/.json, "));
-			assertEquals(refused.getCause() != null, line.contains("MalformedInputException"));
-			assertEquals(refused.getErrorCode() == 413, line.contains("maxPostSize"));
-			assertFalse(line, line.contains("private"));
+			for (var type : List.of(DispatcherType.REQUEST, DispatcherType.FORWARD)) {
+				for (boolean committed : new boolean[] {false, true}) {
+					var address = "/convertigo/projects;a=private;b=private/Test%0A%3B/.json;jsessionid=private";
+					var httpRequest = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
+							new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
+								case "getMethod" -> "POST";
+								case "getQueryString" -> "name=private";
+								case "getDispatcherType" -> type;
+								case "getRequestURI" -> type == DispatcherType.FORWARD ? "/convertigo/target" : address;
+								case "getAttribute" -> type == DispatcherType.FORWARD
+										&& RequestDispatcher.FORWARD_REQUEST_URI.equals(args[0]) ? address : null;
+								default -> null;
+							});
+					var answers = new ArrayList<List<Object>>();
+					var httpResponse = (HttpServletResponse) Proxy.newProxyInstance(getClass().getClassLoader(),
+							new Class<?>[] {HttpServletResponse.class}, (proxy, method, args) -> {
+								if (method.getName().equals("isCommitted")) {
+									return committed;
+								}
+								answers.add(List.of(method.getName(), args == null ? List.of() : List.of(args)));
+								return null;
+							});
+					appender.lines.clear();
+					request("Caller");
+					var filter = new MdcFilter();
+					FilterChain chain = (request, response) -> {
+						assertEquals(type == DispatcherType.FORWARD, !MDC.getContext().isEmpty());
+						throw refused;
+					};
+					if (committed) {
+						assertSame(refused, assertThrows(InvalidParameterException.class,
+								() -> filter.doFilter(httpRequest, httpResponse, chain)));
+						assertEquals(List.of(), answers);
+					} else {
+						filter.doFilter(httpRequest, httpResponse, chain);
+						assertEquals(List.of(List.of("sendError", List.of(refused.getErrorCode()))), answers);
+					}
+					assertEquals(type == DispatcherType.FORWARD, !MDC.getContext().isEmpty());
+					assertEquals(1, appender.lines.size());
+					var line = appender.lines.get(0);
+					assertTrue(line, line.contains("status " + refused.getErrorCode() + ": POST /convertigo/projects/Test%0A%3B/.json, "));
+					assertEquals(refused.getCause() != null, line.contains("MalformedInputException"));
+					assertEquals(refused.getErrorCode() == 413, line.contains("maxPostSize"));
+					assertFalse(line, line.contains("private"));
+				}
+			}
 		}
 	}
 
