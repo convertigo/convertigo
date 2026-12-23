@@ -36,7 +36,7 @@ def collect(suite, repo, status, output, outcome=None):
     plans = (["mobileAppBuild"] if suite == MOBILE_SUITE
              else sorted(plan.stem for plan in plan_dir.glob("*.jmx")))
     # The Redis runner checks readiness of both nodes before running its plans.
-    counted = set(plans if suite == REDIS_SUITE else ["A_init", *plans])
+    required = set(plans if suite == REDIS_SUITE else ["A_init", *plans])
     allow_partial = outcome is not None and outcome["phase"] == "deadline_exceeded"
     secrets = secret_values(os.environ)
     jtl_dir = repo / "out" / "jtl"
@@ -44,17 +44,17 @@ def collect(suite, repo, status, output, outcome=None):
     missing_plans = []
     tests = failures = 0
     total_time = 0
-    auxiliary = {path.stem for path in jtl_dir.glob("*.jtl")} if status is not None else set()
-    for name in sorted(counted | auxiliary):
+    # The plans run before or after the suite are not expected, but every recorded result counts.
+    recorded = {path.stem for path in jtl_dir.glob("*.jtl")} if status is not None else set()
+    for name in sorted(required | recorded):
         samples, elapsed, complete = (plan_samples(jtl_dir / f"{name}.jtl", plan_dir, allow_partial, secrets)
                                       if status is not None else ([], 0, False))
         rows.extend(samples)
-        if name in counted:
-            tests += len(samples)
-            failures += sum(not row["passed"] for row in samples)
-            if not complete:
-                missing_plans.append(name)
-            total_time = total_time + elapsed if total_time is not None and elapsed is not None else None
+        tests += len(samples)
+        failures += sum(not row["passed"] for row in samples)
+        if not complete:
+            missing_plans.append(name)
+        total_time = total_time + elapsed if total_time is not None and elapsed is not None else None
 
     missing = len(missing_plans)
     fields = {key: outcome.get(key) for key in REPORT_FIELDS} if outcome is not None else {}

@@ -412,9 +412,6 @@ def render_suite(data, suite, samples):
         failed = "<p>No sample details available.</p>"
     passed = (f"<details><summary>Other samples ({len(others)})</summary>{sample_table(others)}</details>"
               if others else "")
-    counts = suite.get("tests")
-    note = ("<p>The tables include setup or teardown samples outside the suite totals.</p>"
-            if isinstance(counts, int) and len(samples) > counts else "")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -442,7 +439,6 @@ def render_suite(data, suite, samples):
     <h2>Failed samples ({len(failures)})</h2>
     {failed}
     {passed}
-    {note}
   </section>
   <section>
     <h2>Private diagnostics</h2>
