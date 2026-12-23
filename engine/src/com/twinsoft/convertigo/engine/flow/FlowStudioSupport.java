@@ -934,6 +934,9 @@ public class FlowStudioSupport {
 		}
 	}
 
+	/** The start of a reference, with the spaces the runtime trims. */
+	private static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("[\\s\\u00a0\\ufeff]*@");
+
 	/** A copy of a property value whose result keys (actionId) and "@" references are rewritten. */
 	static Object renamedResult(Object value, String key, String oldName, String newName, boolean own) {
 		try {
@@ -956,11 +959,11 @@ public class FlowStudioSupport {
 			throw new IllegalStateException(e);
 		}
 		// a reference is a whole value: an "@" inside a text, as in an address, reads nothing
-		if (!(value instanceof String text) || !"actionId".equals(key) && !text.strip().startsWith("@")) {
+		if (!(value instanceof String text) || !"actionId".equals(key) && !REFERENCE.matcher(text).lookingAt()) {
 			return value;
 		}
 		var local = java.util.regex.Pattern.quote(oldName.substring(oldName.indexOf('.')));
-		return java.util.regex.Pattern.compile("^(\\s*@|)(" + (own ? local + "|" : "") + java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])")
+		return java.util.regex.Pattern.compile("^(" + REFERENCE + "|)(" + (own ? local + "|" : "") + java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])")
 				.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement(match.group(1)
 						+ (match.group(2).equals(oldName) ? newName : newName.substring(newName.indexOf('.')))));
 	}

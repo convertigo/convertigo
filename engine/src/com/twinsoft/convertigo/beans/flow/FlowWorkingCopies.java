@@ -58,6 +58,7 @@ public final class FlowWorkingCopies {
 			if (project != null && owner.isEngineSourceDirty()) addSource(writes, removals, owner.getEngineSourceFile(), owner.getEngineSource());
 		}
 		if (project != null) {
+			removals.removeAll(flowSourcePaths(project));
 			for (var sequence : project.getSequencesList()) {
 				if (sequence instanceof Flow flow && flow.isFlowSourceDirty()) {
 					addSource(writes, removals, flow.getFlowSourceFile(), flow.getFlowSource());
@@ -86,6 +87,20 @@ public final class FlowWorkingCopies {
 		flows.forEach(Flow::setFlowSource);
 	}
 
+	/** @return the files the Flows of a project write themselves */
+	static Set<String> flowSourcePaths(Project project) throws EngineException {
+		var paths = new TreeSet<String>();
+		if (project != null) {
+			for (var sequence : project.getSequencesList()) {
+				var file = sequence instanceof Flow flow ? flow.getFlowSourceFile() : null;
+				try {
+					if (file != null) paths.add(file.getCanonicalPath());
+				} catch (java.io.IOException e) { throw new EngineException("Unable to resolve a Flow source.", e); }
+			}
+		}
+		return paths;
+	}
+
 	private static void addSource(Map<String, String> writes, Set<String> removals, File file, String source)
 			throws EngineException {
 		try {
@@ -98,7 +113,8 @@ public final class FlowWorkingCopies {
 	}
 
 	/**
-	 * @return the working copies of the project, by kind and name (a file by its path in the project),
+	 * @return the working copies of the project, by kind and name (a file by its path in the project,
+	 *         a removed one with its text at that time),
 	 *         sorted, so that two states compare
 	 */
 	public static Map<String, String> of(Project project) throws EngineException {
@@ -110,8 +126,8 @@ public final class FlowWorkingCopies {
 			for (var entry : changes.writes().entrySet()) {
 				copies.put(FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
 			}
-			for (var path : changes.removals()) {
-				copies.put(REMOVED_FILE + path.substring(root.length() + 1), "");
+			for (var entry : flowEngine.removedSources().entrySet()) {
+				copies.put(REMOVED_FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
 			}
 			if (flowEngine.isEngineSourceDirty()) {
 				copies.put(ENGINE, flowEngine.getEngineSource());
@@ -134,13 +150,13 @@ public final class FlowWorkingCopies {
 			throws EngineException {
 		var flowEngine = project.getFlowEngine();
 		var files = new LinkedHashMap<String, String>();
-		var removals = new TreeSet<String>();
+		var removals = new TreeMap<String, String>();
 		for (var entry : copies.entrySet()) {
 			var key = entry.getKey();
 			if (key.startsWith(FILE)) {
 				files.put(file(project, key).getPath(), entry.getValue());
 			} else if (key.startsWith(REMOVED_FILE)) {
-				removals.add(file(project, key).getPath());
+				removals.put(file(project, key).getPath(), entry.getValue());
 			} else if (key.equals(ENGINE) && flowEngine != null) {
 				// the saved source is read first: a copy equal to it is not a change
 				flowEngine.getEngineSource();
@@ -158,7 +174,7 @@ public final class FlowWorkingCopies {
 			return;
 		}
 		if (!files.isEmpty() || !removals.isEmpty()) {
-			flowEngine.applySourceChanges(files, removals);
+			flowEngine.restoreSourceChanges(files, removals);
 		}
 		var changed = new TreeSet<>(FlowEngine.takeDiscardedSourcePaths(project));
 		for (var map : List.of(copies, previous)) {
@@ -181,7 +197,7 @@ public final class FlowWorkingCopies {
 		var current = of(project);
 		var flowEngine = project.getFlowEngine();
 		var files = new LinkedHashMap<String, String>();
-		var removals = new TreeSet<String>();
+		var removals = new TreeMap<String, String>();
 		var changed = new TreeSet<String>();
 		if (flowEngine != null) {
 			var keys = new TreeSet<String>(current.keySet());
@@ -197,11 +213,11 @@ public final class FlowWorkingCopies {
 				if (key.startsWith(FILE) && copies.containsKey(key)) {
 					files.put(path, copies.get(key));
 				} else if (key.startsWith(REMOVED_FILE) && copies.containsKey(key)) {
-					removals.add(path);
+					removals.put(path, copies.get(key));
 				}
 			}
 			if (!files.isEmpty() || !removals.isEmpty()) {
-				flowEngine.applySourceChanges(files, removals);
+				flowEngine.restoreSourceChanges(files, removals);
 			}
 			if (!Objects.equals(current.get(ENGINE), copies.get(ENGINE))) {
 				flowEngine.discardEngineSource();

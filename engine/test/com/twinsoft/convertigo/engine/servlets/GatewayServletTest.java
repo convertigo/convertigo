@@ -76,7 +76,7 @@ public class GatewayServletTest {
 		assertFalse(GatewayServlet.stoppedPage(key, "application/json, text/html;q=0", response));
 		assertFalse(GatewayServlet.stoppedPage(key, "application/json, text/html; level=1; Q=0.0", response));
 		assertEquals("", page.toString());
-		assertTrue(GatewayServlet.stoppedPage(key, "text/html,*/*;q=0.8", response));
+		assertTrue(GatewayServlet.stoppedPage(key, "text/html;level=1;q=0, text/html,*/*;q=0.8", response));
 		writer.flush();
 		assertEquals(List.of(HttpServletResponse.SC_NOT_FOUND), status);
 		assertTrue(page.toString().contains("Frontend view of the Studio"));

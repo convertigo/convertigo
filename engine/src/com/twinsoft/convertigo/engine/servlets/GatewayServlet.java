@@ -158,12 +158,13 @@ public class GatewayServlet extends org.mitre.dsmiley.httpproxy.ProxyServlet {
 		}
 	}
 
-	/** @return whether the header names text/html, without refusing it (q=0) */
+	/** @return whether the header names text/html in a range it does not refuse (q=0) */
 	private static boolean acceptsHtml(String accept) {
 		for (var range : accept == null ? new String[0] : accept.toLowerCase(java.util.Locale.ROOT).split(",")) {
 			var parts = range.split(";");
-			if ("text/html".equals(parts[0].strip())) {
-				return java.util.Arrays.stream(parts).noneMatch(part -> part.strip().matches("q\\s*=\\s*0(\\.0*)?"));
+			if ("text/html".equals(parts[0].strip())
+					&& java.util.Arrays.stream(parts).noneMatch(part -> part.strip().matches("q\\s*=\\s*0(\\.0*)?"))) {
+				return true;
 			}
 		}
 		return false;

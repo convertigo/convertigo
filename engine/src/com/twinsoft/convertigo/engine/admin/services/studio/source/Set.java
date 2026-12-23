@@ -111,11 +111,11 @@ public class Set extends JSonService {
 			if (revision != null && !revision.isEmpty() && !revision.equals(current)) {
 				throw new ServiceException("The file " + file.getName() + " changed since it was opened: open it again before saving.");
 			}
+			// found before the write: another session that closes it meanwhile, or its load, cannot fail a file saved
+			var project = com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]);
 			Files.writeString(file.toPath(), content, StandardCharsets.UTF_8);
 			// a source of the project written: its caches here and on the other instances of a shared workspace
-			var project = com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]);
 			FlowEngineBridge.sourceFilesWritten(project, java.util.List.of(file));
-			// null when another session closed the project meanwhile: the file is saved
 			if (project != null && project.getFlowEngine() != null) {
 				// the tree shows what the files of the FlowEngine describe
 				response.put("requestableProjectionId", project.getName());

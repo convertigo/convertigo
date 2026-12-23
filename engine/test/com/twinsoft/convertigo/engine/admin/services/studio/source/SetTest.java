@@ -156,14 +156,18 @@ public class SetTest {
 		var previous = com.twinsoft.convertigo.engine.Engine.theApp;
 		com.twinsoft.convertigo.engine.EnginePropertiesManager.initProperties();
 		com.twinsoft.convertigo.engine.Engine.theApp = new com.twinsoft.convertigo.engine.Engine();
-		var asked = new int[1];
-		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
-			@Override public Object getCompiledValue(Object value) { return value; }
-			// another session closes it once the file is found
-			@Override public Project getOriginalProjectByName(String name) { return asked[0]++ == 0 ? project : null; }
-		};
 		var notes = file.resolveSibling("notes.txt");
 		Files.writeString(notes, "before");
+		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
+			@Override public Object getCompiledValue(Object value) { return value; }
+			// another session closes it once the file is written
+			@Override public Project getOriginalProjectByName(String name) {
+				try {
+					if ("after".equals(Files.readString(notes))) throw new IllegalStateException("closed");
+				} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+				return project;
+			}
+		};
 		var parameters = java.util.Map.of("id", "App/notes.txt", "content", "after", "revision", Get.sha256("before"));
 		var request = (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class },

@@ -163,7 +163,7 @@ public class FlowWorkingCopiesTest {
 		var current = new Loaded(directory);
 		current.engine.applySourceChanges(Map.of(target.toString(), "moved draft"), List.of(page.toString()));
 		var moved = FlowWorkingCopies.of(current.project);
-		assertEquals(Map.of("removed-file:_flow/frontbuilder/page.flow.svelte", "",
+		assertEquals(Map.of("removed-file:_flow/frontbuilder/page.flow.svelte", "saved page",
 				"file:_flow/frontbuilder/moved.flow.svelte", "moved draft"), moved);
 		Flow.projectUnloaded(current.project);
 		var undone = new Loaded(directory);
@@ -182,6 +182,61 @@ public class FlowWorkingCopiesTest {
 		assertFalse(Files.exists(page));
 		assertEquals("moved draft", Files.readString(target));
 		assertTrue(FlowWorkingCopies.of(redone.project).isEmpty());
+	}
+
+	@Test
+	public void aRedoneRemovalStillComparesTheTextItRemoved() throws Exception {
+		var directory = saved();
+		var current = new Loaded(directory);
+		current.engine.applySourceChanges(Map.of(), List.of(page.toString()));
+		var removed = FlowWorkingCopies.of(current.project);
+		for (var reload : new boolean[] { false, true }) {
+			Files.writeString(page, "saved page");
+			if (reload) {
+				Flow.projectUnloaded(current.project);
+				current = new Loaded(directory);
+				FlowWorkingCopies.restore(current.project, Map.of(), removed);
+			} else {
+				FlowWorkingCopies.replace(current.project, Map.of());
+			}
+			assertTrue(current.engine.hasSource(page.toString()));
+			Files.writeString(page, "edited elsewhere");
+			if (reload) {
+				FlowWorkingCopies.restore(current.project, removed, Map.of());
+			} else {
+				FlowWorkingCopies.replace(current.project, removed);
+			}
+			org.junit.Assert.assertThrows(com.twinsoft.convertigo.engine.EngineException.class, current.engine::saveSources);
+			assertEquals("edited elsewhere", Files.readString(page));
+		}
+		Flow.projectUnloaded(current.project);
+	}
+
+	@Test
+	public void aRemovalEditedOnDiskOnlyStopsTheSaveOfItsProject() throws Exception {
+		var other = new Loaded(saved());
+		other.engine.applySourceChanges(Map.of(), List.of(page.toString()));
+		Files.writeString(page, "edited elsewhere");
+		var current = new Loaded(saved());
+		current.engine.setFrontendSource(page.toString(), "draft page");
+		current.engine.saveSources();
+		assertEquals("draft page", Files.readString(page));
+		Flow.projectUnloaded(other.project);
+	}
+
+	@Test
+	public void aFlowCreatedAgainUnderARemovedNameKeepsItsFile() throws Exception {
+		var directory = saved();
+		var current = new Loaded(directory);
+		current.engine.applySourceChanges(Map.of(), List.of(flowFile.toString()));
+		current.flow.setFlowSource("new flow");
+		assertEquals("new flow", FlowWorkingCopies.sourceChanges(current.engine).writes().get(flowFile.toFile().getCanonicalPath()));
+		// the order of the save of a project
+		current.engine.checkRemovedSources();
+		current.flow.saveFlowSourceFile();
+		current.engine.saveSources();
+		assertEquals("new flow", Files.readString(flowFile));
+		assertEquals(Map.of(), FlowWorkingCopies.of(current.project));
 	}
 
 	@Test

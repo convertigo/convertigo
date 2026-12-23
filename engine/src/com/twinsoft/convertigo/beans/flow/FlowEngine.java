@@ -682,10 +682,11 @@ public class FlowEngine extends DatabaseObject {
 	 */
 	public void checkRemovedSources() throws EngineException {
 		synchronized (sourceLock()) {
-			for (var entry : sourceDrafts.entrySet()) {
+			for (var entry : sourceChanges().entrySet()) {
+				if (!entry.getValue().removed()) continue;
 				var file = new File(entry.getKey());
 				try {
-					if (entry.getValue().removed() && file.isFile()
+					if (file.isFile()
 							&& !entry.getValue().source().equals(FileUtils.readFileToString(file, StandardCharsets.UTF_8))) {
 						throw new EngineException("\"" + file.getName() + "\" was edited on the disk since it was renamed or removed here: nothing is saved."
 								+ " Undo the rename or the deletion to keep this text, or delete the file, then save again.");
@@ -693,6 +694,28 @@ public class FlowEngine extends DatabaseObject {
 				} catch (IOException e) {
 					throw new EngineException("Unable to read saved Flow source file \"" + file + "\".", e);
 				}
+			}
+			// a Flow created again under the former name writes its own file, which the save must not remove
+			for (var path : FlowWorkingCopies.flowSourcePaths(getProject())) {
+				if (sourceDrafts.get(path) instanceof SourceDraft draft && draft.removed()) sourceDrafts.remove(path);
+			}
+		}
+	}
+
+	/** @return the sources removed here, each with its text when it was removed */
+	Map<String, String> removedSources() {
+		var removed = new LinkedHashMap<String, String>();
+		sourceChanges().forEach((path, draft) -> { if (draft.removed()) removed.put(path, draft.source()); });
+		return removed;
+	}
+
+	/** Applies the sources of a former state: a source removed then keeps the text it had, which the save compares. */
+	void restoreSourceChanges(Map<String, String> sources, Map<String, String> removed) throws EngineException {
+		synchronized (sourceLock()) {
+			applySourceChanges(sources, removed.keySet());
+			for (var entry : removed.entrySet()) {
+				sourceDrafts.computeIfPresent(canonicalSourcePath(entry.getKey()),
+						(path, draft) -> draft.removed() ? new SourceDraft(entry.getValue(), true) : draft);
 			}
 		}
 	}
