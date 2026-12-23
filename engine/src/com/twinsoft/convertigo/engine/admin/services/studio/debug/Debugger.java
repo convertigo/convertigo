@@ -63,7 +63,7 @@ import com.twinsoft.convertigo.engine.util.RequiredProjects;
 				@ServiceParameterDefinition(
 						name = "action",
 						description = "the debugger action, state by default",
-						values = { "state", "start", "stop", "attach", "go", "stepInto", "stepOver", "stepOut", "pause", "breakOnExceptions", "breakOnEnter", "breakOnReturn", "studioRequests", "source", "breakpoint", "breakpoints", "variables", "properties", "value", "eval" }
+						values = { "state", "start", "stop", "attach", "go", "stepInto", "stepOver", "stepOut", "pause", "breakOnExceptions", "breakOnEnter", "breakOnReturn", "studioRequests", "applicationRequests", "source", "breakpoint", "breakpoints", "variables", "properties", "value", "eval" }
 					),
 				@ServiceParameterDefinition(
 						name = "pauseId",
@@ -205,6 +205,7 @@ public class Debugger extends JSonService {
 		case "breakOnEnter" -> debugger.breakOnEnter("true".equals(request.getParameter("value")));
 		case "breakOnReturn" -> debugger.breakOnReturn("true".equals(request.getParameter("value")));
 		case "studioRequests" -> JavascriptDebugger.studioRequests(owner, "true".equals(request.getParameter("value")));
+		case "applicationRequests" -> JavascriptDebugger.applicationRequests(owner, "true".equals(request.getParameter("value")));
 		case "source" -> {
 			response.put("source", debugger.source(url));
 		}

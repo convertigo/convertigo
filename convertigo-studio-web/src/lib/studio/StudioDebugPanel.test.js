@@ -238,6 +238,20 @@ describe('JavaScript debugger component and session', () => {
 		expect(call).toHaveBeenCalledTimes(1);
 		expect(javascriptDebugParameters()).toEqual({});
 	});
+	it('follows the calls of the application while the panel of the Studio page is mounted', () => {
+		const sent = (value) => [
+			'studio.debug.Debugger',
+			{ action: 'applicationRequests', value: String(value) }
+		];
+		followDebugger(state({ serial: 2, applicationRequests: false }));
+		watchDebugger()();
+		expect(call).not.toHaveBeenCalledWith(...sent(true));
+		const stop = watchDebugger(undefined, true);
+		expect(call).toHaveBeenCalledWith(...sent(true));
+		followDebugger(state({ serial: 3, applicationRequests: true }));
+		stop();
+		expect(call).toHaveBeenLastCalledWith(...sent(false));
+	});
 	it('does not reattach from a source response arriving after stop', async () => {
 		let resolve = (_value) => {};
 		vi.mocked(call).mockImplementationOnce(

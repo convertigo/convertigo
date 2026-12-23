@@ -59,7 +59,8 @@
 					: 'Detached'
 	);
 
-	onMount(() => watchDebugger(applyState));
+	// the Studio page also stops on the calls of the application it previews
+	onMount(() => watchDebugger(applyState, !standalone && !eclipse));
 	function applyState(next) {
 		const pause = next?.stopped ? `${next.sessionId}:${next.pauseId}` : '';
 		if (pause && pause !== lastPause) {
@@ -412,7 +413,9 @@
 		<p class="debug-help debug-ready">
 			{eclipse
 				? 'Run a sequence, transaction or test case from its editor.'
-				: 'Run a request from the Studio to debug it.'}
+				: standalone
+					? 'Run a request from the Studio to debug it.'
+					: 'Run a request, or use the application in the preview, to debug it.'}
 		</p>
 	{/if}
 	{#if standalone && !eclipse && debugState?.attached}

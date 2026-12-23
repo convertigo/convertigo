@@ -2,7 +2,7 @@ import { call } from '#lib/utils/service.js';
 import { setJavascriptDebugSession } from './javascriptDebugRequest.js';
 
 /** @typedef {{ url: string, line: number, function: string, kind?: string, location?: {label: string, id?: string, property?: string, offset?: number} }} DebugFrame */
-/** @typedef {{ currentLevel?: 1 | 2 | null, nextLevel?: 1 | 2, levels?: boolean, breakpoints?: Record<string, number[]>, rhinoAvailable?: boolean, rhinoRequested?: boolean, targets?: {id: string, label: string, selected: boolean}[], notice?: string, pauseTimeoutMillis?: number, enabled?: boolean, attached: boolean, sessionId?: string, pauseId?: number, running?: boolean, workers?: number, breakOnExceptions: boolean, breakOnEnter?: boolean, breakOnReturn?: boolean, studioRequests?: boolean, serial: number, sources: string[], sourceLocations?: Record<string, {label: string}>, stopped: boolean, frames?: DebugFrame[], events?: {type: string, serial: number}[] }} DebugState */
+/** @typedef {{ currentLevel?: 1 | 2 | null, nextLevel?: 1 | 2, levels?: boolean, breakpoints?: Record<string, number[]>, rhinoAvailable?: boolean, rhinoRequested?: boolean, targets?: {id: string, label: string, selected: boolean}[], notice?: string, pauseTimeoutMillis?: number, enabled?: boolean, attached: boolean, sessionId?: string, pauseId?: number, running?: boolean, workers?: number, breakOnExceptions: boolean, breakOnEnter?: boolean, breakOnReturn?: boolean, studioRequests?: boolean, applicationRequests?: boolean, serial: number, sources: string[], sourceLocations?: Record<string, {label: string}>, stopped: boolean, frames?: DebugFrame[], events?: {type: string, serial: number}[] }} DebugState */
 export const debugSession = $state({
 	state: /** @type {DebugState | null} */ (null),
 	frameIndex: 0
@@ -41,14 +41,31 @@ export async function refreshDebugger() {
 	const result = await call('studio.debug.Debugger', { action: 'state' });
 	if (expected === generation && followers) followDebugger(result?.state);
 }
-/** Follow only while a debugger panel is mounted; abandonment expires on the server. */
-export function watchDebugger(onState = (_state) => {}) {
-	listeners.add(onState);
-	if (debugSession.state) onState(debugSession.state);
+/** @param {boolean} value */
+function followApplication(value) {
+	void call('studio.debug.Debugger', { action: 'applicationRequests', value: String(value) });
+}
+/**
+ * Follow only while a debugger panel is mounted; abandonment expires on the server.
+ * With `application`, the debugger also stops on the calls the developer makes from the application.
+ */
+export function watchDebugger(onState = (_state) => {}, application = false) {
+	/** @param {DebugState} state */
+	let asked = false;
+	const listener = (state) => {
+		if (application && state.attached && state.applicationRequests === false) {
+			asked = true;
+			followApplication(true);
+		}
+		onState(state);
+	};
+	listeners.add(listener);
+	if (debugSession.state) listener(debugSession.state);
 	followers++;
 	void refreshDebugger();
 	return () => {
-		listeners.delete(onState);
+		listeners.delete(listener);
+		if (asked || (application && debugSession.state?.applicationRequests)) followApplication(false);
 		if (--followers === 0) {
 			generation++;
 			clearTimeout(timer);

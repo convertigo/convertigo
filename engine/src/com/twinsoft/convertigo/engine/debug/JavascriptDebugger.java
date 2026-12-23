@@ -341,7 +341,7 @@ public final class JavascriptDebugger {
 		var cx = org.mozilla.javascript.Context.getCurrentContext();
 		return cx != null && cx.getDebugger() instanceof JavascriptDebugSession session ? session : null;
 	}
-	/** Bind only an explicitly marked, authenticated request; nested requestables keep the root claim. */
+	/** Bind a marked request of an administrator, or any of their requests while the Studio asks for it; nested requestables keep the root claim. */
 	public static boolean selects(HttpServletRequest request) { return selectedSession(request) != null; }
 	private static JavascriptDebugSession selectedSession(HttpServletRequest request) {
 		if (!active || request == null || !enabled()) return null;
@@ -351,16 +351,41 @@ public final class JavascriptDebugger {
 		var httpSession = request.getSession(false);
 		if (httpSession == null || !Engine.authenticatedSessionManager.hasRole(httpSession, Role.WEB_ADMIN)) return null;
 		String id = request.getParameter(PARAMETER);
-		if (id == null || id.isEmpty()) return null;
+		if (id == null || id.isEmpty()) return applicationSession(httpSession.getId());
 		var session = session(httpSession.getId(), false);
 		if (session == null || !session.id().equals(id)) throw new IllegalArgumentException("Unknown debug session for this administrator.");
 		return session;
+	}
+	/** Does not touch the session: only the Studio keeps it alive, not the application it debugs. */
+	private static synchronized JavascriptDebugSession applicationSession(String owner) {
+		var session = sessions.get(owner);
+		return session != null && session.acceptsApplicationRequest() ? session : null;
+	}
+	public static synchronized void applicationRequests(String owner, boolean value) {
+		var session = session(owner, false);
+		if (session == null) throw new IllegalStateException("Start the debugger first.");
+		session.applicationRequests(value);
 	}
 	public static AutoCloseable bind(HttpServletRequest request) { return bind(request, "Request"); }
 	/** Register administrator-owned work even before Start, so attachment can happen at a later boundary. */
 	public static AutoCloseable bind(HttpServletRequest request, String label) {
 		if (request == null || !enabled()) return null;
 		var session = selectedSession(request);
+		if (session == null || execution.get() != null) return bind(request, label, session);
+		if (request.getAttribute(STUDIO_REQUEST) == session || request.getParameter(PARAMETER) instanceof String id && !id.isEmpty()) {
+			session.awaitApplicationRequest();
+			return bind(request, label, session);
+		}
+		try {
+			var binding = bind(request, label, session);
+			session.applicationRunning();
+			return binding;
+		} catch (IllegalStateException e) {
+			// another call took the debugger in the meantime
+			return bind(request, label, null);
+		}
+	}
+	private static AutoCloseable bind(HttpServletRequest request, String label, JavascriptDebugSession session) {
 		var parent = execution.get();
 		if (parent != null) return null;
 		var httpSession = request.getSession(false);

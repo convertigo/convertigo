@@ -156,6 +156,25 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 	}
 
 	public String id() { return id; }
+	/** The Studio also follows the calls its administrator makes from the application, which carry no marker. */
+	private volatile boolean applicationRequests;
+	void applicationRequests(boolean value) { applicationRequests = value; settingsChanged(); }
+	/** A call of the application is never refused: it runs normally while another one is debugged. */
+	boolean acceptsApplicationRequest() {
+		synchronized (lock) { return applicationRequests && workers.isEmpty() && !expired(System.currentTimeMillis()); }
+	}
+	/** The running request is a call of the application: a request the Studio starts waits for its end. */
+	private boolean applicationRunning;
+	void applicationRunning() { synchronized (lock) { applicationRunning = !workers.isEmpty(); } }
+	/** A call of the application that is paused keeps the debugger: the developer is reading it. */
+	void awaitApplicationRequest() {
+		synchronized (lock) {
+			long end = System.nanoTime() + 5_000_000_000L;
+			try {
+				for (long left; applicationRunning && !paused && !closed && (left = (end - System.nanoTime()) / 1_000_000) > 0;) lock.wait(left);
+			} catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+		}
+	}
 	public void touch() { synchronized (lock) { seen = System.currentTimeMillis(); } }
     void cancellationChanged() {
         synchronized (lock) {
@@ -232,7 +251,7 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 				if (stepWorker == worker) stepWorker = worker.parent;
 			}
 			if (pausedWorker == worker) { paused = false; pausedWorker = null; frames = List.of(); failJob(); }
-			if (workers.isEmpty()) { lastException = null; stepWorker = null; event("finished"); }
+			if (workers.isEmpty()) { lastException = null; applicationRunning = false; stepWorker = null; event("finished"); }
 			lock.notifyAll();
 		}
 	}
@@ -1164,6 +1183,7 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
                     "running", !workers.isEmpty(), "workers", workers.size(), "notice", notice, "breakpointChanges", array(breakpointChanges), "pauseTimeoutMillis", pauseTimeoutMillis, "stopped", paused, "breakOnExceptions", breakOnExceptions,
 					"breakOnEnter", breakOnEnter, "breakOnReturn", breakOnReturn,
 					"studioRequests", JavascriptDebugger.studioSession() == this,
+					"applicationRequests", applicationRequests,
 					"sources", array(sources.keySet()), "sourceLocations", sourceLocations(), "frames", stack, "events", array(events)));
 		}
 	}

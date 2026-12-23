@@ -90,6 +90,54 @@ public class JavascriptDebuggerTest {
             EnginePropertiesManager.setProperty(PropertyName.JAVASCRIPT_DEBUGGER, debuggerEnabled);
         }
     }
+    @Test
+    public void theStudioFollowsTheCallsOfItsAdministratorFromTheApplication() throws Exception {
+        String debuggerEnabled = EnginePropertiesManager.getProperty(PropertyName.JAVASCRIPT_DEBUGGER);
+        EnginePropertiesManager.setProperty(PropertyName.JAVASCRIPT_DEBUGGER, "true");
+        try {
+            assertThrows(IllegalStateException.class, () -> JavascriptDebugger.applicationRequests("developer", true));
+            var session = JavascriptDebugger.session("developer", true);
+            assertFalse(JavascriptDebugger.selects(request("developer", null, true)));
+            JavascriptDebugger.applicationRequests("developer", true);
+            assertTrue(session.state().getBoolean("applicationRequests"));
+            assertFalse(JavascriptDebugger.selects(request("developer", null, false)));
+            assertFalse(JavascriptDebugger.selects(request("other", null, true)));
+            assertThrows(IllegalArgumentException.class, () -> JavascriptDebugger.selects(request("developer", "unknown", true)));
+            try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+                 var binding = JavascriptDebugger.bind(request("developer", null, true))) {
+                assertTrue(session.state().getBoolean("running"));
+                // the application calls several requestables at once: the others run normally
+                pool.submit(() -> {
+                    try (var other = JavascriptDebugger.bind(request("developer", null, true))) {
+                        assertEquals(1, session.state().getInt("workers"));
+                    }
+                    return null;
+                }).get(2, java.util.concurrent.TimeUnit.SECONDS);
+                assertFalse(session.state().getString("notice").contains("refused"));
+            }
+            assertFalse(session.state().getBoolean("running"));
+            // a request the developer starts waits for the end of a call of the application
+            try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+                var binding = JavascriptDebugger.bind(request("developer", null, true));
+                var started = pool.submit(() -> {
+                    try (var marked = JavascriptDebugger.bind(request("developer", session.id(), true))) {
+                        return session.state().getInt("workers");
+                    }
+                });
+                assertThrows(java.util.concurrent.TimeoutException.class, () -> started.get(200, java.util.concurrent.TimeUnit.MILLISECONDS));
+                binding.close();
+                assertEquals(Integer.valueOf(1), started.get(2, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            JavascriptDebugger.applicationRequests("developer", false);
+            assertFalse(JavascriptDebugger.selects(request("developer", null, true)));
+            JavascriptDebugger.applicationRequests("developer", true);
+            JavascriptDebugger.stop("developer");
+            assertFalse(JavascriptDebugger.selects(request("developer", null, true)));
+        } finally {
+            JavascriptDebugger.stop("developer");
+            EnginePropertiesManager.setProperty(PropertyName.JAVASCRIPT_DEBUGGER, debuggerEnabled);
+        }
+    }
     HttpServletRequest request(String owner, String marker, boolean admin) {
         Map<String, Object> sessionAttributes = new HashMap<>(), attributes = new HashMap<>();
         if (admin) sessionAttributes.put(SessionKey.ADMIN_ROLES.toString(), new Role[] { Role.WEB_ADMIN });
