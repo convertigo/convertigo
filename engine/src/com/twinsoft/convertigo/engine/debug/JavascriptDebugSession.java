@@ -163,6 +163,9 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 	boolean acceptsApplicationRequest() {
 		synchronized (lock) { return applicationRequests && workers.isEmpty() && !expired(System.currentTimeMillis()); }
 	}
+	boolean canStop() {
+		synchronized (lock) { return !breakpoints.isEmpty() || breakNext || breakOnEnter || breakOnReturn || breakOnExceptions; }
+	}
 	/** The running request is a call of the application: a request the Studio starts waits for its end. */
 	private boolean applicationRunning;
 	/** The calls of the application taking the debugger at this instant: the end of one does not tell the others are over. */

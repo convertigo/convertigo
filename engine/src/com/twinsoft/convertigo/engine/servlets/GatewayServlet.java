@@ -158,12 +158,23 @@ public class GatewayServlet extends org.mitre.dsmiley.httpproxy.ProxyServlet {
 		}
 	}
 
+	/** @return whether the header names text/html, without refusing it (q=0) */
+	private static boolean acceptsHtml(String accept) {
+		for (var range : accept == null ? new String[0] : accept.toLowerCase(java.util.Locale.ROOT).split(",")) {
+			var parts = range.split(";");
+			if ("text/html".equals(parts[0].strip())) {
+				return java.util.Arrays.stream(parts).noneMatch(part -> part.strip().matches("q\\s*=\\s*0(\\.0*)?"));
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * The address of an application whose development server is stopped answers 404: a browser is told how it answers again.
 	 * @return whether the page is written
 	 */
 	static boolean stoppedPage(String key, String accept, HttpServletResponse response) throws IOException {
-		if (!ReverseProxyManager.isManagedRouteKey(key) || accept == null || !accept.contains("text/html")) {
+		if (!ReverseProxyManager.isManagedRouteKey(key) || !acceptsHtml(accept)) {
 			return false;
 		}
 		response.setStatus(HttpServletResponse.SC_NOT_FOUND);

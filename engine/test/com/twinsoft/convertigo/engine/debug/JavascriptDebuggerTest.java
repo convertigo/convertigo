@@ -100,6 +100,13 @@ public class JavascriptDebuggerTest {
             assertFalse(JavascriptDebugger.selects(request("developer", null, true)));
             JavascriptDebugger.applicationRequests("developer", true);
             assertTrue(session.state().getBoolean("applicationRequests"));
+            // a call of the application reads the cache until something can stop it, a request of the Studio never does
+            assertTrue(JavascriptDebugger.selects(request("developer", null, true)));
+            assertFalse(JavascriptDebugger.executes(request("developer", null, true)));
+            assertTrue(JavascriptDebugger.executes(request("developer", session.id(), true)));
+            session.breakOnExceptions(true);
+            assertTrue(JavascriptDebugger.executes(request("developer", null, true)));
+            session.breakOnExceptions(false);
             assertFalse(JavascriptDebugger.selects(request("developer", null, false)));
             assertFalse(JavascriptDebugger.selects(request("other", null, true)));
             assertThrows(IllegalArgumentException.class, () -> JavascriptDebugger.selects(request("developer", "unknown", true)));

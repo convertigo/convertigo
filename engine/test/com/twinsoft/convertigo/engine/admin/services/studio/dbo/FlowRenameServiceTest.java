@@ -45,4 +45,32 @@ public class FlowRenameServiceTest {
 		assertThrows(com.twinsoft.convertigo.engine.EngineException.class,
 				() -> service.getServiceResult(request, new JSONObject()));
 	}
+
+	@Test public void aProjectThatDoesNotLoadDoesNotFailARenameAlreadyDone() throws Exception {
+		com.twinsoft.convertigo.engine.Engine.logEngine = com.twinsoft.convertigo.engine.Engine.logBeans = org.apache.log4j.Logger.getLogger("rename-test");
+		var previous = com.twinsoft.convertigo.engine.Engine.theApp;
+		com.twinsoft.convertigo.engine.EnginePropertiesManager.initProperties();
+		com.twinsoft.convertigo.engine.Engine.theApp = new com.twinsoft.convertigo.engine.Engine();
+		var asked = new java.util.ArrayList<String>();
+		var project = new com.twinsoft.convertigo.beans.core.Project();
+		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
+			@Override public Object getCompiledValue(Object value) { return value; }
+			@Override public java.util.List<String> getAllProjectNamesList(boolean checkOpenable) { return java.util.List.of("Lab", "Old", "Shop"); }
+			@Override public com.twinsoft.convertigo.beans.core.Project getOriginalProjectByName(String name) throws com.twinsoft.convertigo.engine.EngineException {
+				asked.add(name);
+				if ("Old".equals(name)) throw new com.twinsoft.convertigo.engine.EngineException("XML projects are not loaded");
+				return "Lab".equals(name) ? project : null;
+			}
+		};
+		try {
+			project.setName("Lab");
+			var sequence = new com.twinsoft.convertigo.beans.sequences.GenericSequence();
+			sequence.setName("After");
+			project.add(sequence);
+			assertEquals(0, Rename.renameInFlows(sequence, "Lab.Before", "Before", "UPDATE_ALL").length());
+			assertEquals(java.util.List.of("Lab", "Old", "Shop"), asked);
+		} finally {
+			com.twinsoft.convertigo.engine.Engine.theApp = previous;
+		}
+	}
 }

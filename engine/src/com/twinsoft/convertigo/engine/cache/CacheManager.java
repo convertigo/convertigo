@@ -163,8 +163,8 @@ public abstract class CacheManager extends AbstractRunnableManager implements Pr
 		context.nativeJsonCached = null;
 		if (com.twinsoft.convertigo.engine.debug.JavascriptDebugger.active()
 				&& com.twinsoft.convertigo.engine.debug.JavascriptDebugger.selects(context.httpServletRequest)) {
-			// A selected execution must neither read nor replace an ordinary cached response.
-			context.noCache = true;
+			// A selected execution never replaces an ordinary cached response, nor reads it when it is to stop.
+			context.noCache |= com.twinsoft.convertigo.engine.debug.JavascriptDebugger.executes(context.httpServletRequest);
 			context.isCacheEnabled = false;
 		}
 

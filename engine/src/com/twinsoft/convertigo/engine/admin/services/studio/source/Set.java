@@ -115,7 +115,8 @@ public class Set extends JSonService {
 			// a source of the project written: its caches here and on the other instances of a shared workspace
 			var project = com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]);
 			FlowEngineBridge.sourceFilesWritten(project, java.util.List.of(file));
-			if (project.getFlowEngine() != null) {
+			// null when another session closed the project meanwhile: the file is saved
+			if (project != null && project.getFlowEngine() != null) {
 				// the tree shows what the files of the FlowEngine describe
 				response.put("requestableProjectionId", project.getName());
 			}

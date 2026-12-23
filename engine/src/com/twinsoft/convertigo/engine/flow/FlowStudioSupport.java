@@ -911,12 +911,8 @@ public class FlowStudioSupport {
 	 * in a page, read it by its new name.
 	 */
 	private static void renameResults(DatabaseObject root, String oldName, String newName) throws Exception {
-		var oldLocal = oldName.substring(oldName.indexOf('.'));
-		var newLocal = newName.substring(newName.indexOf('.'));
 		// ".Seq" is the one of the project that reads it
 		var own = root.getProject() != null && oldName.startsWith(root.getProject().getName() + ".");
-		var read = java.util.regex.Pattern.compile("(^|@)(" + (own ? java.util.regex.Pattern.quote(oldLocal) + "|" : "")
-				+ java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])");
 		var changes = new LinkedHashMap<FlowVirtualObject, Map<String, Object>>();
 		walkNodes(root, node -> {
 			var definition = node.getDefinitionObject();
@@ -924,8 +920,7 @@ public class FlowStudioSupport {
 			for (var keys = props == null ? Collections.emptyIterator() : props.keys(); keys.hasNext();) {
 				var key = String.valueOf(keys.next());
 				var value = props.opt(key);
-				var renamed = renamedResult(value, "", text -> read.matcher(text).replaceAll(match -> java.util.regex.Matcher
-						.quoteReplacement(match.group(1) + (match.group(2).equals(oldName) ? newName : newLocal))));
+				var renamed = renamedResult(value, "", oldName, newName, own);
 				// the text of an explicit JSON null is null
 				if (!("" + renamed).equals("" + value)) {
 					changes.computeIfAbsent(node, any -> new LinkedHashMap<>()).put(key, renamed);
@@ -940,27 +935,34 @@ public class FlowStudioSupport {
 	}
 
 	/** A copy of a property value whose result keys (actionId) and "@" references are rewritten. */
-	private static Object renamedResult(Object value, String key, java.util.function.UnaryOperator<String> rename) {
+	static Object renamedResult(Object value, String key, String oldName, String newName, boolean own) {
 		try {
 			if (value instanceof JSONObject object) {
 				var copy = new JSONObject();
 				for (var keys = object.keys(); keys.hasNext();) {
 					var name = String.valueOf(keys.next());
-					copy.put(name, renamedResult(object.get(name), name, rename));
+					copy.put(name, renamedResult(object.get(name), name, oldName, newName, own));
 				}
 				return copy;
 			}
 			if (value instanceof JSONArray array) {
 				var copy = new JSONArray();
 				for (var i = 0; i < array.length(); i++) {
-					copy.put(renamedResult(array.get(i), key, rename));
+					copy.put(renamedResult(array.get(i), key, oldName, newName, own));
 				}
 				return copy;
 			}
 		} catch (JSONException e) {
 			throw new IllegalStateException(e);
 		}
-		return value instanceof String text && ("actionId".equals(key) || text.contains("@")) ? rename.apply(text) : value;
+		// a reference is a whole value: an "@" inside a text, as in an address, reads nothing
+		if (!(value instanceof String text) || !"actionId".equals(key) && !text.strip().startsWith("@")) {
+			return value;
+		}
+		var local = java.util.regex.Pattern.quote(oldName.substring(oldName.indexOf('.')));
+		return java.util.regex.Pattern.compile("^(\\s*@|)(" + (own ? local + "|" : "") + java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])")
+				.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement(match.group(1)
+						+ (match.group(2).equals(oldName) ? newName : newName.substring(newName.indexOf('.')))));
 	}
 
 	/** The nodes of a project that call a requestable send a renamed input under its new name. */

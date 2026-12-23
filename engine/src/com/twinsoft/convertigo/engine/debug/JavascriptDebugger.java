@@ -343,6 +343,15 @@ public final class JavascriptDebugger {
 	}
 	/** Bind a marked request of an administrator, or any of their requests while the Studio asks for it; nested requestables keep the root claim. */
 	public static boolean selects(HttpServletRequest request) { return selectedSession(request) != null; }
+	/**
+	 * A request the Studio starts always runs. A call of the application followed by the Studio runs instead of reading
+	 * a cached response only when something can stop it: a breakpoint, or a pause asked for.
+	 */
+	public static boolean executes(HttpServletRequest request) {
+		var session = selectedSession(request);
+		return session != null && (request.getAttribute(STUDIO_REQUEST) == session
+				|| request.getParameter(PARAMETER) instanceof String id && !id.isEmpty() || session.canStop());
+	}
 	private static JavascriptDebugSession selectedSession(HttpServletRequest request) {
 		if (!active || request == null || !enabled()) return null;
 		var studio = studioSession();

@@ -347,6 +347,9 @@ public class CarUtils {
 	}
 
 	private static void persistFlowSources(Project project) throws EngineException {
+		if (project.getFlowEngine() != null) {
+			project.getFlowEngine().checkRemovedSources();
+		}
 		for (var sequence : project.getSequencesList()) {
 			if (sequence instanceof Flow flow) {
 				flow.saveFlowSourceFile();

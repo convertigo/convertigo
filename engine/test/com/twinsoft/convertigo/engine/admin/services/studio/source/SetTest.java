@@ -149,4 +149,33 @@ public class SetTest {
 		assertEquals("", Set.refusalReason(tree, "_flow/frontbuilder/svelte/model/App/src/routes/+page.flow.svelte"));
 		assertEquals("", Set.refusalReason(null, relativePath));
 	}
+
+	@Test
+	public void aFileWrittenWhileItsProjectClosesIsSaved() throws Exception {
+		com.twinsoft.convertigo.engine.Engine.logEngine = com.twinsoft.convertigo.engine.Engine.logBeans = org.apache.log4j.Logger.getLogger("set-test");
+		var previous = com.twinsoft.convertigo.engine.Engine.theApp;
+		com.twinsoft.convertigo.engine.EnginePropertiesManager.initProperties();
+		com.twinsoft.convertigo.engine.Engine.theApp = new com.twinsoft.convertigo.engine.Engine();
+		var asked = new int[1];
+		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
+			@Override public Object getCompiledValue(Object value) { return value; }
+			// another session closes it once the file is found
+			@Override public Project getOriginalProjectByName(String name) { return asked[0]++ == 0 ? project : null; }
+		};
+		var notes = file.resolveSibling("notes.txt");
+		Files.writeString(notes, "before");
+		var parameters = java.util.Map.of("id", "App/notes.txt", "content", "after", "revision", Get.sha256("before"));
+		var request = (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class },
+				(proxy, method, args) -> "getParameter".equals(method.getName()) ? parameters.get(args[0]) : null);
+		try {
+			var response = new JSONObject();
+			new Set().getServiceResult(request, response);
+			assertTrue(response.getBoolean("done"));
+			assertEquals(Get.sha256("after"), response.getString("revision"));
+			assertEquals("after", Files.readString(notes));
+		} finally {
+			com.twinsoft.convertigo.engine.Engine.theApp = previous;
+		}
+	}
 }

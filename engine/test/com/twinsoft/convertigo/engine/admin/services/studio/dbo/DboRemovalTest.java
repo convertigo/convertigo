@@ -228,4 +228,29 @@ public class DboRemovalTest {
 		assertTrue(Files.isRegularFile(schema));
 		assertFalse(Files.exists(directory.toPath().resolve("_flow/schemas/After/seed.out.schema.json")));
 	}
+
+	@Test
+	public void aSourceEditedOnDiskSinceItsFlowWasRenamedIsNotLost() throws Exception {
+		var directory = folder.newFolder();
+		var source = directory.toPath().resolve("_flow/flows/Before.flow.js");
+		Files.createDirectories(source.getParent());
+		Files.writeString(source, "saved");
+		var project = project(directory);
+		var flow = new Flow();
+		flow.setName("Before");
+		project.add(flow);
+		flow.setName("After");
+		DboRemoval.renamedFlow(flow, "Before");
+		Files.writeString(source, "edited elsewhere");
+		// renamed again: the text to compare is still the one of the first rename
+		flow.setName("Last");
+		DboRemoval.renamedFlow(flow, "After");
+		var refused = org.junit.Assert.assertThrows(com.twinsoft.convertigo.engine.EngineException.class, () -> project.getFlowEngine().saveSources());
+		assertTrue(refused.getMessage(), refused.getMessage().contains("Before.flow.js"));
+		assertEquals("edited elsewhere", Files.readString(source));
+		// given back as it was, it is removed
+		Files.writeString(source, "saved");
+		project.getFlowEngine().saveSources();
+		assertFalse(Files.exists(source));
+	}
 }

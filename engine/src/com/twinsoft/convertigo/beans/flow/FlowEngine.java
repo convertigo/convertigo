@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.beans.flow;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -65,8 +66,8 @@ public class FlowEngine extends DatabaseObject {
 			+ "bindings: {}\n"
 			+ "config: {}\n";
 	// A removal is an explicit working-copy state, never an empty source file.
+	/** source: the text of the working copy, or the one of the saved file when it was removed here */
 	private record SourceDraft(String source, boolean removed) { }
-	private static final SourceDraft REMOVED_SOURCE = new SourceDraft("", true);
 	private static final Map<String, SourceDraft> sourceDrafts = new ConcurrentHashMap<>();
 	// Only paths, never draft text: a reload must notify source consumers after
 	// the replacement project is loaded, without retaining its discarded values.
@@ -300,6 +301,7 @@ public class FlowEngine extends DatabaseObject {
 		// the tree projected from the sources being saved, which the written files repeat
 		var revision = requestableRevision;
 		var projected = currentFlowVirtualChildren();
+		checkRemovedSources();
 		writeEngineSourceFile();
 		writeSourceDraftFiles();
 		if (writeDependenciesFile()) {
@@ -532,7 +534,13 @@ public class FlowEngine extends DatabaseObject {
 			var file = new File(key);
 			if (file.exists() && !file.isFile()) throw new EngineException("Flow source removal is not a file: " + key);
 			// Removing a draft-only creation simply cancels it; there is no saved file to hide.
-			updates.put(key, file.isFile() ? REMOVED_SOURCE : null);
+			var draft = sourceDrafts.get(key);
+			try {
+				updates.put(key, !file.isFile() ? null : draft != null && draft.removed() ? draft
+						: new SourceDraft(FileUtils.readFileToString(file, StandardCharsets.UTF_8), true));
+			} catch (Exception e) {
+				throw new EngineException("Unable to read saved Flow source file \"" + key + "\".", e);
+			}
 		}
 		for (var key : writePaths) {
 			if (sourceDrafts.entrySet().stream().anyMatch(entry -> !entry.getValue().removed()
@@ -665,6 +673,27 @@ public class FlowEngine extends DatabaseObject {
 			clearFlowVirtualChildrenCache();
 		} catch (Exception e) {
 			throw new EngineException("Unable to write FlowEngine source file \"" + file.getAbsolutePath() + "\".", e);
+		}
+	}
+
+	/**
+	 * The save of the project removes the files of a Flow renamed or removed here: one edited on the disk since is
+	 * not lost, the save is refused before it writes anything.
+	 */
+	public void checkRemovedSources() throws EngineException {
+		synchronized (sourceLock()) {
+			for (var entry : sourceDrafts.entrySet()) {
+				var file = new File(entry.getKey());
+				try {
+					if (entry.getValue().removed() && file.isFile()
+							&& !entry.getValue().source().equals(FileUtils.readFileToString(file, StandardCharsets.UTF_8))) {
+						throw new EngineException("\"" + file.getName() + "\" was edited on the disk since it was renamed or removed here: nothing is saved."
+								+ " Undo the rename or the deletion to keep this text, or delete the file, then save again.");
+					}
+				} catch (IOException e) {
+					throw new EngineException("Unable to read saved Flow source file \"" + file + "\".", e);
+				}
+			}
 		}
 	}
 

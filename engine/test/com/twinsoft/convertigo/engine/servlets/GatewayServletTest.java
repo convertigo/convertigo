@@ -73,6 +73,8 @@ public class GatewayServletTest {
 		assertFalse(GatewayServlet.stoppedPage(key, "application/json", response));
 		assertFalse(GatewayServlet.stoppedPage(key, null, response));
 		assertFalse(GatewayServlet.stoppedPage("other", "text/html", response));
+		assertFalse(GatewayServlet.stoppedPage(key, "application/json, text/html;q=0", response));
+		assertFalse(GatewayServlet.stoppedPage(key, "application/json, text/html; level=1; Q=0.0", response));
 		assertEquals("", page.toString());
 		assertTrue(GatewayServlet.stoppedPage(key, "text/html,*/*;q=0.8", response));
 		writer.flush();

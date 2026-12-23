@@ -34,7 +34,11 @@ POST form parameters to `admin/services/studio.debug.Debugger`. Responses contai
 
 Instead of `url`, an object editor supplies `id` and `property`. The response supplies `url` and `offset`; breakpoint lines are relative to the property, while frame lines refer to the executed source including generated prefixes. An expired or stale pause rejects inspection and resume commands.
 
-Pass `__javascriptDebug=<sessionId>` in the **body** of a requestable request, using the same authenticated HTTP session. The web Studio marks its requests while attached. Selected requests bypass response caches without replacing ordinary cached responses. Unmarked requests keep their compiled execution path. A second independent request in the same debug session is rejected; another administrator HTTP session may run its own debug request.
+Pass `__javascriptDebug=<sessionId>` in the **body** of a requestable request, using the same authenticated HTTP session. The web Studio marks its requests while attached. Selected requests bypass response caches without replacing ordinary cached responses. Unmarked requests keep their compiled execution path, except while the panel follows the application (`applicationRequests`).
+
+While the panel is open, the web Studio follows the calls its administrator makes from the application. This covers every unmarked request of the **same HTTP session**, whatever the browser tab: the application is often opened in its own tab, and a breakpoint stops it there too. This is intended. The paused request keeps its worker and its context until it resumes, at most `javascript.debugger.pause_timeout` seconds, or 60 seconds after the panel is gone. Other sessions are never selected, but they share the workers of the server: prefer a development server. A followed call reads the response caches as usual when nothing can stop it. With a breakpoint, a pause request or a break option set, it runs instead of reading them, so that the code can stop; the transaction then calls its target again. Its response never replaces a cached one.
+
+A second independent request in the same debug session is rejected; another administrator HTTP session may run its own debug request.
 
 ## Workers and lifetime
 

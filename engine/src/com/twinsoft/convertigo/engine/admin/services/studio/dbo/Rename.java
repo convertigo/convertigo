@@ -214,7 +214,7 @@ public class Rename extends JSonService {
 	 * @param target the former qualified name of the object, or the one of the requestable of a variable
 	 * @return the projects changed, whose tree is to be read again
 	 */
-	private static JSONArray renameInFlows(DatabaseObject dbo, String target, String oldName, String update) throws Exception {
+	static JSONArray renameInFlows(DatabaseObject dbo, String target, String oldName, String update) throws Exception {
 		var changed = new JSONArray();
 		if (!(dbo instanceof RequestableObject || dbo instanceof Connector || dbo instanceof RequestableVariable)
 				|| !"UPDATE_LOCAL".equals(update) && !"UPDATE_ALL".equals(update)) {
@@ -224,7 +224,13 @@ public class Rename extends JSonService {
 		var end = dbo instanceof Connector ? "." : "";
 		var projects = Engine.theApp.databaseObjectsManager;
 		for (var name : "UPDATE_ALL".equals(update) ? projects.getAllProjectNamesList(true) : List.of(dbo.getProject().getName())) {
-			var project = projects.getOriginalProjectByName(name);
+			Project project = null;
+			try {
+				project = projects.getOriginalProjectByName(name);
+			} catch (Exception e) {
+				// as the references of the other objects: a project that does not load does not fail a rename already done
+				Engine.logEngine.warn("The project " + name + " does not load: its Flows were not read for the rename of " + dbo.getQName() + ".", e);
+			}
 			if (project != null && (dbo instanceof RequestableVariable
 					? FlowStudioSupport.renameSentInput(project, target, oldName, dbo.getName())
 					: FlowStudioSupport.renameTarget(project, target + end, dbo.getQName() + end))) {
