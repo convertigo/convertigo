@@ -12,8 +12,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+
+import javax.servlet.http.HttpServletRequest;
 
 import org.junit.After;
 import org.junit.Before;
@@ -21,7 +25,10 @@ import org.junit.Test;
 
 import com.twinsoft.convertigo.beans.scheduler.JobGroupJob;
 import com.twinsoft.convertigo.beans.scheduler.SchedulerXML;
+import com.twinsoft.convertigo.beans.scheduler.SequenceConvertigoJob;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.admin.services.scheduler.List;
+import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 /**
  * The scheduler configuration of a workspace that has never saved one is empty: reloading it, for instance after a
@@ -68,6 +75,38 @@ public class SchedulerManagerLoadTest {
 
 		assertEquals(1, manager.getSchedulerXML().getJobs().size());
 		assertNotNull(manager.getSchedulerXML().getJob("saved"));
+	}
+
+	/** The administration saves the parameters it lists: an empty value that is not listed is lost. */
+	@Test public void emptyParameterValuesAreListed() throws Exception {
+		var previousApp = Engine.theApp;
+		try {
+			Engine.theApp = new Engine();
+			Engine.theApp.schedulerManager = new SchedulerManager(false);
+			var job = new SequenceConvertigoJob();
+			job.setName("sequence");
+			job.setParameters(Map.of("text", new String[] { "", "01000" }));
+			var configuration = new SchedulerXML();
+			configuration.addJob(job);
+			Engine.theApp.schedulerManager.setSchedulerXML(configuration);
+			var document = XMLUtils.createDom();
+			document.appendChild(document.createElement("admin"));
+			var request = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] { HttpServletRequest.class }, (proxy, method, arguments) -> null);
+
+			new List() {
+				void render() throws Exception {
+					getServiceResult(request, document);
+				}
+			}.render();
+
+			var values = document.getElementsByTagName("value");
+			assertEquals(2, values.getLength());
+			assertEquals("", values.item(0).getTextContent());
+			assertEquals("01000", values.item(1).getTextContent());
+		} finally {
+			Engine.theApp = previousApp;
+		}
 	}
 
 	private static JobGroupJob job(String name) {

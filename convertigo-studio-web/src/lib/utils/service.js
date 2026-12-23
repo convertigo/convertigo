@@ -33,8 +33,9 @@ const adminInstance = browser
  * 	silentStatuses?: number[],
  * 	silentNetworkAfterMs?: number,
  * 	silentError?: (error: string, response: any) => boolean,
- * 	showFeedback?: boolean
- * }} CallOptions
+ * 	showFeedback?: boolean,
+ * 	textValues?: boolean
+ * }} CallOptions textValues: keeps the texts of an XML answer as they are, 01000 is not the number 1000
  */
 
 let modalAlert;
@@ -199,6 +200,7 @@ export async function call(service, data = {}, options = {}) {
 				const parser = new XMLParser({
 					ignoreAttributes: false,
 					attributeNamePrefix: '',
+					parseTagValue: !options.textValues,
 					// Admin services return same-origin XML payloads with encoded descriptions.
 					processEntities: {
 						enabled: true,

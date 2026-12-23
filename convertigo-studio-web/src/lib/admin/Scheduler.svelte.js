@@ -38,7 +38,8 @@ function normalizeParameters(parameter) {
 	return checkArray(parameter).reduce((parameters, parameter) => {
 		const { name, value } = parameter ?? {};
 		if (name) {
-			parameters[name] = checkArray(value);
+			// an empty value is a value, not a missing one
+			parameters[name] = value === '' ? [''] : checkArray(value);
 		}
 		return parameters;
 	}, {});
@@ -139,7 +140,8 @@ export default ServiceHelper({
 	defValues,
 	values,
 	arrays: ['admin.element'],
-	service: 'scheduler.List',
+	// the parameters of a job are saved again as they are read
+	service: () => call('scheduler.List', {}, { textValues: true }),
 	mapping: { element: 'admin.element' },
 	beforeUpdate: ({ element }) => {
 		for (const schedulerElement of element) {
