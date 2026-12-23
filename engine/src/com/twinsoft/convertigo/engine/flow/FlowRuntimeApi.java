@@ -84,6 +84,8 @@ public final class FlowRuntimeApi {
         var flow = (com.twinsoft.convertigo.beans.flow.Flow) target;
         var guard = com.twinsoft.convertigo.beans.core.RequestableObject.currentInvocationGuard();
         var session = parent instanceof com.twinsoft.convertigo.engine.Context c ? c.httpSession : ((ChildInvocation)parent).httpSession;
+        // the JavaScript of the parent can have caught the failure: its request is refused, its child must not write
+        com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper.throwIfSessionUnavailable(session);
         try {
             com.twinsoft.convertigo.engine.requesters.RequestableInvocation.authorize(() -> {}, () -> {},
                 () -> com.twinsoft.convertigo.engine.requesters.RequestableInvocation.authentication(authenticationRequired, session, false),

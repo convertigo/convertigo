@@ -378,4 +378,16 @@ public class ChildInvocationTest {
     @Test public void aCaughtSessionStoreFailureStillFailsTheRequest() throws Exception {
         assertUnavailable(runOnSession(true, CATCH_CART));
     }
+    /** The child would write although its request is refused. */
+    @Test public void aCaughtSessionStoreFailureStartsNoChild() throws Exception {
+        child.setFlowSource("const _flow={sourceVersion:2,invocation:'direct-v1'};\nfunction Child(){session.set({key:'written',value:'yes'});return {};}");
+        var stored = parent.httpSession;
+        var source = CATCH_CART.replace("\treturn {", "\trequestable.call({ requestable: '.Child' })\n\treturn {");
+        assertNull(runOnSession(false, source));
+        assertEquals("yes", "" + stored.getAttribute("written"));
+        stored.removeAttribute("written"); parent.nativeJsonResponse = null; parent.httpSession = stored; tickets.clear();
+        assertUnavailable(runOnSession(true, source));
+        assertNull(stored.getAttribute("written"));
+        assertEquals(0, tickets.size());
+    }
 }
