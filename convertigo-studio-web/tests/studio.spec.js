@@ -3149,6 +3149,49 @@ test('studio inserts and reorders source-backed frontend blocks at the requested
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('New text');
 });
 
+test('studio palette announces and uses the page content target', async ({ page }) => {
+	const addRequests = [];
+	const containerId = `${frontendStructureId}.pageShell`;
+	const path = 'frontends.svelte.routes.home.structure.pageShell';
+	const slot = {
+		id: 'children',
+		label: 'Content',
+		sourceMutationPath: 'frontAst.nodes[0].children'
+	};
+	const state = createStudioState({ frontendNodes: [{ id: 'pageShell', label: 'Page shell' }] });
+	await mockStudioServices(page, { state, addRequests });
+	await page.route('**/admin/services/studio.palette.Get', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		if (params.get('id') !== frontendStructureId) return route.fallback();
+		const response = paletteResponse(params);
+		Object.assign(response.categories[0].items[0], {
+			addTarget: { id: containerId, label: 'Page shell', path, slot }
+		});
+		await route.fulfill({ json: response });
+	});
+	await page.route('**/admin/services/studio.dbo.Accept', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		if (params.get('target') !== containerId) return route.fallback();
+		await route.fulfill({ json: { accept: true } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await expandTreeNode(page, frontendBuilderId);
+	await selectTreeNode(page, frontendStructureId);
+	await page.getByRole('radio', { name: 'Frontend' }).click();
+	await page.getByRole('tab', { name: 'Palette' }).click();
+
+	await page.getByRole('button', { name: 'Add Text to Page shell', exact: true }).click();
+	await expect.poll(() => addRequests.length).toBe(1);
+	expect(addRequests[0].get('target')).toBe(containerId);
+	expect(addRequests[0].get('position')).toBe('inside');
+	expect(parseServiceJson(addRequests[0].get('data')).data).toMatchObject({
+		targetPath: path,
+		targetSlot: slot
+	});
+});
+
 test('studio drops a frontend block on a closed container without leaving its placeholder', async ({
 	page
 }) => {

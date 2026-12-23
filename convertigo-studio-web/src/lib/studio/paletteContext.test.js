@@ -14,8 +14,45 @@ import {
 	paletteSlots,
 	paletteTargetLabel,
 	parentPaletteId,
+	resolvePaletteAdd,
 	uniquePaletteItems
 } from './paletteContext';
+
+describe('Studio palette add target', () => {
+	const id = 'Project.Engine.frontends.web.authoring_orders';
+	const trail = [{ id, label: 'Commandes' }];
+	const slot = { id: 'children', label: 'Content' };
+	const addTarget = {
+		id: `${id}.structure.authoring_pageShell`,
+		label: 'pageShell',
+		path: 'frontends.web.orders.structure.pageShell',
+		slot
+	};
+	const item = { id: 'select', targetSlot: { id: 'structure' }, addTarget };
+
+	it('uses the same destination for the label and the mutation', () => {
+		expect(resolvePaletteAdd(item, { id }, undefined, id, trail)).toEqual({
+			item: { ...item, targetPath: addTarget.path, targetSlot: slot },
+			parentId: addTarget.id,
+			position: 'inside',
+			label: 'to pageShell'
+		});
+		expect(item.targetSlot.id).toBe('structure');
+	});
+
+	it('keeps the normal label and target without an applicable destination', () => {
+		const event = { id: 'mount' };
+		expect(resolvePaletteAdd(event, { id }, undefined, id, trail)).toMatchObject({
+			item: event,
+			parentId: '',
+			label: 'to Commandes'
+		});
+		const explicitId = `${id}.authoring_text`;
+		expect(
+			resolvePaletteAdd(item, { id, fallbackFrom: explicitId }, undefined, explicitId, trail)
+		).toMatchObject({ item, parentId: id, label: 'to Commandes' });
+	});
+});
 
 describe('Studio palette icon assets', () => {
 	it('uses a resolved SVG instead of the descriptor symbolic icon', () => {

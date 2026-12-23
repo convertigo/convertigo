@@ -22,6 +22,7 @@ import { FOLDER_TYPE_IDS } from './folderTypes.js';
  * @property {boolean=} additional
  * @property {string=} targetPath
  * @property {{ id?: string, label?: string }=} targetSlot
+ * @property {{ id: string, label: string, path: string, slot: { id: string, label?: string } }=} addTarget
  */
 
 /**
@@ -209,6 +210,33 @@ function palettePlaceLabel(context, place, trail) {
 }
 
 /**
+ * @param {PaletteItem | undefined} item
+ * @param {{ id: string, fallbackFrom?: string, positions?: string[] }} context
+ * @param {PalettePlace | undefined} place
+ * @param {string} selectedId
+ * @param {{ id: string, label: string }[]} trail
+ * @returns {{ item: PaletteItem | undefined, parentId: string, position: 'inside' | 'before' | 'after',
+ *  label: string }}
+ */
+function resolvePaletteAdd(item, context, place, selectedId, trail) {
+	const addTarget = item?.addTarget;
+	if (addTarget && !place?.position && !context.fallbackFrom && context.id === selectedId) {
+		return {
+			item: { ...item, targetPath: addTarget.path, targetSlot: addTarget.slot },
+			parentId: addTarget.id,
+			position: /** @type {const} */ ('inside'),
+			label: `to ${addTarget.label}`
+		};
+	}
+	return {
+		item,
+		parentId: !place?.position && context.fallbackFrom ? context.id : '',
+		position: place?.position ?? 'inside',
+		label: palettePlaceLabel(context, place, trail)
+	};
+}
+
+/**
  * @param {PaletteSlot[]} slots
  * @param {string} [chosen]
  * @returns {string} the slot the palette lists its blocks for: the chosen one, the first one by default, and none
@@ -372,5 +400,6 @@ export {
 	paletteSlotId,
 	paletteSlots,
 	parentPaletteId,
+	resolvePaletteAdd,
 	uniquePaletteItems
 };

@@ -17,9 +17,9 @@
 		paletteContextLabel,
 		paletteIconPath,
 		paletteItemToAdd,
-		palettePlaceLabel,
 		palettePlaces,
 		paletteSlotId,
+		resolvePaletteAdd,
 		uniquePaletteItems
 	} from './paletteContext';
 	import {
@@ -103,9 +103,13 @@
 	let addableItem = $derived(
 		paletteItemToAdd(slotCategories, itemKey(selectedPaletteItem), filterCategories(slotCategories))
 	);
+	let paletteAdd = $derived(
+		resolvePaletteAdd(addableItem, paletteContext, place, selectedId, trail)
+	);
 	let paletteRequestId = $state('');
 	let paletteLoadSerial = 0;
 	let paletteExperimentalSerial = 0;
+	let paletteTreeSerial = 0;
 	/** @type {AbortController | null} */
 	let paletteRequestController = null;
 	let openedCategories = $state(/** @type {string[]} */ ([]));
@@ -163,16 +167,23 @@
 		const nextId = active ? revealRequest?.contextId || selectedId : '';
 		// the palette offers the experimental steps or not, as the preference changes
 		const experimentalSerial = experimentalFeatures.serial;
+		// Editing the frontend can change the default insertion target without changing the selection.
+		const treeSerial = nextId.includes('.frontends.') ? refreshSerial : 0;
 		if (!active) {
 			cancelPaletteRequest();
 			paletteRequestId = '';
 			paletteLoading = false;
 			return;
 		}
-		if (nextId === paletteRequestId && experimentalSerial === paletteExperimentalSerial) {
+		if (
+			nextId === paletteRequestId &&
+			experimentalSerial === paletteExperimentalSerial &&
+			treeSerial === paletteTreeSerial
+		) {
 			return;
 		}
 		paletteExperimentalSerial = experimentalSerial;
+		paletteTreeSerial = treeSerial;
 		cancelPaletteRequest();
 		paletteRequestId = nextId;
 		const serial = ++paletteLoadSerial;
@@ -422,18 +433,13 @@
 	}
 
 	async function addSelectedItem() {
-		if (!addableItem || adding || paletteLoading || !onPaletteItemAdd) return;
+		const { item, parentId, position } = paletteAdd;
+		if (!item || adding || paletteLoading || !onPaletteItemAdd) return;
 		adding = true;
 		addError = '';
 		try {
-			// the palette of a parent is the one of an object that takes nothing: its blocks go to this parent,
-			// or next to this object when it is a step of a Flow
-			await onPaletteItemAdd(
-				addableItem,
-				!place?.position && paletteContext.fallbackFrom ? paletteContext.id : '',
-				place?.position ?? 'inside'
-			);
-			rememberPaletteUse(itemKey(addableItem));
+			await onPaletteItemAdd(item, parentId, position);
+			rememberPaletteUse(itemKey(item));
 		} catch (error) {
 			addError = error instanceof Error ? error.message : String(error);
 		} finally {
@@ -503,7 +509,7 @@
 					<Button
 						label={adding
 							? 'Adding…'
-							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${palettePlaceLabel(paletteContext, place, trail)}`}
+							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${paletteAdd.label}`}
 						icon="mdi:plus"
 						class={addableItem ? 'button-primary' : 'button-secondary'}
 						disabled={!addableItem || adding || paletteLoading}

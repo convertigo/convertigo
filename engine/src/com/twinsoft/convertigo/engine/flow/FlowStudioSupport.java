@@ -1589,6 +1589,7 @@ public class FlowStudioSupport {
 				.put("focusPath", frontendFocusPath(targetDbo))
 				.put("position", "inside")
 				.put("detail", "compact")
+				.put("pagePaletteAddTarget", true)
 				.put("applyFallback", true));
 		performanceProfileAdd("palette.provider.frontend", System.nanoTime() - started);
 		if (!palette.optBoolean("ok", false)) {
@@ -1602,6 +1603,8 @@ public class FlowStudioSupport {
 		var focus = palette.optJSONObject("focus");
 		var focusPath = focus == null ? "" : focus.optString("path", "");
 		var focusSourcePath = focus == null ? "" : focus.optString("sourcePath", "");
+		var addTargetPath = palette.optString("addTargetPath", "");
+		var addTarget = addTargetPath.isBlank() ? null : currentProjectionRoot(targetDbo, "", addTargetPath);
 		var items = palette.optJSONArray("items");
 		if (items == null) {
 			return categories;
@@ -1628,7 +1631,16 @@ public class FlowStudioSupport {
 					return new JSONObject();
 				}
 			});
-			category.getJSONArray("items").put(frontendPaletteItem(targetDbo, block));
+			var item = frontendPaletteItem(targetDbo, block);
+			var addTargetSlot = block.optJSONObject("addTargetSlot");
+			if (addTarget != null && addTargetSlot != null) {
+				item.put("addTarget", new JSONObject()
+						.put("id", addTarget.getFullQName())
+						.put("label", addTarget.toString())
+						.put("path", addTargetPath)
+						.put("slot", addTargetSlot));
+			}
+			category.getJSONArray("items").put(item);
 		}
 		for (var category : grouped.values()) {
 			if (category.optJSONArray("items") != null && category.getJSONArray("items").length() > 0) {
