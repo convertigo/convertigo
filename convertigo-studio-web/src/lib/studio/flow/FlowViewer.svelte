@@ -1253,10 +1253,7 @@
 			return;
 		}
 		const name = objectNameFromId(objectId);
-		if (
-			typeof window !== 'undefined' &&
-			!window.confirm(`Delete "${name}"?\n\nThis action cannot be undone.`)
-		) {
+		if (typeof window !== 'undefined' && !window.confirm(`Delete "${name}"?`)) {
 			return;
 		}
 		const result = await removeDbo(objectId);

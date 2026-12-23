@@ -3772,7 +3772,7 @@
 	 * @param {string[]} ids
 	 */
 	async function deleteTreeObjects(ids) {
-		if (!window.confirm(`Delete these ${ids.length} objects?\n\nThis action cannot be undone.`)) {
+		if (!window.confirm(`Delete these ${ids.length} objects?`)) {
 			return;
 		}
 		clearTreeSelection();
@@ -3802,7 +3802,7 @@
 	 */
 	async function deleteTreeObject(id) {
 		const name = id.slice(Math.max(id.lastIndexOf('.'), id.lastIndexOf(':')) + 1);
-		if (!window.confirm(`Delete "${name}"?\n\nThis action cannot be undone.`)) {
+		if (!window.confirm(`Delete "${name}"?`)) {
 			return;
 		}
 		const result = await removeDbo(id);
