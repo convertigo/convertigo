@@ -13,6 +13,8 @@ import static org.junit.Assert.*;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -20,6 +22,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import org.apache.log4j.Logger;
+import org.codehaus.jettison.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -27,6 +30,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import com.twinsoft.convertigo.engine.DatabaseObjectsManager.StudioProjects;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.admin.events.AdminEventBus;
 import com.twinsoft.convertigo.engine.enums.DeleteProjectOption;
 
 /** The unsaved changes a Studio keeps in the folder of a replaced project outlive the next deployments. */
@@ -128,6 +133,51 @@ public class ProjectUnsavedCopiesTest {
 		};
 		deploy();
 		assertEquals("complete", Files.readString(project.resolve(FIRST)));
+	}
+
+	@Test public void aDeploymentKeepsAndTellsTheUnsavedChangesOfTheWebStudio() throws Exception {
+		var events = new ArrayList<JSONObject>();
+		try (var subscription = AdminEventBus.subscribe(List.of(AdminEventBus.PROJECTS_CHANGED), event -> {
+			if ("project.replaced".equals(event.payload().optString("reason"))) {
+				events.add(event.payload());
+			}
+		})) {
+			change("typed in the web Studio");
+			deploy();
+			assertEquals(1, events.size());
+			assertEquals("Demo", events.get(0).getString("project"));
+			assertTrue(events.get(0).getBoolean("kept"));
+			var folder = events.get(0).getString("folder");
+			assertTrue(folder, folder.matches("_private/unsaved/\\d{8}-\\d{6}"));
+			var copy = Files.readString(project.resolve(folder).resolve("c8oProject.yaml"));
+			assertTrue(copy, copy.contains("typed in the web Studio"));
+			assertFalse(Files.readString(project.resolve("c8oProject.yaml")).contains("typed in the web Studio"));
+			// nothing to keep in the project just deployed
+			deploy();
+			assertEquals(1, events.size());
+		}
+	}
+
+	@Test public void aProjectClosedByAnotherUserKeepsItsUnsavedChanges() throws Exception {
+		change("typed in the web Studio");
+		Engine.theApp.databaseObjectsManager.deleteProject("Demo", DeleteProjectOption.unloadOnly);
+		try (var copies = Files.list(project.resolve("_private/unsaved"))) {
+			assertTrue(Files.readString(copies.findFirst().get().resolve("c8oProject.yaml")).contains("typed in the web Studio"));
+		}
+	}
+
+	@Test public void anEngineWithoutWebStudioKeepsNothing() throws Exception {
+		change("changed");
+		EnginePropertiesManager.setProperty(PropertyName.WEB_STUDIO, "disabled");
+		deploy();
+		assertFalse(Files.exists(project.resolve("_private/unsaved")));
+	}
+
+	private void change(String comment) throws Exception {
+		EnginePropertiesManager.setProperty(PropertyName.WEB_STUDIO, "enabled");
+		var loaded = Engine.theApp.databaseObjectsManager.getOriginalProjectByName("Demo");
+		loaded.setComment(comment);
+		loaded.hasChanged = true;
 	}
 
 	private void deploy() throws Exception {

@@ -58,7 +58,10 @@ describe('Project restoration reconciliation', () => {
 			return {};
 		});
 		await handler('reloadSelectedProject', env)();
-		expect(env.call).toHaveBeenCalledWith('projects.Reload', { projectName: 'Project' });
+		expect(env.call).toHaveBeenCalledWith('projects.Reload', {
+			projectName: 'Project',
+			discard: false
+		});
 		expect(env.callProjectHistory).toHaveBeenCalledWith('Project', 'state');
 		expect(env.clearProjectDirty).toHaveBeenCalledWith('Project');
 		expectReconciled(env);
@@ -79,7 +82,10 @@ describe('Project restoration reconciliation', () => {
 
 		env.window.confirm.mockReturnValue(true);
 		await handler('reloadSelectedProject', env)();
-		expect(env.call).toHaveBeenCalledWith('projects.Reload', { projectName: 'Project' });
+		expect(env.call).toHaveBeenCalledWith('projects.Reload', {
+			projectName: 'Project',
+			discard: true
+		});
 		expect(env.clearProjectDirty).toHaveBeenCalledWith('Project');
 	});
 
@@ -88,7 +94,10 @@ describe('Project restoration reconciliation', () => {
 		env.dirtyProjectNames = new Set(['Other']);
 		await handler('reloadSelectedProject', env)();
 		expect(env.window.confirm).not.toHaveBeenCalled();
-		expect(env.call).toHaveBeenCalledWith('projects.Reload', { projectName: 'Project' });
+		expect(env.call).toHaveBeenCalledWith('projects.Reload', {
+			projectName: 'Project',
+			discard: false
+		});
 	});
 
 	it.each(['undo', 'redo'])('%s uses the same selection and property refresh', async (action) => {

@@ -38,6 +38,11 @@ import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 						name = "projectName",
 						description = "the project name",
 						required = true
+					),
+				@ServiceParameterDefinition(
+						name = "discard",
+						description = "true when the user agreed to lose the unsaved changes, kept in a folder of the project by default",
+						required = false
 					)
 		},
 		returnValue = "the result of the reload",
@@ -47,6 +52,10 @@ public class Reload extends XmlService{
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
         String projectName = request.getParameter("projectName");
+		// the web Studio asked its user first
+		if (!"true".equals(request.getParameter("discard"))) {
+			Engine.theApp.databaseObjectsManager.keepUnsavedChanges(projectName);
+		}
         Engine.theApp.schemaManager.clearCache(projectName);
     	Engine.theApp.databaseObjectsManager.clearCache(projectName);
     	Engine.theApp.databaseObjectsManager.getProjectByName(projectName);

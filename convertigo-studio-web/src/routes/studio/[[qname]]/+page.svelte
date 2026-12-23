@@ -995,6 +995,14 @@
 			return;
 		}
 		const eventProject = String(event.payload.project ?? '');
+		if (event.payload.reason === 'project.replaced') {
+			clearProjectDirty(eventProject);
+			toaster.warning({
+				title: `Project "${eventProject}" replaced`,
+				description: `Your unsaved changes ${event.payload.kept ? 'are' : 'could not all be'} kept in its folder\n${event.payload.folder}`,
+				duration: Infinity
+			});
+		}
 		if (eventProject && eventProject !== selectedProjectName) {
 			// a change of another project, as an agent of the Assistant makes one: the tree shows it, the
 			// selection stays
@@ -3032,15 +3040,13 @@
 			return;
 		}
 		// the reload drops the changes that are not saved: asked as a deletion is, only when there are some
-		if (
-			mustConfirmProjectReload(projectName, dirtyProjectNames) &&
-			!window.confirm(projectReloadQuestion(projectName))
-		) {
+		const discard = mustConfirmProjectReload(projectName, dirtyProjectNames);
+		if (discard && !window.confirm(projectReloadQuestion(projectName))) {
 			return;
 		}
 		projectActionBusy = 'reload';
 		try {
-			await call('projects.Reload', { projectName });
+			await call('projects.Reload', { projectName, discard });
 			await Projects.refresh();
 			// History follows the new project instance, so refresh its toolbar state.
 			await callProjectHistory(projectName, 'state');

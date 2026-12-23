@@ -839,6 +839,13 @@ public class Engine {
 			try {
 				Engine.logEngine.info("Stopping the engine");
 
+				// while the web Studios still listen
+				if (Engine.theApp.databaseObjectsManager != null) {
+					for (var project : Engine.theApp.databaseObjectsManager.getLoadedProjects()) {
+						Engine.theApp.databaseObjectsManager.keepUnsavedChanges(project.getName());
+					}
+				}
+
 				// first, as the process of the engine may be killed soon after: the processes it launched (the NGX
 				// builds of the Studio, the PouchDB server, the Process execute steps) would outlive the engine
 				com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.WsBuilder.stopAll();

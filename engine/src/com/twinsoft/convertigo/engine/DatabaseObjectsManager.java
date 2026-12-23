@@ -64,6 +64,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.http.client.HttpResponseException;
 import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONObject;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -85,6 +86,7 @@ import com.twinsoft.convertigo.beans.core.Step;
 import com.twinsoft.convertigo.beans.core.StepWithExpressions;
 import com.twinsoft.convertigo.beans.core.Transaction;
 import com.twinsoft.convertigo.beans.flow.Flow;
+import com.twinsoft.convertigo.beans.flow.FlowWorkingCopies;
 import com.twinsoft.convertigo.beans.ngx.components.MobileComponent;
 import com.twinsoft.convertigo.beans.ngx.components.UIComponent;
 import com.twinsoft.convertigo.beans.ngx.components.dynamic.ComponentManager;
@@ -745,6 +747,53 @@ public class DatabaseObjectsManager implements AbstractManager {
 				bDataOnly ? DeleteProjectOption.dataOnly : null);
 	}
 
+	/**
+	 * A project is about to be replaced or unloaded without a question to the web Studio which may edit it: its
+	 * unsaved changes are kept in a folder of the project, told to the web Studio, as the Eclipse Studio does with
+	 * its own.
+	 */
+	public void keepUnsavedChanges(String projectName) {
+		var project = Engine.isStudioMode() || !Engine.isWebStudioAllowed() ? null : getLoadedProjectByName(projectName);
+		if (project == null) {
+			return;
+		}
+		var folder = UNSAVED_FOLDER + "/" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
+		var kept = true;
+		try {
+			// the sources of the Flows not saved yet are not in the project itself
+			var sources = FlowWorkingCopies.of(project);
+			if (!project.hasChanged && sources.isEmpty()) {
+				return;
+			}
+			var dir = new File(project.getDirFile(), folder);
+			dir.mkdirs();
+			for (var source : sources.entrySet()) {
+				if (source.getKey().startsWith("removed-")) {
+					continue;
+				}
+				// by kind, as a Flow can have the name of another source
+				var file = dir.toPath().resolve("editors/" + source.getKey().replaceFirst(":", "/"));
+				Files.createDirectories(file.getParent());
+				Files.writeString(file, source.getValue());
+			}
+			YamlConverter.writeYaml(BeansDefaultValues.shrinkProject(CarUtils.exportProjectDocument(project)),
+					new File(dir, "c8oProject.yaml"), new File(dir, "_c8oProject"));
+			// the project shows until it is replaced: no longer as modified
+			project.hasChanged = false;
+		} catch (Exception e) {
+			kept = false;
+			Engine.logDatabaseObjectManager.error("Unable to keep the unsaved changes of the project \"" + projectName + "\"", e);
+		}
+		Engine.logDatabaseObjectManager.warn("Project \"" + projectName + "\" replaced. Its unsaved changes "
+				+ (kept ? "are" : "could not all be") + " kept in its folder " + folder);
+		try {
+			AdminEventBus.publish(AdminEventBus.PROJECTS_CHANGED, new JSONObject().put("project", projectName)
+					.put("reason", "project.replaced").put("folder", folder).put("kept", kept));
+		} catch (Exception e) {
+			Engine.logDatabaseObjectManager.warn("Unable to tell where the unsaved changes are kept", e);
+		}
+	}
+
 	public void deleteProject(String projectName, DeleteProjectOption... options) throws EngineException {
 		var bCreateBackup = DeleteProjectOption.createBackup.as(options);
 		var bDataOnly = DeleteProjectOption.dataOnly.as(options);
@@ -769,6 +818,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 				}
 			}
 
+			if (bPreserveEclipe || bUnloadOnly) {
+				keepUnsavedChanges(projectName);
+			}
 			// unloads the project before touching its files: when its lock cannot be taken, nothing is deleted
 			clearCache(projectName);
 			if (bUnloadOnly) {

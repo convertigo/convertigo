@@ -1022,6 +1022,25 @@ test.describe('work not applied or not saved', () => {
 		expect(questions[0]).toContain('has unsaved changes');
 	});
 
+	test('a project replaced elsewhere tells where its unsaved changes are kept', async ({
+		page
+	}) => {
+		await mockStudioServices(page);
+		const events = await routeAdminEvents(page);
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		events.send({
+			topic: 'projects.changed',
+			payload: {
+				project: projectName,
+				reason: 'project.replaced',
+				folder: '_private/unsaved/20261223-040000',
+				kept: true
+			}
+		});
+		await expect(page.getByText(`Project "${projectName}" replaced`)).toBeVisible();
+		await expect(page.getByText('_private/unsaved/20261223-040000')).toBeVisible();
+	});
 });
 
 async function openTreeMenu(page, nodeId) {
