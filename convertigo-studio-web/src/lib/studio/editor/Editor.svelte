@@ -21,7 +21,7 @@
 	 * content is replaced, as a source read again; flowScript: the content is the FlowScript of a Flow, whose
 	 * long lines wrap, whose `input.` and `config.` propose what its header declares, and whose blocks are
 	 * completed and documented from their declaration, generated from the block catalog of its project
-	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null}}
+	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null}}
 	 */
 	let {
 		content = $bindable('/* Loading... */'),
@@ -31,6 +31,7 @@
 		readOnly = true,
 		contentHeight = $bindable(0),
 		scrollBeyondLastLine = true,
+		wordWrap = false,
 		breakpoints = null,
 		onBreakpointToggle,
 		currentLine = 0,
@@ -64,6 +65,7 @@
 		theme,
 		readOnly,
 		scrollBeyondLastLine,
+		wordWrap,
 		breakpoints,
 		onBreakpointToggle,
 		currentLine,
@@ -162,6 +164,7 @@
 			theme: value?.theme ?? 'vs-dark',
 			readOnly: value?.readOnly ?? true,
 			scrollBeyondLastLine: value?.scrollBeyondLastLine ?? true,
+			wordWrap: value?.wordWrap === true,
 			breakpoints: Array.isArray(value?.breakpoints) ? value.breakpoints : null,
 			onBreakpointToggle:
 				typeof value?.onBreakpointToggle == 'function' ? value.onBreakpointToggle : undefined,
@@ -191,7 +194,7 @@
 
 	/**
 	 * @param {HTMLDivElement} node
-	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
+	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
 	 */
 	function mountMonaco(node, value) {
 		/** @type {any} */
@@ -576,7 +579,7 @@
 				domReadOnly: pending.readOnly,
 				scrollBeyondLastLine: pending.scrollBeyondLastLine,
 				glyphMargin: pending.breakpoints !== null,
-				wordWrap: pending.flowScript ? 'on' : 'off'
+				wordWrap: pending.flowScript || pending.wordWrap ? 'on' : 'off'
 			});
 			tellScript(pending.documentKey !== shownDocument);
 			breakpointDecorations?.set(
@@ -696,7 +699,7 @@
 					readOnly: pending.readOnly,
 					domReadOnly: pending.readOnly,
 					scrollBeyondLastLine: pending.scrollBeyondLastLine,
-					wordWrap: pending.flowScript ? 'on' : 'off',
+					wordWrap: pending.flowScript || pending.wordWrap ? 'on' : 'off',
 					automaticLayout: false
 				});
 				changeSubscription = editor.onDidChangeModelContent((/** @type {any} */ event) => {

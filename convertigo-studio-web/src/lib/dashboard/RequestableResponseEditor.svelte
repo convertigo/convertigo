@@ -66,5 +66,13 @@
 			onclick={toggleFitViewport}
 		/>
 	{/if}
-	<Editor {content} {language} {theme} bind:contentHeight scrollBeyondLastLine={false} />
+	<!-- an answer comes on one line: the message of an error is read without scrolling sideways -->
+	<Editor
+		{content}
+		{language}
+		{theme}
+		bind:contentHeight
+		scrollBeyondLastLine={false}
+		wordWrap={true}
+	/>
 </div>
