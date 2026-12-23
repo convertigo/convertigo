@@ -1629,7 +1629,7 @@
 	}
 
 	/** @param {any} item Palette insertion uses the same acceptance and mutation path as a drop. */
-	async function addPaletteItem(item) {
+	async function addPaletteItem(item, parentId = '') {
 		const target = selectedId;
 		if (!target) return;
 		let handled = false;
@@ -1639,7 +1639,9 @@
 				payload: { type: 'paletteData', data: item, options: {} },
 				target,
 				position: 'inside',
-				dropAction: 'copy'
+				dropAction: 'copy',
+				fallbackTarget: parentId,
+				fallbackPosition: 'inside'
 			});
 			if (result.handled) return;
 			if (!result.done)

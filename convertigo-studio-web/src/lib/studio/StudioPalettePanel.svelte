@@ -68,7 +68,7 @@
 	 * 	revealRequest?: { key?: string, contextId?: string, serial?: number },
 	 * 	refreshSerial?: number,
 	 * 	onPaletteItemSelect?: (item: PaletteItem) => void,
-	 * 	onPaletteItemAdd?: (item: PaletteItem) => Promise<void>
+	 * 	onPaletteItemAdd?: (item: PaletteItem, parentId?: string) => Promise<void>
 	 * }}
 	 */
 	let {
@@ -415,7 +415,8 @@
 		adding = true;
 		addError = '';
 		try {
-			await onPaletteItemAdd(addableItem);
+			// the palette of a parent is the one of an object that takes nothing: its blocks go to this parent
+			await onPaletteItemAdd(addableItem, paletteContext.fallbackFrom ? paletteContext.id : '');
 			rememberPaletteUse(itemKey(addableItem));
 		} catch (error) {
 			addError = error instanceof Error ? error.message : String(error);
