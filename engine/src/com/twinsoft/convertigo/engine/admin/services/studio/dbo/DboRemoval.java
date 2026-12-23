@@ -283,8 +283,15 @@ public final class DboRemoval {
 		// the Flow writes this file itself: it may be a former name it takes back
 		flowEngine.discardSource(flow.getFlowSourceFile().getPath());
 		var schemas = new java.util.HashMap<String, String>();
-		var removals = orphanFlowSources(project, oldName);
+		var removals = new java.util.LinkedHashSet<String>();
+		var source = new File(new File(project.getDirFile(), FlowSourceLayout.current().flows()), oldName + ".flow.js");
+		if (source.isFile()) {
+			removals.add(source.getCanonicalPath());
+		}
+		// the saved schemas, and those of a former rename not saved yet
 		var oldFolder = File.separator + "schemas" + File.separator + oldName + File.separator;
+		removals.addAll(schemaSources(project, oldName));
+		flowEngine.getSourceChanges().writes().keySet().stream().filter(path -> path.contains(oldFolder)).forEach(removals::add);
 		for (var path : removals) {
 			if (path.contains(oldFolder) && flowEngine.hasSource(path)) {
 				schemas.put(path.replace(oldFolder, File.separator + "schemas" + File.separator + flow.getName() + File.separator),

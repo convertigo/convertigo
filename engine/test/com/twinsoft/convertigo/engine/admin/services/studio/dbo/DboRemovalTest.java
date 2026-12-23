@@ -206,12 +206,16 @@ public class DboRemovalTest {
 		flow.setName("Before");
 		project.add(flow);
 
-		flow.setName("After");
+		// renamed twice before the save
+		flow.setName("Between");
 		DboRemoval.renamedFlow(flow, "Before");
+		flow.setName("After");
+		DboRemoval.renamedFlow(flow, "Between");
 		assertTrue("a working copy until the save", Files.isRegularFile(source));
 		project.getFlowEngine().saveSources();
 		assertFalse(Files.exists(source));
 		assertFalse(Files.exists(schema));
+		assertFalse(Files.exists(directory.toPath().resolve("_flow/schemas/Between/seed.out.schema.json")));
 		assertEquals("{\"type\":\"object\"}",
 				Files.readString(directory.toPath().resolve("_flow/schemas/After/seed.out.schema.json")).strip());
 

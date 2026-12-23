@@ -149,6 +149,15 @@ public class FlowStudioSupport {
 		return response.put("previousId", previousId);
 	}
 
+	/** Refuses the name an input of a Flow cannot take, before the objects that use it change. */
+	public static void checkInputName(FlowVirtualObject input, String name) throws Exception {
+		var mutation = new JSONObject(input.getVirtualInfoObject().getJSONObject("renameMutation").toString()).put("value", name);
+		var response = new FlowEngineBridge().previewMutation((Flow) flowAuthoringRoot(input), mutation, false);
+		if (!isSuccessResponse(response)) {
+			throw new EngineException("Unable to rename projected object: " + response.opt("error"));
+		}
+	}
+
 	public static JSONObject virtualClipboard(FlowVirtualObject source) throws EngineException {
 		try {
 			var clipboard = new JSONObject()
@@ -745,7 +754,7 @@ public class FlowStudioSupport {
 	}
 
 	/**
-	 * The name of the object a node names: its requestable (".Seq" in its own project, "other.Seq", "other.Conn.Tx"),
+	 * The name of the object a node names: its requestable (".Seq" or "Seq" in its own project, "other.Seq", "other.Conn.Tx"),
 	 * or the Flow of its project that a flow.call runs. Empty when it names none, or with a computed value.
 	 */
 	public static String targetName(DatabaseObject targetDbo) {
@@ -762,6 +771,9 @@ public class FlowStudioSupport {
 			var requestable = props.opt("requestable") instanceof String value ? value.strip() : "";
 			if (!requestable.isEmpty()) {
 				var qname = requestable.startsWith(".") ? project + requestable : requestable;
+				if (!qname.contains(".")) {
+					qname = project + "." + qname;
+				}
 				return qname.matches("[A-Za-z0-9_$-]+(\\.[A-Za-z0-9_$-]+){1,2}") ? qname : "";
 			}
 			var flow = "flow.call".equals(definition.optString("block", fvo.getVirtualType())) && props.opt("flow") instanceof String value
@@ -802,6 +814,15 @@ public class FlowStudioSupport {
 
 	/** The nodes of the Flows and of the FlowEngine of a project, with the object each one names. */
 	public static void walkTargets(DatabaseObject root, BiConsumer<FlowVirtualObject, String> consumer) throws Exception {
+		walkNodes(root, node -> {
+			var name = targetName(node);
+			if (!name.isEmpty()) {
+				consumer.accept(node, name);
+			}
+		});
+	}
+
+	private static void walkNodes(DatabaseObject root, java.util.function.Consumer<FlowVirtualObject> consumer) throws Exception {
 		new WalkHelper() {
 			{
 				walkFlowVirtualObjects = true;
@@ -810,10 +831,7 @@ public class FlowStudioSupport {
 			@Override
 			protected void walk(DatabaseObject object) throws Exception {
 				if (object instanceof FlowVirtualObject node) {
-					var name = targetName(node);
-					if (!name.isEmpty()) {
-						consumer.accept(node, name);
-					}
+					consumer.accept(node);
 				}
 				super.walk(object);
 			}
@@ -839,12 +857,71 @@ public class FlowStudioSupport {
 			var name = entry.getValue();
 			var local = name.substring(name.indexOf('.') + 1);
 			if (node.getDefinitionProperty("requestable") instanceof String requestable && !requestable.isBlank()) {
-				node.setDefinitionProperty("requestable", requestable.strip().startsWith(".") ? "." + local : name);
+				node.setDefinitionProperty("requestable", requestable.strip().startsWith(".") ? "." + local
+						: requestable.contains(".") ? name : local);
 			} else {
 				node.setDefinitionProperty("flow", local);
 			}
 		}
+		if (!nodes.isEmpty()) {
+			renameResults(root, oldName, newName);
+		}
 		return !nodes.isEmpty();
+	}
+
+	/**
+	 * The properties that read the result of a renamed requestable by its name, as "@.Seq.path" or "@project.Seq#marker"
+	 * in a page, read it by its new name.
+	 */
+	private static void renameResults(DatabaseObject root, String oldName, String newName) throws Exception {
+		var oldLocal = oldName.substring(oldName.indexOf('.'));
+		var newLocal = newName.substring(newName.indexOf('.'));
+		var read = java.util.regex.Pattern.compile("(^|@)(" + java.util.regex.Pattern.quote(oldLocal) + "|"
+				+ java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])");
+		var changes = new LinkedHashMap<FlowVirtualObject, Map<String, Object>>();
+		walkNodes(root, node -> {
+			var definition = node.getDefinitionObject();
+			var props = definition == null || !node.isDefinitionWritable() ? null : definition.optJSONObject("props");
+			for (var keys = props == null ? Collections.emptyIterator() : props.keys(); keys.hasNext();) {
+				var key = String.valueOf(keys.next());
+				var value = props.opt(key);
+				var renamed = renamedResult(value, "", text -> read.matcher(text).replaceAll(match -> java.util.regex.Matcher
+						.quoteReplacement(match.group(1) + (match.group(2).equals(oldName) ? newName : newLocal))));
+				// the text of an explicit JSON null is null
+				if (!("" + renamed).equals("" + value)) {
+					changes.computeIfAbsent(node, any -> new LinkedHashMap<>()).put(key, renamed);
+				}
+			}
+		});
+		for (var node : changes.entrySet()) {
+			for (var property : node.getValue().entrySet()) {
+				node.getKey().setDefinitionProperty(property.getKey(), property.getValue());
+			}
+		}
+	}
+
+	/** A copy of a property value whose result keys (actionId) and "@" references are rewritten. */
+	private static Object renamedResult(Object value, String key, java.util.function.UnaryOperator<String> rename) {
+		try {
+			if (value instanceof JSONObject object) {
+				var copy = new JSONObject();
+				for (var keys = object.keys(); keys.hasNext();) {
+					var name = String.valueOf(keys.next());
+					copy.put(name, renamedResult(object.get(name), name, rename));
+				}
+				return copy;
+			}
+			if (value instanceof JSONArray array) {
+				var copy = new JSONArray();
+				for (var i = 0; i < array.length(); i++) {
+					copy.put(renamedResult(array.get(i), key, rename));
+				}
+				return copy;
+			}
+		} catch (JSONException e) {
+			throw new IllegalStateException(e);
+		}
+		return value instanceof String text && ("actionId".equals(key) || text.contains("@")) ? rename.apply(text) : value;
 	}
 
 	/** The nodes of a project that call a requestable send a renamed input under its new name. */

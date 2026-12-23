@@ -1425,16 +1425,21 @@ public class FlowEngineBridge {
 	}
 
 	public JSONObject applyMutation(Flow flow, JSONObject mutation, boolean includeTree) throws EngineException {
+		var response = previewMutation(flow, mutation, includeTree);
+		if (response.optBoolean("ok", false) && response.has("source")) {
+			flow.setFlowSource(response.optString("source", flow.getFlowSource()));
+		}
+		return response;
+	}
+
+	/** The answer of a mutation, which leaves the Flow as it is. */
+	JSONObject previewMutation(Flow flow, JSONObject mutation, boolean includeTree) throws EngineException {
 		try {
 			var engineQName = effectiveEngineQName(flow);
 			var request = flowAuthoringRequest(engineQName, flow, null)
 					.put("includeTree", includeTree)
 					.put("mutation", mutation == null ? new JSONObject() : mutation);
-			var response = invoke(engineQName, "applyMutation", request, null, null, null);
-			if (response.optBoolean("ok", false) && response.has("source")) {
-				flow.setFlowSource(response.optString("source", flow.getFlowSource()));
-			}
-			return response;
+			return invoke(engineQName, "applyMutation", request, null, null, null);
 		} catch (JSONException e) {
 			throw new EngineException("Unable to build Flow mutation request.", e);
 		}

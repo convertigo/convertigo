@@ -180,7 +180,7 @@ public class Search extends JSonService {
 			}
 			new WalkHelper() {
 				{
-					walkFlowVirtualObjects = true;
+					walkFlowVirtualObjects = "*".equals(objectType) || new FlowVirtualObject().getDatabaseType().equals(objectType);
 				}
 
 				@Override

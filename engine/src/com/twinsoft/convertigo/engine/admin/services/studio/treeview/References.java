@@ -164,7 +164,7 @@ public class References extends JSonService {
 						step.getTransactionName());
 			}
 			if (source instanceof FlowVirtualObject node) {
-				return FlowStudioSupport.targetObject(node);
+				return requestable(FlowStudioSupport.targetName(node));
 			}
 			if (source instanceof UrlMappingOperation operation) {
 				return requestable(operation.getTargetRequestable());

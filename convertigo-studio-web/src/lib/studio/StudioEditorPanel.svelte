@@ -604,23 +604,28 @@
 		// Selection and a stopped debugger frame may request the same file in the same flush.
 		// Share its load so neither caller falls back to a second runtime-snapshot tab.
 		const pending = sourceLoads[objectId];
-		if (pending) return pending;
-		const load = loadSourceDocument(objectId, line, select, path);
-		sourceLoads[objectId] = load;
+		if (pending) {
+			// another entry of the file selected while it loads: the last one is shown
+			pending.path = path || pending.path;
+			return pending.load;
+		}
+		const request = { path, load: Promise.resolve() };
+		sourceLoads[objectId] = request;
+		request.load = loadSourceDocument(objectId, line, select, request);
 		try {
-			return await load;
+			return await request.load;
 		} finally {
 			delete sourceLoads[objectId];
 		}
 	}
-	/** @param {string} objectId @param {number} line @param {boolean} select @param {string} path the entry to show */
-	async function loadSourceDocument(objectId, line = 0, select = true, path = '') {
+	/** @param {string} objectId @param {number} line @param {boolean} select @param {{ path: string }} entry the one to show */
+	async function loadSourceDocument(objectId, line = 0, select = true, entry = { path: '' }) {
 		// a tab with changes not applied shows as it is: reading the source again would lose them
 		const changed = editorTabs.find(
 			(tab) => tab.sourceDocument && tab.id === objectId && tab.content !== tab.originalValue
 		);
 		if (changed) {
-			line ||= path ? lineOfPath(changed.content, path) : 0;
+			line ||= entry.path ? lineOfPath(changed.content, entry.path) : 0;
 			if (line) {
 				changed.revealLine = line;
 				changed.revealSerial = Date.now();
@@ -654,7 +659,7 @@
 			}
 			const displayName = String(response?.fileName ?? 'Flow source');
 			const relativePath = String(response?.relativePath ?? displayName);
-			line ||= path ? lineOfPath(response.content, path) : 0;
+			line ||= entry.path ? lineOfPath(response.content, entry.path) : 0;
 			const key = createTabKey(objectId, `source:${relativePath}`);
 			closeUnfocusedEditorTabs(key);
 			const existing = editorTabs.find((tab) => tab.key === key);

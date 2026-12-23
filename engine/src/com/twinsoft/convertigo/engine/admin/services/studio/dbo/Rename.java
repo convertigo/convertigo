@@ -165,6 +165,10 @@ public class Rename extends JSonService {
 				// read before the rename, the file is named after the Flow
 				var source = dbo instanceof Flow flow ? flow.getFlowSource() : null;
 				
+				if (input != null) {
+					FlowStudioSupport.checkInputName(input, newName);
+				}
+				
 				// changes bean name and does the refactoring
 				done = DboUtils.changeBeanName(ids, dbo, oldName, newName, update);
 				
@@ -177,12 +181,7 @@ public class Rename extends JSonService {
 				
 				if (done && input != null) {
 					// the header and the code of the Flow, which the variables of its inputs follow
-					try {
-						renameVirtual(input, dbo.getName());
-					} catch (Exception e) {
-						dbo.setName(oldName);
-						throw e;
-					}
+					renameVirtual(input, dbo.getName());
 				}
 				if (done) {
 					response.put("requestableProjectionId", renameInFlows(dbo, target, oldName, update));

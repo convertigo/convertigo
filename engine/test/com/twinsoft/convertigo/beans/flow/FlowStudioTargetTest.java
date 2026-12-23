@@ -163,17 +163,34 @@ public class FlowStudioTargetTest {
 		var called = writable("flow.call", "{\"block\":\"flow.call\",\"props\":{\"flow\":\"Orders\"}}");
 		var other = writable("flow.call", "{\"props\":{\"requestable\":\".Orders2\"}}");
 		var transaction = writable("flow.call", "{\"props\":{\"requestable\":\".Orders.List\"}}");
-		var root = writable("flow", "{}", local, qualified, called, other, transaction);
+		var bare = writable("flow.call", "{\"props\":{\"requestable\":\"Orders\"}}");
+		var root = writable("flow", "{}", local, qualified, called, other, transaction, bare);
 		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
 		assertEquals(".Sales", local.getDefinitionProperty("requestable"));
 		assertEquals("Shop.Sales", qualified.getDefinitionProperty("requestable"));
 		assertEquals("Sales", called.getDefinitionProperty("flow"));
+		assertEquals("Sales", bare.getDefinitionProperty("requestable"));
 		assertEquals(".Orders2", other.getDefinitionProperty("requestable"));
 		// the connector of the same name is another object
 		assertEquals(".Orders.List", transaction.getDefinitionProperty("requestable"));
 		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders.", "Shop.Erp."));
 		assertEquals(".Erp.List", transaction.getDefinitionProperty("requestable"));
 		assertFalse(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
+	}
+
+	@Test public void thePropertiesThatReadTheResultOfARenamedRequestableFollowIt() throws Exception {
+		var call = writable("CallSequence", "{\"props\":{\"requestable\":\".Orders\"}}");
+		var text = writable("Text", "{\"props\":{\"text\":{\"mode\":\"source\",\"source\":{\"category\":\"requestable\","
+				+ "\"actionId\":\".Orders#main\"},\"path\":[{\"kind\":\"property\",\"name\":\"Orders\"}]},"
+				+ "\"hint\":\"@.Orders.rows\",\"empty\":null,\"title\":\"See .Orders\",\"other\":\"@.Orders2.rows\"}}");
+		var root = writable("page", "{}", call, text);
+		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
+		var value = text.getDefinitionObject().getJSONObject("props");
+		assertEquals(".Sales#main", value.getJSONObject("text").getJSONObject("source").getString("actionId"));
+		assertEquals("Orders", value.getJSONObject("text").getJSONArray("path").getJSONObject(0).getString("name"));
+		assertEquals("@.Sales.rows", value.getString("hint"));
+		assertEquals("See .Orders", value.getString("title"));
+		assertEquals("@.Orders2.rows", value.getString("other"));
 	}
 
 	@Test public void theCallsOfARequestableSendARenamedInput() throws Exception {
