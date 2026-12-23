@@ -325,6 +325,21 @@ describe('createDatabaseObjectProperties', () => {
 		]);
 	});
 
+	it('shows the label of a property the engine keys by its name, as two properties have this label', async () => {
+		vi.mocked(call).mockResolvedValue({
+			properties: {
+				Type: { name: 'type', value: 'string' },
+				P_Type: { name: 'P_Type', displayName: 'Type', value: 'field' }
+			}
+		});
+		const dboProperties = createDatabaseObjectProperties();
+		await dboProperties.onSelectionChange({ selectedValue: ['Project.sq:Sequence'] });
+		expect(dboProperties.properties.map((p) => [p.name, p.displayName])).toEqual([
+			['type', 'Type'],
+			['P_Type', 'Type']
+		]);
+	});
+
 	it('keeps engine property categories and normalizes studio category labels', async () => {
 		vi.mocked(call).mockResolvedValue({
 			properties: {

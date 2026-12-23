@@ -96,7 +96,7 @@ export function createDatabaseObjectProperties() {
 				const value = maskedString ? undefined : p.value;
 				return {
 					...p,
-					displayName: k,
+					displayName: p.displayName || k,
 					value,
 					originalValue: value,
 					originalMode: p.mode,
