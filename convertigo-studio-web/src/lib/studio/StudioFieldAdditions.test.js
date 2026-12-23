@@ -2,8 +2,9 @@ import { render } from 'svelte/server';
 import { expect, it } from 'vitest';
 import {
 	additionPlace,
-	additionsByHand,
 	additionsBySource,
+	missingAdditions,
+	readyAdditions,
 	sureAdditions
 } from './fieldAdditions.js';
 import StudioFieldAdditions from './StudioFieldAdditions.svelte';
@@ -47,13 +48,9 @@ it('groups the lines to write by source and chooses the sure ones', () => {
 		'Flow b'
 	]);
 	expect(sureAdditions([change('a'), doubt, hand])).toEqual(['a']);
-	expect(additionsByHand([change('a'), doubt, hand])).toEqual([
-		{
-			file: hand.file,
-			line: 4,
-			text: 'label: row.values.label — A fixed value is saved here.'
-		}
-	]);
+	expect(additionsBySource([change('a'), doubt, hand], true).map(({ changes }) => changes)).toEqual(
+		[[hand]]
+	);
 	expect(additionPlace(change('a', { place: 'save', lines: [line(1, 'x'), line(4, 'y')] }))).toBe(
 		'Input and saved value'
 	);
@@ -75,4 +72,30 @@ it('says when there is nothing to add', () => {
 	const body = show(additions([]));
 	expect(body).toContain('Nothing to add');
 	expect(body).not.toContain('>Add<');
+});
+
+it('keeps a line of a page unchecked without the lines of its Flow', () => {
+	const flow = change('a', { sure: false, reason: 'It is computed.' });
+	const page = change('p', {
+		file: '_flow/frontbuilder/svelte/model/App/src/routes/admin/+page.flow.svelte',
+		place: 'form',
+		lines: [line(9, '<Input />'), line(20, '<Variable />')],
+		needs: ['a']
+	});
+	expect(readyAdditions([flow, page], ['p'])).toEqual([]);
+	expect(readyAdditions([flow, page], ['a', 'p'])).toEqual(['a', 'p']);
+	expect(missingAdditions([flow, page], ['p'], page)).toEqual(['Flow order_create']);
+	const body = show(additions([flow, page]));
+	expect(body).toContain('Page /admin');
+	expect(body).toContain('Form field and value sent');
+	expect(body).toContain('Needs the lines of Flow order_create.');
+	expect(body).not.toMatch(/type="checkbox" checked/);
+	expect(show(additions([change('a'), page])).match(/type="checkbox" checked/g)).toHaveLength(2);
+});
+
+it('shows the places to add by hand and says what is not followed', () => {
+	const body = show(additions([hand]));
+	expect(body).toContain('To add by hand');
+	expect(body).toContain('A fixed value is saved here.');
+	expect(body).toContain('Not followed:');
 });

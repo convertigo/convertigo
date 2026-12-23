@@ -1,14 +1,15 @@
 <script>
 	import {
 		additionPlace,
-		additionsByHand,
 		additionsBySource,
+		missingAdditions,
+		readyAdditions,
 		sureAdditions
 	} from './fieldAdditions.js';
 	import { usagesBySource } from './renameUsages.js';
 
 	/**
-	 * The lines that add a field to the Flows of its project beside another field, before they are written: the
+	 * The lines that add a field to the Flows and the pages of its project beside another field, before they are written: the
 	 * sure ones are checked, the others say why they are not.
 	 * @type {{
 	 *   additions: import('./fieldAdditions.js').FieldAdditions,
@@ -20,10 +21,11 @@
 	let { additions, busy = false, onLike, onAnswer } = $props();
 
 	let sources = $derived(additionsBySource(additions.changes));
-	let byHand = $derived(usagesBySource(additionsByHand(additions.changes)));
+	let byHand = $derived(additionsBySource(additions.changes, true));
 	let rules = $derived(usagesBySource(additions.rules));
 	let whole = $derived(usagesBySource(additions.whole));
 	let chosen = $derived(sureAdditions(additions.changes));
+	let ready = $derived(readyAdditions(additions.changes, chosen));
 
 	/** @param {string} id */
 	function toggle(id) {
@@ -74,65 +76,85 @@
 			{/each}
 		</select>
 	</label>
-	{#if sources.length}
-		<p>
-			Each line is written at once, just after the one of '{additions.like}'; a Flow you have not
-			saved yet still needs a Save. One Undo removes them all.
-		</p>
-		<ul class="studio-field-additions__list">
-			{#each sources as source (source.file)}
-				<li title={source.file}>
-					<strong>{source.label}</strong>
-					{#each source.changes as change (change.id)}
-						<label class="studio-field-additions__change">
-							<input
-								type="checkbox"
-								checked={chosen.includes(change.id)}
-								disabled={busy}
-								onchange={() => toggle(change.id)}
-							/>
-							<span>
-								<span>{additionPlace(change)}</span>
-								{#each change.lines as { line, like, text }, index (index)}
-									<code title={`After line ${line}: ${like}`}>{line}: + {text}</code>
-								{/each}
-								{#if !change.sure}
-									<em>Not sure: {change.reason}</em>
-								{/if}
-							</span>
-						</label>
-					{/each}
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p>
-			Nothing to add{byHand.length
-				? ' by itself: see the places to look at by hand.'
-				: `: no Flow has '${additions.like}' without '${additions.field}' beside it.`}
-		</p>
-	{/if}
-	{#if rules.length}
-		<div class="studio-field-additions__rules">
+	<div class="studio-field-additions__places layout-y-stretch-low">
+		{#if sources.length}
 			<p>
-				Checks and uses of '{additions.like}', not copied. Add yours if '{additions.field}' needs
-				some:
+				Each line is written at once, just after the one of '{additions.like}'; a Flow or a page you
+				have not saved yet still needs a Save. One Undo removes them all.
 			</p>
-			{@render notes(rules)}
-		</div>
-	{/if}
-	{#if byHand.length}
-		<details>
-			<summary>To look at by hand</summary>
-			{@render notes(byHand)}
-		</details>
-	{/if}
-	{#if whole.length}
-		<details>
-			<summary>Nothing to add: the whole record goes there</summary>
-			{@render notes(whole)}
-		</details>
-	{/if}
+			<ul class="studio-field-additions__list">
+				{#each sources as source (source.file)}
+					<li title={source.file}>
+						<strong>{source.label}</strong>
+						{#each source.changes as change (change.id)}
+							{@const missing = missingAdditions(additions.changes, chosen, change)}
+							<label class="studio-field-additions__change">
+								<input
+									type="checkbox"
+									checked={ready.includes(change.id)}
+									disabled={busy || missing.length > 0}
+									onchange={() => toggle(change.id)}
+								/>
+								<span>
+									<span>{additionPlace(change)}</span>
+									{#each change.lines as { line, like, text }, index (index)}
+										<code title={`After line ${line}: ${like}`}>{line}: + {text}</code>
+									{/each}
+									{#if missing.length}
+										<em>Needs the lines of {missing.join(', ')}.</em>
+									{/if}
+									{#if !change.sure}
+										<em>Not sure: {change.reason}</em>
+									{/if}
+								</span>
+							</label>
+						{/each}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>
+				Nothing to add{byHand.length
+					? ' by itself: see the places to look at by hand.'
+					: `: no Flow nor page has '${additions.like}' without '${additions.field}' beside it.`}
+			</p>
+		{/if}
+		{#if rules.length}
+			<div class="studio-field-additions__rules">
+				<p>
+					Checks and uses of '{additions.like}', not copied. Add yours if '{additions.field}' needs
+					some:
+				</p>
+				{@render notes(rules)}
+			</div>
+		{/if}
+		{#if byHand.length}
+			<div>
+				<p>To add by hand, the Studio does not write there:</p>
+				<ul class="studio-field-additions__notes">
+					{#each byHand as source (source.file)}
+						<li title={source.file}>
+							<strong>{source.label}</strong>
+							{#each source.changes as { id, line, like, reason } (id)}
+								<code title={like}>{line}: {like}</code>
+								<em>{reason}</em>
+							{/each}
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		{#if whole.length}
+			<details>
+				<summary>Nothing to add: the whole record goes there</summary>
+				{@render notes(whole)}
+			</details>
+		{/if}
+		<p class="studio-field-additions__limits">
+			Not followed: a value prepared by a function, SQL written by hand, and a component that
+			receives the value from a page.
+		</p>
+	</div>
 	<footer class="layout-x-end-low">
 		<button type="button" class="button-secondary" onclick={() => onAnswer(null)}>
 			{sources.length ? 'Cancel' : 'Close'}
@@ -141,8 +163,8 @@
 			<button
 				type="button"
 				class="button-primary"
-				disabled={busy || !chosen.length}
-				onclick={() => onAnswer(chosen)}
+				disabled={busy || !ready.length}
+				onclick={() => onAnswer(ready)}
 			>
 				Add
 			</button>
@@ -169,18 +191,18 @@
 	.studio-field-additions__notes {
 		display: grid;
 		gap: 0.5rem;
-		overflow: auto;
 		border: 1px solid var(--color-surface-200-800);
 		border-radius: var(--radius-base);
 		padding: 0.5rem 0.65rem;
 	}
 
-	.studio-field-additions__list {
-		max-height: 40vh;
+	.studio-field-additions__places {
+		max-height: 72vh;
+		overflow: auto;
 	}
 
-	.studio-field-additions__notes {
-		max-height: 16vh;
+	.studio-field-additions__limits {
+		color: var(--color-surface-500-400);
 	}
 
 	.studio-field-additions__change {

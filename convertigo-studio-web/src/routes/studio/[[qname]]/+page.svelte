@@ -5003,7 +5003,7 @@
 		>
 			<header class="studio-source-choice__header layout-x-between-low">
 				<strong id="studio-additions-title">
-					Add '{additions.field}' of {additions.entity} to the Flows
+					Add '{additions.field}' of {additions.entity} to the Flows and pages
 				</strong>
 			</header>
 			<StudioFieldAdditions
