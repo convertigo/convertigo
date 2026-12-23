@@ -50,6 +50,7 @@ tasks.named('check') {
 	dependsOn 'staticCacheControlTest'
 	dependsOn 'adminCacheControlTest'
 	dependsOn 'invalidRequestSessionTest'
+	dependsOn 'soapParameterTextTest'
 	dependsOn 'ngxBuildSettingsTest'
 	dependsOn 'attachmentStreamingTest'
 	dependsOn 'rhinoConsStringTest'
@@ -137,6 +138,15 @@ tasks.register('invalidRequestSessionTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.servlets.InvalidRequestSessionTest'
+}
+
+tasks.register('soapParameterTextTest', JavaExec) {
+	group = 'verification'
+	description = 'Preserve text and nested XML in SOAP request parameters.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.translators.WebServiceTranslatorTest'
 }
 
 tasks.register('adminCacheControlTest', JavaExec) {

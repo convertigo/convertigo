@@ -21,6 +21,7 @@ package com.twinsoft.convertigo.engine.translators;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.xml.soap.MessageFactory;
@@ -55,6 +56,7 @@ import com.twinsoft.convertigo.engine.enums.Visibility;
 import com.twinsoft.convertigo.engine.requesters.WebServiceServletRequester;
 import com.twinsoft.convertigo.engine.servlets.WebServiceServlet;
 import com.twinsoft.convertigo.engine.util.SOAPUtils;
+import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 public class WebServiceTranslator implements Translator {
 	
@@ -142,17 +144,12 @@ public class WebServiceTranslator implements Translator {
 					if (element instanceof SOAPElement) {
 						parameter = (SOAPElement) element;
 						parameterName = parameter.getElementName().getLocalName();
-						parameterValue = parameter.getValue();
-						if (parameterValue == null) {
-							parameterValue = "";
-						}
+						parameterValue = parameter.getTextContent();
 						
-						if (variableList != null) {		// jmc 12/06/26 hide hidden variables in sequences
-							String str = (String) Visibility.Logs.replaceVariables(variableList, "" + parameterName + "=\"" + parameterValue + "\"") ;
-							Engine.logBeans.debug("   Parameter: " + str);
+						if (Engine.logBeans.isDebugEnabled()) {
+							Engine.logBeans.debug("   Parameter: " + Visibility.Logs.replaceVariables(
+									variableList, Map.of(parameterName, parameterValue)));
 						}
-						else
-							Engine.logBeans.debug("   Parameter: " + parameterName + "=\"" + parameterValue + "\"");
 
 						// Handle convertigo parameters
 						if (parameterName.startsWith("__")) {
@@ -247,8 +244,7 @@ public class WebServiceTranslator implements Translator {
 									element = iterator3.next();
 									if (element instanceof SOAPElement) {
 										soapArrayElement = (SOAPElement) element;
-										parameterValue = soapArrayElement.getValue();
-										if (parameterValue == null) parameterValue = "";
+										parameterValue = soapArrayElement.getTextContent();
 										handleSimpleVariable(context.inputDocument, soapArrayElement, parameterName, parameterValue, inputDocumentBuilder.transactionVariablesElement);
 									}
 								}
@@ -286,8 +282,8 @@ public class WebServiceTranslator implements Translator {
 		Element item = inputDocument.createElement("variable");
 		item.setAttribute("name", parameterName);
 		
-		// Structured value?
-		if (parameter.hasChildNodes() && (parameter.getChildNodes().getLength() > 1 || parameter.getFirstChild().getNodeType() == Node.ELEMENT_NODE)) {
+		// XML readers can split the text of a scalar across several nodes.
+		if (XMLUtils.findChildNode(parameter, Node.ELEMENT_NODE) != null) {
 			appendNodes(parameter.getChildNodes(), item);
 			Engine.logBeans.debug("   Adding structured requestable variable '" + parameterName + "'");
 		}
@@ -312,6 +308,7 @@ public class WebServiceTranslator implements Translator {
 
 		switch (sourceNode.getNodeType()) {
 		case Node.TEXT_NODE:
+		case Node.CDATA_SECTION_NODE:
 			Text text = destinationDoc.createTextNode(sourceNode.getNodeValue());
 			destinationNode.appendChild(text);
 			break;

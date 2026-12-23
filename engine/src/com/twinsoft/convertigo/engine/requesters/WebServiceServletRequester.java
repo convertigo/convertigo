@@ -84,17 +84,12 @@ public class WebServiceServletRequester extends ServletRequester {
 					if (element instanceof SOAPElement) {
 						parameter = (SOAPElement) element;
 						parameterName = parameter.getElementName().getLocalName();
-						parameterValue = parameter.getValue();
-						if (parameterValue == null) parameterValue = "";
-
-						if (Parameter.Context.getName().equalsIgnoreCase(parameterName)) {
-							if (parameterValue.length() != 0) contextName = parameterValue;
-							break;
-						}
-						else if ("context".equalsIgnoreCase(parameterName)) {
-							// For compatibility with Convertigo 2.x
-							if (parameterValue.length() != 0) contextName = parameterValue;
-							// Do not break because we want __context to have higher priority
+						boolean currentName = Parameter.Context.getName().equalsIgnoreCase(parameterName);
+						if (currentName || "context".equalsIgnoreCase(parameterName)) {
+							parameterValue = parameter.getTextContent();
+							if (!parameterValue.isEmpty()) contextName = parameterValue;
+							// __context takes precedence over the legacy context parameter.
+							if (currentName) break;
 						}
 					}
 				}
@@ -148,10 +143,12 @@ public class WebServiceServletRequester extends ServletRequester {
 					for (Iterator<?> parameters = method.getChildElements(); parameters.hasNext();) {
 						if (parameters.next() instanceof SOAPElement parameter) {
 							String name = parameter.getElementName().getLocalName();
-							String value = parameter.getValue();
-							if ((Parameter.Sequence.getName().equals(name) || Parameter.Connector.getName().equals(name)
-									|| Parameter.Transaction.getName().equals(name)) && value != null && !value.isEmpty()) {
-								targetParameters.put(name, value);
+							if (Parameter.Sequence.getName().equals(name) || Parameter.Connector.getName().equals(name)
+									|| Parameter.Transaction.getName().equals(name)) {
+								String value = parameter.getTextContent();
+								if (!value.isEmpty()) {
+									targetParameters.put(name, value);
+								}
 							}
 						}
 					}
