@@ -60,6 +60,13 @@ public interface SessionProvider {
 		return 0;
 	}
 
+	/**
+	 * Optional hook for the periodic upkeep of the store, called by the vulture of the engine. Default is no-op.
+	 */
+	default void maintain() {
+		// no-op
+	}
+
 	default int estimateCountedSessions() {
 		return 0;
 	}

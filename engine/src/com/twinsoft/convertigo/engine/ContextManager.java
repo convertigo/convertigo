@@ -194,9 +194,16 @@ public class ContextManager extends AbstractRunnableManager {
 		return RequestScopedHttpSession.isRequestScopedId(contextId);
 	}
 
-	/** Contexts that are never read, locked or written in the shared session store. */
+	/**
+	 * Contexts that are never read, locked or written in the shared session store. Each instance has its own contexts of a
+	 * pool, with their open connections, under the same ids as the ones of the other instances.
+	 */
 	public static boolean isLocalOnlyContextId(String contextId) {
-		return isContainerContextId(contextId) || isRequestScopedContextId(contextId);
+		return isContainerContextId(contextId) || isRequestScopedContextId(contextId) || isPoolContextId(contextId);
+	}
+
+	private static boolean isPoolContextId(String contextId) {
+		return contextId != null && contextId.startsWith(POOL_CONTEXT_ID_PREFIX);
 	}
 
 	private static boolean isSharedSessionId(String sessionID) {
@@ -246,6 +253,14 @@ public class ContextManager extends AbstractRunnableManager {
 		return Boolean.FALSE.equals(cache.put(context.contextID, Boolean.FALSE));
 	}
 
+	/** The request gives up a context it registered, removed meanwhile: the next one of this id is read from the store. */
+	public static void unregisterRequestContext(HttpServletRequest request, Context context) {
+		var cache = requestContextCache(request);
+		if (cache != null) {
+			cache.remove(context.contextID);
+		}
+	}
+
 	/**
 	 * Redis: saves a context of the request before its lock is released, so that the next request of the context, here
 	 * or on another instance, finds what this one changed. The end of the request then only evicts it.
@@ -269,6 +284,17 @@ public class ContextManager extends AbstractRunnableManager {
 	public boolean isLastHoldOfContextLock(String contextID) {
 		var entry = contextID == null ? null : contextLocks.get(contextID);
 		return entry == null || entry.lock.getHoldCount() <= 1;
+	}
+
+	/**
+	 * Redis: the context of the request that runs is the one this manager holds for its id. The previous request of the
+	 * context, which this one waited for, evicted it at its end; it must be found to be aborted, and by the requests that
+	 * this one runs in its own context.
+	 */
+	public void holdRunningContext(Context context) {
+		if (contextStore != null && !isLocalOnlyContextId(context.contextID)) {
+			contexts.put(context.contextID, context);
+		}
 	}
 
 	public static void flushRequestContextCache(HttpServletRequest request) {
@@ -761,8 +787,9 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextID == null || contextID.isBlank()) {
 			return NOOP_LOCK;
 		}
-		// request-scoped contexts, like container ones, only exist in this JVM for the current request
-		final boolean isContainer = containerContext || isRequestScopedContextId(contextID);
+		// request-scoped contexts, like container ones, only exist in this JVM for the current request, and the contexts of
+		// a pool only in this JVM
+		final boolean isContainer = containerContext || isRequestScopedContextId(contextID) || isPoolContextId(contextID);
 
 		var retained = retainContextLock(contextID);
 		var entry = retained.entry();
@@ -832,8 +859,9 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextID == null || contextID.isBlank()) {
 			return NOOP_LOCK;
 		}
-		// request-scoped contexts, like container ones, only exist in this JVM for the current request
-		final boolean isContainer = containerContext || isRequestScopedContextId(contextID);
+		// request-scoped contexts, like container ones, only exist in this JVM for the current request, and the contexts of
+		// a pool only in this JVM
+		final boolean isContainer = containerContext || isRequestScopedContextId(contextID) || isPoolContextId(contextID);
 
 		var retained = retainContextLock(contextID);
 		var entry = retained.entry();
@@ -960,7 +988,7 @@ public class ContextManager extends AbstractRunnableManager {
 
 	public void refreshContextFromStoreIfNeeded(Context context) {
 		if (context == null || contextStore == null || !ConvertigoHttpSessionManager.isRedisMode()
-				|| isContainerContextName(context.name) || isRequestScopedContextId(context.contextID)) {
+				|| isContainerContextName(context.name) || isLocalOnlyContextId(context.contextID)) {
 			return;
 		}
 		try {
@@ -969,6 +997,13 @@ public class ContextManager extends AbstractRunnableManager {
 			long expectedLastAccess = context.storedAccessTime;
 			Long storedLastAccess = contextStore.readLastAccessTime(context.contextID);
 			if (storedLastAccess != null && storedLastAccess > 0 && storedLastAccess == expectedLastAccess) {
+				return;
+			}
+			if (storedLastAccess == null && expectedLastAccess > 0 && isLastHoldOfContextLock(context.contextID)) {
+				// read from the store, then removed by another request, here or on another instance, while this one was
+				// waiting for its lock: this request gets a new context, as when the context is removed on this instance
+				context.isDestroying = true;
+				contexts.remove(context.contextID, context);
 				return;
 			}
 		} catch (Exception ignore) {
@@ -1081,19 +1116,30 @@ public class ContextManager extends AbstractRunnableManager {
 
 		// Dynamic context name
 		if (contextName.endsWith("*")) {
-			String contextID;
 			String prefix = contextName.substring(0, contextName.length() - 1);
-			// The free name is looked for and its context added under the creation lock: concurrent requests of a
-			// session asking for a dynamic context must not take the same name, and then wait for each other on the
-			// lock of this context, the first one also waiting at its end for the second one to remove it.
-			synchronized (contextCreationMutex) {
-				int i = 1;
+			String prefixID = (contextIdPrefix == null ? "" : contextIdPrefix  + "_") + prefix;
+			long number = 0;
+			if (contextStore != null && !isLocalOnlyContextId(prefixID)) {
+				// The contexts of the other requests are in the store, here only while a request uses them: the store
+				// gives the number
 				do {
-					contextName = prefix + i;
-					contextID = (contextIdPrefix == null ? "" : contextIdPrefix  + "_") + contextName;
-					i++;
-				} while (get(contextID) != null);
-				context = get(contextID, contextName, projectName);
+					number = contextStore.nextDynamicContext(prefixID);
+				} while (number > 0 && get(prefixID + number) != null);
+			}
+			if (number > 0) {
+				contextName = prefix + number;
+				context = create(prefixID + number, contextName, projectName);
+			} else {
+				// The free name is looked for and its context added under the creation lock: concurrent requests of a
+				// session asking for a dynamic context must not take the same name, and then wait for each other on the
+				// lock of this context, the first one also waiting at its end for the second one to remove it.
+				synchronized (contextCreationMutex) {
+					do {
+						number++;
+						contextName = prefix + number;
+					} while (get(prefixID + number) != null);
+					context = get(prefixID + number, contextName, projectName);
+				}
 			}
 			Engine.logContextManager.info("Dynamic context name computed: " + contextName);
 		}
@@ -1114,54 +1160,55 @@ public class ContextManager extends AbstractRunnableManager {
 	private Context get(String contextID, String contextName, String projectName) throws EngineException {
 		Context context = get(contextID);
 		if (context == null && contextStore != null && !isLocalOnlyContextId(contextID)) {
+			// Read without the creation lock, which all the requests of the engine share. The state read may already be a
+			// former one: the request reads it again if it changed, once it holds the lock of the context
+			var stored = contextStore.read(contextID);
 			synchronized (contextCreationMutex) {
 				context = get(contextID);
-				if (context == null) {
-					context = contextStore.read(contextID);
-					if (context != null) {
-						context.storedAccessTime = context.lastAccessTime;
-						contexts.put(contextID, context);
-						return context;
-					}
-				} else {
-					return context;
+				if (context == null && stored != null) {
+					context = stored;
+					context.storedAccessTime = context.lastAccessTime;
+					contexts.put(contextID, context);
 				}
 			}
 		}
-		// Create a new context
 		if (context == null) {
-			long numberOfContext = contexts.size();
-			long maxNumberOfContext = EnginePropertiesManager.getPropertyAsLong(PropertyName.CONVERTIGO_MAX_CONTEXTS);
-			if (numberOfContext >= maxNumberOfContext) {
-				Engine.logContextManager.warn("Max number of contexts reached: " + numberOfContext + "/" + maxNumberOfContext);
-				throw new MaxNumberOfContextsException("Maximum number of contexts reached, please try later");
-			} else {
-				Engine.logContextManager.debug("Current number of contexts: " + numberOfContext + "/" + maxNumberOfContext);
-			}
+			return create(contextID, contextName, projectName);
+		}
+		Engine.logContextManager.debug("Context \"" + contextName + "\" found.");
+		return context;
+	}
 
-			context = new Context(contextID);
-			context.name = contextName;
-			context.cacheEntry = null;
-			currentContextNum++;
-			context.contextNum = currentContextNum;
-			long creationTime = System.currentTimeMillis();
-			context.creationTime = creationTime;
-			context.lastAccessTime = creationTime;
-			context.projectName = projectName;
-
-			synchronized (contextCreationMutex) {
-				Context existing = contexts.get(context.contextID);
-				if (existing == null) {
-					Engine.logContextManager.debug("Context \"" + contextName + "\" not found; creating the execution context");
-					Engine.logContextManager.debug("Setting the creation time for context " + contextID + ": " + creationTime);
-					add(context);
-				} else {
-					Engine.logContextManager.debug("Context \"" + contextName + "\" found (prevented parallel creation).");
-					context = existing;
-				}
-			}
+	private Context create(String contextID, String contextName, String projectName) throws EngineException {
+		long numberOfContext = contexts.size();
+		long maxNumberOfContext = EnginePropertiesManager.getPropertyAsLong(PropertyName.CONVERTIGO_MAX_CONTEXTS);
+		if (numberOfContext >= maxNumberOfContext) {
+			Engine.logContextManager.warn("Max number of contexts reached: " + numberOfContext + "/" + maxNumberOfContext);
+			throw new MaxNumberOfContextsException("Maximum number of contexts reached, please try later");
 		} else {
-			Engine.logContextManager.debug("Context \"" + contextName + "\" found.");
+			Engine.logContextManager.debug("Current number of contexts: " + numberOfContext + "/" + maxNumberOfContext);
+		}
+
+		Context context = new Context(contextID);
+		context.name = contextName;
+		context.cacheEntry = null;
+		currentContextNum++;
+		context.contextNum = currentContextNum;
+		long creationTime = System.currentTimeMillis();
+		context.creationTime = creationTime;
+		context.lastAccessTime = creationTime;
+		context.projectName = projectName;
+
+		synchronized (contextCreationMutex) {
+			Context existing = contexts.get(context.contextID);
+			if (existing == null) {
+				Engine.logContextManager.debug("Context \"" + contextName + "\" not found; creating the execution context");
+				Engine.logContextManager.debug("Setting the creation time for context " + contextID + ": " + creationTime);
+				add(context);
+			} else {
+				Engine.logContextManager.debug("Context \"" + contextName + "\" found (prevented parallel creation).");
+				context = existing;
+			}
 		}
 		return context;
 	}
@@ -1250,7 +1297,7 @@ public class ContextManager extends AbstractRunnableManager {
 	}
 
 	public void evictFromCache(Context context, boolean save) {
-		if (context == null || isContainerContextName(context.name)) {
+		if (context == null || isContainerContextName(context.name) || isPoolContextId(context.contextID)) {
 			return;
 		}
 		contexts.remove(context.contextID, context);
@@ -1559,6 +1606,8 @@ public class ContextManager extends AbstractRunnableManager {
 									e);
 						} finally {
 							context.isDestroying = true;
+							// the end transaction saved the context at its end, as any request
+							deleteFromStore(contextID);
 						}
 						// Unlocks device if any
 						// WARNING: removing the device pool MUST BE DONE AFTER the end transaction!!!
@@ -1863,6 +1912,7 @@ public class ContextManager extends AbstractRunnableManager {
 				if (store != null) {
 					store.maintain();
 				}
+				ConvertigoHttpSessionManager.getInstance().maintain();
 				managePoolContexts();
 				clearOldLogs();
 

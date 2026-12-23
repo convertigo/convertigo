@@ -10,6 +10,7 @@ package com.twinsoft.convertigo.engine.sessions;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -19,6 +20,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,7 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
@@ -45,11 +49,14 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.w3c.dom.Document;
 
+import com.twinsoft.convertigo.beans.connectors.HttpConnector;
+import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.requesters.GenericRequester;
+import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.translators.Translator;
 
@@ -111,8 +118,10 @@ public class RedisContextSavedBeforeUnlockTest {
 		final List<String> events = new CopyOnWriteArrayList<>();
 		final List<Integer> ttls = new CopyOnWriteArrayList<>();
 		final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+		volatile Consumer<String> beforeRead = contextId -> {};
 
 		@Override public Context read(String contextId) {
+			beforeRead.accept(contextId);
 			var stored = data.get(contextId);
 			if (stored == null) {
 				return null;
@@ -547,6 +556,183 @@ public class RedisContextSavedBeforeUnlockTest {
 			} finally {
 				otherInstance.shutdownNow();
 			}
+		}
+	}
+
+	@Test public void aRequestThatWaitedForItsContextIsFoundWhileItRuns() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "queued-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			var found = new CopyOnWriteArrayList<Boolean>();
+			var failures = new CopyOnWriteArrayList<Throwable>();
+			var queued = new Thread(() -> {
+				try {
+					incr(name, requestKnownBeforeTheLock, Map.of(), requester -> {
+						found.add(manager.get(id) == requester.context);
+						// the sequence calls another one in its own context
+						requester.context.set("n", 10);
+						var inner = new IncrRequester(requester.request, name, true, null);
+						inner.processRequest(requester.request);
+						assertSame(requester.context, inner.context);
+					}, null);
+				} catch (Throwable e) {
+					failures.add(e);
+				}
+			});
+			incr(name, false, Map.of(), requester -> {
+				queued.start();
+				while (!manager.locks.get(id).hasQueuedThread(queued)) {
+					Thread.sleep(1);
+				}
+			}, null);
+			queued.join();
+			assertTrue(failures.toString(), failures.isEmpty());
+			assertEquals("an abort finds the running context", List.of(true), found);
+			assertEquals(12, contexts.stored(id, "n"));
+			assertNull("evicted at the end of the request", manager.get(id));
+		}
+	}
+
+	@Test public void aSlowReadOfAContextDoesNotHoldTheRequestsOfTheOtherContexts() throws Exception {
+		incr("slow", false);
+		incr("other", false);
+		var reading = new CountDownLatch(1);
+		var otherOver = new CountDownLatch(1);
+		var inTime = new CopyOnWriteArrayList<Boolean>();
+		contexts.beforeRead = contextId -> {
+			if (contextId.equals(contextId("slow")) && inTime.isEmpty()) {
+				reading.countDown();
+				try {
+					inTime.add(otherOver.await(5, TimeUnit.SECONDS));
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		};
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var slow = new Thread(() -> {
+			try {
+				incr("slow", false);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		slow.start();
+		reading.await();
+		incr("other", false);
+		// a request of the same context, run entirely between the start and the end of the read
+		contexts.data.get(contextId("slow")).put("n", 10);
+		contexts.data.get(contextId("slow")).put("lastAccessTime", System.currentTimeMillis() + 5);
+		otherOver.countDown();
+		slow.join();
+		assertTrue(failures.toString(), failures.isEmpty());
+		assertEquals("the other context is served during the read", List.of(true), inTime);
+		assertEquals(2, contexts.stored(contextId("other"), "n"));
+		assertEquals(11, contexts.stored(contextId("slow"), "n"));
+	}
+
+	/** Runs a request that waits for the lock of its context while another instance, which holds it, does something. */
+	private void incrWhileAnotherInstanceHolds(String name, boolean requestKnownBeforeTheLock, Runnable meanwhile) throws Exception {
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var waiting = new Thread(() -> {
+			try {
+				incr(name, requestKnownBeforeTheLock);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		// the other instance only shares the store and the locks with this one
+		try (var lock = manager.lockContext(contextId(name))) {
+			waiting.start();
+			while (!manager.locks.get(contextId(name)).hasQueuedThread(waiting)) {
+				Thread.sleep(1);
+			}
+			meanwhile.run();
+		}
+		waiting.join();
+		assertTrue(failures.toString(), failures.isEmpty());
+	}
+
+	@Test public void aContextRemovedByAnotherInstanceDoesNotComeBack() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "removed-elsewhere-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			incr(name, requestKnownBeforeTheLock);
+			incr(name, requestKnownBeforeTheLock);
+			assertEquals(2, contexts.stored(id, "n"));
+			incrWhileAnotherInstanceHolds(name, requestKnownBeforeTheLock, () -> contexts.delete(id));
+			assertEquals("a new context (" + contexts.events + ")", 1, contexts.stored(id, "n"));
+			assertNull(manager.get(id));
+
+			// removed, then created again by the other instance: its new context is the one used
+			incrWhileAnotherInstanceHolds(name, requestKnownBeforeTheLock, () -> {
+				contexts.delete(id);
+				var other = new Context(id);
+				other.name = name;
+				other.lastAccessTime = System.currentTimeMillis() + 5;
+				other.set("n", 100);
+				contexts.save(other, 300);
+			});
+			assertEquals(101, contexts.stored(id, "n"));
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test public void aContextIsRemovedAfterTheEndTransactionOfItsConnector() throws Exception {
+		var id = contextId("ended");
+		incr("ended", false, Map.of(), requester -> {
+			var connector = new HttpConnector();
+			connector.setName("connector");
+			connector.setEndTransactionName("End");
+			var opened = Context.class.getDeclaredField("opened_connectors");
+			opened.setAccessible(true);
+			((Collection<Connector>) opened.get(requester.context)).add(connector);
+		}, (request, context) -> {
+			assertNotNull(contexts.data.get(id));
+			manager.remove(context);
+		});
+		assertTrue("saved by the end transaction (" + contexts.events + ")", contexts.events.contains("save " + id + " 1"));
+		assertNull("the context does not come back with it (" + contexts.events + ")", contexts.data.get(id));
+		assertNull(manager.get(id));
+	}
+
+	@Test public void theContextsOfAPoolStayOnTheirInstance() throws Exception {
+		var context = new Context(ContextManager.getPoolContextID(PROJECT, "connector", "pool", "1"));
+		context.name = "1";
+		context.lastAccessTime = System.currentTimeMillis();
+		manager.add(context);
+		for (int i = 0; i < 2; i++) {
+			// as its start transaction, which leaves its connection open in the context
+			var requester = new PoolRequester() {
+				@Override protected Object coreProcessRequest() {
+					this.context.set("n", 1);
+					return null;
+				}
+				@Override public Translator getTranslator() {
+					return new IncrRequester(null, null, false, null).getTranslator();
+				}
+			};
+			requester.processRequest(context);
+			assertSame("ready for the requests that take a context of the pool", context, manager.get(context.contextID));
+		}
+		assertEquals("not saved for the other instances (" + contexts.events + ")", 0, contexts.saves());
+		assertTrue(ContextManager.isLocalOnlyContextId(context.contextID));
+		assertFalse(ContextManager.isLocalOnlyContextId(contextId("default")));
+	}
+
+	@Test public void aContextThatExpiresDuringItsRequestIsKeptByThisRequest() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "expired-meanwhile-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			incr(name, requestKnownBeforeTheLock);
+			incr(name, requestKnownBeforeTheLock, Map.of(), requester -> {
+				contexts.data.remove(id);
+				// the sequence calls another one in its own context
+				var inner = new IncrRequester(requester.request, name, true, null);
+				inner.processRequest(requester.request);
+				assertSame(requester.context, inner.context);
+			}, null);
+			assertEquals(3, contexts.stored(id, "n"));
 		}
 	}
 

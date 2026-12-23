@@ -98,13 +98,16 @@ public class Update extends XmlService {
 		synchronized (EnginePropertiesManager.class) {
 			EnginePropertiesManager.syncSharedPropertiesFromFile();
 			for (int i = 0; i < nl.getLength(); i++) {
+				Element entry = (Element) nl.item(i);
+				if (PropertyName.ADMIN_PASSWORD.name().equals(entry.getAttribute("key"))) {
+					AuthenticatedSessionManager.validatePassword(entry.getAttribute("value"));
+				}
+			}
+			for (int i = 0; i < nl.getLength(); i++) {
 				String propKey = ((Element) nl.item(i)).getAttribute("key");
 				PropertyName property = PropertyName.valueOf(propKey);
 				if (property.isVisible()) {
 					String propValue = ((Element) nl.item(i)).getAttribute("value");
-					if (PropertyName.ADMIN_PASSWORD.equals(property)) {
-						AuthenticatedSessionManager.validatePassword(propValue);
-					}
 					EnginePropertiesManager.setProperty(property, propValue);
 					Engine.logAdmin.info("The engine property '" + propKey + "' has been updated to '"
 							+ EnginePropertiesManager.getPropertyValueForLogging(property, propValue) + "'");

@@ -302,7 +302,7 @@ public abstract class GenericRequester extends Requester {
 
 				try (var lock = Engine.theApp.contextManager.lockContext(context)) {
 					boolean isContainerContext = ContextManager.isContainerContextName(context.name)
-							|| ContextManager.isRequestScopedContextId(context.contextID);
+							|| ContextManager.isLocalOnlyContextId(context.contextID);
 					HttpServletRequest cacheRequest = context.httpServletRequest;
 					if (cacheRequest == null && this instanceof InternalRequester internalRequester) {
 						cacheRequest = internalRequester.getHttpServletRequest();
@@ -324,6 +324,7 @@ public abstract class GenericRequester extends Requester {
 						Engine.theApp.contextManager.remove(context);
 					}
 					if (context.isDestroying) {
+						ContextManager.unregisterRequestContext(cacheRequest, context);
 						needRetry = true;
 						continue;
 					}
@@ -366,6 +367,9 @@ public abstract class GenericRequester extends Requester {
 							} else {
 								Engine.logContext.trace("[" + getName() + "] Context is not async and no job are running");
 								initContext(context);
+								if (!(inputData instanceof Context)) {
+									Engine.theApp.contextManager.holdRunningContext(context);
+								}
 
 								if (context.sequenceName != null)
 									Log4jHelper.mdcPut(mdcKeys.Sequence, context.sequenceName);

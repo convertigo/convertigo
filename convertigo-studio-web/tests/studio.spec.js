@@ -2117,6 +2117,78 @@ test('dashboard recovers a missing Monaco chunk without replaying Execute', asyn
 	await expect(notice).toHaveCount(0);
 });
 
+async function openNotificationConfiguration(page) {
+	const posts = [];
+	await mockStudioServices(page);
+	await page.route('**/configuration.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: {
+						name: 'Notifications',
+						displayName: 'Notifications',
+						property: [
+							{ name: 'NOTIFICATIONS_TARGET_EMAIL', value: '', originalValue: '${missing.email}', type: 'Text', description: 'Target email' },
+							{ name: 'NOTIFICATIONS_SMTP_HOST', value: 'old-host', originalValue: 'old-host', type: 'Text', description: 'SMTP host' },
+							{ name: 'NOTIFICATIONS_SMTP_PASSWORD', value: '••••••••••••••••', originalValue: '••••••••••••••••', type: 'PasswordPlain', description: 'SMTP password' }
+						]
+					}
+				}
+			}
+		})
+	);
+	await page.route('**/configuration.Update', (route) => {
+		posts.push(route.request().postData() ?? '');
+		return route.fulfill({ json: { admin: { update: { status: 'ok' } } } });
+	});
+	await page.goto('/admin/config/_/');
+	return posts;
+}
+
+async function saveConfiguration(page, posts) {
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect.poll(() => posts.length).toBe(1);
+}
+
+test('configuration preserves an unresolved symbol when another property is saved', async ({ page }) => {
+	const posts = await openNotificationConfiguration(page);
+	await expect(page.locator('[name="NOTIFICATIONS_TARGET_EMAIL"]')).toHaveValue('${missing.email}');
+	await page.locator('[name="NOTIFICATIONS_SMTP_HOST"]').fill('new-host');
+	await saveConfiguration(page, posts);
+	expect(posts[0]).toContain('key="NOTIFICATIONS_SMTP_HOST" value="new-host"');
+	expect(posts[0]).not.toContain('NOTIFICATIONS_TARGET_EMAIL');
+});
+
+test('configuration replaces a stored password using only the typed characters', async ({ page }) => {
+	const posts = await openNotificationConfiguration(page);
+	const password = page.locator('[name="NOTIFICATIONS_SMTP_PASSWORD"]');
+	await password.press('End');
+	await password.press('x');
+	await saveConfiguration(page, posts);
+	expect(posts[0]).toContain('key="NOTIFICATIONS_SMTP_PASSWORD" value="x"');
+	expect(posts[0]).not.toContain('•');
+});
+
+test('configuration only clears a stored password through Clear', async ({ page }) => {
+	const posts = await openNotificationConfiguration(page);
+	const password = page.locator('[name="NOTIFICATIONS_SMTP_PASSWORD"]');
+	const save = page.getByRole('button', { name: 'Save changes' });
+	await password.press('x');
+	await password.press('Backspace');
+	await expect(password).toHaveValue('');
+	await expect(save).toBeDisabled();
+	await page.locator('[name="NOTIFICATIONS_SMTP_HOST"]').fill('new-host');
+	await saveConfiguration(page, posts);
+	expect(posts[0]).not.toContain('NOTIFICATIONS_SMTP_PASSWORD');
+	await expect(save).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Clear SMTP password' }).click();
+	posts.length = 0;
+	await saveConfiguration(page, posts);
+	expect(posts[0]).toContain('key="NOTIFICATIONS_SMTP_PASSWORD" value=""');
+});
+
 test.describe('dashboard rich comments', () => {
 	test.use({ locale: 'fr-FR' });
 	test('renders localized comments with Markdown, HTML, tables and safe links', async ({

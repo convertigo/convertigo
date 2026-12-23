@@ -11,6 +11,8 @@ package com.twinsoft.convertigo.engine.sync;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.fail;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -107,6 +109,23 @@ public class SharedWorkspaceConcurrentUpdatesTest {
 				Files.deleteIfExists(path);
 			}
 		}
+	}
+
+	@Test
+	public void rejectsAnInvalidAdminPasswordBeforeChangingTheUsername() throws Exception {
+		var original = EnginePropertiesManager.getProperty(PropertyName.ADMIN_USERNAME);
+		var configuration = workspace.resolve("configuration/engine.properties");
+		var saved = Files.readString(configuration);
+		var error = assertThrows(InvocationTargetException.class, () ->
+				call(new com.twinsoft.convertigo.engine.admin.services.configuration.Update(), request(Map.of(), """
+					<configuration>
+					  <property key="ADMIN_USERNAME" value="new-admin"/>
+					  <property key="ADMIN_PASSWORD" value="weak"/>
+					</configuration>
+					""")));
+		assertTrue(error.getCause().getMessage().startsWith("Invalid password"));
+		assertEquals(original, EnginePropertiesManager.getProperty(PropertyName.ADMIN_USERNAME));
+		assertEquals(saved, Files.readString(configuration));
 	}
 
 	@Test

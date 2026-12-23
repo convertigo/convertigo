@@ -149,6 +149,13 @@ public final class ConvertigoHttpSessionManager implements PropertyChangeEventLi
 		}
 	}
 
+	/** Periodic upkeep of the session store, called by the vulture of the engine. */
+	public void maintain() {
+		if (provider != null) {
+			provider.maintain();
+		}
+	}
+
 	public int terminateAllSessions() {
 		return terminateAllSessions(null);
 	}

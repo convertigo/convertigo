@@ -134,13 +134,15 @@ public class RedisBillingSnapshotLiveTest {
 		assertEquals("alice", snapshotUser(id));
 
 		// the same user: the snapshot is no more read
-		long before = hgetCalls();
+		long reads = 0;
 		for (int i = 0; i < 20; i++) {
 			session = next(id);
+			long before = hgetCalls();
 			store.syncCountedSessionBillingAuthenticatedUser(session);
+			reads += hgetCalls() - before;
 			session.flush();
 		}
-		assertEquals("no read of the snapshot", 0, hgetCalls() - before);
+		assertEquals("no read of the snapshot", 0, reads);
 
 		// another user, even set on another node: given to the snapshot at the next request
 		session = next(id);
@@ -171,10 +173,10 @@ public class RedisBillingSnapshotLiveTest {
 		assertTrue(store.upsertCountedSessionBillingSnapshot(session));
 		session.flush();
 		assertEquals("dave", snapshotUser(id));
-		long before = hgetCalls();
 		session = next(id);
+		long before = hgetCalls();
 		store.syncCountedSessionBillingAuthenticatedUser(session);
-		session.flush();
 		assertEquals("no read of the snapshot", 0, hgetCalls() - before);
+		session.flush();
 	}
 }

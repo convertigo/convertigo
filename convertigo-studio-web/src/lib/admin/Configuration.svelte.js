@@ -4,13 +4,16 @@ import { call, checkArray } from '#lib/utils/service.js';
 const SYMBOL_TOKEN = /\$\{[^}]+\}/;
 
 function normalizeProperty(property) {
-	if (!SYMBOL_TOKEN.test(property?.originalValue) || !property?.value) {
+	if (property.type?.startsWith('Password') && property.value) {
+		return { ...property, hasMaskedValue: true, value: null, originalValue: null };
+	}
+	if (!SYMBOL_TOKEN.test(property.originalValue)) {
 		return { ...property };
 	}
 	return {
 		...property,
-		value: property?.originalValue,
-		title: `Resolved value\n${property?.value}`
+		value: property.originalValue,
+		title: property.value ? `Resolved value\n${property.value}` : undefined
 	};
 }
 

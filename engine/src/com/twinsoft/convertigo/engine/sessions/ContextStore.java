@@ -37,6 +37,16 @@ public interface ContextStore {
     }
 
     void save(Context context, int ttlSeconds);
+    /**
+     * Reserves the number of a new dynamic context (__context=name*): neither given before to a request of the session, here
+     * or on another instance, nor used by a stored context.
+     *
+     * @param prefix the id of the context without its number
+     * @return 0 when the store does not number them
+     */
+    default long nextDynamicContext(String prefix) {
+        return 0;
+    }
     /** Extend an existing context without changing its fields. */
     default void touch(String contextId, int ttlSeconds) {}
     /** Update only the HTTP cookie state and access time of an existing context. */

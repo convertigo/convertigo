@@ -8,6 +8,7 @@
 	import { checkArray } from '#lib/utils/service.js';
 	import Button from './Button.svelte';
 	import CheckState from './CheckState.svelte';
+	import MaskedPropertyInput from './MaskedPropertyInput.svelte';
 
 	/** @type {{value: string, mode?: string, checked?: boolean, label?: string, description?: string, name?: string, item?: any, type?: string, defaultValue?:string, originalValue?:string, defaultMode?: string, originalMode?: string, loading?:boolean, placeholder?: string, multiple?: boolean, rows?: number, adaptiveTextarea?: boolean, segmentCompact?: boolean}|any} */
 	let {
@@ -21,6 +22,7 @@
 		type: _type = 'text',
 		defaultValue,
 		originalValue,
+		hasMaskedValue = false,
 		defaultMode,
 		originalMode,
 		loading = false,
@@ -63,7 +65,7 @@
 	});
 	let restores = $derived.by(() => {
 		const r = [];
-		if (originalValue != null || (isSmartType && originalMode != null)) {
+		if (hasMaskedValue || originalValue != null || (isSmartType && originalMode != null)) {
 			r.push({
 				icon: 'mdi:arrow-u-left-top',
 				val: originalValue,
@@ -234,7 +236,15 @@
 					</AutoPlaceholder>
 				{/if}
 				{#snippet fieldControl()}
-					{#if type == 'smarttype'}
+					{#if hasMaskedValue}
+						<MaskedPropertyInput
+							{id}
+							{name}
+							emptyValue={null}
+							row={{ value: value ?? undefined, displayName: label, hasMaskedValue, isDisabled: loading }}
+							onChange={(replacement) => (value = replacement)}
+						/>
+					{:else if type == 'smarttype'}
 						<div class="layout-x-wrap-low w-full">
 							<div class="min-w-0 flex-1">
 								{#if smartMode == 'source'}

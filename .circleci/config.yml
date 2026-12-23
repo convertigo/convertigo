@@ -311,6 +311,9 @@ jobs:
 
   engine_check:
     <<: *defaults
+    docker:
+    - image: cimg/openjdk:25.0
+    - image: redis:7-alpine
     steps:
     - checkout
 
@@ -334,7 +337,7 @@ jobs:
           if [ "$status" -eq 0 ]; then
             ./gradlew --console=plain --no-configuration-cache --max-workers=2 --continue \
               -PengineTestFixture="$fixture_dir/_flow" \
-              --init-script .circleci/engine_check_reports.gradle :engine:check || status=$?
+              -PredisSessionTestHost=127.0.0.1:6379 --init-script .circleci/engine_check_reports.gradle :engine:check || status=$?
           fi
           for report in engine/build/test-results/test/TEST-*.xml; do
             if [ -f "$report" ]; then

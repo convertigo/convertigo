@@ -160,7 +160,8 @@ public class RedisContextExpiredCopyTest {
 		manager.expire();
 
 		assertFalse(manager.contexts.containsKey(context.contextID));
-		assertEquals("a pool context belongs to its instance", List.of(context.contextID), store.deleted);
+		assertTrue("a pool context belongs to its instance", context.isDestroying);
+		assertTrue("it is not in the store", store.deleted.isEmpty());
 	}
 
 	@Test public void withoutContextStoreAnExpiredContextIsRemoved() throws Exception {

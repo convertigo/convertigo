@@ -196,6 +196,13 @@ final class RedisSessionProvider implements SessionProvider {
 	}
 
 	@Override
+	public void maintain() {
+		if (store instanceof RedisSessionStore redisStore) {
+			redisStore.maintain();
+		}
+	}
+
+	@Override
 	public int estimateCountedSessions() {
 		return store instanceof RedisSessionStore redisStore ? redisStore.estimateCountedSessions() : 0;
 	}

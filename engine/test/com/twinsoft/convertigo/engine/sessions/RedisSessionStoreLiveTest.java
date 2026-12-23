@@ -12,10 +12,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -157,6 +159,100 @@ public class RedisSessionStoreLiveTest {
 		assertFalse(inIndex("countedSessions", id));
 	}
 
+	private static RedisHttpSession request(String id) {
+		return RedisHttpSession.fromMeta(store, null, configuration, id, store.readMeta(id));
+	}
+
+	private static long remainTimeToLive(String id) {
+		return client.getMap(configuration.key(id), StringCodec.INSTANCE).remainTimeToLive();
+	}
+
+	private static String storedSessionOfSomeone() {
+		var id = newId();
+		var session = RedisHttpSession.newSession(store, null, configuration, id);
+		session.setAttribute(SessionAttribute.authenticatedUser.value(), "someone");
+		SessionAttribute.markCounted(session);
+		session.flush();
+		return id;
+	}
+
+	/** As HttpUtils.terminateSession, called by the Remove session step. */
+	private static void end(String id) {
+		var request = request(id);
+		request.setMaxInactiveInterval(1);
+		request.flush();
+	}
+
+	@Test public void aSessionEndedDuringAnotherRequestStaysEnded() throws Exception {
+		for (var ownTimeout : new boolean[] { false, true }) {
+			var id = storedSessionOfSomeone();
+			var running = request(id);
+			if (ownTimeout) {
+				// the first requestable of a session gives it the timeout of its project
+				running.setMaxInactiveInterval(600);
+			}
+			end(id);
+			running.setAttribute("business", "late");
+			SessionAttribute.markCounted(running);
+			running.flush();
+			assertTrue("own timeout: " + ownTimeout, remainTimeToLive(id) <= 1_000);
+
+			var last = request(id);
+			Thread.sleep(1_200);
+			assertNull("own timeout: " + ownTimeout, store.readMeta(id));
+
+			// a request that ends later does not store it again
+			client.getSet(prefix + "index:countedSessions", StringCodec.INSTANCE).remove(id);
+			last.setAttribute("business", "later");
+			SessionAttribute.markCounted(last);
+			last.flush();
+			assertFalse(client.getMap(configuration.key(id), StringCodec.INSTANCE).isExists());
+			assertFalse(inIndex("countedSessions", id));
+		}
+	}
+
+	@Test public void theTimeoutGivenToASessionIsKeptByTheRequestsAlreadyRunning() throws Exception {
+		var id = storedSessionOfSomeone();
+		var running = request(id);
+		var other = request(id);
+		other.setMaxInactiveInterval(7200);
+		other.flush();
+		assertTrue(remainTimeToLive(id) > 7_100_000);
+		running.flush();
+		assertTrue(remainTimeToLive(id) > 7_100_000);
+		assertEquals(7200, store.readMeta(id).maxInactiveInterval());
+
+		// as stored by a request of a former version that ended after the session: without its timeout
+		client.getMap(configuration.key(id), StringCodec.INSTANCE).remove(SessionStoreKeys.META_MAX_INACTIVE);
+		request(id).flush();
+		assertTrue(remainTimeToLive(id) <= configuration.getDefaultTtlSeconds() * 1000L);
+		assertTrue(remainTimeToLive(id) > (configuration.getDefaultTtlSeconds() - 5) * 1000L);
+	}
+
+	@Test public void theExpiredSessionsLeaveTheIndexOfAllTheSessions() throws Exception {
+		var index = client.<String>getSet(prefix + "index:sessions", StringCodec.INSTANCE);
+		index.delete();
+		var live = storedSessionOfSomeone();
+		var expired = storedSessionOfSomeone();
+		end(expired);
+		Thread.sleep(1_200);
+		var gone = new HashSet<String>();
+		for (int i = 0; i < 2500; i++) {
+			gone.add("gone-" + i);
+		}
+		index.addAll(gone);
+		assertEquals(2502, index.size());
+
+		store.maintain();
+		assertEquals(Set.of(live), index.readAll());
+
+		index.add(expired);
+		store.maintain();
+		assertTrue("purged from time to time only", index.contains(expired));
+		assertEquals(1, store.purgeSessionsIndex());
+		assertEquals(Set.of(live), index.readAll());
+	}
+
 	@Test public void theCountedSessionsCheckKeepsTheStoredOnesAndDropsTheOthers() throws Exception {
 		var counted = client.getSet(prefix + "index:countedSessions", StringCodec.INSTANCE);
 		counted.delete();
@@ -247,6 +343,45 @@ public class RedisSessionStoreLiveTest {
 		assertNull(byExpiry.getScore(s2 + "_c"));
 		assertFalse(client.getSet(prefix + "index:sessionContexts:" + s2, StringCodec.INSTANCE).isExists());
 		assertFalse("never indexed again", client.getSet(prefix + "index:contexts", StringCodec.INSTANCE).isExists());
+	}
+
+	@Test public void theExpiredContextsLeaveTheIndexOfTheirSession() throws Exception {
+		var contexts = new RedisContextStore(configuration);
+		var sessionId = newId();
+		for (int i = 0; i < 1100; i++) {
+			saveContext(contexts, sessionId + "_expired" + i, 1);
+		}
+		saveContext(contexts, sessionId + "_kept", 300);
+		saveContext(contexts, sessionId + "_expired0", 300);
+		Thread.sleep(1500);
+		contexts.maintain();
+		assertEquals("the contexts still stored stay in the index", Set.of(sessionId + "_kept", sessionId + "_expired0"),
+				contexts.readSessionContextIds(sessionId));
+		assertTrue(contexts.readLiveContextIds().containsAll(Set.of(sessionId + "_kept", sessionId + "_expired0")));
+	}
+
+	@Test public void theContextsStillStoredDoNotHideTheExpiredOnes() throws Exception {
+		var contexts = new RedisContextStore(configuration);
+		var byExpiry = client.<String>getScoredSortedSet(prefix + "index:contextsByExpiry", StringCodec.INSTANCE);
+		var sessionId = newId();
+		try {
+			var stored = new java.util.HashSet<String>();
+			for (int i = 0; i < 500; i++) {
+				var id = sessionId + "_stored" + i;
+				saveContext(contexts, id, 300);
+				// the score of an instance whose clock is late
+				byExpiry.add(i + 1, id);
+				stored.add(id);
+			}
+			saveContext(contexts, sessionId + "_expired", 1);
+			Thread.sleep(1500);
+			contexts.maintain();
+			assertNull("purged behind a whole batch of stored ones", byExpiry.getScore(sessionId + "_expired"));
+			assertEquals(stored, contexts.readSessionContextIds(sessionId));
+			assertNotNull(byExpiry.getScore(sessionId + "_stored0"));
+		} finally {
+			contexts.deleteBySessionPrefix(sessionId + "_");
+		}
 	}
 
 	private static boolean isStoredOrIndexed(String contextId) {
@@ -341,6 +476,54 @@ public class RedisSessionStoreLiveTest {
 			storeMode.set(ConvertigoHttpSessionManager.getInstance(), previousMode);
 			Engine.theApp.contextManager = previousManager;
 		}
+	}
+
+	private static Context dynamicContext(ContextManager instance, String sessionId) throws Exception {
+		return instance.get(null, "default*", sessionId, null, "ContextTest", null, null);
+	}
+
+	@Test public void eachDynamicContextOfASessionIsANewOne() throws Exception {
+		var logger = Engine.logRedis;
+		Engine.logContextManager = Engine.logContext = Engine.logUsageMonitor = logger;
+		if (Engine.theApp == null) {
+			Engine.theApp = new Engine();
+		}
+		Engine.isEngineMode();
+		var contexts = new RedisContextStore(configuration);
+		var a = new LiveContextManager(contexts);
+		var b = new LiveContextManager(new RedisContextStore(configuration));
+		var sessionId = newId();
+		// as stored by a former version, which does not count them
+		saveContext(contexts, sessionId + "_default2", 60);
+
+		var first = dynamicContext(a, sessionId);
+		assertEquals("default1", first.name);
+		first.set("n", 1);
+		// used at the same time by a request on another instance, not stored yet
+		assertEquals("default3", dynamicContext(b, sessionId).name);
+		a.evictFromCache(first);
+		assertNotNull(contexts.read(first.contextID));
+
+		var next = dynamicContext(a, sessionId);
+		assertEquals("default4", next.name);
+		assertNull("without the variables of the previous request", next.get("n"));
+		assertEquals("the ones of another session", "default1", dynamicContext(b, newId()).name);
+
+		// a context in use here whose name was asked for as it is
+		var named = a.get(null, "default5", sessionId, null, "ContextTest", null, null);
+		assertEquals("default6", dynamicContext(a, sessionId).name);
+		assertSame(named, a.get(named.contextID));
+
+		// the store does not answer: the name is looked for here, as before
+		var offline = new LiveContextManager(new ContextStore() {
+			@Override public Context read(String contextId) { return null; }
+			@Override public void save(Context context, int ttlSeconds) {}
+			@Override public void delete(String contextId) {}
+			@Override public void deleteBySessionPrefix(String sessionIdPrefix) {}
+			@Override public void shutdown() {}
+		});
+		assertEquals("default1", dynamicContext(offline, sessionId).name);
+		assertEquals("default2", dynamicContext(offline, sessionId).name);
 	}
 
 	/** The real context manager on the Redis context store, with local locks only, which another thread cannot take. */
