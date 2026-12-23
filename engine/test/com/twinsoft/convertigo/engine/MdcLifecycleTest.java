@@ -32,6 +32,7 @@ import org.apache.logging.log4j.core.Filter;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.layout.PatternLayout;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -311,6 +312,30 @@ public class MdcLifecycleTest {
 			assertTrue(ThreadContext.getContext().isEmpty());
 		}
 		assertEquals(List.of("alias-request-normal"), appender.lines);
+	}
+
+	@Test
+	public void refusedParametersAreLoggedWithTheAddressAndTheCauseButNotTheValue() throws Exception {
+		var httpRequest = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
+					case "getMethod" -> "POST";
+					case "getQueryString" -> "name=private";
+					case "getRequestURI" -> "/convertigo/projects;a=private;b=private/Test%0A%3B/.json;jsessionid=private";
+					default -> null;
+				});
+		var message = "Parameter [name] with value [private] has been ignored";
+		for (var refused : List.of(new InvalidParameterException(message, new java.nio.charset.MalformedInputException(1)),
+				new InvalidParameterException(message), new InvalidParameterException(message, 413))) {
+			appender.lines.clear();
+			assertSame(refused, assertThrows(InvalidParameterException.class,
+					() -> new MdcFilter().doFilter(httpRequest, null, (request, response) -> { throw refused; })));
+			assertEquals(1, appender.lines.size());
+			var line = appender.lines.get(0);
+			assertTrue(line, line.contains("status " + refused.getErrorCode() + ": POST /convertigo/projects/Test%0A%3B/.json, "));
+			assertEquals(refused.getCause() != null, line.contains("MalformedInputException"));
+			assertEquals(refused.getErrorCode() == 413, line.contains("maxPostSize"));
+			assertFalse(line, line.contains("private"));
+		}
 	}
 
 	@Test

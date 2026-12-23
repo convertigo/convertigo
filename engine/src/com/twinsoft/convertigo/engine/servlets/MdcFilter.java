@@ -16,9 +16,12 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.log4j.MDC;
+import org.apache.tomcat.util.http.InvalidParameterException;
 
+import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 
@@ -39,8 +42,31 @@ public class MdcFilter implements Filter {
 				}
 			}
 			chain.doFilter(request, response);
+		} catch (InvalidParameterException e) {
+			// Tomcat answers this status by itself: without this line, the logs of the engine know nothing of the request
+			if (Engine.logEngine != null && request instanceof HttpServletRequest httpRequest) {
+				Engine.logEngine.warn("(MdcFilter) Request refused with the status " + e.getErrorCode() + ": "
+						+ httpRequest.getMethod() + " " + getAddress(httpRequest) + ", " + getCause(e));
+			}
+			throw e;
 		} finally {
 			Log4jHelper.mdcClear();
 		}
+	}
+
+	/** Without the path parameters, which can have the id of the session. Not decoded, to stay on one line. */
+	private static String getAddress(HttpServletRequest request) {
+		return request.getRequestURI().replaceAll(";[^/]*", "");
+	}
+
+	/** Not the message of the exception: it has the value of the parameter. */
+	private static String getCause(InvalidParameterException e) {
+		if (e.getErrorCode() == HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE) {
+			return "the posted parameters exceed the maxPostSize of the connector";
+		}
+		if (e.getCause() != null) {
+			return "a parameter cannot be decoded, or the body cannot be read (" + e.getCause().getClass().getSimpleName() + ")";
+		}
+		return "a parameter has no name, or there are more parameters than the maxParameterCount of the connector";
 	}
 }
