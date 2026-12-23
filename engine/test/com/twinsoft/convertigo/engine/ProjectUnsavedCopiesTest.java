@@ -138,7 +138,7 @@ public class ProjectUnsavedCopiesTest {
 	@Test public void aDeploymentKeepsAndTellsTheUnsavedChangesOfTheWebStudio() throws Exception {
 		var events = new ArrayList<JSONObject>();
 		try (var subscription = AdminEventBus.subscribe(List.of(AdminEventBus.PROJECTS_CHANGED), event -> {
-			if ("project.replaced".equals(event.payload().optString("reason"))) {
+			if (event.payload().has("folder")) {
 				events.add(event.payload());
 			}
 		})) {
@@ -155,12 +155,21 @@ public class ProjectUnsavedCopiesTest {
 			// nothing to keep in the project just deployed
 			deploy();
 			assertEquals(1, events.size());
+			assertEquals("project.replaced", events.get(0).getString("reason"));
 		}
 	}
 
 	@Test public void aProjectClosedByAnotherUserKeepsItsUnsavedChanges() throws Exception {
-		change("typed in the web Studio");
-		Engine.theApp.databaseObjectsManager.deleteProject("Demo", DeleteProjectOption.unloadOnly);
+		var reasons = new ArrayList<String>();
+		try (var subscription = AdminEventBus.subscribe(List.of(AdminEventBus.PROJECTS_CHANGED), event -> {
+			if (event.payload().has("folder")) {
+				reasons.add(event.payload().optString("reason"));
+			}
+		})) {
+			change("typed in the web Studio");
+			Engine.theApp.databaseObjectsManager.deleteProject("Demo", DeleteProjectOption.unloadOnly);
+		}
+		assertEquals("nothing takes its place", List.of("project.unloaded"), reasons);
 		try (var copies = Files.list(project.resolve("_private/unsaved"))) {
 			assertTrue(Files.readString(copies.findFirst().get().resolve("c8oProject.yaml")).contains("typed in the web Studio"));
 		}

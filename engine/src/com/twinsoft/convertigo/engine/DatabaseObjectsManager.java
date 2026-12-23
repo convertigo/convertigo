@@ -751,13 +751,15 @@ public class DatabaseObjectsManager implements AbstractManager {
 	 * A project is about to be replaced or unloaded without a question to the web Studio which may edit it: its
 	 * unsaved changes are kept in a folder of the project, told to the web Studio, as the Eclipse Studio does with
 	 * its own.
+	 * @param unloaded true when no other version of the project takes its place, as for a stopped engine
 	 */
-	public void keepUnsavedChanges(String projectName) {
+	public void keepUnsavedChanges(String projectName, boolean unloaded) {
 		var project = Engine.isStudioMode() || !Engine.isWebStudioAllowed() ? null : getLoadedProjectByName(projectName);
 		if (project == null) {
 			return;
 		}
 		var folder = UNSAVED_FOLDER + "/" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
+		var fate = unloaded ? "unloaded" : "replaced";
 		var kept = true;
 		try {
 			// the sources of the Flows not saved yet are not in the project itself
@@ -776,11 +778,11 @@ public class DatabaseObjectsManager implements AbstractManager {
 			kept = false;
 			Engine.logDatabaseObjectManager.error("Unable to keep the unsaved changes of the project \"" + projectName + "\"", e);
 		}
-		Engine.logDatabaseObjectManager.warn("Project \"" + projectName + "\" replaced. Its unsaved changes "
+		Engine.logDatabaseObjectManager.warn("Project \"" + projectName + "\" " + fate + ". Its unsaved changes "
 				+ (kept ? "are" : "could not all be") + " kept in its folder " + folder);
 		try {
 			AdminEventBus.publish(AdminEventBus.PROJECTS_CHANGED, new JSONObject().put("project", projectName)
-					.put("reason", "project.replaced").put("folder", folder).put("kept", kept));
+					.put("reason", "project." + fate).put("folder", folder).put("kept", kept));
 		} catch (Exception e) {
 			Engine.logDatabaseObjectManager.warn("Unable to tell where the unsaved changes are kept", e);
 		}
@@ -811,7 +813,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 			}
 
 			if (bPreserveEclipe || bUnloadOnly) {
-				keepUnsavedChanges(projectName);
+				keepUnsavedChanges(projectName, bUnloadOnly);
 			}
 			// unloads the project before touching its files: when its lock cannot be taken, nothing is deleted
 			clearCache(projectName);

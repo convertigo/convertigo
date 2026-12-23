@@ -842,7 +842,7 @@ public class Engine {
 				// while the web Studios still listen
 				if (Engine.theApp.databaseObjectsManager != null) {
 					for (var project : Engine.theApp.databaseObjectsManager.getLoadedProjects()) {
-						Engine.theApp.databaseObjectsManager.keepUnsavedChanges(project.getName());
+						Engine.theApp.databaseObjectsManager.keepUnsavedChanges(project.getName(), true);
 					}
 				}
 

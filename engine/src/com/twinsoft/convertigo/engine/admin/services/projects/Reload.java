@@ -54,7 +54,7 @@ public class Reload extends XmlService{
         String projectName = request.getParameter("projectName");
 		// the web Studio asked its user first
 		if (!"true".equals(request.getParameter("discard"))) {
-			Engine.theApp.databaseObjectsManager.keepUnsavedChanges(projectName);
+			Engine.theApp.databaseObjectsManager.keepUnsavedChanges(projectName, false);
 		}
         Engine.theApp.schemaManager.clearCache(projectName);
     	Engine.theApp.databaseObjectsManager.clearCache(projectName);

@@ -995,10 +995,10 @@
 			return;
 		}
 		const eventProject = String(event.payload.project ?? '');
-		if (event.payload.reason === 'project.replaced') {
+		if (['project.replaced', 'project.unloaded'].includes(event.payload.reason)) {
 			clearProjectDirty(eventProject);
 			toaster.warning({
-				title: `Project "${eventProject}" replaced`,
+				title: `Project "${eventProject}" ${event.payload.reason.slice(8)}`,
 				description: `Your unsaved changes ${event.payload.kept ? 'are' : 'could not all be'} kept in its folder\n${event.payload.folder}`,
 				duration: Infinity
 			});

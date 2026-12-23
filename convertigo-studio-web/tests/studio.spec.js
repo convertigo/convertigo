@@ -1040,6 +1040,18 @@ test.describe('work not applied or not saved', () => {
 		});
 		await expect(page.getByText(`Project "${projectName}" replaced`)).toBeVisible();
 		await expect(page.getByText('_private/unsaved/20261223-040000')).toBeVisible();
+		// a stopped engine puts nothing in its place
+		events.send({
+			topic: 'projects.changed',
+			payload: {
+				project: projectName,
+				reason: 'project.unloaded',
+				folder: '_private/unsaved/20261223-050000',
+				kept: true
+			}
+		});
+		await expect(page.getByText(`Project "${projectName}" unloaded`)).toBeVisible();
+		await expect(page.getByText('_private/unsaved/20261223-050000')).toBeVisible();
 	});
 
 	test('the configuration whose values never came leaves without a question', async ({ page }) => {
