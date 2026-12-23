@@ -54,7 +54,6 @@ import com.twinsoft.convertigo.engine.RestApiManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
-import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.requesters.HttpSessionListener;
@@ -460,7 +459,7 @@ public class RestApiServlet extends GenericServlet {
 			return;
 		}
 
-		var requestedContentType = request.getParameter(Parameter.ContentType.getName());
+		var requestedContentType = getRequestedContentType(request);
 		if (content instanceof AttachmentDetails attachment) {
 			try (var input = attachment.getInputStream()) {
 				var contentType = requestedContentType != null ? requestedContentType : attachment.getContentType();

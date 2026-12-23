@@ -721,6 +721,17 @@ public abstract class GenericServlet extends HttpServlet {
 
 	public abstract String getDocumentExtension();
 
+	/** @return the content type the caller asks through the __content_type parameter, or null if none or not in the whitelist */
+	protected static String getRequestedContentType(HttpServletRequest request) {
+		var requestedContentType = request.getParameter(Parameter.ContentType.getName());
+		if (requestedContentType != null
+				&& !CALLER_CONTENT_TYPE_WHITELIST.contains(requestedContentType.trim().toLowerCase(Locale.ROOT))) {
+			Engine.logEngine.debug("(GenericServlet) Ignored caller Content-Type override: " + requestedContentType);
+			return null;
+		}
+		return requestedContentType;
+	}
+
 	protected String prepareTextRequesterResponse(HttpServletRequest request, HttpServletResponse response) {
 		response.addHeader("Expires", "-1");
 
@@ -734,12 +745,7 @@ public abstract class GenericServlet extends HttpServlet {
 			response.setHeader("Transaction-JSessionId", trSessionId);
 		}
 
-		var requestedContentType = request.getParameter(Parameter.ContentType.getName());
-		if (requestedContentType != null
-				&& !CALLER_CONTENT_TYPE_WHITELIST.contains(requestedContentType.trim().toLowerCase(Locale.ROOT))) {
-			Engine.logEngine.debug("(GenericServlet) Ignored caller Content-Type override: " + requestedContentType);
-			requestedContentType = null;
-		}
+		var requestedContentType = getRequestedContentType(request);
 		var contentType = getContentType(request);
 		if (requestedContentType != null && !requestedContentType.equals(contentType)) {
 			Engine.logEngine.debug("(GenericServlet) Override Content-Type requested to change : " + contentType + " to " + requestedContentType);

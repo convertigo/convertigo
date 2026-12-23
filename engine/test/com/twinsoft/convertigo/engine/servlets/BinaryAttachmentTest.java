@@ -180,7 +180,7 @@ public class BinaryAttachmentTest {
 		}
 	}
 
-	@Test public void restKeepsBase64ContentCustomHeadersAndContentTypeOverride() throws Exception {
+	@Test public void restKeepsBase64ContentCustomHeadersAndDeclaredContentType() throws Exception {
 		var xml = AttachmentManagerTest.attachment();
 		xml.setAttribute("encoding", "base64");
 		xml.setTextContent("AAH/DQo=");
@@ -190,10 +190,28 @@ public class BinaryAttachmentTest {
 				Map.of("__content_type", new String[] { "application/pdf" }));
 		assertEquals(5, sink.count);
 		assertEquals("5", sink.headers.get("Content-Length"));
-		assertEquals("application/pdf", sink.headers.get("Content-Type"));
+		// as the other requesters: a caller-provided content type outside the whitelist is ignored
+		assertEquals("application/octet-stream", sink.headers.get("Content-Type"));
 		assertEquals("kept", sink.headers.get("X-Example"));
 		assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(new byte[] { 0, 1, -1, 13, 10 }), sink.digest.digest());
 		assertTrue(sink.closed);
+	}
+
+	@Test public void restAppliesTheContentTypeRuleOfTheOtherRequesters() throws Exception {
+		var xml = AttachmentManagerTest.attachment();
+		xml.setAttribute("encoding", "base64");
+		xml.setTextContent("AAH/DQo=");
+		var attachment = com.twinsoft.convertigo.engine.AttachmentManager.getAttachment(xml);
+		for (var content : new Object[] { attachment, new byte[] { 1, 2 }, "{}" }) {
+			for (var requested : new String[] { "text/html", "image/svg+xml", "text/plain", "application/json" }) {
+				var sink = new Response();
+				sink.headers.put("Content-Type", "application/problem+json");
+				writeRestResponse(content, sink, Map.of("__content_type", new String[] { requested }));
+				var declared = content == attachment ? "application/octet-stream" : "application/problem+json";
+				var allowed = requested.equals("text/plain") || requested.equals("application/json");
+				assertEquals(allowed ? requested : declared, sink.headers.get("Content-Type"));
+			}
+		}
 	}
 
 	private void writeRestResponse(Object content, Response sink, Map<String, String[]> parameters) throws Exception {
@@ -266,6 +284,7 @@ public class BinaryAttachmentTest {
 				case "setStatus" -> { status = (Integer) args[0]; yield null; }
 				case "getHeaderNames" -> headers.keySet();
 				case "getOutputStream" -> this;
+				case "getWriter" -> new java.io.PrintWriter(this);
 				default -> null;
 			});
 		}
