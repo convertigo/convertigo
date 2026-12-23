@@ -513,11 +513,8 @@
 			<fieldset disabled={waiting} class="layout-y-stretch">
 				<p>Import a project from url like:</p>
 				<p class="font-medium">
-					<project name>
-						=<git or http URL>
-							[:path=<optional subpath>][:branch=<optional branch>]</optional></optional>
-						</git>
-					</project>
+					&lt;project name&gt;=&lt;git or http URL&gt;[:path=&lt;optional
+					subpath&gt;][:branch=&lt;optional branch&gt;]
 				</p>
 				<p>Or a Convertigo Archive HTTP(S) URL.</p>
 				<PropertyType
