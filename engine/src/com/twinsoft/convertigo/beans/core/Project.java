@@ -516,14 +516,7 @@ public class Project extends DatabaseObject implements IInfoProperty {
 	 * Retrieves the default connector.
 	 */
 	public Connector getDefaultConnector() throws EngineException {
-		if (defaultConnector == null) {
-			checkSubLoaded();
-			for (Connector connector : vConnectors)
-				if (connector.isDefault) {
-					defaultConnector = connector;
-					break;
-				}
-		}
+		findDefaultConnector();
 
 		// Report from 4.5: fix #401
 		if (defaultConnector == null) {
@@ -535,6 +528,21 @@ public class Project extends DatabaseObject implements IInfoProperty {
 			}
 		}
 
+		return defaultConnector;
+	}
+
+	/**
+	 * Retrieves the default connector, or null when the project has none, as a project of sequences only.
+	 */
+	public Connector findDefaultConnector() {
+		if (defaultConnector == null) {
+			checkSubLoaded();
+			for (Connector connector : vConnectors)
+				if (connector.isDefault) {
+					defaultConnector = connector;
+					break;
+				}
+		}
 		return defaultConnector;
 	}
 

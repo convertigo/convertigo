@@ -533,6 +533,19 @@ public abstract class GenericRequester extends Requester {
 		}
 	}
 
+	/**
+	 * Names the default connector for a request that names none, in a context that already ran in the project. A
+	 * project of sequences only has none, and only a transaction needs one, when it loads its connector.
+	 */
+	static void nameDefaultConnector(Context context) {
+		if (context.project != null && context.project.getName().equals(context.projectName)) {
+			var connector = context.project.findDefaultConnector();
+			if (connector != null) {
+				context.connectorName = connector.getName();
+			}
+		}
+	}
+
 	protected void handleParameter(Context context, String parameterName, String parameterValue) {
 		// This gives the required context name
 		if (parameterName.equals(Parameter.Context.getName())) {

@@ -74,6 +74,7 @@ tasks.named('check') {
 	dependsOn 'redisContextExpiredCopyTest'
 	dependsOn 'redisContextIndexTest'
 	dependsOn 'redisUnavailableTest'
+	dependsOn 'projectWithoutConnectorTest'
 	dependsOn 'siteClipperStoredContextTest'
 	dependsOn 'multipartUploadFolderTest'
 	dependsOn 'schedulerManagerLoadTest'
@@ -504,6 +505,15 @@ tasks.register('redisUnavailableTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.sessions.RedisUnavailableTest'
+}
+
+tasks.register('projectWithoutConnectorTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a sequence of a project without connector is called again in a context that already ran it.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.requesters.ProjectWithoutConnectorTest'
 }
 
 tasks.register('jsonGroupStepDateTest', JavaExec) {

@@ -332,13 +332,7 @@ public class InternalRequester extends GenericRequester {
 		}
 
 		if (!bConnectorGivenByUser) {
-			// a project of sequences only has no connector
-			if (context.project != null && context.project.getName().equals(context.projectName) && context.project.getDefaultConnector() != null) {
-				String defaultConnectorName = context.project.getDefaultConnector().getName();
-				if (!defaultConnectorName.equals(context.connectorName)) {
-					context.connectorName = defaultConnectorName;
-				}
-			}
+			nameDefaultConnector(context);
 		}
 
 		Engine.logContext.debug("Context initialized!");
