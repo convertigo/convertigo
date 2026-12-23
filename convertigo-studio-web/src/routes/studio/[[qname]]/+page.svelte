@@ -4316,6 +4316,10 @@
 	<StudioTreePanel
 		tagChange={treeTagChange}
 		dirtyProjects={dirtyProjectNames}
+		onProjectsModified={(names) => {
+			// the engine still holds the changes made before this page was loaded
+			for (const name of names) markProjectDirty(name, { snapshot: false });
+		}}
 		onTagsChanged={(result) => {
 			for (const name of result.dirtyProjects ?? []) markProjectDirty(name, { snapshot: false });
 			propertiesTagChange = { ...result, serial: Date.now() };

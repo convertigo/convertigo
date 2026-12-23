@@ -70,6 +70,7 @@
 	 *  tagChange?: any,
 	 *  onTagsChanged?: (result: any) => void,
 	 *  dirtyProjects?: Set<string>,
+	 *  onProjectsModified?: (names: string[]) => void,
 	 *  onMutation?: (mutation: import('./dnd').DboDropResult) => void | Promise<void>,
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onContextAction?: (event: { nodeId: string, action: any, result: any }) => void | Promise<void>,
@@ -103,6 +104,7 @@
 		tagChange = null,
 		onTagsChanged,
 		dirtyProjects = undefined,
+		onProjectsModified = () => {},
 		onMutation,
 		onMutationBusyChange,
 		onContextAction,
@@ -499,6 +501,12 @@
 		const serial = ++tagsRootRequest;
 		const response = await loadTreeRoot(tagsGrouped);
 		if (serial !== tagsRootRequest || !Array.isArray(response?.children)) return;
+		/** @param {any[]} nodes @returns {string[]} */
+		const modified = (nodes) =>
+			nodes.flatMap((node) =>
+				node.tagGroup ? modified(node.children ?? []) : node.modified ? [node.id] : []
+			);
+		onProjectsModified(modified(response.children));
 		// Loaded children belong to each displayed occurrence. The normal-tree cache can still be lazy.
 		// This request-local lookup is not reactive component state.
 		const previous = Object.create(null);

@@ -998,6 +998,30 @@ test.describe('work not applied or not saved', () => {
 		expect(seen).toEqual(['beforeunload']);
 	});
 
+	test('a project the engine holds modified asks before its reload, also in a new page', async ({
+		page
+	}) => {
+		/** @type {string[]} */
+		const questions = [];
+		page.on('dialog', async (dialog) => {
+			questions.push(dialog.message());
+			await dialog.dismiss();
+		});
+		await mockStudioServices(page);
+		await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			if (params.has('id') || params.has('ids')) return route.fallback();
+			await route.fulfill({
+				json: { children: [{ id: projectName, name: projectName, children: true, modified: true }] }
+			});
+		});
+		await page.goto('/studio/');
+		await expect(page.getByRole('button', { name: /^Save all/ })).toBeEnabled();
+		await page.getByRole('button', { name: 'Reload project', exact: true }).click();
+		await expect.poll(() => questions.length).toBe(1);
+		expect(questions[0]).toContain('has unsaved changes');
+	});
+
 });
 
 async function openTreeMenu(page, nodeId) {
