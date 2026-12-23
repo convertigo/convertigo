@@ -1189,6 +1189,24 @@ async function ensureTreeNodeExpanded(page, nodeId) {
 	}
 }
 
+test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
+	await mockStudioServices(page);
+	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
+		type: 'PasswordPlain', value: '••••••••••••••••', originalValue: '••••••••••••••••' };
+	await page.route('**/configuration.List', (route) => route.fulfill({
+		json: { admin: { category: { name: 'Notifications', displayName: 'Notifications', property } } }
+	}));
+	await page.goto('/admin/config/_/');
+	const password = page.locator('[name="NOTIFICATIONS_SMTP_PASSWORD"]');
+	const save = page.getByRole('button', { name: 'Save changes' });
+	await password.press('x');
+	await password.press('Backspace');
+	await expect(password).toHaveValue('');
+	await expect(save).toBeDisabled();
+	await page.getByRole('button', { name: 'Clear SMTP password' }).click();
+	await expect(save).toBeEnabled();
+});
+
 /**
  * Opens the backend page of the project from the dashboard list: the preview server only serves the prerendered pages.
  * @param {import('@playwright/test').Page} page
