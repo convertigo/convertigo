@@ -38,7 +38,8 @@ it('tells each line once, by source', () => {
 it('offers to rename everywhere, and only when every usage is sure', () => {
 	const sure = show({ change: [usage(page, 3)], unsure: [], other: [usage('a.js', 1)] });
 	expect(sure).toContain('Rename everywhere');
-	expect(sure).toContain('Same name, something else: not changed');
+	expect(sure).toContain('Data already saved does not change.');
+	expect(sure).toContain('which this rename leaves as they are');
 	const refused = show({ change: [usage(page, 3)], unsure: [usage('b.js', 2)], other: [] });
 	expect(refused).not.toContain('Rename everywhere');
 	expect(refused).toContain('b.js');

@@ -1225,7 +1225,7 @@
 				{:else}
 					<SaveCancelButtons
 						class="w-fit"
-						saveLabel="Apply"
+						saveLabel="Apply code"
 						cancelLabel="Cancel"
 						onSave={saveEditor}
 						onCancel={cancelEditor}

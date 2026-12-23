@@ -28,7 +28,7 @@ describe('A source of the code editor changed elsewhere', () => {
 	it('is told in one line that names the way out', () => {
 		expect(SOURCE_CHANGED_ELSEWHERE).not.toMatch(/\n/);
 		expect(SOURCE_CHANGED_ELSEWHERE).toMatch(/changed elsewhere/);
-		expect(SOURCE_CHANGED_ELSEWHERE).toMatch(/Apply will be refused/);
+		expect(SOURCE_CHANGED_ELSEWHERE).toMatch(/Apply code will be refused/);
 		expect(SOURCE_CHANGED_ELSEWHERE).toMatch(/Cancel/);
 	});
 });

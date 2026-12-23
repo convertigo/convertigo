@@ -16,4 +16,4 @@ export function storedSourceAction({ revision, storedRevision, dirty }) {
 
 /** the line a tab with changes shows once its source changed elsewhere */
 export const SOURCE_CHANGED_ELSEWHERE =
-	'This source was changed elsewhere while you were editing it: Apply will be refused. Cancel drops your changes and shows the current source.';
+	'This source was changed elsewhere while you were editing it: Apply code will be refused. Cancel drops your changes and shows the current source.';
