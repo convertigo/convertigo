@@ -537,6 +537,33 @@ public class ProjectLibrariesTest {
 	}
 
 	@Test
+	public void aReloadUsesTheReplacedJarWhenSourcesStillDoNotCompile() throws Exception {
+		var library = jar(new File(libs, "hello.jar"), hello("v1"));
+		src(libs, BROKEN, Map.of());
+		var original = libraryProject();
+		var first = ProjectLibraries.classLoader(original);
+		assertEquals("v1", version(first));
+		jar(library, hello("v2-replaced"));
+		var reloaded = libraryProject();
+		ProjectLibraries.projectReloaded(reloaded);
+		var replacement = ProjectLibraries.classLoader(reloaded);
+		assertEquals("v2-replaced", version(replacement));
+		assertThrows(ClassNotFoundException.class, () -> replacement.loadClass("app.Greeter"));
+	}
+
+	@Test
+	public void keepsWorkingSourcesAndLibrariesWhenAReplacementJarIsIncompatible() throws Exception {
+		var library = jar(new File(libs, "hello.jar"), hello("v1"));
+		src(libs, greeter("hello"), Map.of());
+		var working = load();
+		jar(library, Map.of("lib.Other", "package lib; public class Other { }"));
+
+		var reloaded = load();
+		assertSame(working, reloaded);
+		assertEquals("hello v1 Engine", call(reloaded.loadClass("app.Greeter"), "greet"));
+	}
+
+	@Test
 	public void compilationErrorsTellTheFileAndTheLine() throws Exception {
 		var src = src(libs, BROKEN, Map.of());
 		var error = assertThrows(ProjectSources.CompilationException.class,

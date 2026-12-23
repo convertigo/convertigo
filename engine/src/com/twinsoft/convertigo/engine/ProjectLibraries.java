@@ -53,8 +53,8 @@ import com.twinsoft.convertigo.engine.util.Log4jHelper;
  * When the libraries change, the next generation is built, in the background on a server, before answering in the
  * Studio where a library is replaced to be used at once, and it replaces the current one for the next requests. The
  * running requests finish with the generation they started with. A project loaded again with the same libraries keeps
- * its generation. When its sources do not compile, a project keeps its current generation, or gets one without the
- * classes of its sources.
+ * its generation. When its sources do not compile, a project keeps its current generation if it has the classes of
+ * its sources or if its libraries are unchanged. Otherwise it gets a generation without the classes of its sources.
  * <p>
  * A replaced generation is retired: once its resources are no longer in use, or after a time limit, the engine releases
  * what it keeps for it (see {@link Holder}), and the garbage collector reclaims it when nothing else uses it, so an
@@ -218,6 +218,7 @@ public final class ProjectLibraries {
 		private final ReentrantLock checking = new ReentrantLock();
 		private final AtomicReference<Project> reloadedProject = new AtomicReference<>();
 		private volatile ProjectClassLoader current;
+		private String librariesFingerprint;
 		private volatile String stamp;
 		private volatile long nextCheck;
 		private volatile long removedAt;
@@ -312,6 +313,8 @@ public final class ProjectLibraries {
 					stamp = newStamp;
 					return;
 				}
+				var newLibrariesFingerprint = ClasspathSnapshot.fingerprint(entries.stream()
+						.filter(entry -> entry.kind() == ClasspathSnapshot.Kind.LIBRARY).toList());
 				synchronized (lock(name)) {
 					File snapshot = null;
 					File snapshots = null;
@@ -322,12 +325,14 @@ public final class ProjectLibraries {
 							snapshot = ClasspathSnapshot.prepare(name, entries, snapshots, fingerprint,
 									ProjectSources.Compilation.of(mayCompile));
 						} catch (ProjectSources.CompilationException e) {
-							// not compiled again until the libraries change
-							stamp = newStamp;
-							error("Libraries of the project " + name + ": " + e.getMessage() + (previous != null
+							boolean keepPrevious = previous != null && (newLibrariesFingerprint.equals(librariesFingerprint)
+									|| !previous.getFingerprint().endsWith(ClasspathSnapshot.WITHOUT_SOURCES));
+							error("Libraries of the project " + name + ": " + e.getMessage() + (keepPrevious
 									? "\nThe project keeps its previous libraries."
 									: "\nThe project uses its libraries without the classes of these sources."));
-							if (previous != null) {
+							if (keepPrevious) {
+								// not compiled again until the class path changes
+								stamp = newStamp;
 								return;
 							}
 							snapshot = ClasspathSnapshot.prepare(name, entries, snapshots, fingerprint, ProjectSources.Compilation.FAILED);
@@ -339,6 +344,7 @@ public final class ProjectLibraries {
 					if (background && beforeSwap != null) {
 						beforeSwap.run();
 					}
+					librariesFingerprint = newLibrariesFingerprint;
 					current = next;
 					stamp = newStamp;
 					waitingForBuild = !mayCompile && generationFingerprint.endsWith(ClasspathSnapshot.WITHOUT_SOURCES);
