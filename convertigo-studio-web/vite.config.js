@@ -71,6 +71,8 @@ export default defineConfig(({ command }) => {
 		// tests/ holds the Playwright specs, run by playwright test
 		test: {
 			include: ['src/**/*.{test,spec}.{js,ts}'],
+			// the transformed modules kept on disk lose the style of a component at the next run
+			fsModuleCache: false,
 			// a test file runs Svelte and SvelteKit in their browser build with: @vitest-environment svelte-client
 			alias: {
 				'vitest-environment-svelte-client': fileURLToPath(
