@@ -193,6 +193,14 @@ public class FlowStudioTargetTest {
 		assertEquals("@.Orders2.rows", value.getString("other"));
 	}
 
+	@Test public void aReaderOfTheRequestableOfItsOwnProjectKeepsIt() throws Exception {
+		var call = writable("CallSequence", "{\"props\":{\"requestable\":\"Depot.Orders\"}}");
+		var text = writable("Text", "{\"props\":{\"own\":\"@.Orders.rows\",\"theirs\":\"@Depot.Orders.rows\"}}");
+		assertTrue(FlowStudioSupport.renameTarget(writable("page", "{}", call, text), "Depot.Orders", "Depot.Sales"));
+		assertEquals("@.Orders.rows", text.getDefinitionProperty("own"));
+		assertEquals("@Depot.Sales.rows", text.getDefinitionProperty("theirs"));
+	}
+
 	@Test public void theCallsOfARequestableSendARenamedInput() throws Exception {
 		var sent = writable("flow.call", "{\"props\":{\"requestable\":\".Orders\",\"input\":{\"id\":1,\"day\":2}}}");
 		var variable = writable("Variable", "{\"props\":{\"name\":\"id\",\"value\":\"3\"}}");

@@ -331,7 +331,7 @@ public class References extends JSonService {
 	private static JSONObject node(DatabaseObject dbo) throws Exception {
 		return new JSONObject()
 				.put("id", dbo.getQName(true))
-				.put("name", dbo.getName())
+				.put("name", dbo instanceof FlowVirtualObject ? dbo.toString() : dbo.getName())
 				.put("type", dbo.getDatabaseType())
 				.put("icon", "studio.dbo.GetIcon?iconPath=" + Get.iconPath(dbo));
 	}

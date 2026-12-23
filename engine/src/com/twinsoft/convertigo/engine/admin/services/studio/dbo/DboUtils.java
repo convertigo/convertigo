@@ -526,6 +526,8 @@ public class DboUtils {
 			try {
 				String oldQName = dbo.getFullQName();
 				dbo.setName((String) newValue);
+				// the name it took, with a number when another object has the one asked
+				newValue = dbo.getName();
 				dbo.hasChanged = true;
 				map.addEvent(oldQName, "name", dbo, oldValue, newValue);
 			} catch (Exception e) {

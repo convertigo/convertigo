@@ -876,7 +876,9 @@ public class FlowStudioSupport {
 	private static void renameResults(DatabaseObject root, String oldName, String newName) throws Exception {
 		var oldLocal = oldName.substring(oldName.indexOf('.'));
 		var newLocal = newName.substring(newName.indexOf('.'));
-		var read = java.util.regex.Pattern.compile("(^|@)(" + java.util.regex.Pattern.quote(oldLocal) + "|"
+		// ".Seq" is the one of the project that reads it
+		var own = root.getProject() != null && oldName.startsWith(root.getProject().getName() + ".");
+		var read = java.util.regex.Pattern.compile("(^|@)(" + (own ? java.util.regex.Pattern.quote(oldLocal) + "|" : "")
 				+ java.util.regex.Pattern.quote(oldName) + ")(?![A-Za-z0-9_$-])");
 		var changes = new LinkedHashMap<FlowVirtualObject, Map<String, Object>>();
 		walkNodes(root, node -> {
