@@ -1307,6 +1307,9 @@ public class FlowEngineBridge {
 				request.put("write", false).put("persist", false);
 			}
 			var response = invoke(engineQName, "authoringMutate", request, null, null, null);
+			if (flowEngine != null) {
+				afterWrittenTexts(flowEngine, response, true);
+			}
 			if (flowEngine != null && response.optBoolean("ok", false) && !request.optBoolean("dryRun", false)) {
 				// Providers return source text; the owner alone manages working copies.
 				// Validate the complete batch before advancing the Engine source too.
@@ -1493,22 +1496,7 @@ public class FlowEngineBridge {
 			if (response.optBoolean("ok", false) && response.has("source")) {
 				flowEngine.setEngineSource(response.optString("source", flowEngine.getEngineSource()));
 			}
-			if (response.optBoolean("written", false)) {
-				// a change of another file, as the entity model, leaves the Engine source as it was
-				flowEngine.clearFlowVirtualChildrenCache();
-				invalidateProjectDataCaches(request.getString("projectDir"));
-			}
-			var texts = (JSONArray) response.remove("writtenTexts");
-			if (texts != null && flowEngine.getProject() != null) {
-				if (!"restoreTexts".equals(request.getJSONObject("mutation").optString("op"))) {
-					com.twinsoft.convertigo.beans.flow.FlowModelChanges.written(flowEngine.getProject(), texts);
-				}
-				var paths = new ArrayList<String>();
-				for (var i = 0; i < texts.length(); i++) {
-					paths.add(new File(request.getString("projectDir"), texts.getJSONObject(i).getString("path")).getPath());
-				}
-				FlowStudioSupport.afterSourceMutations(flowEngine, paths);
-			}
+			afterWrittenTexts(flowEngine, response, !"restoreTexts".equals(request.getJSONObject("mutation").optString("op")));
 			var sources = (JSONObject) response.remove("sourceChanges");
 			if (sources != null && response.optBoolean("ok", false)) {
 				// the working copies that name what was renamed
@@ -1528,6 +1516,27 @@ public class FlowEngineBridge {
 		} catch (JSONException e) {
 			throw new EngineException("Unable to build FlowEngine mutation request.", e);
 		}
+	}
+
+	/** The files a change of the entity model wrote at once: the undo history follows them, their former readings are dropped. */
+	private static void afterWrittenTexts(FlowEngine flowEngine, JSONObject response, boolean undoable) throws EngineException, JSONException {
+		if (response.optBoolean("written", false)) {
+			// a change of another file, as the entity model, leaves the Engine source as it was
+			flowEngine.clearFlowVirtualChildrenCache();
+			invalidateProjectDataCaches(flowEngine.getProject() == null ? "" : flowEngine.getProject().getDirPath());
+		}
+		var texts = (JSONArray) response.remove("writtenTexts");
+		if (texts == null || flowEngine.getProject() == null) {
+			return;
+		}
+		if (undoable) {
+			com.twinsoft.convertigo.beans.flow.FlowModelChanges.written(flowEngine.getProject(), texts);
+		}
+		var paths = new ArrayList<String>();
+		for (var i = 0; i < texts.length(); i++) {
+			paths.add(new File(flowEngine.getProject().getDirPath(), texts.getJSONObject(i).getString("path")).getPath());
+		}
+		FlowStudioSupport.afterSourceMutations(flowEngine, paths);
 	}
 
 	public JSONObject applySourceMutation(FlowEngine flowEngine, String sourcePath, JSONObject mutation) throws EngineException {

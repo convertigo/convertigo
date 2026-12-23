@@ -146,6 +146,21 @@ public class FlowEntityFieldRenameTest {
 		return project.getDirFile().toPath().resolve("_flow/flows/late.flow.js");
 	}
 
+	@Test public void aFieldAddedByThePaletteIsUndoneAndRedone() throws Exception {
+		var provider = new Provider();
+		var added = provider.authoringMutate(owner, new JSONObject().put("surface", "virtual").put("mutation", new JSONObject()
+				.put("op", "merge").put("__engineMutationPath", "entities.Item.fields.note").put("value", new JSONObject().put("type", "text"))));
+		assertTrue(added.toString(), added.getBoolean("ok"));
+		assertFalse("the sources stay on the server", added.has("writtenTexts"));
+		var after = Files.readString(model);
+		assertTrue(after, after.contains("note:"));
+		assertEquals(1, FlowModelChanges.current(project));
+		FlowModelChanges.restore(project, provider, 0);
+		assertEquals(MODEL, Files.readString(model));
+		FlowModelChanges.restore(project, provider, 1);
+		assertEquals(after, Files.readString(model));
+	}
+
 	@Test public void aFileChangedSinceIsNeverOverwritten() throws Exception {
 		var provider = new Provider();
 		provider.applyMutation(owner, rename("name", "title"), false);
