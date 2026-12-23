@@ -355,7 +355,8 @@ public class CompressionFilter implements Filter {
 			if (mode != Mode.undecided) {
 				return mode;
 			}
-			if (HeaderName.ContentDisposition.has(this)) {
+			// a body already encoded is sent as is, with its length
+			if (HeaderName.ContentDisposition.has(this) || HeaderName.ContentEncoding.has(this)) {
 				mode = Mode.identity;
 				applyPendingContentLength();
 				return mode;

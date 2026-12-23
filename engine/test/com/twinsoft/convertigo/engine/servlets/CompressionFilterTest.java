@@ -8,19 +8,32 @@
  */
 package com.twinsoft.convertigo.engine.servlets;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.BiFunction;
+import java.util.zip.GZIPOutputStream;
 
+import org.apache.log4j.Logger;
 import org.junit.Test;
 
+import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.servlets.CompressionFilter.CompressionEncoding;
 
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 public class CompressionFilterTest {
 	private final CompressionFilter filter = new CompressionFilter();
@@ -62,6 +75,66 @@ public class CompressionFilterTest {
 		}
 	}
 
+	@Test
+	public void keepsTheBodyAndTheLengthOfAResponseAlreadyEncoded() throws Exception {
+		Engine.logEngine = Logger.getLogger("compression-filter-test");
+		EnginePropertiesManager.initProperties();
+		var encoded = new ByteArrayOutputStream();
+		try (var gzip = new GZIPOutputStream(encoded)) {
+			gzip.write("{\"value\":1}".repeat(100).getBytes());
+		}
+		for (var accepted : new String[] { "gzip", "br", "zstd", "gzip, br, zstd" }) {
+			var headers = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+			var client = new ByteArrayOutputStream();
+			filter.doFilter(request(accepted), response(headers, client), (request, response) -> {
+				((HttpServletResponse) response).setHeader("Content-Type", "application/json");
+				((HttpServletResponse) response).setHeader("Content-Encoding", "gzip");
+				response.setContentLength(encoded.size());
+				response.getOutputStream().write(encoded.toByteArray());
+			});
+			assertEquals("gzip", headers.get("Content-Encoding"));
+			assertEquals(String.valueOf(encoded.size()), headers.get("Content-Length"));
+			assertArrayEquals(accepted, encoded.toByteArray(), client.toByteArray());
+
+			headers.clear();
+			client.reset();
+			filter.doFilter(request(accepted), response(headers, client), (request, response) -> {
+				((HttpServletResponse) response).setHeader("Content-Type", "application/json");
+				response.getOutputStream().write("{\"value\":1}".repeat(100).getBytes());
+			});
+			assertEquals(accepted.endsWith("zstd") ? "zstd" : accepted, headers.get("Content-Encoding"));
+			assertTrue(client.size() < 100);
+		}
+	}
+
+	private static HttpServletRequest request(String acceptEncoding) {
+		return proxy(HttpServletRequest.class, (name, args) -> switch (name) {
+			case "getRequestURI" -> "/convertigo/projects/sample/.json";
+			case "getContextPath" -> "/convertigo";
+			case "getHeader" -> "Accept-Encoding".equalsIgnoreCase((String) args[0]) ? acceptEncoding : null;
+			default -> null;
+		});
+	}
+
+	private static HttpServletResponse response(Map<String, String> headers, ByteArrayOutputStream client) {
+		var output = new BufferedResponse(client);
+		return proxy(HttpServletResponse.class, (name, args) -> switch (name) {
+			case "setHeader", "addHeader" -> headers.put((String) args[0], (String) args[1]);
+			case "containsHeader" -> headers.containsKey(args[0]);
+			case "getHeader" -> headers.get(args[0]);
+			case "getHeaders" -> List.of();
+			case "getOutputStream" -> output;
+			default -> null;
+		});
+	}
+
+	private static <T> T proxy(Class<T> type, BiFunction<String, Object[], Object> calls) {
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, (proxy, method, args) -> {
+			var result = calls.apply(method.getName(), args);
+			return method.getReturnType() == void.class ? null : result;
+		}));
+	}
+
 	private static class BufferedResponse extends ServletOutputStream {
 		private final BufferedOutputStream buffer;
 
@@ -77,6 +150,11 @@ public class CompressionFilterTest {
 		@Override
 		public void flush() throws IOException {
 			buffer.flush();
+		}
+
+		@Override
+		public void close() throws IOException {
+			flush();
 		}
 
 		@Override
