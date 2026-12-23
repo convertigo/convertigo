@@ -116,7 +116,7 @@ COPY ./third-party-notices.txt /tmp/third-party-notices.txt
 RUN set -eu; \
     if [ "$CONVERTIGO_NODE_RUNTIME" != true ]; then rm /tmp/third-party-notices.txt; exit 0; fi; \
     case "$(dpkg --print-architecture)" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) exit 1 ;; esac; \
-    node_version=v26.15.0; \
+    node_version=v26.15.1; \
     node_archive="node-${node_version}-linux-${node_arch}.tar.gz"; \
     cd /tmp; \
     curl -fsSLO "https://nodejs.org/dist/${node_version}/${node_archive}"; \
