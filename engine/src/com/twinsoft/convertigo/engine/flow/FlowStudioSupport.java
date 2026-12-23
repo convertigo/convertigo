@@ -935,7 +935,7 @@ public class FlowStudioSupport {
 	}
 
 	/** The start of a reference, with the spaces the runtime trims. */
-	private static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("[\\s\\u00a0\\ufeff]*@");
+	private static final java.util.regex.Pattern REFERENCE = java.util.regex.Pattern.compile("[\\s\\p{Z}\\ufeff]*@");
 
 	/** A copy of a property value whose result keys (actionId) and "@" references are rewritten. */
 	static Object renamedResult(Object value, String key, String oldName, String newName, boolean own) {

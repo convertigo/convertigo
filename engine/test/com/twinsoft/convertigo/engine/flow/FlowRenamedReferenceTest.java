@@ -15,6 +15,7 @@ public class FlowRenamedReferenceTest {
 		assertEquals("@.Sales.items", renamed("@.Orders.items", "source"));
 		assertEquals(" @Shop.Sales#main.items", renamed(" @Shop.Orders#main.items", "source"));
 		assertEquals("\u00a0@.Sales.items", renamed("\u00a0@.Orders.items", "source"));
+		assertEquals("\u202f@.Sales.items", renamed("\u202f@.Orders.items", "source"));
 		assertEquals("Shop.Sales", renamed("Shop.Orders", "actionId"));
 		assertEquals(".Sales", renamed(".Orders", "actionId"));
 		assertEquals("@.OrdersOld.items", renamed("@.OrdersOld.items", "source"));
