@@ -74,6 +74,7 @@
 	import MdiDatabaseClockOutline from '~icons/mdi/database-clock-outline';
 	import MdiDatabaseImportOutline from '~icons/mdi/database-import-outline';
 	import MdiDatabaseOutline from '~icons/mdi/database-outline';
+	import MdiDatabaseSearchOutline from '~icons/mdi/database-search-outline';
 	import MdiDatabaseSyncOutline from '~icons/mdi/database-sync-outline';
 	import MdiDebugStepInto from '~icons/mdi/debug-step-into';
 	import MdiDebugStepOut from '~icons/mdi/debug-step-out';
@@ -309,6 +310,7 @@
 		'mdi:content-copy': MdiContentCopy,
 		'mdi:cube-outline': MdiCubeOutline,
 		'mdi:database-clock-outline': MdiDatabaseClockOutline,
+		'mdi:database-search-outline': MdiDatabaseSearchOutline,
 		'mdi:database-sync-outline': MdiDatabaseSyncOutline,
 		'mdi:database': MdiDatabase,
 		'mdi:delete-outline': MdiDeleteOutline,

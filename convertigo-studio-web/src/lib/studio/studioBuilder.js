@@ -10,8 +10,10 @@ export async function resolveStudioBuilder(projectName, { menu, children }) {
 	if (!builders.length) {
 		const response = await children(projectName);
 		// Folder and file ids are not DatabaseObjects and cannot have context actions.
-		const objects = (response?.children ?? []).filter(
-			(node) => node.id && !node.id.includes(':') && !node.id.includes('/')
+		// The pages and the entities shown under the project are parts of one of these objects.
+		const nodes = response?.children ?? [];
+		const objects = nodes.filter(
+			(node) => node.id && !node.id.includes(':') && !node.id.includes('/') && !node.display
 		);
 		const menus = await Promise.all(objects.map((node) => menu(node.id)));
 		builders = menus.flatMap((response) => (response?.menu ?? response)?.builders ?? []);

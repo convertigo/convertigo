@@ -47,6 +47,7 @@
 		tellMergedObjects,
 		treeMerge
 	} from './treeMerge.svelte.js';
+	import { shownParentIds } from './treeSections.js';
 	import { treeSelectionOf } from './treeSelection.svelte.js';
 
 	/** the part of the width of the view the column of the comments goes to at most */
@@ -129,10 +130,13 @@
 	let tagsDialog;
 	const { checkChildren, checkNodes, checkPath } = createProjectTree({
 		equivalentIds: equivalentDboObjectIds,
-		parameters: () => ({ tagsGrouped }),
+		parameters: () => ({ tagsGrouped, display: true }),
 		// what appears in or vanishes from a branch read again tells what an agent of the Assistant changed
 		onChildren: (id, previous, children) => {
 			if (!tagsGrouped) agentTreeChildren(id, previous, children);
+			if (!Array.isArray(previous)) {
+				keepExpanded(children.filter((row) => row.display?.open).map((row) => row.id));
+			}
 		}
 	});
 	/** @type {Record<string, any>} */
@@ -971,7 +975,7 @@
 	async function handleMutation(mutation, context) {
 		remapExpandedTreeIds(expandedNodeIds, mutation, equivalentDboObjectIds);
 		const contextIds = mutationDboContextIds(mutation);
-		keepExpanded(contextIds);
+		keepParentsExpanded(contextIds);
 		const targetRoots = context?.targetParentNode ? [context.targetParentNode] : rootChildren;
 		let updatedLocally = applyProjectedTreeMutation(
 			rootChildren,
@@ -1070,7 +1074,7 @@
 		if (!parentIds.length) {
 			return;
 		}
-		keepExpanded(parentIds);
+		keepParentsExpanded(parentIds);
 		const projectionIds = projectionBranchIds(mutation);
 		// with what the tree read below an object whose source was applied
 		await refreshAffectedParents([
@@ -1104,6 +1108,14 @@
 		if (changed) {
 			expandedNodeIds = nextExpanded;
 		}
+	}
+
+	/** @param {string[]} ids the objects around a change, whose rows open */
+	function keepParentsExpanded(ids) {
+		const rows = findNodeById(projectOfNode(ids[0] ?? ''))?.children;
+		keepExpanded(
+			shownParentIds(ids, Array.isArray(rows) ? rows.flatMap((row) => row.sections ?? []) : [])
+		);
 	}
 
 	/**
@@ -1142,8 +1154,14 @@
 			visited.add(id);
 			const visit = (children) => {
 				for (const node of children) {
-					if (!node.tagGroup && node?.id && areEquivalentDboObjectIds(node.id, id))
+					if (!node.tagGroup && node?.id && areEquivalentDboObjectIds(node.id, id)) {
 						nodes.push(node);
+						// what the tree shows of it directly under the project
+						for (const section of node.sections ?? []) {
+							const shown = findNodeById(section);
+							if (Array.isArray(shown?.children) && !nodes.includes(shown)) nodes.push(shown);
+						}
+					}
 					if (Array.isArray(node?.children)) visit(node.children);
 				}
 			};
@@ -1629,7 +1647,7 @@
 				gitDecoration={gitDecorations[node.id]}
 				{expandedNodeIds}
 				onSetExpanded={setNodeExpanded}
-				onKeepExpanded={keepExpanded}
+				onKeepExpanded={keepParentsExpanded}
 				onLoadChildren={loadChildren}
 				onMutation={handleMutation}
 				{onMutationBusyChange}

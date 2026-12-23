@@ -84,6 +84,11 @@ import com.twinsoft.convertigo.engine.studio.NativeJsonSupport;
 						type = Type.BOOLEAN
 					),
 				@ServiceParameterDefinition(
+						name = "display",
+						description = "true to show the categories of a project where their provider asks, as the tree of the web Studio",
+						type = Type.BOOLEAN
+					),
+				@ServiceParameterDefinition(
 						name = "ids",
 						description = "the JSON array of the ids of the objects to read",
 						type = Type.JSON
@@ -108,6 +113,7 @@ public class Get extends JSonService {
 				Boolean.parseBoolean(request.getParameter("profile")), "studio.treeview.Get");
 		try (var editor = com.twinsoft.convertigo.engine.debug.JavascriptDebugger.participantEditor(request)) {
 		var flow = "true".equals(request.getParameter("flow"));
+		var display = "true".equals(request.getParameter("display"));
 		var groupedTags = "true".equals(request.getParameter("tagsGrouped"));
 		try { com.twinsoft.convertigo.engine.tags.TagManager.get().reconcile(); }
 		catch (java.io.IOException e) { response.put("tagsDiagnostic", e.getMessage()); }
@@ -117,14 +123,14 @@ public class Get extends JSonService {
 			var jids = new JSONArray(ids);
 			for (int i = 0; i < jids.length(); i++) {
 				var id = jids.getString(i);
-				var children = getChildren(id, flow);
+				var children = display ? displayed(id, flow) : getChildren(id, flow);
 				response.put(id, groupedTags ? com.twinsoft.convertigo.engine.admin.services.studio.tags.TreeProjection.apply(id, children) : children);
 			}
 			return;
 		}
 		
 		var id = request.getParameter("id");
-		var children = getChildren(id, flow);
+		var children = display ? displayed(id, flow) : getChildren(id, flow);
 		response.put("children", groupedTags ? com.twinsoft.convertigo.engine.admin.services.studio.tags.TreeProjection.apply(id, children) : children);
 		response.put("id", id);
 		// the Studio opens: the authoring responses it asks first are prepared in the background, those of an opened project first
@@ -136,6 +142,40 @@ public class Get extends JSonService {
 		} finally {
 			FlowStudioSupport.finishPerformanceProfile(profileOwner, response);
 		}
+	}
+
+	/** The children of an object as their provider asks to show them: directly under the project instead of below it. */
+	private JSONArray displayed(String id, boolean flow) throws Exception {
+		var rows = new JSONArray();
+		var project = id != null && !id.contains("/") && isProjectQName(id)
+				? Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id) : null;
+		if (project != null) {
+			raise(project.getFlowEngine(), rows, flow);
+		}
+		var children = getChildren(id, flow);
+		for (var i = 0; i < children.length(); i++) {
+			var display = children.getJSONObject(i).optJSONObject("display");
+			if (display == null || !display.has("under")) {
+				rows.put(children.get(i));
+			}
+		}
+		return rows;
+	}
+
+	private void raise(DatabaseObject parent, JSONArray rows, boolean flow) throws Exception {
+		for (var child : parent == null ? List.<DatabaseObject>of() : parent.getDatabaseObjectChildren()) {
+			var display = display(child);
+			if (display != null && display.has("under")) {
+				rows.put(getNode(child, false, flow));
+			} else if (display != null) {
+				raise(child, rows, flow);
+			}
+		}
+	}
+
+	private static JSONObject display(DatabaseObject dbo) {
+		var info = dbo instanceof FlowVirtualObject object ? object.getVirtualInfoObject() : null;
+		return info == null ? null : info.optJSONObject("display");
 	}
 
 	private JSONArray getChildren(String id, boolean flow) throws Exception {
@@ -287,6 +327,10 @@ public class Get extends JSonService {
 				obj.put("sourceFile", virtual.getProject().getName() + "//" + file);
 				obj.put("sourceFilePath", virtual.getVirtualPath());
 			}
+		}
+		var display = display(dbo);
+		if (display != null) {
+			obj.put("display", display);
 		}
 		var comment = Comment.firstLine(dbo.getComment());
 		if (!comment.isBlank()) {

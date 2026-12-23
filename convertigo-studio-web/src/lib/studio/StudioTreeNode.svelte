@@ -38,6 +38,7 @@
 	import StudioTreeNode from './StudioTreeNode.svelte';
 	import { nodeDiff, treeDiff } from './treeDiff.svelte.js';
 	import { mergeOfNode } from './treeMerge.svelte.js';
+	import { clickedNodeId, inTreeSection } from './treeSections.js';
 	import {
 		clearTreeSelection,
 		selectTreeRange,
@@ -164,6 +165,14 @@
 	/** the change of the object since the commit of the Git mode, and whether it holds changed objects */
 	let diffOf = $derived(nodeDiff(node?.id ?? ''));
 	let change = $derived(diffOf.change);
+	/** whether it holds changed objects, other than the ones the tree shows under the project */
+	let holdsChange = $derived(
+		diffOf.ancestor &&
+			(!node?.sections ||
+				Object.keys(diffOf.diff?.byId ?? {}).some(
+					(id) => isAncestorSelectionNode(node.id, id) && !inTreeSection(node, id)
+				))
+	);
 	/** the objects removed since the commit, shown where they were */
 	let ghosts = $derived.by(() => {
 		const diff = diffOf.diff;
@@ -176,7 +185,10 @@
 			(Array.isArray(node.children) ? node.children : []).map((child) => child?.id)
 		);
 		const orphans = (diff.ghostsByObject[node.id] ?? []).filter(
-			(ghost) => ghost.parentId !== node.id && !childIds.has(ghost.parentId)
+			(ghost) =>
+				ghost.parentId !== node.id &&
+				!childIds.has(ghost.parentId) &&
+				!inTreeSection(node, ghost.parentId)
 		);
 		return [...own, ...orphans];
 	});
@@ -196,7 +208,10 @@
 		return [
 			...(merge.ghosts[node.id] ?? []),
 			...Object.entries(merge.ghosts)
-				.filter(([parentId]) => parentId !== node.id && !childIds.has(parentId))
+				.filter(
+					([parentId]) =>
+						parentId !== node.id && !childIds.has(parentId) && !inTreeSection(node, parentId)
+				)
 				.flatMap(([, items]) => items.filter((item) => item.objectParentId === node.id))
 		];
 	});
@@ -208,7 +223,7 @@
 			diffOf.diff &&
 			!diffOf.diff.loading &&
 			!change &&
-			!diffOf.ancestor &&
+			!holdsChange &&
 			depth > 0
 		)
 	);
@@ -273,6 +288,8 @@
 		revision;
 		return node?.icon;
 	});
+	/** an object shown before its own icon is known: its glyph takes the tint of these icons */
+	let glyph = $derived(Boolean(iconify) && !(typeof icon === 'string' && icon.includes('?')));
 	/** what the object is the default of, as the Eclipse Studio marks it */
 	let defaultOf = $derived.by(() => {
 		dataSerial;
@@ -296,7 +313,9 @@
 					? `${label} — Unreachable because an ancestor is disabled`
 					: defaultOf
 						? `${label} — ${defaultOf}`
-						: undefined
+						: clickedNodeId(node) !== (node?.id ?? '')
+							? `${label} — Shows what it describes; its text opens from a right click`
+							: undefined
 	);
 	let paddingLeft = $derived(`${depth * 0.62 + 0.14}rem`);
 	/** the indent guide of the children, under the chevron of their parent */
@@ -357,7 +376,7 @@
 					(member) =>
 						isEquivalentNodeId(member.id, target) || isAncestorSelectionNode(member.id, target)
 				)
-			: isAncestorSelectionNode(nodeId, target);
+			: isAncestorSelectionNode(nodeId, target) && !inTreeSection(node, target);
 		if (
 			!target ||
 			!nodeId ||
@@ -389,7 +408,8 @@
 		const shouldRefresh =
 			expanded ||
 			(Boolean(target && nodeId) &&
-				(isEquivalentNodeId(nodeId, target) || isAncestorSelectionNode(nodeId, target)));
+				(isEquivalentNodeId(nodeId, target) ||
+					(isAncestorSelectionNode(nodeId, target) && !inTreeSection(node, target))));
 		if (!shouldRefresh || !isBranch || !nodeId) {
 			return;
 		}
@@ -575,7 +595,7 @@
 			return;
 		}
 		clearTreeSelection();
-		selectedId = id;
+		selectedId = event ? clickedNodeId(node) : id;
 	}
 
 	/** the menu of an object of the selection acts on all the objects selected, as its right click */
@@ -1426,7 +1446,7 @@
 					class="studio-tree-node__content studio-tree-node__content--rename"
 					onsubmit={commitRename}
 				>
-					<span class="studio-tree-node__icon">
+					<span class="studio-tree-node__icon" class:studio-tree-node__icon--glyph={glyph}>
 						{#if typeof icon === 'string' && icon.includes('?')}
 							<AutoSvg class="h-4 w-4" fill="currentColor" src="{getUrl()}{icon}" alt="" />
 						{:else if iconify}
@@ -1486,7 +1506,7 @@
 								? onTreeAction(node.open, node.id)
 								: toggleExpanded(event)}
 				>
-					<span class="studio-tree-node__icon">
+					<span class="studio-tree-node__icon" class:studio-tree-node__icon--glyph={glyph}>
 						{#if typeof icon === 'string' && icon.includes('?')}
 							<AutoSvg class="h-4 w-4" fill="currentColor" src="{getUrl()}{icon}" alt="" />
 						{:else if iconify}
@@ -1628,7 +1648,7 @@
 									? 'R'
 									: 'M'}
 						</span>
-					{:else if diffOf.ancestor}
+					{:else if holdsChange}
 						<span class="studio-tree-node__diff-dot" title="Holds changes since {treeDiff.ref}"
 						></span>
 					{/if}
@@ -2087,6 +2107,10 @@
 		display: grid;
 		min-width: 0;
 		place-items: center;
+	}
+
+	.studio-tree-node__icon--glyph {
+		color: #14a7cf;
 	}
 
 	.studio-tree-node__label--modified {

@@ -1,3 +1,5 @@
+import { inTreeSection } from './treeSections.js';
+
 /**
  * Grouped by tags, an object can show in several tag groups, and so can its ancestors: revealing it
  * opens one occurrence only. It is the occurrence already showing it, else the one already opened
@@ -58,7 +60,13 @@ export function tagRevealRows(nodes, target, { isExpanded, equivalentIds = (id) 
 			const id = String(node?.id ?? '');
 			const row = `${prefix}${node?.rowId ?? id}`;
 			const reached = !node?.tagGroup && targets.includes(id);
-			if (!node?.tagGroup && !reached && !targets.some((t) => isAncestorId(id, t))) continue;
+			if (
+				!node?.tagGroup &&
+				!reached &&
+				!targets.some((t) => isAncestorId(id, t) && !inTreeSection(node, t))
+			) {
+				continue;
+			}
 			const rows = [...path, row];
 			if (reached) {
 				consider(rows, open, depth);

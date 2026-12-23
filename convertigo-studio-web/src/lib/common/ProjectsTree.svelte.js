@@ -1,3 +1,4 @@
+import { placeRows, showAsAsked } from '#lib/studio/treeSections.js';
 import { call } from '#lib/utils/service.js';
 
 /**
@@ -22,7 +23,8 @@ const OPTIONAL_MARKS = [
 	'closed',
 	'tags',
 	'diagnostics',
-	'diagnosticsBelow'
+	'diagnosticsBelow',
+	'display'
 ];
 
 /**
@@ -32,6 +34,7 @@ const OPTIONAL_MARKS = [
  */
 function normalizeProjectTreeNode(node, previous, options = {}) {
 	if (!node || typeof node !== 'object') return node;
+	showAsAsked(node);
 	if (
 		previous &&
 		typeof previous === 'object' &&
@@ -113,6 +116,7 @@ function applyProjectTreeChildren(node, children, options = {}) {
 	}
 	const previous = node.children;
 	node.children = normalizeProjectTreeChildren(children, previous, options);
+	placeRows(node);
 	options.onChildren?.(node.id, previous, node.children);
 	return true;
 }
