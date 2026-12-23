@@ -22,7 +22,7 @@
 	import { findZones } from './editor/editableZones.js';
 	import { blockDeclarations } from './editor/flowScript.js';
 	import { COMPONENT_CODE, lineOfPath } from './editorTarget.js';
-	import { sourceProblemsSummary } from './problems.js';
+	import { PROBLEM_ICONS, problemsOf, sourceProblemsSummary } from './problems.js';
 	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import StudioIconButton from './StudioIconButton.svelte';
@@ -174,15 +174,15 @@
 		const formatted = indentedJson(activeTab.content);
 		return formatted && formatted !== activeTab.content ? formatted : '';
 	});
-	/** the problems of the FlowScript of the tab, errors first */
 	let problems = $derived(
-		[...(activeTab?.check?.diagnostics ?? [])].sort(
-			(a, b) =>
-				Number(b.severity === 'error') - Number(a.severity === 'error') ||
-				(a.line ?? 0) - (b.line ?? 0)
+		problemsOf(
+			[...(activeTab?.check?.diagnostics ?? [])].sort((a, b) => (a.line ?? 0) - (b.line ?? 0))
 		)
 	);
 	let problemErrors = $derived(problems.filter((problem) => problem.severity === 'error').length);
+	let problemWarnings = $derived(
+		problems.filter((problem) => problem.severity === 'warning').length
+	);
 
 	$effect(() => {
 		const nextId = selectedId;
@@ -1260,20 +1260,24 @@
 			{#if problems.length}
 				<!-- the check of the FlowScript: a click shows the line of a problem -->
 				<div
-					class="studio-editor__problems"
-					class:studio-editor__problems--error={problemErrors > 0}
+					class={[
+						'studio-editor__problems',
+						{
+							'studio-editor__problems--error': problemErrors > 0,
+							'studio-editor__problems--info': problems[0].severity === 'info'
+						}
+					]}
 					role={problemErrors > 0 ? 'alert' : 'status'}
 				>
-					<Ico
-						icon={problemErrors > 0 ? 'mdi:alert-circle-outline' : 'mdi:alert-outline'}
-						size={3.4}
-					/>
+					<Ico icon={PROBLEM_ICONS[problems[0].severity]} size={3.4} />
 					<span class="studio-editor__problems-summary">
-						{activeTab.flowScript !== true
-							? sourceProblemsSummary(problems.length, problemErrors)
-							: problemErrors > 0
-								? `${problemErrors} FlowScript error${problemErrors > 1 ? 's' : ''}: the Flow keeps it as its working copy until fixed`
-								: `${problems.length} FlowScript warning${problems.length > 1 ? 's' : ''}`}
+						{problems[0].severity === 'info'
+							? 'Information'
+							: activeTab.flowScript !== true
+								? sourceProblemsSummary(problemWarnings + problemErrors, problemErrors)
+								: problemErrors > 0
+									? `${problemErrors} FlowScript error${problemErrors > 1 ? 's' : ''}: the Flow keeps it as its working copy until fixed`
+									: `${problemWarnings} FlowScript warning${problemWarnings > 1 ? 's' : ''}`}
 					</span>
 					{#each problems.slice(0, 3) as problem, index (index)}
 						{@const problemText = `${problem.line ? `line ${problem.line}: ` : ''}${problem.message}`}
@@ -1608,6 +1612,10 @@
 
 	.studio-editor__problems--error {
 		color: var(--color-error-600-400);
+	}
+
+	.studio-editor__problems--info {
+		color: inherit;
 	}
 
 	.studio-editor__problem {

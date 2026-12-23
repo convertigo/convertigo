@@ -1,21 +1,23 @@
 /**
- * The errors and warnings the engine tells on an object of a frontend page, as its library finds them in the source
- * (a call to a requestable that does not exist, a parameter it does not declare...): the tree marks the object and
- * the objects above it, the Properties panel says them with what to do.
- * @typedef {{ severity: 'error' | 'warning', code?: string, message: string, hint?: string, property?: string,
+ * Diagnostics on a selected object. Errors and warnings can also mark its ancestors.
+ * @typedef {{ severity: 'error' | 'warning' | 'info', code?: string, message: string, hint?: string, property?: string,
  *  line?: number }} Problem
  */
 
 /** the icons of the problems, as the code editor shows the problems of a script */
 export const PROBLEM_ICONS = {
 	error: 'mdi:alert-circle-outline',
-	warning: 'mdi:alert-outline'
+	warning: 'mdi:alert-outline',
+	info: 'mdi:information-outline'
 };
 
 export const PROBLEM_LABELS = {
 	error: 'Error',
-	warning: 'Warning'
+	warning: 'Warning',
+	info: 'Information'
 };
+
+const SEVERITY_RANK = { error: 3, warning: 2, info: 1 };
 
 /** what the mark of an object tells when what it holds has a problem, from an engine that does not name it */
 const BELOW_TITLES = {
@@ -25,16 +27,15 @@ const BELOW_TITLES = {
 
 /**
  * @param {any} diagnostics the "diagnostics" of a row of the tree or of the properties of an object
- * @returns {Problem[]} its errors and warnings, errors first
+ * @returns {Problem[]} its diagnostics, in descending severity
  */
 export function problemsOf(diagnostics) {
 	return (Array.isArray(diagnostics) ? diagnostics : [])
 		.filter(
 			(problem) =>
-				(problem?.severity === 'error' || problem?.severity === 'warning') &&
-				typeof problem.message === 'string'
+				Object.hasOwn(SEVERITY_RANK, problem?.severity) && typeof problem.message === 'string'
 		)
-		.sort((a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'));
+		.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]);
 }
 
 /**
@@ -42,7 +43,7 @@ export function problemsOf(diagnostics) {
  * problem below it when it is worse than its own.
  * @param {any} node a row of studio.treeview.Get, whose "diagnosticsBelow" is the worst severity below it, and
  *  "diagnosticBelow" the object that has it and what it tells
- * @returns {{ severity: '' | 'error' | 'warning', title: string, below: '' | 'error' | 'warning',
+ * @returns {{ severity: '' | 'error' | 'warning' | 'info', title: string, below: '' | 'error' | 'warning',
  *  belowTitle: string, belowId: string }}
  */
 export function problemMarks(node) {
@@ -50,7 +51,10 @@ export function problemMarks(node) {
 	const severity = problems[0]?.severity ?? '';
 	const held = node?.diagnosticsBelow;
 	const below =
-		(held === 'error' && severity !== 'error') || (held === 'warning' && !severity) ? held : '';
+		(held === 'error' || held === 'warning') &&
+		SEVERITY_RANK[held] > (severity ? SEVERITY_RANK[severity] : 0)
+			? held
+			: '';
 	const told = below ? node.diagnosticBelow : null;
 	return {
 		severity,

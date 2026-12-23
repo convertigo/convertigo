@@ -113,6 +113,20 @@ describe('the tree marks the problems', () => {
 		expect(body).not.toContain('data-problem-below');
 	});
 
+	it('marks information only on the step and gives a warning precedence on that step', () => {
+		const info = { severity: 'info', message: 'Reads one page of records.' };
+		const node = { id: 'Project.orders_list.page', label: 'Read page', diagnostics: [info] };
+		const { body } = render(StudioTreeNode, { props: { node } });
+		expect(body).toContain('data-problem="info"');
+		expect(body).toContain('Information: Reads one page of records.');
+		expect(body).not.toContain('data-problem-below');
+		const mixed = render(StudioTreeNode, {
+			props: { node: { ...node, diagnostics: [info, warning] } }
+		}).body;
+		expect(mixed).toContain('data-problem="warning"');
+		expect(mixed).not.toContain('data-problem="info"');
+	});
+
 	it('marks the objects above it, lighter', () => {
 		const { body } = render(StudioTreeNode, {
 			props: { node: { id: 'Project.engine.page', label: 'Orders', diagnosticsBelow: 'error' } }

@@ -20,11 +20,14 @@ const refused = {
 	line: 8
 };
 
+const information = { severity: 'info', message: 'Reads one page of records.' };
+
 describe('problems of an object of a frontend page', () => {
-	it('keeps the errors and warnings, errors first', () => {
-		expect(problemsOf([undeclared, { severity: 'info', message: 'x' }, refused, null])).toEqual([
+	it('orders errors, warnings and information by severity', () => {
+		expect(problemsOf([undeclared, information, refused, null])).toEqual([
 			refused,
-			undeclared
+			undeclared,
+			information
 		]);
 		expect(problemsOf(undefined)).toEqual([]);
 	});
@@ -45,6 +48,13 @@ describe('problems of an object of a frontend page', () => {
 			belowTitle: 'An object below has an error to fix'
 		});
 		expect(problemMarks({ diagnostics: [refused], diagnosticsBelow: 'warning' }).below).toBe('');
+		expect(problemMarks({ diagnostics: [information], diagnosticsBelow: 'warning' })).toMatchObject(
+			{
+				severity: 'info',
+				below: 'warning'
+			}
+		);
+		expect(problemMarks({ diagnosticsBelow: 'info' }).below).toBe('');
 		expect(problemMarks({ id: 'Project.sq:Sequence' })).toEqual({
 			severity: '',
 			title: '',
@@ -73,11 +83,15 @@ describe('the Properties panel says the problems', () => {
 	it('says each problem, the property it is about, its line and what to do', () => {
 		const { body } = render(StudioProblems, {
 			props: {
-				diagnostics: [undeclared, refused],
+				diagnostics: [information, undeclared, refused],
 				properties: [{ name: 'name', displayName: 'Parameter name' }]
 			}
 		});
-		expect(body).toContain('aria-label="Problems to fix"');
+		expect(body).toContain('aria-label="Diagnostics"');
+		expect(body.indexOf('data-problem="warning"')).toBeLessThan(
+			body.indexOf('data-problem="info"')
+		);
+		expect(body).toContain('Information:');
 		expect(body.indexOf('data-problem="error"')).toBeLessThan(
 			body.indexOf('data-problem="warning"')
 		);
@@ -90,7 +104,7 @@ describe('the Properties panel says the problems', () => {
 
 	it('says nothing for an object without problems', () => {
 		expect(render(StudioProblems, { props: { diagnostics: [] } }).body).not.toContain(
-			'Problems to fix'
+			'aria-label="Diagnostics"'
 		);
 	});
 });

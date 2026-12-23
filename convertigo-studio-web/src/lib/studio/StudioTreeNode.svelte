@@ -630,7 +630,7 @@
 			modified: node?.modified === true
 		};
 	});
-	/** the errors and warnings of the object of a frontend page, and the worst one of what it holds */
+	/** Diagnostics on the object, and the worst error or warning below it. */
 	let problems = $derived.by(() => {
 		dataSerial;
 		revision;
@@ -1566,8 +1566,11 @@
 							{/if}
 							{#if problems.severity}
 								<span
-									class:studio-tree-node__mark--error={problems.severity === 'error'}
-									class:studio-tree-node__mark--warning={problems.severity === 'warning'}
+									class={{
+										'studio-tree-node__mark--error': problems.severity === 'error',
+										'studio-tree-node__mark--warning': problems.severity === 'warning',
+										'studio-tree-node__mark--info': problems.severity === 'info'
+									}}
 									title={problems.title}
 									data-problem={problems.severity}
 								>
@@ -2147,6 +2150,10 @@
 
 	.studio-tree-node__mark--warning {
 		color: var(--color-warning-500);
+	}
+
+	.studio-tree-node__mark--info {
+		opacity: 0.75;
 	}
 
 	/* the problem of an object below, lighter than one of the object itself */

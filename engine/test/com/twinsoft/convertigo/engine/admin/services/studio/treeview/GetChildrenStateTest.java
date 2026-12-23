@@ -131,6 +131,19 @@ public class GetChildrenStateTest {
 			assertEquals("warning", row.getString("diagnosticsBelow"));
 		}
 
+		warning.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"info\"},{\"severity\":\"warning\"}]}");
+		assertEquals("warning", warning.worstDiagnostic().getString("severity"));
+		warning.setVirtualInfo("{\"diagnostics\":[{\"severity\":\"info\",\"message\":\"Partial page\"}]}");
+		var informed = new JSONObject();
+		Get.putDiagnostics(warning, informed);
+		assertEquals("info", informed.getJSONArray("diagnostics").getJSONObject(0).getString("severity"));
+		for (var object : List.<DatabaseObject>of(parent, engine, project)) {
+			var ancestor = new JSONObject();
+			Get.putDiagnostics(object, ancestor);
+			assertFalse(ancestor.has("diagnosticsBelow"));
+			assertFalse(ancestor.has("diagnosticBelow"));
+		}
+
 		engine.clearFlowVirtualChildrenCache();
 		var row = new JSONObject().put("children", true);
 		var unchanged = row.toString();

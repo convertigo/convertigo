@@ -134,6 +134,7 @@
 	import MdiHub from '~icons/mdi/hub';
 	import MdiImageOutline from '~icons/mdi/image-outline';
 	import MdiImport from '~icons/mdi/import';
+	import MdiInformationOutline from '~icons/mdi/information-outline';
 	import MdiInvoiceScheduledOutline from '~icons/mdi/invoice-scheduled-outline';
 	import MdiKeyOutline from '~icons/mdi/key-outline';
 	import MdiKeyboardReturn from '~icons/mdi/keyboard-return';
@@ -379,6 +380,7 @@
 		'mdi:home-outline': MdiHomeOutline,
 		'mdi:hub': MdiHub,
 		'mdi:import': MdiImport,
+		'mdi:information-outline': MdiInformationOutline,
 		'mdi:variable': MdiVariable,
 		'mdi:store-outline': MdiStoreOutline,
 		'mdi:open-in-new': MdiOpenInNew,

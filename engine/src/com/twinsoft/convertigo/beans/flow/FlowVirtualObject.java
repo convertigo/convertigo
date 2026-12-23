@@ -267,7 +267,9 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 			if (diagnostic != null && "error".equals(diagnostic.optString("severity"))) {
 				return diagnostic;
 			}
-			worst = worst == null ? diagnostic : worst;
+			if (worst == null && diagnostic != null && "warning".equals(diagnostic.optString("severity"))) {
+				worst = diagnostic;
+			}
 		}
 		return worst;
 	}
@@ -281,7 +283,7 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 		if (known == null || known.info() != virtualInfo) {
 			var info = virtualInfo;
 			var worst = worstDiagnostic();
-			known = ownSeverity = new OwnSeverity(info, worst == null ? "" : "error".equals(worst.optString("severity")) ? "error" : "warning");
+			known = ownSeverity = new OwnSeverity(info, worst == null ? "" : worst.optString("severity"));
 		}
 		return known.value();
 	}

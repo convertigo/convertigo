@@ -3,7 +3,7 @@
 	import { PROBLEM_ICONS, PROBLEM_LABELS, problemsOf } from './problems.js';
 
 	/**
-	 * The errors and warnings of the selected object, above its properties: what is wrong and what to do.
+	 * Diagnostics of the selected object, above its properties.
 	 * @type {{ diagnostics?: any[], properties?: any[] }}
 	 *  properties: the rows of the Properties panel, which name a property a problem is about
 	 */
@@ -22,12 +22,17 @@
 </script>
 
 {#if problems.length}
-	<section class="studio-problems" aria-label="Problems to fix">
+	<section class="studio-problems" aria-label="Diagnostics">
 		{#each problems as problem, index (index)}
 			<div
-				class="studio-problems__item"
-				class:studio-problems__item--error={problem.severity === 'error'}
-				class:studio-problems__item--warning={problem.severity === 'warning'}
+				class={[
+					'studio-problems__item',
+					{
+						'studio-problems__item--error': problem.severity === 'error',
+						'studio-problems__item--warning': problem.severity === 'warning',
+						'studio-problems__item--info': problem.severity === 'info'
+					}
+				]}
 				data-problem={problem.severity}
 			>
 				<span class="studio-problems__icon">
@@ -77,6 +82,11 @@
 	.studio-problems__item--warning {
 		border-color: color-mix(in oklab, var(--color-warning-500) 55%, transparent);
 		background: color-mix(in oklab, var(--color-warning-500) 8%, transparent);
+	}
+
+	.studio-problems__item--info {
+		border-color: color-mix(in oklab, currentColor 25%, transparent);
+		background: color-mix(in oklab, currentColor 5%, transparent);
 	}
 
 	.studio-problems__item--error .studio-problems__icon {
