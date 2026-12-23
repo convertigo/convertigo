@@ -16,6 +16,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -225,6 +226,30 @@ public class RedisSessionStoreLiveTest {
 		request(id).flush();
 		assertTrue(remainTimeToLive(id) <= configuration.getDefaultTtlSeconds() * 1000L);
 		assertTrue(remainTimeToLive(id) > (configuration.getDefaultTtlSeconds() - 5) * 1000L);
+	}
+
+	@Test public void theExpiredSessionsLeaveTheIndexOfAllTheSessions() throws Exception {
+		var index = client.<String>getSet(prefix + "index:sessions", StringCodec.INSTANCE);
+		index.delete();
+		var live = storedSessionOfSomeone();
+		var expired = storedSessionOfSomeone();
+		end(expired);
+		Thread.sleep(1_200);
+		var gone = new HashSet<String>();
+		for (int i = 0; i < 2500; i++) {
+			gone.add("gone-" + i);
+		}
+		index.addAll(gone);
+		assertEquals(2502, index.size());
+
+		store.maintain();
+		assertEquals(Set.of(live), index.readAll());
+
+		index.add(expired);
+		store.maintain();
+		assertTrue("purged from time to time only", index.contains(expired));
+		assertEquals(1, store.purgeSessionsIndex());
+		assertEquals(Set.of(live), index.readAll());
 	}
 
 	@Test public void theCountedSessionsCheckKeepsTheStoredOnesAndDropsTheOthers() throws Exception {

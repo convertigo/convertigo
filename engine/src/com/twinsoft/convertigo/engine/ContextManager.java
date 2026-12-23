@@ -1859,6 +1859,7 @@ public class ContextManager extends AbstractRunnableManager {
 				if (store != null) {
 					store.maintain();
 				}
+				ConvertigoHttpSessionManager.getInstance().maintain();
 				managePoolContexts();
 				clearOldLogs();
 

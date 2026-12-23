@@ -97,6 +97,12 @@ final class RedisSessionStore implements SessionStore {
 	private static final int COUNTED_KEEP = 1;
 	private static final int COUNTED_DROP = 2;
 	private static final int STORED_CHECK_BATCH = 1000;
+	// Removes the expired sessions from the sessions index: KEYS = sessions index, session hashes; ARGV = session ids.
+	private static final String LUA_PURGE_INDEX = ""
+			+ "local purged=0\n"
+			+ "for i=1,#ARGV do if redis.call('EXISTS', KEYS[i + 1]) == 0 then purged=purged+redis.call('SREM', KEYS[1], ARGV[i]) end end\n"
+			+ "return purged\n";
+	private static final long PURGE_EVERY_MILLIS = 600_000L;
 
 	private final RedissonClient client;
 	private final RedisSessionConfiguration configuration;
@@ -104,6 +110,7 @@ final class RedisSessionStore implements SessionStore {
 	private final RSet<String> countedSessionsIndex;
 	private final RSet<String> legacyLicensedSessionsIndex;
 	private final RMap<String, String> countedSessionsBillingIndex;
+	private long nextPurge;
 
 	RedisSessionStore(RedisSessionConfiguration configuration) {
 		this.configuration = configuration;
@@ -133,6 +140,41 @@ final class RedisSessionStore implements SessionStore {
 		} catch (Exception e) {
 			return Set.of();
 		}
+	}
+
+	/** Called by the vulture of each instance: a session that expires leaves its id in the index of all the sessions. */
+	void maintain() {
+		long now = System.currentTimeMillis();
+		if (now < nextPurge) {
+			return;
+		}
+		nextPurge = now + PURGE_EVERY_MILLIS;
+		try {
+			int purged = purgeSessionsIndex();
+			if (purged > 0) {
+				Engine.logRedis.debug("(RedisSessionStore) " + purged + " expired sessions purged from the index");
+			}
+		} catch (Exception e) {
+			Engine.logRedis.debug("(RedisSessionStore) Failed to purge the expired sessions from the index", e);
+		}
+	}
+
+	int purgeSessionsIndex() {
+		int purged = 0;
+		var batch = new ArrayList<String>(STORED_CHECK_BATCH);
+		for (var ids = sessionsIndex.iterator(STORED_CHECK_BATCH); ids.hasNext();) {
+			batch.add(ids.next());
+			if (batch.size() == STORED_CHECK_BATCH || !ids.hasNext()) {
+				var keys = new ArrayList<Object>(1 + batch.size());
+				keys.add(sessionsIndex.getName());
+				batch.forEach(id -> keys.add(configuration.key(id)));
+				Number count = client.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, LUA_PURGE_INDEX,
+						RScript.ReturnType.LONG, keys, batch.toArray());
+				purged += count == null ? 0 : count.intValue();
+				batch.clear();
+			}
+		}
+		return purged;
 	}
 
 	int estimateCountedSessions() {
