@@ -61,6 +61,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.Text;
 
 import com.twinsoft.convertigo.beans.connectors.JavelinConnector;
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Block;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.ISheetContainer;
@@ -662,6 +663,39 @@ public class Context extends AbstractContext implements Cloneable {
 
 	public Collection<Connector> getOpenedConnectors(){
 		return Collections.unmodifiableCollection(opened_connectors);
+	}
+
+	/** Context value: the instance where a SQL transaction of the context is left open, with the Redis session store. */
+	public static final String SQL_TRANSACTION = "__c8o_sql_transaction";
+
+	boolean hasOpenSqlTransaction() {
+		return opened_connectors.stream().anyMatch(c -> c instanceof SqlConnector sql && sql.transactionOpen);
+	}
+
+	/** The database rolls back the transactions left open. */
+	void closeSqlTransactions() {
+		opened_connectors.stream().filter(c -> c instanceof SqlConnector sql && sql.transactionOpen)
+				.forEach(Connector::release);
+	}
+
+	/**
+	 * The error of a query after the loss of a transaction left open: for the first query, then for the COMMIT or the
+	 * ROLLBACK (end), which would succeed without its changes. The value is marked as lost in between.
+	 */
+	public EngineException lostSqlTransaction(boolean end) {
+		var instance = get(SQL_TRANSACTION);
+		if (end) {
+			remove(SQL_TRANSACTION);
+		}
+		if (instance == null || hasOpenSqlTransaction() || (!end && instance.toString().endsWith(" is lost"))) {
+			return null;
+		}
+		var lost = instance.toString().replace(" is lost", "") + " is lost";
+		if (!end) {
+			set(SQL_TRANSACTION, lost);
+		}
+		return new EngineException("The SQL transaction left open by a previous request of the context '" + name
+				+ "' on the instance " + lost + ": its changes are rolled back");
 	}
 
 	public void clearConnectors(){

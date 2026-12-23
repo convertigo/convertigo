@@ -13,25 +13,33 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
@@ -43,6 +51,7 @@ import jakarta.servlet.http.HttpSession;
 
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.hsqldb.jdbc.JDBCDriver;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -50,11 +59,18 @@ import org.junit.Test;
 import org.w3c.dom.Document;
 
 import com.twinsoft.convertigo.beans.connectors.HttpConnector;
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
+import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.transactions.SqlTransaction;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.FilePropertyManager;
+import com.twinsoft.convertigo.engine.JdbcConnectionManager;
+import com.twinsoft.convertigo.engine.PluginsManager;
 import com.twinsoft.convertigo.engine.requesters.GenericRequester;
 import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
@@ -133,6 +149,9 @@ public class RedisContextSavedBeforeUnlockTest {
 			if (stored.get("n") != null) {
 				context.set("n", stored.get("n"));
 			}
+			if (stored.get(Context.SQL_TRANSACTION) != null) {
+				context.set(Context.SQL_TRANSACTION, stored.get(Context.SQL_TRANSACTION));
+			}
 			return context;
 		}
 
@@ -142,6 +161,7 @@ public class RedisContextSavedBeforeUnlockTest {
 			stored.put("lastAccessTime", context.lastAccessTime);
 			stored.put("creationTime", context.creationTime);
 			stored.put("n", context.get("n"));
+			stored.put(Context.SQL_TRANSACTION, context.get(Context.SQL_TRANSACTION));
 			data.put(context.contextID, stored);
 			ttls.add(ttlSeconds);
 			var lock = locks.get(context.contextID);
@@ -224,6 +244,11 @@ public class RedisContextSavedBeforeUnlockTest {
 			};
 		}
 
+		@Override public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
+			var lock = locks.computeIfAbsent(context.contextID, id -> new ReentrantLock());
+			return lock.tryLock() ? lock::unlock : null;
+		}
+
 		@Override public boolean isLastHoldOfContextLock(String contextID) {
 			var lock = locks.get(contextID);
 			return lock == null || lock.getHoldCount() <= 1;
@@ -278,7 +303,7 @@ public class RedisContextSavedBeforeUnlockTest {
 	}
 
 	/** A sequence that increments the context variable n, as a requester of the engine runs it. */
-	private static final class IncrRequester extends GenericRequester {
+	private static class IncrRequester extends GenericRequester {
 		final HttpServletRequest request;
 		final String contextName;
 		final boolean requestKnownBeforeTheLock;
@@ -888,6 +913,564 @@ public class RedisContextSavedBeforeUnlockTest {
 			}
 			assertTrue(tomcat.isLastHoldOfContextLock("s_held"));
 		}
+	}
+
+	private static final String SQL_URL = "jdbc:hsqldb:mem:contextconnections";
+	private Project sqlProject;
+	private Connection observer;
+
+	/** A project with an SQL connector, whose contexts each load their copy, and its database. */
+	private void sqlProject(boolean pool, boolean keepAlive, String url) throws Exception {
+		sqlProject(pool, keepAlive, url, new SqlConnector());
+	}
+
+	private void sqlProject(boolean pool, boolean keepAlive, String url, SqlConnector connector) throws Exception {
+		Engine.theApp.sqlConnectionManager = new JdbcConnectionManager();
+		Engine.theApp.sqlConnectionManager.init();
+		Engine.theApp.filePropertyManager = new FilePropertyManager();
+		sqlProject = new Project() {
+			@Override public ClassLoader getProjectClassLoader() { return RedisContextSavedBeforeUnlockTest.class.getClassLoader(); }
+		};
+		sqlProject.setName(PROJECT);
+		connector.setName("db");
+		connector.setJdbcDriverClassName("org.hsqldb.jdbcDriver");
+		connector.setJdbcURL(url);
+		connector.setJdbcUserName("sa");
+		connector.setConnectionPool(pool);
+		connector.setKeepConnectionAliveAfterTransaction(keepAlive);
+		sqlProject.add(connector);
+		var user = new Properties();
+		user.setProperty("user", "sa");
+		observer = new JDBCDriver().connect(url, user);
+		sql(observer, "CREATE TABLE T (N INTEGER)");
+	}
+
+	@After public void closeSqlProject() throws Exception {
+		if (observer != null) {
+			Engine.theApp.sqlConnectionManager.removeDatabasePools(sqlProject);
+			try {
+				sql(observer, "SHUTDOWN");
+			} catch (SQLException e) {
+				// a file database, already shut down with its pool
+			}
+			observer = null;
+		}
+	}
+
+	private static void sql(Connection connection, String sql) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
+	private int count(String table) throws SQLException {
+		try (var statement = observer.createStatement(); var result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
+			result.next();
+			return result.getInt(1);
+		}
+	}
+
+	/** The connection of the context, as a transaction gets it: its connector comes from the project the context holds. */
+	private Connection connection(IncrRequester requester) throws Exception {
+		if (requester.context.project == null) {
+			requester.context.project = sqlProject.clone();
+		}
+		var connector = (SqlConnector) requester.context.loadConnector("db");
+		if (connector.isClosed()) {
+			connector.open();
+		}
+		return connector.connection;
+	}
+
+	/** The end of a request closes its connection, or gives it back to its pool, in another thread. */
+	private static void waitClosed(Connection connection) throws Exception {
+		for (int i = 0; i < 1000 && !connection.isClosed(); i++) {
+			Thread.sleep(10);
+		}
+		assertTrue("connection left open", connection.isClosed());
+	}
+
+	/** The connections given back late are waited for: only that of the observer remains, or those of the pool, idle. */
+	private void assertNoConnectionInUse(boolean pool) throws Exception {
+		int inUse = -1;
+		for (int i = 0; i < 500 && inUse != 0; i++) {
+			Thread.sleep(20);
+			inUse = 0;
+			if (pool) {
+				var pools = JdbcConnectionManager.class.getDeclaredField("databasePools");
+				pools.setAccessible(true);
+				for (var source : ((Map<?, ?>) pools.get(Engine.theApp.sqlConnectionManager)).values()) {
+					inUse += (Integer) source.getClass().getMethod("getNumActive").invoke(source);
+				}
+			} else {
+				inUse = count("INFORMATION_SCHEMA.SYSTEM_SESSIONS") - 1;
+			}
+		}
+		assertEquals("connections left open", 0, inUse);
+	}
+
+	@Test(timeout = 60000) public void theDirectRequestsOfAContextGiveTheirConnectionBack() throws Exception {
+		for (var pool : BOTH_KINDS) {
+			sqlProject(pool, true, SQL_URL);
+			for (int i = 0; i < 20; i++) {
+				incr("connections", false, Map.of(), this::connection, null);
+			}
+			assertNoConnectionInUse(pool);
+			closeSqlProject();
+		}
+	}
+
+	@Test(timeout = 60000) public void whatARequestDidNotCommitIsRolledBackAtItsEnd() throws Exception {
+		sqlProject(true, true, SQL_URL);
+		incr("uncommitted", false, Map.of(), requester -> {
+			var connection = connection(requester);
+			connection.setAutoCommit(false);
+			sql(connection, "INSERT INTO T VALUES (1)");
+		}, null);
+		assertNoConnectionInUse(true);
+		assertEquals(0, count("T"));
+	}
+
+	@Test(timeout = 60000) public void aRequestThatWaitedForTheContextKeepsItsOwnConnection() throws Exception {
+		sqlProject(true, true, SQL_URL);
+		var name = "waiting-sql";
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var firstConnection = new AtomicReference<Connection>();
+		var second = new Thread(() -> {
+			try {
+				incr(name, false, Map.of(), requester -> {
+					var connection = connection(requester);
+					waitClosed(firstConnection.get());
+					sql(connection, "INSERT INTO T VALUES (2)");
+				}, null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		incr(name, false, Map.of(), requester -> {
+			firstConnection.set(connection(requester));
+			sql(firstConnection.get(), "INSERT INTO T VALUES (1)");
+			// the second request has the same context object, and waits for its lock
+			second.start();
+			while (!manager.locks.get(contextId(name)).hasQueuedThreads()) {
+				Thread.sleep(1);
+			}
+		}, null);
+		second.join();
+		assertEquals(List.of(), failures);
+		assertEquals(2, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
+	@Test(timeout = 60000) public void theStepsOfASequenceKeepTheirTransactionDuringADirectRequest() throws Exception {
+		sqlProject(true, true, SQL_URL);
+		var name = "steps";
+		incr(name, true, Map.of(), requester -> {
+			var connection = connection(requester);
+			connection.setAutoCommit(false);
+			sql(connection, "INSERT INTO T VALUES (1)");
+		}, (request, context) ->
+			// the next step has found its context object, and does not have its lock yet, during the direct request
+			new IncrRequester(request, name, true, requester -> connection(requester).commit()) {
+				@Override public Context getContext() throws Exception {
+					var found = manager.get(this, name, sessionId, null, PROJECT, null, "Incr");
+					var direct = new Thread(() -> {
+						try {
+							incr(name, false, Map.of(), requester -> connection(requester), null);
+						} catch (Exception e) {
+							throw new RuntimeException(e);
+						}
+					});
+					direct.start();
+					direct.join();
+					found.setRequest(request);
+					return found;
+				}
+			}.processRequest(request));
+		assertEquals("the insert of the first step is committed by the second one", 1, count("T"));
+	}
+
+	@Test(timeout = 60000) public void aContextToRemoveKeepsItsConnectionForItsEndTransaction() throws Exception {
+		sqlProject(true, true, SQL_URL);
+		incr("to-remove", false, Map.of("__removeContext", "true"), this::connection, (request, context) -> {
+			// it is taken out of its connector before the end of the request, or not at all
+			assertFalse(((SqlConnector) context.getConnector()).isClosed());
+			((SqlConnector) context.getConnector()).close();
+		});
+	}
+
+	@Test(timeout = 60000) public void theEndOfARequestLeavesThePoolAndTheDatabaseToTheOthers() throws Exception {
+		// the pool of a connector that does not keep its connections alive; a file database without pool
+		for (var pool : BOTH_KINDS) {
+			var directory = Files.createTempDirectory("convertigo-context-connections-");
+			sqlProject(pool, false, "jdbc:hsqldb:file:" + directory.resolve("demo"));
+			incr("user", false, Map.of(), requester -> {
+				var connection = connection(requester);
+				var pools = JdbcConnectionManager.class.getDeclaredField("databasePools");
+				pools.setAccessible(true);
+				var before = Map.copyOf((Map<?, ?>) pools.get(Engine.theApp.sqlConnectionManager));
+				var ending = new AtomicReference<Connection>();
+				incr("ending", false, Map.of(), other -> ending.set(connection(other)), null);
+				waitClosed(ending.get());
+				sql(connection, "INSERT INTO T VALUES (1)");
+				assertEquals(before, pools.get(Engine.theApp.sqlConnectionManager));
+			}, null);
+			assertNoConnectionInUse(pool);
+			assertEquals(1, count("T"));
+			closeSqlProject();
+			try (var paths = Files.walk(directory)) {
+				paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+			}
+		}
+	}
+
+	private static void await(CountDownLatch latch) {
+		// a driver may ignore the interruption of its thread
+		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); latch.getCount() > 0 && System.nanoTime() < end;) {
+			try {
+				latch.await(10, TimeUnit.MILLISECONDS);
+			} catch (InterruptedException e) {
+				// still in the driver
+			}
+		}
+		assertEquals("not reached within 10 s", 0, latch.getCount());
+	}
+
+	/** Its connections prepare a statement once the barrier is lifted. */
+	public static final class BarrierDriver extends JDBCDriver {
+		static volatile CountDownLatch reached;
+		static volatile CountDownLatch lifted;
+		static volatile Thread thread;
+
+		@Override public Connection connect(String url, Properties info) throws SQLException {
+			var connection = super.connect(url, info);
+			return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
+					(proxy, method, args) -> {
+						if (method.getName().equals("prepareStatement") && ((String) args[0]).startsWith("INSERT") && lifted != null) {
+							thread = Thread.currentThread();
+							reached.countDown();
+							await(lifted);
+						}
+						try {
+							return method.invoke(connection, args);
+						} catch (java.lang.reflect.InvocationTargetException e) {
+							throw e.getCause();
+						}
+					});
+		}
+	}
+
+	/** Its transaction is about to open its connection when its timeout expires. */
+	public static final class LateConnector extends SqlConnector {
+		static volatile CountDownLatch cleaned;
+
+		@Override public void prepareForTransaction(Context context) {
+			// no license in the tests
+		}
+
+		@Override public PreparedStatement prepareStatement(String query, SqlTransaction.SqlQueryInfos infos)
+				throws SQLException, ClassNotFoundException, EngineException {
+			if (cleaned != null) {
+				await(cleaned);
+			}
+			return super.prepareStatement(query, infos);
+		}
+
+		@Override public synchronized void close() {
+			super.close();
+			if (cleaned != null) {
+				cleaned.countDown();
+			}
+		}
+	}
+
+	/** Called by a handler of the transaction, which opens the connection by itself once its timeout has expired. */
+	public static void lateHandler(Context context) throws Exception {
+		if (LateConnector.cleaned != null) {
+			await(LateConnector.cleaned);
+			var connector = (SqlConnector) context.getConnector();
+			connector.open();
+			connector.connection.setAutoCommit(false);
+			sql(connector.connection, "INSERT INTO T VALUES (2)");
+			BarrierDriver.thread = Thread.currentThread();
+			BarrierDriver.reached.countDown();
+			await(BarrierDriver.lifted);
+			connector.connection.commit();
+		}
+	}
+
+	/** The SQL transaction of the project, run by the engine in its own thread. */
+	private void transaction(IncrRequester requester) throws Exception {
+		transaction(requester, "insert");
+	}
+
+	private void transaction(IncrRequester requester, String name) throws Exception {
+		var context = requester.context;
+		context.project = context.project == null ? sqlProject.clone() : context.project;
+		var transaction = ((SqlConnector) context.loadConnector("db")).getTransactionByName(name);
+		context.requestedObject = context.transaction = transaction;
+		transaction.context = context;
+		transaction.run(requester, context);
+	}
+
+	@Test(timeout = 60000) public void aTransactionStillRunningAtTheEndOfItsRequestKeepsItsConnection() throws Exception {
+		Engine.theApp.pluginsManager = new PluginsManager();
+		sqlProject(true, true, SQL_URL, new LateConnector());
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(BarrierDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		var insert = new SqlTransaction();
+		insert.setName("insert");
+		insert.setSqlQuery("INSERT INTO T VALUES (1)");
+		connector.add(insert);
+
+		incr("ended", false, Map.of(), this::transaction, null);
+		assertEquals(1, count("T"));
+		assertNoConnectionInUse(true);
+
+		// its connection is not given back at the end of an asynchronous call, even once the transaction is over
+		var over = incr("async-over", false, Map.of(), requester -> {
+			requester.context.isAsync = true;
+			transaction(requester);
+		}, null);
+		assertFalse(((SqlConnector) over.getConnector()).isClosed());
+		((SqlConnector) over.getConnector()).close();
+
+		// in the driver after its timeout, in its handler after its timeout, in the driver with __async=true
+		for (var kind : List.of("driver", "handler", "async")) {
+			boolean async = kind.equals("async");
+			insert.handlers = kind.equals("handler") ? "function onTransactionStarted() { Packages." + getClass().getName()
+					+ ".lateHandler(context); }" : "";
+			insert.setResponseTimeout(async ? 30 : 1);
+			BarrierDriver.reached = new CountDownLatch(1);
+			BarrierDriver.lifted = new CountDownLatch(1);
+			LateConnector.cleaned = async ? null : new CountDownLatch(1);
+			var opened = new AtomicReference<Connection>();
+			int rows = count("T");
+			var failures = new CopyOnWriteArrayList<Throwable>();
+			try {
+				var ended = incr("running-" + kind, false, Map.of(), requester -> {
+					requester.context.isAsync = async;
+					var run = new Thread(() -> {
+						try {
+							transaction(requester);
+						} catch (Throwable e) {
+							failures.add(e);
+						}
+					});
+					run.start();
+					if (!async) {
+						run.join();
+					}
+					await(BarrierDriver.reached);
+					opened.set(((SqlConnector) requester.context.getConnector()).connection);
+				}, null);
+				assertEquals(failures.toString(), async ? 0 : 1, failures.size());
+				assertTrue(BarrierDriver.thread.isAlive());
+				assertSame("the connection of the running transaction", opened.get(), ((SqlConnector) ended.getConnector()).connection);
+				assertFalse(opened.get().isClosed());
+			} finally {
+				BarrierDriver.lifted.countDown();
+				BarrierDriver.thread.join(10000);
+				BarrierDriver.lifted = null;
+				LateConnector.cleaned = null;
+			}
+			assertFalse(BarrierDriver.thread.isAlive());
+			if (kind.equals("handler")) {
+				assertEquals("what the handler committed", rows + 1, count("T"));
+			}
+		}
+	}
+
+	private void sqlTransaction(String name, String query, int autoCommit) throws Exception {
+		var transaction = new SqlTransaction();
+		transaction.setName(name);
+		transaction.setSqlQuery(query);
+		transaction.setAutoCommit(autoCommit);
+		sqlProject.getConnectorByName("db").add(transaction);
+	}
+
+	private void manualCommitProject() throws Exception {
+		Engine.theApp.pluginsManager = new PluginsManager();
+		sqlProject(true, true, SQL_URL, new LateConnector());
+		// a table with changes that wait for their commit can be read, as in the usual databases
+		sql(observer, "SET DATABASE TRANSACTION CONTROL MVCC");
+		var devicePools = ContextManager.class.getDeclaredField("devicePools");
+		devicePools.setAccessible(true);
+		devicePools.set(manager, new HashMap<>());
+		sqlTransaction("insert", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("commit", "COMMIT", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("rollback", "ROLLBACK", SqlTransaction.AUTOCOMMIT_OFF);
+		sqlTransaction("commitEach", "COMMIT", SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("rollbackEach", "ROLLBACK", SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("insertEnd", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_END);
+		sqlTransaction("insertEach", "INSERT INTO T VALUES (1)", SqlTransaction.AUTOCOMMIT_EACH);
+	}
+
+	/** One request of the context, direct or as the step of a sequence, that runs this transaction. */
+	private void call(String contextName, boolean step, String transaction) throws Exception {
+		incr(contextName, step, Map.of(), requester -> transaction(requester, transaction), null);
+	}
+
+	private String pins() {
+		return String.valueOf(sessions.sessions.get(sessionId).get(InstancePins.ATTRIBUTE));
+	}
+
+	@Test(timeout = 60000) public void aTransactionLeftOpenIsEndedByTheNextRequest() throws Exception {
+		manualCommitProject();
+		int rows = 0;
+		for (var step : BOTH_KINDS) {
+			var name = "manual-" + step;
+			for (var end : List.of("commit", "commitEach", "rollback", "rollbackEach")) {
+				call(name, step, "insert");
+				assertNotNull("kept on this instance", manager.get(contextId(name)));
+				assertTrue(pins(), pins().contains("c8o:sql:" + name));
+				call(name, step, "insert");
+				assertEquals("not committed yet", rows, count("T"));
+				call(name, step, end);
+				rows += end.startsWith("commit") ? 2 : 0;
+				assertEquals(end, rows, count("T"));
+				assertNull("evicted as the others", manager.get(contextId(name)));
+				assertFalse(pins(), pins().contains("c8o:sql:" + name));
+			}
+		}
+		call("auto", false, "insertEach");
+		call("auto", false, "insertEnd");
+		assertNull(manager.get(contextId("auto")));
+		assertEquals(rows + 2, count("T"));
+	}
+
+	@Test(timeout = 60000) public void theCommitOfALostTransactionFails() throws Exception {
+		manualCommitProject();
+		call("lost", false, "insert");
+		var elsewhere = new TestContextManager(contexts);
+		elsewhere.store(contexts);
+		Engine.theApp.contextManager = elsewhere;
+		var error = assertThrows(RuntimeException.class, () -> call("lost", false, "commit"));
+		assertTrue(error.toString(), error.toString().contains("is lost: its changes are rolled back"));
+		assertFalse(pins(), pins().contains("c8o:sql:lost"));
+		call("lost", false, "commit");
+
+		// the loss told to another request, or a request without SQL here: the COMMIT or the ROLLBACK is refused too, once
+		int rows = 0;
+		for (var end : List.of("commit", "commitEach", "rollback", "rollbackEach")) {
+			for (var first : List.of("insertEach", "insertEnd")) {
+				var name = "lost-" + end + first;
+				Engine.theApp.contextManager = manager;
+				call(name, false, "insert");
+				Engine.theApp.contextManager = elsewhere;
+				incr(name, false);
+				assertThrows(first, RuntimeException.class, () -> call(name, false, first));
+				assertFalse(pins(), pins().contains("c8o:sql:" + name));
+				call(name, false, first);
+				call(name, false, first);
+				error = assertThrows(end, RuntimeException.class, () -> call(name, false, end));
+				assertTrue(error.toString(), error.toString().contains("is lost: its changes are rolled back"));
+				// once: and the first instance, back, does not commit what it had left open
+				Engine.theApp.contextManager = manager;
+				call(name, false, end);
+				rows += 2;
+				assertEquals(rows, count("T"));
+			}
+		}
+		// new changes left open are those that the COMMIT ends
+		Engine.theApp.contextManager = manager;
+		call("again", false, "insert");
+		Engine.theApp.contextManager = elsewhere;
+		assertThrows(RuntimeException.class, () -> call("again", false, "insertEach"));
+		call("again", false, "insert");
+		assertTrue(pins(), pins().contains("c8o:sql:again"));
+		call("again", false, "commit");
+		call("lost", false, "insertEach");
+		assertEquals(rows += 2, count("T"));
+
+		// the first instance answers again: what was said to be lost must not be committed
+		Engine.theApp.contextManager = manager;
+		call("lost", false, "insert");
+		call("lost", false, "commit");
+		call("again", false, "commit");
+		assertEquals(rows + 1, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
+	@Test(timeout = 60000) public void aRequestWithoutSqlElsewhereLeavesTheOpenTransactionToItsInstance() throws Exception {
+		manualCommitProject();
+		call("held", false, "insert");
+		var elsewhere = new TestContextManager(contexts);
+		elsewhere.store(contexts);
+		var instanceId = RedisInstanceDiscovery.class.getDeclaredField("localInstanceId");
+		instanceId.setAccessible(true);
+		var here = instanceId.get(null);
+		try {
+			instanceId.set(null, "elsewhere");
+			Engine.theApp.contextManager = elsewhere;
+			incr("held", false);
+		} finally {
+			instanceId.set(null, here);
+			Engine.theApp.contextManager = manager;
+		}
+		assertTrue(pins(), pins().contains("c8o:sql:held"));
+		call("held", false, "commit");
+		assertEquals(1, count("T"));
+		assertFalse(pins(), pins().contains("c8o:sql:held"));
+	}
+
+	@Test(timeout = 60000) public void theRemovalOfTheContextEndsItsOpenTransaction() throws Exception {
+		manualCommitProject();
+		call("removed", false, "insert");
+		incr("removed", false, Map.of("__removeContext", "true"), null, (request, context) -> manager.remove(context));
+		assertFalse(pins(), pins().contains("c8o:sql:removed"));
+		assertNoConnectionInUse(true);
+		assertEquals(0, count("T"));
+		call("removed", false, "commit");
+		assertEquals(0, count("T"));
+
+		// a context that nobody uses any more gives its connection back too
+		call("expired", false, "insert");
+		expire("expired");
+		assertNull(manager.get(contextId("expired")));
+		assertNoConnectionInUse(true);
+		assertEquals(0, count("T"));
+		// without its context, the next request of this name frees the session
+		contexts.delete(contextId("expired"));
+		assertTrue(pins(), pins().contains("c8o:sql:expired"));
+		call("expired", false, "insertEach");
+		assertFalse(pins(), pins().contains("c8o:sql:expired"));
+	}
+
+	private void expire(String contextName) throws Exception {
+		manager.get(contextId(contextName)).lastAccessTime = 1;
+		var vulture = ContextManager.class.getDeclaredMethod("removeExpiredContexts");
+		vulture.setAccessible(true);
+		vulture.invoke(manager);
+	}
+
+	@Test(timeout = 60000) public void anExpiredContextTakenByARequestKeepsItsOpenTransaction() throws Exception {
+		manualCommitProject();
+		call("taken", false, "insert");
+		var taken = new CountDownLatch(1);
+		var swept = new CountDownLatch(1);
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			// a request that has just taken the lock of the context
+			var request = executor.submit(() -> {
+				try (var lock = manager.lockContext(contextId("taken"))) {
+					taken.countDown();
+					await(swept);
+				}
+				return null;
+			});
+			await(taken);
+			expire("taken");
+			swept.countDown();
+			request.get(10, TimeUnit.SECONDS);
+		} finally {
+			swept.countDown();
+			executor.shutdownNow();
+		}
+		call("taken", false, "commit");
+		assertEquals(1, count("T"));
 	}
 
 	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {

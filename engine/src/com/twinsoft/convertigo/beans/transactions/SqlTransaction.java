@@ -504,10 +504,18 @@ public class SqlTransaction extends TransactionWithVariables {
 		boolean inError = false;
 		Element sql_output = null;
 		try {
-			// We set the auto-commit in function of the SqlTransaction parameter
-			connector.connection.setAutoCommit(autoCommit == AutoCommitMode.autocommit_each.ordinal());
+			// We set the auto-commit in function of the SqlTransaction parameter: enabled only after the commit, which
+			// some databases refuse in this mode
+			boolean each = autoCommit == AutoCommitMode.autocommit_each.ordinal();
+			if (!each) {
+				connector.connection.setAutoCommit(false);
+			}
 
 			connector.connection.commit();
+			connector.transactionOpen = false;
+			if (each) {
+				connector.connection.setAutoCommit(true);
+			}
 
 			if (Engine.logBeans.isTraceEnabled())
 				Engine.logBeans.trace("(SqlTransaction) Explicit commit");
@@ -621,12 +629,18 @@ public class SqlTransaction extends TransactionWithVariables {
 		Element sql_output = null;
 		boolean inError = true;
 		try {
-			// We set the auto-commit in function of the SqlTransaction parameter
-			if (setAutoCommit) {
-				connector.connection.setAutoCommit(autoCommit == AutoCommitMode.autocommit_each.ordinal());
+			// We set the auto-commit in function of the SqlTransaction parameter: enabled only after the rollback, because
+			// enabling it commits the pending changes
+			boolean each = autoCommit == AutoCommitMode.autocommit_each.ordinal();
+			if (setAutoCommit && !each) {
+				connector.connection.setAutoCommit(false);
 			}
 
 			connector.connection.rollback();
+			connector.transactionOpen = false;
+			if (setAutoCommit && each) {
+				connector.connection.setAutoCommit(true);
+			}
 
 			if (Engine.logBeans.isTraceEnabled()) {
 				if (setAutoCommit)
@@ -1112,6 +1126,7 @@ public class SqlTransaction extends TransactionWithVariables {
 
 	@Override
 	public void runCore() throws EngineException {
+		EngineException lost = null;
 		try {
 			// Create an empty list for hidden variable values
 			List<String> logHiddenValues = new ArrayList<String>();
@@ -1148,6 +1163,10 @@ public class SqlTransaction extends TransactionWithVariables {
 
 				// Execute the SELECT query
 				SqlKeywords queryType = sqlQueryInfos.getType();
+				lost = context.lostSqlTransaction(queryType == SqlKeywords.commit || queryType == SqlKeywords.rollback);
+				if (lost != null) {
+					throw lost;
+				}
 				switch(queryType) {
 				case commit:
 				{
@@ -1177,6 +1196,9 @@ public class SqlTransaction extends TransactionWithVariables {
 
 					// retrieve and append results/outputs, build inner xsd
 					if (!inError) {
+						// setting the auto-commit again commits what was left open
+						connector.transactionOpen = autoCommit == AutoCommitMode.autocommit_off.ordinal()
+								&& (connector.transactionOpen || queryType != SqlKeywords.select);
 						try {
 							boolean bContinue = true;
 							ResultSet rs = null;
@@ -1276,7 +1298,7 @@ public class SqlTransaction extends TransactionWithVariables {
 		catch (Exception e) {
 			connector.setData(null,null);
 			connector.close();
-			throw new EngineException("An unexpected error occured while executing transaction. Could not execute the SQL query.",e);
+			throw e == lost ? lost : new EngineException("An unexpected error occured while executing transaction. Could not execute the SQL query.",e);
 		}
 		finally {
 			try {

@@ -123,6 +123,31 @@ public class SqlTransactionAbortedTransactionTest {
 		assertEquals(List.of("1:one", "2:deux"), list(SqlTransaction.AUTOCOMMIT_EACH));
 	}
 
+	/** The COMMIT or the ROLLBACK of a transaction left open does what it says, whatever its own auto-commit mode. */
+	@Test
+	public void aCommitOrARollbackEndsTheTransactionLeftOpen() throws Exception {
+		var modes = new int[] {SqlTransaction.AUTOCOMMIT_EACH, SqlTransaction.AUTOCOMMIT_OFF, SqlTransaction.AUTOCOMMIT_END};
+		for (int autoCommit : modes) {
+			assertNull(error(run("INSERT INTO items VALUES (2, 'two')", SqlTransaction.AUTOCOMMIT_OFF)));
+			assertNull("rollback, auto-commit " + autoCommit, error(run("ROLLBACK", autoCommit)));
+			assertEquals("rollback, auto-commit " + autoCommit, List.of("1:one"), list(SqlTransaction.AUTOCOMMIT_EACH));
+
+			assertNull(error(run("INSERT INTO items VALUES (2, 'two')", SqlTransaction.AUTOCOMMIT_OFF)));
+			assertNull("commit, auto-commit " + autoCommit, error(run("COMMIT", autoCommit)));
+			connector.close();
+			assertEquals("commit, auto-commit " + autoCommit, List.of("1:one", "2:two"), list(SqlTransaction.AUTOCOMMIT_EACH));
+			assertNull(error(run("DELETE FROM items WHERE id = 2", SqlTransaction.AUTOCOMMIT_EACH)));
+		}
+		// without an open transaction, PostgreSQL still refuses them only in the auto-commit mode
+		for (var end : List.of("COMMIT", "ROLLBACK")) {
+			for (int autoCommit : modes) {
+				connector.close();
+				assertEquals(end + ", auto-commit " + autoCommit, autoCommit == SqlTransaction.AUTOCOMMIT_EACH,
+						error(run(end, autoCommit)) != null);
+			}
+		}
+	}
+
 	private List<String> list(int autoCommit) throws Exception {
 		Document output = run("SELECT id, label FROM items ORDER BY id", autoCommit);
 		assertNull("the list works", error(output));

@@ -51,6 +51,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
+import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.steps.StepException;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ProjectClassLoader;
@@ -1275,6 +1276,11 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
 			context.steps = new ArrayList<String>(8);
         	
 			AutoCloseable javascriptDebug = null;
+			// counted from the first handler to the last one: both may use the connection
+			var sqlConnector = getParent() instanceof SqlConnector connector ? connector : null;
+			if (sqlConnector != null) {
+				sqlConnector.runningTransactions.incrementAndGet();
+			}
             try {
 				javascriptDebug = debuggerParent == null
 						? com.twinsoft.convertigo.engine.debug.JavascriptDebugger.bind(context.httpServletRequest, getQName())
@@ -1378,6 +1384,9 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
 					try { javascriptDebug.close(); } catch (Exception ignored) { /* No debugger data in logs. */ }
 				}
 				Engine.logContext.debug("(RequestableObject) End of requested object thread");
+				if (sqlConnector != null) {
+					sqlConnector.runningTransactions.decrementAndGet();
+				}
 				// Publish child-thread counters before waking the request's waiting thread.
 				if (timing != null) timing.close();
 
