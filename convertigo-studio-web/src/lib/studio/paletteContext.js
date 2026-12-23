@@ -229,6 +229,17 @@ function paletteContextLabel(id) {
 }
 
 /**
+ * The object the blocks of the palette are added to, a folder of the tree being the selection itself.
+ * @param {string} id
+ * @returns {string}
+ */
+function paletteTargetLabel(id) {
+	return !id || /:[a-z]{2,4}$/.test(id)
+		? 'selection'
+		: paletteContextLabel(id.replace(/\.(?:entity|field)_([^.]+)$/, '.$1'));
+}
+
+/**
  * @param {string} id
  * @returns {string}
  */
@@ -277,6 +288,7 @@ export {
 	paletteCategoriesForSlot,
 	paletteChoosableSlots,
 	paletteContextLabel,
+	paletteTargetLabel,
 	paletteIconPath,
 	paletteItemKey,
 	paletteSlotId,

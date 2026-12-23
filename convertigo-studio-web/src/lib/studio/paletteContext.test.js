@@ -9,6 +9,7 @@ import {
 	paletteItemKey,
 	paletteSlotId,
 	paletteSlots,
+	paletteTargetLabel,
 	parentPaletteId,
 	uniquePaletteItems
 } from './paletteContext';
@@ -72,6 +73,15 @@ describe('Studio palette parent context', () => {
 		expect(paletteContextLabel('Project.FlowEngine.frontends.authoring_introTitle')).toBe(
 			'Intro Title'
 		);
+	});
+
+	it('names the object the blocks are added to', () => {
+		expect(paletteTargetLabel('Project.FlowEngine.entities.entity_TrackedItem')).toBe(
+			'Tracked Item'
+		);
+		expect(paletteTargetLabel('Project.sq:Sequence')).toBe('Sequence');
+		expect(paletteTargetLabel('Project:sq')).toBe('selection');
+		expect(paletteTargetLabel('')).toBe('selection');
 	});
 
 	it('falls back until the first parent with palette items', async () => {

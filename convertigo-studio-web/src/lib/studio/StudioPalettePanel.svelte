@@ -18,6 +18,7 @@
 		paletteContextLabel,
 		paletteIconPath,
 		paletteSlotId,
+		paletteTargetLabel,
 		uniquePaletteItems
 	} from './paletteContext';
 	import {
@@ -483,7 +484,7 @@
 			<div class="studio-palette__actions">
 				{#if onPaletteItemAdd}
 					<Button
-						label={adding ? 'Adding…' : 'Add to selection'}
+						label={adding ? 'Adding…' : `Add to ${paletteTargetLabel(paletteContext.id)}`}
 						icon="mdi:plus"
 						class="button-secondary"
 						disabled={!addableItem || adding || paletteLoading}
@@ -565,6 +566,7 @@
 										disabled={paletteLoading}
 										draggable={paletteLoading ? 'false' : 'true'}
 										onclick={() => selectPaletteItem(item)}
+										ondblclick={addSelectedItem}
 										ondragstart={(event) => onDragStart(event, item)}
 										ondragend={(event) => {
 											$draggedData = undefined;
