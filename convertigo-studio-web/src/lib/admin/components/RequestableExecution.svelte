@@ -25,6 +25,7 @@
 	import { settlePropertyApply } from '#lib/studio/propertyApply.svelte.js';
 	import StudioNativeJsonPanel from '#lib/studio/StudioNativeJsonPanel.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
+	import { randomId } from '#lib/utils/randomId.js';
 	import { call, callRequestable, getUrl, toaster } from '#lib/utils/service.js';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
@@ -814,7 +815,7 @@ console.log(await response.text());`;
 		let context = String(fd.get('__context') ?? '');
 		if (context === 'studio-web-execution-*') {
 			// a new context, named here so that Stop can abort it
-			context = `studio-web-execution-${crypto.randomUUID()}`;
+			context = `studio-web-execution-${randomId()}`;
 			fd.set('__context', context);
 		}
 		// Stop aborts the run in its context: the new one of a sequence or the one of the connector of a transaction
@@ -823,7 +824,7 @@ console.log(await response.text());`;
 		let nativeRunning = true;
 		if (nativeTracked && requestableKey) {
 			// the engine keeps the JSON of the native steps of this run for this token
-			nativeToken = crypto.randomUUID();
+			nativeToken = randomId();
 			fd.set('__native', nativeToken);
 			lastNativeRuns.set(requestableKey, { token: nativeToken, rows: [] });
 			void followNative(requestableKey, nativeToken, () => nativeRunning);
@@ -833,7 +834,7 @@ console.log(await response.text());`;
 		}
 		let token = '';
 		if (debug && debuggable) {
-			token = crypto.randomUUID();
+			token = randomId();
 			await call('studio.debug.Steps', { action: 'start' });
 			fd.append('__debug', token);
 			debugToken = token;

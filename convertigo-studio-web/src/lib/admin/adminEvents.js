@@ -1,4 +1,5 @@
 import Instances from '#lib/admin/Instances.svelte.js';
+import { randomId } from '#lib/utils/randomId.js';
 import { getUrl } from '#lib/utils/service.js';
 import { browser } from '$app/env';
 
@@ -81,10 +82,7 @@ export function subscribeAdminEvents(topics, onEvent, options = {}) {
 	}
 	const eventSourceFactory =
 		options.eventSourceFactory ?? ((url, init) => new EventSource(url, init));
-	const clientId =
-		options.urlOptions?.clientId ??
-		globalThis.crypto?.randomUUID?.() ??
-		`admin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+	const clientId = options.urlOptions?.clientId ?? randomId();
 	const source = eventSourceFactory(adminEventsUrl(topics, { ...options.urlOptions, clientId }), {
 		withCredentials: true
 	});
