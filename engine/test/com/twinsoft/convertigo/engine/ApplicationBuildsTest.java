@@ -32,6 +32,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.codehaus.jettison.json.JSONObject;
 
+import com.twinsoft.convertigo.beans.core.IApplicationComponent;
+import com.twinsoft.convertigo.beans.core.MobileApplication;
+import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.ngx.components.ApplicationComponent;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 import com.twinsoft.convertigo.engine.util.InstanceIdentity;
 
@@ -101,33 +105,70 @@ public class ApplicationBuildsTest {
 	public void theStatusPageTellsTheStateOfTheBuildUntilItIsBuilt() throws Exception {
 		var projectDir = new File(base, "App");
 		assertNull("unknown: the files are served", ApplicationBuilds.statusPage("App", projectDir));
-		var mobile = new File(projectDir, "DisplayObjects/mobile");
-		Files.createDirectories(mobile.toPath());
-		Files.writeString(new File(mobile, "index.html").toPath(), "This is an unbuilt application");
+		var mobile = new File(projectDir, "DisplayObjects/mobile").toPath();
+		var index = mobile.resolve("index.html");
+		Files.createDirectories(mobile.resolve("assets"));
 		try {
 			ApplicationBuilds.setState("App", ApplicationBuilds.State.notAllowed);
-			assertNotNull("not built by this server, without build: the page", ApplicationBuilds.statusPage("App", projectDir));
-			Files.writeString(new File(mobile, "env.json").toPath(), "{\"appGenerationTime\": 1791450000000}");
-			assertNull("built since, as by the Build of a Studio: the application", ApplicationBuilds.statusPage("App", projectDir));
-			FileUtils.deleteQuietly(new File(mobile, "env.json"));
-
+			assertNotNull("assets alone are not a completed build", ApplicationBuilds.statusPage("App", projectDir));
+			Files.createDirectories(mobile.resolve("_app/immutable"));
 			ApplicationBuilds.setState("App", ApplicationBuilds.State.pending);
-			assertNotNull("waiting, without build: the page", ApplicationBuilds.statusPage("App", projectDir));
-
-			Files.createDirectories(new File(mobile, "_app/immutable").toPath());
 			assertNotNull("_app alone is not a completed build", ApplicationBuilds.statusPage("App", projectDir));
-			Files.writeString(new File(mobile, "env.json").toPath(), "{\"projectName\":\"App\"}");
-			assertNotNull("env.json without the stamp is incomplete", ApplicationBuilds.statusPage("App", projectDir));
+			ApplicationBuilds.setState("App", ApplicationBuilds.State.notAllowed);
+			Files.writeString(index, """
+					<script>
+					console.log("This is an unbuilt Convertigo Frontend Application.\\nPlease use a Convertigo Studio to execute the MobileApplication/Application object from the current project.");
+					</script>
+					""");
+			assertNotNull("the delivered placeholder is not built", ApplicationBuilds.statusPage("App", projectDir));
 
-			FileUtils.deleteQuietly(new File(mobile, "_app"));
-			Files.writeString(new File(mobile, "env.json").toPath(), "{\"appGenerationTime\": 1791450000000}");
-			assertNull("an NGX build is there: the application", ApplicationBuilds.statusPage("App", projectDir));
+			Files.writeString(index, "<app-root></app-root><script src=\"main.js\"></script>");
+			Files.writeString(mobile.resolve("env.json"), "{\"projectName\":\"App\"}");
+			assertNull("a built application can have an env.json without a stamp", ApplicationBuilds.statusPage("App", projectDir));
+			Files.delete(mobile.resolve("env.json"));
+			ApplicationBuilds.setState("App", ApplicationBuilds.State.pending);
+			assertNull("a built application can have no env.json", ApplicationBuilds.statusPage("App", projectDir));
 
 			ApplicationBuilds.setState("App", ApplicationBuilds.State.failed);
 			assertNotNull("a failed build is still told", ApplicationBuilds.statusPage("App", projectDir));
 		} finally {
 			ApplicationBuilds.setState("App", null);
 		}
+	}
+
+	@Test
+	public void theServerDoesNotRebuildADeliveredNgxApplicationWithoutAGenerationTime() throws Exception {
+		var app = new ApplicationComponent();
+		var mobileApplication = new MobileApplication() {
+			@Override
+			public IApplicationComponent getApplicationComponent() {
+				return app;
+			}
+		};
+		var project = new Project() {
+			@Override
+			public MobileApplication getMobileApplication() {
+				return mobileApplication;
+			}
+
+			@Override
+			public String getDirPath() {
+				return base.getPath();
+			}
+		};
+		var index = new File(base, "DisplayObjects/mobile/index.html").toPath();
+		assertTrue(ApplicationBuilds.ngxApplicationNotBuilt(project));
+		Files.createDirectories(index.getParent());
+		Files.writeString(index, """
+				<script>
+				console.log("This is an unbuilt Convertigo Mobile Builder application.\\nPlease use a Convertigo Studio to execute the MobileApplication/Application object from the current project.");
+				</script>
+				""");
+		assertTrue("the older placeholder still needs a build", ApplicationBuilds.ngxApplicationNotBuilt(project));
+		Files.writeString(index, "<!doctype html><app-root></app-root><script src=\"main.js\"></script>");
+		assertFalse("a delivered application does not need another build", ApplicationBuilds.ngxApplicationNotBuilt(project));
+		Files.writeString(lock.toPath(), "former-instance");
+		assertTrue("an interrupted build is still recovered", ApplicationBuilds.ngxApplicationNotBuilt(project));
 	}
 
 	@Test

@@ -74,6 +74,9 @@ public final class ApplicationBuilds {
 	}
 
 	static final String LOCK = ".mobile.server-build.lock";
+	// Shared by the old Mobile Builder and new Frontend Application versions of index_mb.html.
+	private static final String UNBUILT_INDEX_MESSAGE =
+			"Please use a Convertigo Studio to execute the MobileApplication/Application object from the current project.";
 	/** The output lines told when a build fails. */
 	private static final int FAILURE_LINES = 40;
 
@@ -295,17 +298,14 @@ public final class ApplicationBuilds {
 				.replace("%PROJECT%", escape(project));
 	}
 
-	/**
-	 * @return whether DisplayObjects/mobile holds a completed build, marked in env.json
-	 */
+	/** @return whether DisplayObjects/mobile has an application page instead of the delivered placeholder */
 	static boolean looksBuilt(File projectDir) {
-		var mobile = new File(projectDir, "DisplayObjects/mobile");
-		try {
-			return new JSONObject(Files.readString(new File(mobile, "env.json").toPath(), StandardCharsets.UTF_8))
-					.has("appGenerationTime");
-		} catch (Exception e) {
+		var index = readIndex(new File(projectDir, "DisplayObjects/mobile"));
+		if (index == null) {
 			return false;
 		}
+		var html = new String(index, StandardCharsets.UTF_8);
+		return !html.isBlank() && !html.contains(UNBUILT_INDEX_MESSAGE);
 	}
 
 	/** For the tests: the state of the build of the application of a project. */
@@ -401,10 +401,9 @@ public final class ApplicationBuilds {
 		try {
 			var mobileApplication = project.getMobileApplication();
 			if (mobileApplication != null && mobileApplication
-					.getApplicationComponent() instanceof com.twinsoft.convertigo.beans.ngx.components.ApplicationComponent app) {
-				// a production build writes env.json, which the page of an unbuilt application has not; a lock left
-				// in place tells a build interrupted while it was writing the application, which may have written it
-				if (app.getBuiltGenerationTime() != -1 && !new File(project.getDirPath(), "DisplayObjects/" + LOCK).exists()) {
+					.getApplicationComponent() instanceof com.twinsoft.convertigo.beans.ngx.components.ApplicationComponent) {
+				// An interrupted build can leave both an index and the lock. Let the server recover it.
+				if (!new File(project.getDirPath(), "DisplayObjects/" + LOCK).exists() && looksBuilt(project.getDirFile())) {
 					return null;
 				}
 				var projectName = project.getName();
@@ -636,7 +635,7 @@ public final class ApplicationBuilds {
 		}
 	}
 
-	/** @return the page delivered with the project in place of its application, null if none */
+	/** @return the current mobile index, or null if it cannot be read */
 	private static byte[] readIndex(File mobile) {
 		try {
 			return Files.readAllBytes(new File(mobile, "index.html").toPath());
