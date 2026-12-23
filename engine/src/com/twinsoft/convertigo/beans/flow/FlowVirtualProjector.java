@@ -115,12 +115,18 @@ class FlowVirtualProjector {
 	}
 
 	static FlowVirtualObject projectedObject(DatabaseObject parent, JSONObject source, int order) {
+		return projectedObject(parent, source, order, null);
+	}
+
+	/** @param replaced the node the projection replaces: its type may change with the edited value, not its name */
+	static FlowVirtualObject projectedObject(DatabaseObject parent, JSONObject source, int order, FlowVirtualObject replaced) {
 		if (source == null) return null;
 		var names = new HashSet<String>();
 		// A targeted refresh must allocate names against the existing siblings,
 		// exactly as a complete projection does, excluding the replaced node itself.
 		if (parent instanceof FlowVirtualObject virtualParent) {
 			for (var sibling : virtualParent.getDatabaseObjectChildren()) {
+				if (sibling == replaced) continue;
 				if (!(sibling instanceof FlowVirtualObject virtual)
 						|| !virtualObjectKey(source).equals(virtualObjectKey(virtual))) {
 					names.add(sibling.getName());

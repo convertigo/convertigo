@@ -298,7 +298,7 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	}
 
 	public boolean replaceProjectedTree(JSONObject source) {
-		var projected = FlowVirtualProjector.projectedObject(getParent(), source, (int) virtualOrder);
+		var projected = FlowVirtualProjector.projectedObject(getParent(), source, (int) virtualOrder, this);
 		if (projected == null || !virtualPath.equals(projected.virtualPath)) {
 			return false;
 		}

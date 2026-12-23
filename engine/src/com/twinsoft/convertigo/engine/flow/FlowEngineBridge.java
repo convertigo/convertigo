@@ -1469,6 +1469,10 @@ public class FlowEngineBridge {
 			if (response.optBoolean("ok", false) && response.has("source")) {
 				flowEngine.setEngineSource(response.optString("source", flowEngine.getEngineSource()));
 			}
+			if (response.optBoolean("written", false)) {
+				// a change of another file, as the entity model, leaves the Engine source as it was
+				flowEngine.clearFlowVirtualChildrenCache();
+			}
 			return response;
 		} catch (JSONException e) {
 			throw new EngineException("Unable to build FlowEngine mutation request.", e);

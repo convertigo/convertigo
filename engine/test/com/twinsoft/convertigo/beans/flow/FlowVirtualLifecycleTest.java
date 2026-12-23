@@ -72,4 +72,16 @@ public class FlowVirtualLifecycleTest {
 		assertTrue(collision.replaceProjectedTree(json.getJSONArray("children").getJSONObject(1)));
 		assertEquals("Incremental projection must keep its disambiguated QName", qname, collision.getFullQName());
 	}
+
+	@Test
+	public void aNodeWhoseTypeFollowsAnEditedValueKeepsItsQName() throws Exception {
+		var entity = FlowVirtualProjector.projectedObject(null, new JSONObject("{name:'entity',path:'entity',children:["
+				+ "{name:'label',path:'entity.label',kind:'field',type:'string'},"
+				+ "{name:'priority',path:'entity.priority',kind:'field',type:'string'}]}"), 0);
+		var field = (FlowVirtualObject) entity.getDatabaseObjectChildren().get(1);
+		var qname = field.getFullQName();
+		assertTrue(field.replaceProjectedTree(new JSONObject("{name:'priority',path:'entity.priority',kind:'field',type:'enum'}")));
+		assertEquals("enum", field.getVirtualType());
+		assertEquals(qname, field.getFullQName());
+	}
 }

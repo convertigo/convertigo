@@ -14,9 +14,14 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.List;
+
 import org.junit.Test;
 import org.codehaus.jettison.json.JSONObject;
 
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
+import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.EngineException;
 
 public class FlowEngineBridgeCacheTest {
@@ -282,5 +287,26 @@ public class FlowEngineBridgeCacheTest {
 		assertFalse("a read: the kept responses stay", (boolean) invalidates.invoke(null, "contextMenu", request));
 		assertTrue("an action of the same node may write", (boolean) invalidates.invoke(null, "contextAction", request));
 		assertTrue("the menu of the engine is kept", (boolean) kept.invoke(null, "contextMenu", new JSONObject()));
+	}
+
+	@Test
+	public void aChangeWrittenInAnotherFileProjectsTheTreeAgain() throws Exception {
+		var answer = new JSONObject().put("ok", true);
+		var bridge = new FlowEngineBridge() {
+			@Override
+			JSONObject invoke(String engineQName, String method, JSONObject request, Context convertigoContext,
+					org.mozilla.javascript.Context cx, org.mozilla.javascript.Scriptable scope) {
+				return answer;
+			}
+		};
+		var engine = new FlowEngine();
+		engine.restoreFlowVirtualChildrenCache(List.of(new FlowVirtualObject()));
+		answer.put("source", engine.getEngineSource());
+		bridge.applyMutation(engine, new JSONObject());
+		assertNotNull("nothing written: the tree stays", engine.snapshotFlowVirtualChildrenCache());
+
+		answer.put("written", true);
+		bridge.applyMutation(engine, new JSONObject());
+		assertNull("the entity model is not in the Engine source", engine.snapshotFlowVirtualChildrenCache());
 	}
 }
