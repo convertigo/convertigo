@@ -94,7 +94,9 @@
 	let slotId = $derived(paletteSlotId(slots, chosenSlotId));
 	/** each block once, as its entry for the chosen slot: the one the palette adds and drags */
 	let slotCategories = $derived(paletteCategoriesForSlot(paletteContext.categories, slotId));
-	let addableItem = $derived(paletteItemToAdd(slotCategories, itemKey(selectedPaletteItem)));
+	let addableItem = $derived(
+		paletteItemToAdd(slotCategories, itemKey(selectedPaletteItem), filterCategories(slotCategories))
+	);
 	let paletteRequestId = $state('');
 	let paletteLoadSerial = 0;
 	let paletteExperimentalSerial = 0;

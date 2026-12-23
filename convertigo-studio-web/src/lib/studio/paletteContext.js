@@ -197,11 +197,12 @@ function findPaletteItem(categories, key) {
 /**
  * @param {PaletteCategory[]} categories
  * @param {string} key the key of the selected block
- * @returns {PaletteItem | undefined} the selected block, or the only one there is: it needs no choice
+ * @param {PaletteCategory[]} shown the categories as the palette shows them
+ * @returns {PaletteItem | undefined} the selected block, or the only one shown: it needs no choice
  */
-function paletteItemToAdd(categories, key) {
-	const items = uniquePaletteItems(categories.flatMap((category) => category.items ?? []));
-	return items.length === 1 ? items[0] : findPaletteItem(categories, key);
+function paletteItemToAdd(categories, key, shown = categories) {
+	const items = uniquePaletteItems(shown.flatMap((category) => category.items ?? []));
+	return findPaletteItem(categories, key) ?? (items.length === 1 ? items[0] : undefined);
 }
 
 /**

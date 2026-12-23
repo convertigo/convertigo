@@ -92,6 +92,8 @@ describe('Studio palette parent context', () => {
 		expect(paletteItemToAdd([{ name: 'Flow', items: [field, other] }], '')).toBe(undefined);
 		expect(paletteItemToAdd([{ name: 'Flow', items: [field, other] }], 'core.set')).toBe(other);
 		expect(paletteItemToAdd([], 'core.set')).toBe(undefined);
+		// hidden or left out by the search, it is not added
+		expect(paletteItemToAdd([{ name: 'Data model', items: [field] }], '', [])).toBe(undefined);
 	});
 
 	it('falls back until the first parent with palette items', async () => {

@@ -176,7 +176,8 @@ public class GatewayServlet extends org.mitre.dsmiley.httpproxy.ProxyServlet {
 				<body style="font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 15vh auto; padding: 0 1rem">
 				<h1 style="font-size: 1.4rem">No development server answers at this address</h1>
 				<p>The development server of an application stops when its preview is closed.
-				Open the application in the Frontend view of the Studio, with Dev selected, then reload this page.</p>
+				Open the application in the Frontend view of the Studio, with Dev selected, then reload this page.
+				If it does not answer, take the address shown there: it changes when Convertigo restarts.</p>
 				<p>The published application, Prod in the same view, does not need this server.</p>
 				<button type="button" onclick="location.reload()">Reload</button>
 				</body>

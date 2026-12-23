@@ -162,7 +162,9 @@ public class JavascriptDebugSessionTest {
             session.applicationStarting(true); session.applicationStarting(true);
             // the first call is over while the second one still takes the debugger
             session.applicationStarting(false);
-            var studio = pool.submit(session::awaitApplicationRequest);
+            var waiting = new CountDownLatch(1);
+            var studio = pool.submit(() -> { waiting.countDown(); session.awaitApplicationRequest(); });
+            assertTrue(waiting.await(5, TimeUnit.SECONDS));
             assertThrows(TimeoutException.class, () -> studio.get(200, TimeUnit.MILLISECONDS));
             session.applicationStarting(false);
             studio.get(2, TimeUnit.SECONDS);
