@@ -63,8 +63,19 @@ describe('Administration instance routing', () => {
 		expect(Instances.current).toBe('route-b');
 		expect(Instances.options).toEqual([
 			{ value: 'route-a', text: 'convertigo-pod-a' },
-			{ value: 'route-b', text: 'route-b' }
+			{ value: 'route-b', text: 'convertigo-pod-b' }
 		]);
+	});
+
+	it('names an instance as the selector does, even once its discovery entry expired', async () => {
+		expect(Instances.nameOf('route-b')).toBe('route-b');
+		await Instances.refresh();
+		call.mockResolvedValue({ storeMode: 'redis', instances: [pods[0]], localRoutingId: 'route-a' });
+		await Instances.refresh(true);
+		expect(Instances.nameOf('route-a')).toBe('convertigo-pod-a');
+		expect(Instances.nameOf('route-b')).toBe('convertigo-pod-b');
+		Instances.reset();
+		expect(Instances.nameOf('route-b')).toBe('route-b');
 	});
 
 	it('does not lose the selection when discovery fails', async () => {
@@ -204,7 +215,7 @@ describe('Administration instance routing', () => {
 		expect(call).toHaveBeenLastCalledWith('engine.ListInstances', {}, { instance: '' });
 		expect(Instances.options).toEqual([
 			{ value: 'route-c', text: 'pod-c' },
-			{ value: 'route-b', text: 'route-b' }
+			{ value: 'route-b', text: 'convertigo-pod-b' }
 		]);
 	});
 

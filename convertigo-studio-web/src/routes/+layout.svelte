@@ -166,15 +166,15 @@
 		transition:slide={{ axis: 'y', duration: 150 }}
 	>
 		<Ico icon="mdi:alert-circle-outline" size={5} />
-		<strong>Instance {unreachable.instance} unreachable</strong>
+		<strong>Instance {Instances.nameOf(unreachable.instance)} unreachable</strong>
 		<span>
-			{unreachable.local ? `from ${unreachable.local}` : ''}{unreachable.cause
+			{unreachable.local ? `from ${Instances.nameOf(unreachable.local)}` : ''}{unreachable.cause
 				? `: ${unreachable.cause}`
 				: ''}
 		</span>
 		{#if unreachable.local}
 			<Button
-				label="Use {unreachable.local}"
+				label="Use {Instances.nameOf(unreachable.local)}"
 				full={false}
 				class="button-primary"
 				onclick={() => {

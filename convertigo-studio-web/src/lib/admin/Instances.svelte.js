@@ -1,4 +1,5 @@
 import { call } from '#lib/utils/service.js';
+import { SvelteMap } from 'svelte/reactivity';
 
 const INSTANCE_HEADER = 'x-c8o-instance';
 const UNREACHABLE_HEADER = 'x-c8o-instance-unreachable';
@@ -20,6 +21,8 @@ let state = $state({
 });
 
 let discoveryGeneration = 0;
+/** the names told by the last discoveries: the one of an instance outlives its discovery entry */
+const names = new SvelteMap();
 
 function normalizeInstance(value) {
 	if (typeof value !== 'string') return '';
@@ -50,7 +53,7 @@ export default {
 			text: instanceId
 		}));
 		if (state.current && !options.some((option) => option.value === state.current)) {
-			options.push({ value: state.current, text: state.current });
+			options.push({ value: state.current, text: this.nameOf(state.current) });
 		}
 		return options;
 	},
@@ -80,6 +83,10 @@ export default {
 	get activeName() {
 		return state.instances.find((info) => info.routingId === state.active)?.instanceId ?? '';
 	},
+	/** The name of an instance that was discovered once, else its routing address. */
+	nameOf(routingId) {
+		return names.get(routingId) ?? routingId;
+	},
 	/** Set when the instance chosen in the console cannot be reached from the instance that answered. */
 	get unreachable() {
 		return state.unreachable;
@@ -87,6 +94,7 @@ export default {
 
 	reset() {
 		discoveryGeneration += 1;
+		names.clear();
 		state.storeMode = '';
 		state.instances = [];
 		state.loading = false;
@@ -140,6 +148,7 @@ export default {
 				return;
 			state.storeMode = res.storeMode;
 			state.instances = res.instances;
+			for (const { instanceId, routingId } of state.instances) names.set(routingId, instanceId);
 			// A selection whose discovery entry expired is kept: requests to it report it unreachable
 			// instead of silently running on the local instance.
 			if (!state.current) {
