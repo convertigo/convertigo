@@ -1,5 +1,6 @@
 import { call, toaster } from '#lib/utils/service.js';
 import { SvelteSet } from 'svelte/reactivity';
+import Authentication from './Authentication.svelte.js';
 
 const _categories = ['Base properties', 'Properties', 'Expert', 'Information'];
 
@@ -211,12 +212,14 @@ export function createDatabaseObjectProperties() {
 	 */
 	/**
 	 * Offers to delete the variables a changed SQL query or HTTP path no longer uses, as the Eclipse Studio asks.
+	 * Only the web Studio deletes objects: without it, the administration does not ask.
 	 * @param {any} variables the full names of the variables
 	 */
 	async function deleteUnusedVariables(variables) {
 		const ids = Array.isArray(variables) ? variables.map(String) : [];
 		if (
 			!ids.length ||
+			!Authentication.webStudio ||
 			typeof window === 'undefined' ||
 			!window.confirm(
 				`The variable${ids.length > 1 ? 's' : ''} ${ids.map((variable) => variable.split(/[.:]/).pop()).join(', ')} ${ids.length > 1 ? 'are' : 'is'} no longer used.\n\nDelete ${ids.length > 1 ? 'them' : 'it'}?`

@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { call } from '#lib/utils/service.js';
 import { describe, expect, it, vi } from 'vitest';
+import Authentication from './Authentication.svelte.js';
 import { createDatabaseObjectProperties } from './DatabaseObjectProperties.svelte.js';
 
 vi.mock('#lib/utils/service.js', () => ({
 	call: vi.fn()
 }));
+vi.mock('./Authentication.svelte.js', () => ({ default: { webStudio: true } }));
 
 function deferred() {
 	/** @type {(value: any) => void} */
@@ -226,6 +228,33 @@ describe('createDatabaseObjectProperties', () => {
 			symbols: '["server"]'
 		});
 	});
+
+	it.each([true, false])(
+		'offers to delete the unused variables only when the server can: %j',
+		async (webStudio) => {
+			vi.mocked(Authentication).webStudio = webStudio;
+			vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
+			const model = createDatabaseObjectProperties();
+			await model.onSelectionChange({ selectedValue: ['Project.cn:Sql.query'] });
+			model.properties[0].value = 'after';
+			vi.mocked(call).mockClear();
+			vi.mocked(call).mockResolvedValueOnce({
+				done: true,
+				unusedVariables: ['Project.cn:Sql.query:id']
+			});
+			const confirm = vi.fn(() => true);
+			vi.stubGlobal('window', { confirm });
+			try {
+				expect(await model.save()).toBe(true);
+			} finally {
+				vi.unstubAllGlobals();
+			}
+			expect(confirm).toHaveBeenCalledTimes(webStudio ? 1 : 0);
+			expect(vi.mocked(call).mock.calls.map(([service]) => service)).toEqual(
+				webStudio ? ['studio.properties.Set', 'studio.dbo.Remove'] : ['studio.properties.Set']
+			);
+		}
+	);
 
 	it('acknowledges only submitted values and keeps the original target during a slow save', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
