@@ -398,8 +398,12 @@
 
 	$effect(() => {
 		if (selected && rowElement) {
-			// a row already shown does not move, which a double click would miss
-			rowElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			// a row already shown does not move, which a double click would miss; its name is what has to be seen,
+			// also when the tree was scrolled to a deeper object
+			(rowElement.querySelector('.studio-tree-node__content') ?? rowElement).scrollIntoView({
+				block: 'nearest',
+				inline: 'nearest'
+			});
 		}
 	});
 
@@ -1956,7 +1960,9 @@
 		display: grid;
 		width: max-content;
 		min-width: 100%;
-		grid-template-columns: 0.72rem max-content auto;
+		grid-template-columns: 0.72rem;
+		grid-auto-columns: max-content;
+		grid-auto-flow: column;
 		align-items: center;
 		gap: 0.08rem;
 		min-height: 1.6rem;
@@ -2136,6 +2142,7 @@
 	.studio-tree-node__content {
 		display: grid;
 		min-width: max-content;
+		scroll-margin-inline: 1.5rem;
 		grid-template-columns: 0.82rem max-content;
 		/* the Git decoration of a project follows its label */
 		grid-auto-columns: max-content;

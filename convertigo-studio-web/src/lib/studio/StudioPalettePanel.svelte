@@ -7,7 +7,7 @@
 	import { draggedData } from '#lib/utils/dndStore.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { getUrl, serverRetryDelay } from '#lib/utils/service.js';
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { experimentalFeatures } from './experimentalFeatures.svelte.js';
 	import {
 		findPaletteItem,
@@ -65,6 +65,7 @@
 	 * 	active?: boolean,
 	 * 	selectedPaletteItem?: PaletteItem | null,
 	 * 	revealRequest?: { key?: string, contextId?: string, serial?: number },
+	 * 	refreshSerial?: number,
 	 * 	onPaletteItemSelect?: (item: PaletteItem) => void,
 	 * 	onPaletteItemAdd?: (item: PaletteItem) => Promise<void>
 	 * }}
@@ -74,6 +75,7 @@
 		active = true,
 		selectedPaletteItem = null,
 		revealRequest = { key: '', contextId: '', serial: 0 },
+		refreshSerial = 0,
 		onPaletteItemSelect,
 		onPaletteItemAdd
 	} = $props();
@@ -203,6 +205,13 @@
 			element?.scrollIntoView({ block: 'center', inline: 'nearest' });
 			element?.focus({ preventScroll: true });
 		});
+	});
+
+	$effect(() => {
+		// a change of the project may have repaired what the palette could not read
+		if (refreshSerial && untrack(() => paletteError)) {
+			untrack(retryPalette);
+		}
 	});
 
 	function emptyPaletteContext() {

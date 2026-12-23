@@ -279,6 +279,14 @@ public class Get extends JSonService {
 		// the code of a Flow or of a block is its source, which the code editor shows when it is selected
 		if (com.twinsoft.convertigo.engine.admin.services.studio.source.Get.hasSourceDocument(dbo)) {
 			obj.put("source", true);
+		} else if (dbo instanceof FlowVirtualObject virtual && virtual.getSourcePath().isBlank() && virtual.getProject() != null) {
+			// a read-only object of a file of the project, as an entity of its model: the code editor shows this file
+			var info = virtual.getVirtualInfoObject();
+			var file = info == null || !info.optBoolean("readOnly", false) ? "" : info.optString("sourceRelativePath", "");
+			if (!file.isBlank()) {
+				obj.put("sourceFile", virtual.getProject().getName() + "//" + file);
+				obj.put("sourceFilePath", virtual.getVirtualPath());
+			}
 		}
 		var comment = Comment.firstLine(dbo.getComment());
 		if (!comment.isBlank()) {

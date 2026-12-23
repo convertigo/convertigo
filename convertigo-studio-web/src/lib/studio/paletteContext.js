@@ -45,7 +45,12 @@ async function loadPaletteCategories(id, options = {}) {
 	if (!id) {
 		return [];
 	}
-	const response = await call('studio.palette.Get', { id }, options);
+	// the palette shows its own error: a dialog at each selection would only repeat it
+	const response = await call(
+		'studio.palette.Get',
+		{ id },
+		{ ...options, silentError: () => true }
+	);
 	if (response?.aborted) {
 		const error = new Error(
 			response.timedOut ? 'Palette request timed out' : 'Palette request cancelled'

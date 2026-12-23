@@ -57,7 +57,7 @@
 	/**
 	 * @type {{
 	 *  selectedId?: string,
-	 *  selectedTrail?: { id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, flowType?: string }[],
+	 *  selectedTrail?: { id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[],
 	 *  hideLibs?: boolean,
 	 *  hideClosed?: boolean,
 	 *  renameTargetId?: string,
@@ -1001,7 +1001,10 @@
 			() => ({ error: null }),
 			(error) => ({ error })
 		);
-		await refreshAffectedParents(mutationDboRefreshIds(mutation));
+		await refreshAffectedParents([
+			...mutationDboRefreshIds(mutation),
+			...projectionBranchIds(mutation)
+		]);
 		context?.clearTargetProjection?.();
 		// The project tree uses raw nested objects. Signal both the optimistic
 		// projection and the authoritative replacement performed by checkNodes;
@@ -1044,6 +1047,18 @@
 	}
 
 	/**
+	 * What the tree read below the objects whose description a change of other objects can change: the FlowEngine
+	 * of a requestable, the projects whose calls follow a rename.
+	 * @param {import('./dnd').DboDropResult} mutation
+	 * @returns {string[]}
+	 */
+	function projectionBranchIds(mutation) {
+		return [mutation.requestableProjectionId ?? []]
+			.flat()
+			.flatMap((id) => loadedBranchIds(rootChildren, id, areEquivalentDboObjectIds));
+	}
+
+	/**
 	 * @param {number} serial
 	 * @param {import('./dnd').DboDropResult} mutation
 	 */
@@ -1054,17 +1069,15 @@
 			return;
 		}
 		keepExpanded(parentIds);
-		const projectionId = mutation.requestableProjectionId;
+		const projectionIds = projectionBranchIds(mutation);
 		// with what the tree read below an object whose source was applied
 		await refreshAffectedParents([
 			...parentIds,
 			...appliedSourceBranchIds(rootChildren, mutation, areEquivalentDboObjectIds),
-			...(projectionId
-				? loadedBranchIds(rootChildren, projectionId, areEquivalentDboObjectIds)
-				: [])
+			...projectionIds
 		]);
 		if (serial === lastRefreshMutationSerial) {
-			if (projectionId) await refreshTagRoots();
+			if (projectionIds.length) await refreshTagRoots();
 			dataSerial += 1;
 		}
 	}
@@ -1159,8 +1172,8 @@
 	 * are not objects, are left out.
 	 * @param {string} id
 	 * @param {any[]} nodes
-	 * @param {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, flowType?: string }[]} trail
-	 * @returns {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, flowType?: string }[] | null}
+	 * @param {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[]} trail
+	 * @returns {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[] | null}
 	 */
 	function trailTo(id, nodes, trail = []) {
 		for (const node of nodes ?? []) {
@@ -1179,6 +1192,8 @@
 							iconify: node.iconify,
 							classname: node.classname,
 							source: node.source === true,
+							sourceFile: node.sourceFile,
+							sourceFilePath: node.sourceFilePath,
 							flowType: node.flowType
 						}
 					];

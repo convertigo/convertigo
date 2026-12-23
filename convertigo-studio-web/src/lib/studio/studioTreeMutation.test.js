@@ -409,6 +409,7 @@ it('refreshes the loaded page branches after editing a call target in Properties
 		requestableProjectionId: projectionId,
 		payload: { type: 'propertyData', data: { id: target } }
 	};
+	env.projectionBranchIds = componentFunction('tree', 'projectionBranchIds', env);
 	await componentFunction('tree', 'refreshMutationContext', env)(1, mutation);
 	expect(env.refreshAffectedParents).toHaveBeenCalledWith(
 		expect.arrayContaining([projectionId, page, `${page}.actions`])
@@ -546,7 +547,8 @@ describe('The tree of the Studio after an Apply of the code editor', () => {
 		for (const name of [
 			'treeContainerDepth',
 			'compareTreeContainerDepth',
-			'refreshAffectedParents'
+			'refreshAffectedParents',
+			'projectionBranchIds'
 		]) {
 			tree[name] = componentFunction('tree', name, tree);
 		}

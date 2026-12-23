@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { areEquivalentDboObjectIds } from './dnd.js';
-import { COMPONENT_CODE, isEditorTargetOf } from './editorTarget.js';
+import { COMPONENT_CODE, isEditorTargetOf, lineOfPath } from './editorTarget.js';
 
 vi.mock('#lib/utils/service.js', () => ({ acceptDbo: vi.fn(), addDbo: vi.fn(), moveDbo: vi.fn() }));
 
@@ -333,5 +333,43 @@ describe('A source tab without changes, asked again', () => {
 		const tab = await askedAgain((shown) => (shown.content = 'read and typed'));
 		// its revision too: an Apply over a source stored since is still refused
 		expect(tab).toMatchObject({ content: 'read and typed', originalValue: 'read', revision: 'a' });
+	});
+});
+
+describe('The line of an entry of a model', () => {
+	const json = JSON.stringify(
+		{
+			version: 2,
+			entities: {
+				Book: { display: { title: 'title' }, fields: { title: {}, year: {} } },
+				Loan: { fields: { title: {} } }
+			}
+		},
+		null,
+		2
+	);
+	const yaml = [
+		'entities:',
+		'  Book:',
+		'    display: {title: title}',
+		'    fields:',
+		'      title: string',
+		'  Loan:',
+		'    fields:',
+		'      title: string'
+	].join('\n');
+
+	it('follows the names one level after the other, in JSON as in YAML', () => {
+		const line = (/** @type {string} */ path) =>
+			json.split('\n')[lineOfPath(json, path) - 1]?.trim();
+		expect(line('entities.Book.fields.year')).toBe('"year": {}');
+		expect(line('entities.Loan')).toBe('"Loan": {');
+		expect(lineOfPath(yaml, 'entities.Book.fields.title')).toBe(5);
+		expect(lineOfPath(yaml, 'entities.Loan.fields.title')).toBe(8);
+	});
+
+	it('stops at the last entry the file has', () => {
+		expect(lineOfPath(yaml, 'entities.Book.display.title')).toBe(3);
+		expect(lineOfPath(yaml, 'missing')).toBe(0);
 	});
 });

@@ -113,8 +113,12 @@ public class Set extends JSonService {
 			}
 			Files.writeString(file.toPath(), content, StandardCharsets.UTF_8);
 			// a source of the project written: its caches here and on the other instances of a shared workspace
-			FlowEngineBridge.sourceFilesWritten(com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]),
-					java.util.List.of(file));
+			var project = com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]);
+			FlowEngineBridge.sourceFilesWritten(project, java.util.List.of(file));
+			if (project.getFlowEngine() != null) {
+				// the tree shows what the files of the FlowEngine describe
+				response.put("requestableProjectionId", project.getName());
+			}
 			response.put("done", true);
 			response.put("id", id);
 			response.put("revision", Get.sha256(content));

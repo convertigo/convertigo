@@ -21,7 +21,7 @@
 	} from './debugSession.svelte.js';
 	import { findZones } from './editor/editableZones.js';
 	import { blockDeclarations } from './editor/flowScript.js';
-	import { COMPONENT_CODE } from './editorTarget.js';
+	import { COMPONENT_CODE, lineOfPath } from './editorTarget.js';
 	import { sourceProblemsSummary } from './problems.js';
 	import { SOURCE_CHANGED_ELSEWHERE, storedSourceAction } from './sourceSync.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
@@ -66,6 +66,7 @@
 	 *  editorTarget?: { id?: string, propertyName?: string, displayName?: string, value?: any, persisted?: boolean, sourceDocument?: boolean, serial?: number, line?: number } | null,
 	 *  active?: boolean,
 	 *  onSave?: (id: string, result?: any) => void | Promise<void>,
+	 *  onFileSave?: (id: string, projectionId: string) => void,
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onSelectObject?: (id: string) => void,
 	 *  debugTarget?: { source: any, frame: any, serial: number } | null,
@@ -78,6 +79,7 @@
 		editorTarget = null,
 		active = false,
 		onSave,
+		onFileSave,
 		onMutationBusyChange = () => {},
 		onSelectObject = () => {},
 		reloadProject = null,
@@ -207,7 +209,12 @@
 		}
 		lastSourceRequest = requestKey;
 		untrack(() => {
-			void openSourceDocument(sourceId, editorTarget?.line ?? 0);
+			// a read-only object of a file the Studio edits, as an entity of the model, shows it at its place
+			if (editorTarget?.file) {
+				void openSourceDocument(editorTarget.file, 0, false, editorTarget.path);
+			} else {
+				void openSourceDocument(sourceId, editorTarget?.line ?? 0);
+			}
 		});
 	});
 
@@ -593,12 +600,12 @@
 	 * @param {number} [line] a line to show, as a line a search found
 	 * @param {boolean} [select] debugger source opens preserve the tree and graph selection
 	 */
-	async function openSourceDocument(objectId, line = 0, select = true) {
+	async function openSourceDocument(objectId, line = 0, select = true, path = '') {
 		// Selection and a stopped debugger frame may request the same file in the same flush.
 		// Share its load so neither caller falls back to a second runtime-snapshot tab.
 		const pending = sourceLoads[objectId];
 		if (pending) return pending;
-		const load = loadSourceDocument(objectId, line, select);
+		const load = loadSourceDocument(objectId, line, select, path);
 		sourceLoads[objectId] = load;
 		try {
 			return await load;
@@ -606,13 +613,14 @@
 			delete sourceLoads[objectId];
 		}
 	}
-	/** @param {string} objectId @param {number} line @param {boolean} select */
-	async function loadSourceDocument(objectId, line = 0, select = true) {
+	/** @param {string} objectId @param {number} line @param {boolean} select @param {string} path the entry to show */
+	async function loadSourceDocument(objectId, line = 0, select = true, path = '') {
 		// a tab with changes not applied shows as it is: reading the source again would lose them
 		const changed = editorTabs.find(
 			(tab) => tab.sourceDocument && tab.id === objectId && tab.content !== tab.originalValue
 		);
 		if (changed) {
+			line ||= path ? lineOfPath(changed.content, path) : 0;
 			if (line) {
 				changed.revealLine = line;
 				changed.revealSerial = Date.now();
@@ -646,6 +654,7 @@
 			}
 			const displayName = String(response?.fileName ?? 'Flow source');
 			const relativePath = String(response?.relativePath ?? displayName);
+			line ||= path ? lineOfPath(response.content, path) : 0;
 			const key = createTabKey(objectId, `source:${relativePath}`);
 			closeUnfocusedEditorTabs(key);
 			const existing = editorTabs.find((tab) => tab.key === key);
@@ -966,6 +975,9 @@
 				if (flowSource) {
 					// applied as the working copy of the Flow, even invalid: the check tells what to fix
 					tab.check = result.check ?? null;
+				}
+				if (result.requestableProjectionId) {
+					onFileSave?.(tab.id, result.requestableProjectionId);
 				}
 				if (result.changed || flowSource) {
 					// the class of a component keeps its code in the component, a Flow source in a working

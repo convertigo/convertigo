@@ -263,6 +263,8 @@
 	 * @property {boolean=} sourceDocument
 	 * @property {number=} serial
 	 * @property {number=} line a line to show, as a line a search found
+	 * @property {string=} file the file a read-only object is written in
+	 * @property {string=} path the entry of the object in this file
 	 */
 	/**
 	 * @typedef {Object} SourcePropertyCandidate
@@ -2202,10 +2204,15 @@
 			return;
 		}
 		sourceSelectionId = id;
-		if (!node?.source || profile === 'vibe') {
+		if ((!node?.source && !node?.sourceFile) || profile === 'vibe') {
 			return;
 		}
 		untrack(() => {
+			if (node.sourceFile) {
+				const { sourceFile: file, sourceFilePath: path } = node;
+				editorTarget = { id, sourceDocument: true, serial: Date.now(), file, path };
+				return;
+			}
 			if (editorTarget?.id !== id || !editorTarget?.sourceDocument) {
 				editorTarget = { id, sourceDocument: true, serial: Date.now() };
 			}
@@ -2296,6 +2303,10 @@
 				nextSelection || mutation?.parentId || mutation?.target || selectedId
 			);
 			markProjectDirty(nextSelection || mutation?.parentId || mutation?.target || selectedId);
+			// the other projects a rename changed
+			for (const id of [mutation?.requestableProjectionId ?? []].flat()) {
+				markProjectDirty(id);
+			}
 		} finally {
 			if (mutation?.payload?.type === 'paletteData' && mutation?.done && nextSelection) {
 				void askCreationDetails(String(mutation.payload?.data?.classname ?? ''), nextSelection);
@@ -2796,6 +2807,24 @@
 			}
 		};
 		studioMutationSerial += 1;
+	}
+
+	/**
+	 * A file saved in the code editor changes what the tree shows of the project, without any change left to save.
+	 * @param {string} id
+	 * @param {string} requestableProjectionId
+	 */
+	function refreshAfterFileSave(id, requestableProjectionId) {
+		lastStudioMutation = {
+			done: true,
+			id,
+			target: id,
+			source: 'code',
+			requestableProjectionId,
+			payload: { type: 'fileData', data: { id } }
+		};
+		studioMutationSerial += 1;
+		propertiesRefreshSerial += 1;
 	}
 
 	/**
@@ -4348,6 +4377,7 @@
 		{debugTarget}
 		active={codeEditorActive}
 		onSave={refreshAfterPropertySave}
+		onFileSave={refreshAfterFileSave}
 		onMutationBusyChange={onStudioMutationBusyChange}
 		onSelectObject={selectObject}
 		reloadProject={historyReload}
@@ -4393,6 +4423,7 @@
 		active={Boolean(dockVisible.palette)}
 		{selectedPaletteItem}
 		revealRequest={paletteRevealRequest}
+		refreshSerial={studioMutationSerial}
 		onPaletteItemSelect={selectPaletteItem}
 		onPaletteItemAdd={addPaletteItem}
 	/>
