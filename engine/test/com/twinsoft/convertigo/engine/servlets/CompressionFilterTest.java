@@ -11,7 +11,16 @@ package com.twinsoft.convertigo.engine.servlets;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+
 import org.junit.Test;
+
+import com.twinsoft.convertigo.engine.servlets.CompressionFilter.CompressionEncoding;
+
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.WriteListener;
 
 public class CompressionFilterTest {
 	private final CompressionFilter filter = new CompressionFilter();
@@ -35,5 +44,48 @@ public class CompressionFilterTest {
 	public void excludesTheDevelopmentServerOfAnApplication() {
 		assertFalse(filter.isCompressionCandidate("/projects/sample/DisplayObjects/dev47447/"));
 		assertFalse(filter.isCompressionCandidate("/projects/sample/DisplayObjects/dev47447/main.js"));
+	}
+
+	@Test
+	public void flushSendsEachPartOfTheResponse() throws Exception {
+		for (var encoding : CompressionEncoding.values()) {
+			encoding.checkAvailability();
+			var client = new ByteArrayOutputStream();
+			try (var stream = filter.new CompressionServletOutputStream(new BufferedResponse(client), encoding)) {
+				for (var i = 0; i < 3; i++) {
+					var before = client.size();
+					stream.write(("data: event " + i + "\n\n").getBytes());
+					stream.flush();
+					assertTrue(encoding + " event " + i, client.size() > before);
+				}
+			}
+		}
+	}
+
+	private static class BufferedResponse extends ServletOutputStream {
+		private final BufferedOutputStream buffer;
+
+		BufferedResponse(ByteArrayOutputStream client) {
+			buffer = new BufferedOutputStream(client);
+		}
+
+		@Override
+		public void write(int b) throws IOException {
+			buffer.write(b);
+		}
+
+		@Override
+		public void flush() throws IOException {
+			buffer.flush();
+		}
+
+		@Override
+		public boolean isReady() {
+			return true;
+		}
+
+		@Override
+		public void setWriteListener(WriteListener listener) {
+		}
 	}
 }

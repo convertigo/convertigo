@@ -52,7 +52,7 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 
 public class CompressionFilter implements Filter {
-	private enum CompressionEncoding {
+	enum CompressionEncoding {
 		gzip("gzip", 1) {
 			@Override
 			OutputStream wrap(OutputStream output) throws IOException {
@@ -73,7 +73,14 @@ public class CompressionFilter implements Filter {
 
 			@Override
 			OutputStream wrap(OutputStream output) throws IOException {
-				return new BrotliOutputStream(output, Encoder.Parameters.DEFAULT);
+				return new BrotliOutputStream(output, Encoder.Parameters.DEFAULT) {
+					// unlike gzip and zstd, it does not flush the stream it writes to
+					@Override
+					public void flush() throws IOException {
+						super.flush();
+						output.flush();
+					}
+				};
 			}
 		},
 		zstd("zstd", 3) {
@@ -537,7 +544,7 @@ public class CompressionFilter implements Filter {
 		private final ServletOutputStream output;
 		private final OutputStream compressedOutputStream;
 
-		private CompressionServletOutputStream(OutputStream output, CompressionEncoding encoding) throws IOException {
+		CompressionServletOutputStream(OutputStream output, CompressionEncoding encoding) throws IOException {
 			super();
 			this.encoding = encoding;
 			this.output = (ServletOutputStream) output;
