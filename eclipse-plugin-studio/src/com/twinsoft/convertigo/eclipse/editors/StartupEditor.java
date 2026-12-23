@@ -56,7 +56,7 @@ import com.twinsoft.convertigo.engine.util.URLUtils;
 public class StartupEditor extends EditorPart {
 
 	public static final String ID = "com.twinsoft.convertigo.eclipse.editors.StartupEditor";
-	public static final String STARTUP_URL = "https://www.convertigo.com/start-up-page-8-4";
+	public static final String STARTUP_URL = "https://www.convertigo.com/start-up-page-8-5";
 
 	private C8oBrowser browser = null;
 	
