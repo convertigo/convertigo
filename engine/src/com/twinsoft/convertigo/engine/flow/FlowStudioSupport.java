@@ -195,6 +195,9 @@ public class FlowStudioSupport {
 				clipboard.put("sourceSnapshot", engine.getSource(sourcePath(source)))
 						.put("snapshotSourcePath", sourcePath(source))
 						.put("sourceMutationPath", sourceMutationPath(source));
+			} else if (flowAuthoringRoot(source) instanceof Flow flow) {
+				// the provider reads the whole object there: the tree gives its branches as other objects
+				clipboard.put("flowSource", flow.getFlowSource());
 			}
 			return clipboard;
 		} catch (JSONException e) {
@@ -214,10 +217,20 @@ public class FlowStudioSupport {
 	}
 
 	public static JSONObject pasteVirtualClipboard(DatabaseObject targetDbo, String source) throws Exception {
-		return pasteVirtualClipboard(targetDbo, source, new FlowEngineBridge());
+		return pasteVirtualClipboard(targetDbo, source, "inside");
+	}
+
+	/** @param position inside the target, else where its provider puts by default an object next to it or in it */
+	public static JSONObject pasteVirtualClipboard(DatabaseObject targetDbo, String source, String position) throws Exception {
+		return pasteVirtualClipboard(targetDbo, source, position, new FlowEngineBridge());
 	}
 
 	static JSONObject pasteVirtualClipboard(DatabaseObject targetDbo, String source, FlowEngineBridge bridge) throws Exception {
+		return pasteVirtualClipboard(targetDbo, source, "inside", bridge);
+	}
+
+	static JSONObject pasteVirtualClipboard(DatabaseObject targetDbo, String source, String position, FlowEngineBridge bridge)
+			throws Exception {
 		var owner = flowAuthoringRoot(targetDbo);
 		if ((!(owner instanceof FlowEngine) && !(owner instanceof Flow)) || !isVirtualClipboard(source)) {
 			return new JSONObject().put("done", false).put("error", "The destination has no editable Flow source.");
@@ -246,14 +259,21 @@ public class FlowStudioSupport {
 		if (clipboard.has("sourceSnapshot")) {
 			return new JSONObject().put("done", false).put("error", "Select a compatible source-backed destination.");
 		}
-		var targetPath = targetDbo instanceof FlowVirtualObject target ? target.getVirtualPath() : "";
-		var topPath = targetPath.split("[.\\[]", 2)[0];
-		var transfer = new JSONObject()
+		return transfer(owner, targetDbo, new JSONObject()
 				.put("sourcePath", clipboard.optString("sourcePath"))
-				.put("targetPath", targetPath)
+				.put("position", "inside".equals(position) ? position : "auto")
 				.put("name", clipboard.optString("name", "item"))
 				.put("traits", clipboard.optJSONArray("traits"))
-				.put("value", clipboard.opt("value"));
+				.put("flowSource", clipboard.optString("flowSource"))
+				.put("value", clipboard.opt("value")), bridge);
+	}
+
+	/** A copied or moved object goes to the target; its provider chooses the place and answers the new selection. */
+	private static JSONObject transfer(DatabaseObject owner, DatabaseObject targetDbo, JSONObject transfer,
+			FlowEngineBridge bridge) throws Exception {
+		var targetPath = targetDbo instanceof FlowVirtualObject target ? target.getVirtualPath() : "";
+		var topPath = targetPath.split("[.\\[]", 2)[0];
+		transfer.put("targetPath", targetPath);
 		var options = new JSONObject().put("surface", "virtual").put("includeTree", true)
 				.put("projectionPaths", new JSONArray().put(topPath)).put("transfer", transfer);
 		var response = owner instanceof Flow flow ? bridge.authoringMutate(flow, options)
@@ -2826,6 +2846,9 @@ public class FlowStudioSupport {
 					+ " target=" + flowMoveTargetSummary(targetDbo) + " position=" + position);
 			return new JSONObject().put("done", false);
 		}
+		if (flowAuthoringRoot(source) instanceof Flow flow) {
+			return moveInFlow(flow, source, target, position);
+		}
 		position = normalizeMovePosition(position);
 		if ("inside".equals(position)) {
 			return moveNodeInside(source, target);
@@ -2856,6 +2879,38 @@ public class FlowStudioSupport {
 		return moveNodeToCollectionIndex(source, targetCollectionPath, insertIndex);
 	}
 
+	private static JSONObject moveInFlow(Flow flow, FlowVirtualObject source, DatabaseObject target, String position)
+			throws Exception {
+		return transfer(flow, target, new JSONObject().put("move", true).put("sourcePath", source.getVirtualPath())
+				.put("position", position), new FlowEngineBridge());
+	}
+
+	/** Pastes what was cut: it moves inside its source, and is copied to another one before it leaves its own. */
+	public static JSONObject pasteCut(FlowVirtualObject source, DatabaseObject target, String position) throws Exception {
+		var root = flowAuthoringRoot(source);
+		if (root instanceof Flow flow && flow == flowAuthoringRoot(target)) {
+			return moveInFlow(flow, source, target, "inside".equals(position) ? position : "auto");
+		}
+		if (canMoveNode(source, target)) {
+			return moveNode(source, target, canMoveNode(source, target, "inside") ? "inside" : "after");
+		}
+		var pasted = pasteVirtualClipboard(target, virtualClipboard(source).toString(), position);
+		if (pasted.optBoolean("done", false)) {
+			var removed = removeNode(source);
+			if (!removed.optBoolean("done", false)) {
+				pasted.put("error", removed.opt("error"));
+			}
+		}
+		return pasted;
+	}
+
+	/** Where the provider puts another object next to this one, the default place first. */
+	public static JSONArray positions(DatabaseObject dbo) {
+		var info = dbo instanceof FlowVirtualObject object ? object.getVirtualInfoObject() : null;
+		var positions = info == null ? null : info.optJSONArray("positions");
+		return positions == null ? new JSONArray() : positions;
+	}
+
 	public static boolean canMoveNode(DatabaseObject sourceDbo, DatabaseObject targetDbo) {
 		return canMoveNode(sourceDbo, targetDbo, "before")
 				|| canMoveNode(sourceDbo, targetDbo, "after")
@@ -2864,7 +2919,7 @@ public class FlowStudioSupport {
 
 	public static boolean canMoveNode(DatabaseObject sourceDbo, DatabaseObject targetDbo, String position) {
 		if (!(sourceDbo instanceof FlowVirtualObject source) || !(targetDbo instanceof FlowVirtualObject target)
-				|| !compatibleMoveKinds(source, target)) {
+				|| !compatibleMoveKinds(source, target) || flowAuthoringRoot(source) != flowAuthoringRoot(target)) {
 			return false;
 		}
 		position = normalizeMovePosition(position);

@@ -1633,7 +1633,7 @@
 	}
 
 	/** @param {any} item Palette insertion uses the same acceptance and mutation path as a drop. */
-	async function addPaletteItem(item, parentId = '') {
+	async function addPaletteItem(item, parentId = '', position = 'inside') {
 		const target = parentId || selectedId;
 		if (!target) return;
 		let handled = false;
@@ -1642,12 +1642,12 @@
 			const result = await performDboDrop({
 				payload: { type: 'paletteData', data: item, options: {} },
 				target,
-				position: 'inside',
+				position,
 				dropAction: 'copy'
 			});
 			if (result.handled) return;
 			if (!result.done)
-				throw new Error('This component cannot be added inside the selected object.');
+				throw new Error(`This component cannot be added ${position} the selected object.`);
 			handled = true;
 			await onStudioMutation({ ...result, source: 'palette' });
 		} finally {
@@ -3716,10 +3716,16 @@
 			return;
 		}
 		// an object pasted on itself goes next to it, or inside when the user chooses so, as the Eclipse
-		// Studio asks; another one goes inside the target, or next to it when the target cannot hold it
+		// Studio asks; another one goes inside the target, or next to it when the target cannot hold it.
+		// A step of a Flow always goes after the target step, without a question
 		/** @type {'sibling' | 'auto'} */
 		let position = 'auto';
-		if (content.kind === 'copy' && content.ids.length === 1 && content.ids[0] === target) {
+		if (
+			content.kind === 'copy' &&
+			content.ids.length === 1 &&
+			content.ids[0] === target &&
+			!content.xml.includes('<flow-virtual-clipboard>')
+		) {
 			position = window.confirm(
 				`Paste ${target.split(/[.:]/).pop()} as a sibling?\n\nCancel pastes it as a child, when it can hold one.`
 			)

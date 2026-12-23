@@ -37,13 +37,23 @@ import { FOLDER_TYPE_IDS } from './folderTypes.js';
  */
 
 /**
+ * Where a new object goes: next to the selected step of a Flow, or to a slot of the selection.
+ * @typedef {{ id: string, label: string, position?: 'before' | 'after', slotId?: string }} PalettePlace
+ */
+
+/**
+ * @typedef {{ categories: PaletteCategory[], positions?: string[] }} PaletteAnswer positions: where a new step goes next
+ * to this one, when it is a step of a Flow
+ */
+
+/**
  * @param {string} id
  * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
- * @returns {Promise<PaletteCategory[]>}
+ * @returns {Promise<PaletteAnswer>}
  */
 async function loadPaletteCategories(id, options = {}) {
 	if (!id) {
-		return [];
+		return { categories: [] };
 	}
 	// the palette shows its own error: a dialog at each selection would only repeat it
 	const response = await call(
@@ -62,26 +72,36 @@ async function loadPaletteCategories(id, options = {}) {
 		const message = response?.error?.message ?? response?.error ?? 'Unable to load palette';
 		throw new Error(String(message));
 	}
-	return Array.isArray(response?.categories) ? response.categories : [];
+	return {
+		categories: Array.isArray(response?.categories) ? response.categories : [],
+		positions: response?.positions?.length ? response.positions : undefined
+	};
 }
 
 /**
  * @param {string} id
- * @param {(id: string, options?: { signal?: AbortSignal, timeoutMs?: number }) => Promise<PaletteCategory[]>} [loadCategories]
+ * @param {(id: string, options?: { signal?: AbortSignal, timeoutMs?: number }) => Promise<PaletteAnswer | PaletteCategory[]>} [loadCategories]
  * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
- * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[] }>}
+ * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[] }>}
  */
 async function loadPaletteContext(id, loadCategories = loadPaletteCategories, options = {}) {
 	const visited = [];
 	let currentId = id;
+	/** @type {string[] | undefined} */
+	let positions;
 	while (currentId && !visited.includes(currentId)) {
 		visited.push(currentId);
-		const categories = await loadCategories(currentId, options);
+		const answer = await loadCategories(currentId, options);
+		const categories = Array.isArray(answer) ? answer : answer.categories;
+		if (currentId === id && !Array.isArray(answer)) {
+			positions = answer.positions;
+		}
 		if (hasPaletteItems(categories)) {
 			return {
 				id: currentId,
 				fallbackFrom: currentId === id ? '' : id,
-				categories
+				categories,
+				positions
 			};
 		}
 		currentId = parentPaletteId(currentId);
@@ -148,6 +168,43 @@ function paletteSlots(categories = []) {
  */
 function paletteChoosableSlots(context) {
 	return context?.fallbackFrom ? [] : paletteSlots(context?.categories);
+}
+
+/**
+ * The places offered for the selection, the default one first. A new step goes after the selected step of a Flow
+ * unless another place is chosen: before it, or in one of its branches. Any other object takes it inside, in one
+ * of its slots.
+ * @param {{ id?: string, fallbackFrom?: string, categories?: PaletteCategory[], positions?: string[] }} context
+ * @returns {PalettePlace[]}
+ */
+function palettePlaces(context) {
+	const slots = paletteChoosableSlots(context);
+	if (!context?.positions?.length) {
+		return slots.map(({ id, label }) => ({ id, label, slotId: id }));
+	}
+	return [
+		...context.positions.map((position) => ({
+			id: `:${position}`,
+			label: position === 'before' ? 'Before' : 'After',
+			position: /** @type {'before' | 'after'} */ (position)
+		})),
+		...slots.map(({ id, label }) => ({ id, label: `In ${label}`, slotId: id }))
+	];
+}
+
+/**
+ * @param {{ id: string, fallbackFrom?: string, positions?: string[] }} context
+ * @param {PalettePlace | undefined} place
+ * @returns {string} where the Add button of the palette adds, as "after Save", "in Else of If" or "to Flow"
+ */
+function palettePlaceLabel(context, place) {
+	const step = paletteTargetLabel(context.fallbackFrom || context.id);
+	if (place?.position) {
+		return `${place.position} ${step}`;
+	}
+	return context.positions?.length && place
+		? `${place.label[0].toLowerCase()}${place.label.slice(1)} of ${step}`
+		: `to ${paletteTargetLabel(context.id)}`;
 }
 
 /**
@@ -303,6 +360,8 @@ export {
 	paletteIconPath,
 	paletteItemToAdd,
 	paletteItemKey,
+	palettePlaceLabel,
+	palettePlaces,
 	paletteSlotId,
 	paletteSlots,
 	parentPaletteId,

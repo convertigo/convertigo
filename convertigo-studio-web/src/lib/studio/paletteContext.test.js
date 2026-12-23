@@ -8,6 +8,8 @@ import {
 	paletteIconPath,
 	paletteItemKey,
 	paletteItemToAdd,
+	palettePlaceLabel,
+	palettePlaces,
 	paletteSlotId,
 	paletteSlots,
 	paletteTargetLabel,
@@ -134,6 +136,45 @@ describe('Studio palette parent context', () => {
 			{ id: 'Project.sq:Sequence.st:Step', options },
 			{ id: 'Project.sq:Sequence:st', options }
 		]);
+	});
+});
+
+describe('Where the palette adds next to a step of a Flow', () => {
+	const step = 'P.sq:S.flow.if';
+	const categories = [
+		{
+			name: 'Core',
+			items: ['then', 'else'].map((id) => ({ id: 'log', targetSlot: { id, label: id } }))
+		}
+	];
+
+	it('goes after the step by default, before it or in a branch on demand', () => {
+		const own = { id: step, fallbackFrom: '', categories, positions: ['after', 'before'] };
+		const places = palettePlaces(own);
+		expect(places.map(({ label }) => label)).toEqual(['After', 'Before', 'In then', 'In else']);
+		expect(places.map((place) => palettePlaceLabel(own, place))).toEqual([
+			'after If',
+			'before If',
+			'in then of If',
+			'in else of If'
+		]);
+		expect(places[3].slotId).toBe('else');
+	});
+
+	it('goes next to a step that holds nothing, not at the end of its parent', async () => {
+		const context = await loadPaletteContext('P.sq:S.flow.save', async (id) =>
+			id.endsWith('.save')
+				? { categories: [], positions: ['after', 'before'] }
+				: { categories: [{ name: 'Core', items: [{ id: 'log' }] }] }
+		);
+		expect(context.id).toBe('P.sq:S.flow');
+		expect(palettePlaceLabel(context, palettePlaces(context)[0])).toBe('after Save');
+	});
+
+	it('is the target itself for any other object', () => {
+		const flow = { id: 'P.sq:S.flow', fallbackFrom: '', categories };
+		expect(palettePlaces(flow).map(({ label }) => label)).toEqual(['then', 'else']);
+		expect(palettePlaceLabel(flow, palettePlaces(flow)[0])).toBe('to Flow');
 	});
 });
 

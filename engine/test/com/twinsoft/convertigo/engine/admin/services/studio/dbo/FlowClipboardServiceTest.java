@@ -45,7 +45,7 @@ public class FlowClipboardServiceTest {
 		var target = new FlowEngine();
 		var result = request(new Paste() {
 			@Override protected DatabaseObject resolveTarget(String id) { return target; }
-			@Override protected JSONObject pasteVirtual(DatabaseObject destination, String payload) throws Exception {
+			@Override protected JSONObject pasteVirtual(DatabaseObject destination, String payload, String position) throws Exception {
 				calls[0]++;
 				assertSame(target, destination);
 				assertEquals("<test> & é", new JSONObject(payload).getJSONObject("value").getString("text"));
@@ -65,7 +65,7 @@ public class FlowClipboardServiceTest {
 	@Test public void refusedVirtualPasteDoesNotReportSuccess() throws Exception {
 		var result = request(new Paste() {
 			@Override protected DatabaseObject resolveTarget(String id) { return new FlowEngine(); }
-			@Override protected JSONObject pasteVirtual(DatabaseObject target, String payload) throws Exception {
+			@Override protected JSONObject pasteVirtual(DatabaseObject target, String payload, String position) throws Exception {
 				return new JSONObject().put("done", false).put("error", "Incompatible slot");
 			}
 		}, copied());
@@ -77,7 +77,7 @@ public class FlowClipboardServiceTest {
 
 	@Test public void invalidEnvelopeNeverReachesMutation() throws Exception {
 		var service = new Paste() {
-			@Override protected JSONObject pasteVirtual(DatabaseObject target, String payload) {
+			@Override protected JSONObject pasteVirtual(DatabaseObject target, String payload, String position) {
 				throw new AssertionError("Malformed input reached mutation");
 			}
 		};

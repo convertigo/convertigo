@@ -1026,12 +1026,14 @@
 	});
 
 	/**
-	 * Reads the open branches of a restored project again, including its selection.
+	 * Reads the branches of a restored project the tree has read again, including its selection.
 	 * @param {string} projectName
 	 */
 	async function reloadProjectBranches(projectName) {
 		const ids = [...expandedNodeIds].filter((id) => String(id).split(/[.:/]/)[0] === projectName);
-		await refreshAffectedParents([projectName, ...ids]);
+		// a closed branch the tree has read shows it again when it opens
+		const loaded = loadedBranchIds(rootChildren, projectName, areEquivalentDboObjectIds);
+		await refreshAffectedParents([projectName, ...ids, ...loaded]);
 		dataSerial += 1;
 		// A removed working-copy object is gone: select its nearest surviving parent.
 		let id = String(selectedId ?? '');

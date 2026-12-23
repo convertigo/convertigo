@@ -33,6 +33,7 @@ import org.xml.sax.InputSource;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
@@ -116,8 +117,8 @@ public class Paste extends JSonService {
 		return DboUtils.findDbo(id);
 	}
 
-	protected JSONObject pasteVirtual(DatabaseObject target, String clipboard) throws Exception {
-		return FlowStudioSupport.pasteVirtualClipboard(target, clipboard);
+	protected JSONObject pasteVirtual(DatabaseObject target, String clipboard, String position) throws Exception {
+		return FlowStudioSupport.pasteVirtualClipboard(target, clipboard, position);
 	}
 
 	void pasteInto(DatabaseObject targetDbo, String xml, JSONObject response) throws Exception {
@@ -148,6 +149,15 @@ public class Paste extends JSonService {
 			Object object;
 			Node node;
 			var added = new java.util.ArrayList<DatabaseObject>();
+			// an object of a Flow that moves changes the ids of the next ones
+			if ("cut".equals(kind) && root.getElementsByTagName("*").getLength() > 1) {
+				for (int i = 0; i < len; i++) {
+					if (nodeList.item(i) instanceof Element element
+							&& DboUtils.findDbo(element.getAttribute("id")) instanceof FlowVirtualObject) {
+						throw new ServiceException("The objects of a Flow are cut one at a time. Nothing was moved.");
+					}
+				}
+			}
 			try (var tagPaste = "copy".equals(kind) ? com.twinsoft.convertigo.engine.tags.TagManager.get().beginPaste() : null) {
 				for (int i = 0; i < len; i++) {
 					node = (Node) nodeList.item(i);
@@ -163,11 +173,17 @@ public class Paste extends JSonService {
 								if (!FlowStudioSupport.isVirtualClipboard(clipboard)) {
 									throw new ServiceException("Invalid Flow clipboard. Copy the object again.");
 								}
-								var result = pasteVirtual(targetDbo, clipboard);
+								var result = pasteVirtual(targetDbo, clipboard, position);
 								results.put(result);
 								if (result.optBoolean("done", false)) {
 									DboUtils.copyResult(result, response);
 									ids.put(result.getString("id"));
+									// next to an object, the next one follows the one just pasted
+									if (!"inside".equals(position) && FlowStudioSupport.positions(targetDbo).length() > 0
+											&& DboUtils.findDbo(result.getString("id")) instanceof FlowVirtualObject pasted) {
+										targetDbo = pasted;
+										position = "after";
+									}
 								} else {
 									errors.put(result.opt("error"));
 								}
@@ -194,6 +210,19 @@ public class Paste extends JSonService {
 								Element el = (Element)node;
 								String id = el.getAttribute("id");
 								DatabaseObject dbo = DboUtils.findDbo(id);
+								if (dbo instanceof FlowVirtualObject flowObject) {
+									var result = FlowStudioSupport.pasteCut(flowObject, targetDbo, position);
+									results.put(result);
+									if (result.optBoolean("done", false)) {
+										DboUtils.copyResult(result, response);
+										ids.put(result.getString("id"));
+									}
+									// also when it is pasted in another Flow and still in its own one
+									if (!result.isNull("error") || !result.optBoolean("done", false)) {
+										errors.put(result.opt("error"));
+									}
+									continue;
+								}
 								var receiver = dbo == null ? targetDbo : receiver(targetDbo, node, dbo, position);
 								response.put("target", receiver.getFullQName());
 								if (dbo != null && !dbo.equals(receiver)) {

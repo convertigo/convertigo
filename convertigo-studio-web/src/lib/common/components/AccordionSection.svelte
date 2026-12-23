@@ -13,6 +13,7 @@
 	children?: import('svelte').Snippet;
 	disabled?: boolean;
 	title?: string;
+	hint?: string;
 	subtitle?: string;
 	meta?: string;
 	count?: number;
@@ -42,6 +43,7 @@
 		children,
 		disabled = false,
 		title,
+		hint,
 		subtitle,
 		meta,
 		count,
@@ -156,7 +158,7 @@
 	data-disabled={disabled ? '' : undefined}
 	{...rest}
 >
-	<Accordion.ItemTrigger class={triggerClasses} {disabled}>
+	<Accordion.ItemTrigger class={triggerClasses} {disabled} title={hint}>
 		{#if control}
 			<div class="layout-x-between w-full">
 				<div class="min-w-0 grow">

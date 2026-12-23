@@ -17,8 +17,9 @@
 		paletteContextLabel,
 		paletteIconPath,
 		paletteItemToAdd,
+		palettePlaceLabel,
+		palettePlaces,
 		paletteSlotId,
-		paletteTargetLabel,
 		uniquePaletteItems
 	} from './paletteContext';
 	import {
@@ -68,7 +69,7 @@
 	 * 	revealRequest?: { key?: string, contextId?: string, serial?: number },
 	 * 	refreshSerial?: number,
 	 * 	onPaletteItemSelect?: (item: PaletteItem) => void,
-	 * 	onPaletteItemAdd?: (item: PaletteItem, parentId?: string) => Promise<void>
+	 * 	onPaletteItemAdd?: (item: PaletteItem, parentId?: string, position?: 'inside' | 'before' | 'after') => Promise<void>
 	 * }}
 	 */
 	let {
@@ -82,7 +83,7 @@
 	} = $props();
 
 	let query = $state('');
-	/** @type {{ id: string, fallbackFrom: string, categories: PaletteCategory[] }} */
+	/** @type {{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[] }} */
 	let paletteContext = $state(emptyPaletteContext());
 	let paletteLoading = $state(false);
 	let paletteError = $state('');
@@ -90,8 +91,11 @@
 	let addError = $state('');
 	/** the slots of the target a block may go to, as the branches of a condition, chosen here when several */
 	let slots = $derived(paletteChoosableSlots(paletteContext));
-	let chosenSlotId = $state('');
-	let slotId = $derived(paletteSlotId(slots, chosenSlotId));
+	/** where a block goes: after or before the selected step of a Flow, or in a slot */
+	let places = $derived(palettePlaces(paletteContext));
+	let chosenPlaceId = $state('');
+	let place = $derived(places.find((entry) => entry.id === chosenPlaceId) ?? places[0]);
+	let slotId = $derived(paletteSlotId(slots, place?.slotId));
 	/** each block once, as its entry for the chosen slot: the one the palette adds and drags */
 	let slotCategories = $derived(paletteCategoriesForSlot(paletteContext.categories, slotId));
 	let addableItem = $derived(
@@ -239,8 +243,11 @@
 				// the same blocks offered for another object go to that object and to its slots:
 				// only the categories stay as they are opened
 				const sameBlocks = samePaletteContext(paletteContext, context);
-				if (context.id !== paletteContext.id) {
-					chosenSlotId = '';
+				if (
+					(context.fallbackFrom || context.id) !==
+					(paletteContext.fallbackFrom || paletteContext.id)
+				) {
+					chosenPlaceId = '';
 				}
 				paletteContext = context;
 				if (!sameBlocks) {
@@ -417,8 +424,13 @@
 		adding = true;
 		addError = '';
 		try {
-			// the palette of a parent is the one of an object that takes nothing: its blocks go to this parent
-			await onPaletteItemAdd(addableItem, paletteContext.fallbackFrom ? paletteContext.id : '');
+			// the palette of a parent is the one of an object that takes nothing: its blocks go to this parent,
+			// or next to this object when it is a step of a Flow
+			await onPaletteItemAdd(
+				addableItem,
+				!place?.position && paletteContext.fallbackFrom ? paletteContext.id : '',
+				place?.position ?? 'inside'
+			);
 			rememberPaletteUse(itemKey(addableItem));
 		} catch (error) {
 			addError = error instanceof Error ? error.message : String(error);
@@ -458,25 +470,25 @@
 				onclick={() => togglePaletteVisibility('shared')}
 			/>
 		</div>
-		{#if slots.length > 1}
+		{#if places.length > 1}
 			<div class="studio-palette__slots">
-				<span id="studio-palette-slots-label">Add into</span>
+				<span id="studio-palette-slots-label">Where to add</span>
 				<div
 					class="studio-palette__slot-choices"
 					role="radiogroup"
 					aria-labelledby="studio-palette-slots-label"
 				>
-					{#each slots as slot (slot.id)}
-						<label class="studio-palette__slot studio-ellipsis" title={slot.label}>
+					{#each places as entry (entry.id)}
+						<label class="studio-palette__slot studio-ellipsis" title={entry.label}>
 							<input
 								type="radio"
 								class="sr-only"
 								name="studio-palette-slot"
-								value={slot.id}
-								checked={slot.id === slotId}
-								onchange={() => (chosenSlotId = slot.id)}
+								value={entry.id}
+								checked={entry.id === place?.id}
+								onchange={() => (chosenPlaceId = entry.id)}
 							/>
-							{slot.label}
+							{entry.label}
 						</label>
 					{/each}
 				</div>
@@ -489,7 +501,7 @@
 					<Button
 						label={adding
 							? 'Adding…'
-							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}to ${paletteTargetLabel(paletteContext.id)}`}
+							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${palettePlaceLabel(paletteContext, place)}`}
 						icon="mdi:plus"
 						class={addableItem ? 'button-primary' : 'button-secondary'}
 						disabled={!addableItem || adding || paletteLoading}

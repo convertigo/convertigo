@@ -1310,74 +1310,84 @@
 				}}
 				multiple
 			>
-				{#each categories as { category, properties: rows } (category)}
-					{@const total = rows.length}
+				<!-- a category without a property says nothing -->
+				{#each categories.filter((entry) => entry.properties.length) as { category, properties: rows } (category)}
 					<StudioSection
 						value={category}
-						disabled={total == 0}
 						title={category}
-						count={total}
+						hint={category === 'Expert'
+							? 'Less common settings: leave them as they are unless you need them'
+							: undefined}
+						count={rows.length}
 						countVariant="number"
 					>
 						{#snippet panel()}
-							{#if total === 0}
-								<StudioEmptyState message="Empty" small />
-							{:else}
-								<div class="studio-properties__fields layout-y-start-none">
-									{#each rows as row (row.name ?? row.displayName)}
-										{@const { value, originalValue, values } = row}
-										{@const label = row.displayName ?? row.name ?? ''}
-										{@const type = getType(row)}
-										{@const changed = isChanged(row, category)}
-										{@const inlineEditable = isInlineEditable(row)}
-										{@const smartType = isSmartSourceProperty(row)}
-										{@const wideField = isWideField(row, category, type)}
-										<div
-											class="studio-properties__field"
-											class:studio-properties__field--wide={wideField}
-											class:studio-properties__field--textarea={type === 'textarea' || smartType}
-											class:studio-properties__field--changed={changed}
-											class:studio-properties__field--picker-open={isPickerOpen(row)}
-										>
-											<div class="studio-properties__field-header layout-x-between-none">
-												<span
-													class="studio-properties__field-label"
-													title={String(row.shortDescription ?? '')
-														.split('|')[0]
-														.trim() || label}
-												>
-													{label}
+							<div class="studio-properties__fields layout-y-start-none">
+								{#each rows as row (row.name ?? row.displayName)}
+									{@const { value, originalValue, values } = row}
+									{@const label = row.displayName ?? row.name ?? ''}
+									{@const type = getType(row)}
+									{@const changed = isChanged(row, category)}
+									{@const inlineEditable = isInlineEditable(row)}
+									{@const smartType = isSmartSourceProperty(row)}
+									{@const wideField = isWideField(row, category, type)}
+									<div
+										class="studio-properties__field"
+										class:studio-properties__field--wide={wideField}
+										class:studio-properties__field--textarea={type === 'textarea' || smartType}
+										class:studio-properties__field--changed={changed}
+										class:studio-properties__field--picker-open={isPickerOpen(row)}
+									>
+										<div class="studio-properties__field-header layout-x-between-none">
+											<span
+												class="studio-properties__field-label"
+												title={String(row.shortDescription ?? '')
+													.split('|')[0]
+													.trim() || label}
+											>
+												{label}
+											</span>
+											{#if changed}
+												<span class="studio-properties__field-dirty" aria-label="Modified"></span>
+											{/if}
+										</div>
+										<div class="studio-properties__field-control">
+											{#if isReadOnlyRow(row, category)}
+												<span class="studio-properties__static">
+													{row.hasMaskedValue || (row.isMasked === true && value)
+														? '••••••••'
+														: value}
 												</span>
-												{#if changed}
-													<span class="studio-properties__field-dirty" aria-label="Modified"></span>
-												{/if}
-											</div>
-											<div class="studio-properties__field-control">
-												{#if isReadOnlyRow(row, category)}
-													<span class="studio-properties__static">
-														{row.hasMaskedValue || (row.isMasked === true && value)
-															? '••••••••'
-															: value}
-													</span>
-												{:else if row.isNull}
-													<div class="studio-properties__fallback layout-x-low">
-														<code class="studio-properties__fallback-value studio-properties__null">
-															null
-														</code>
-														<div class="studio-properties__fallback-actions layout-x-low">
-															<StudioIconButton
-																icon="mdi:null"
-																size="xs"
-																active
-																title="Give it a value"
-																ariaLabel={`Give ${label} a value`}
-																onclick={() => toggleNull(row)}
-															/>
-														</div>
+											{:else if row.isNull}
+												<div class="studio-properties__fallback layout-x-low">
+													<code class="studio-properties__fallback-value studio-properties__null">
+														null
+													</code>
+													<div class="studio-properties__fallback-actions layout-x-low">
+														<StudioIconButton
+															icon="mdi:null"
+															size="xs"
+															active
+															title="Give it a value"
+															ariaLabel={`Give ${label} a value`}
+															onclick={() => toggleNull(row)}
+														/>
 													</div>
-												{:else if row.maskedString}
-													<MaskedPropertyInput {row} onChange={(value) => (row.value = value)} />
-													{#if row.nillable}
+												</div>
+											{:else if row.maskedString}
+												<MaskedPropertyInput {row} onChange={(value) => (row.value = value)} />
+												{#if row.nillable}
+													<StudioIconButton
+														icon="mdi:null"
+														size="xs"
+														title="Set it to null"
+														ariaLabel={`Set ${label} to null`}
+														onclick={() => toggleNull(row)}
+													/>
+												{/if}
+											{:else if row.table}
+												{#if row.nillable}
+													<div class="studio-properties__table-actions layout-x-end-none">
 														<StudioIconButton
 															icon="mdi:null"
 															size="xs"
@@ -1385,229 +1395,217 @@
 															ariaLabel={`Set ${label} to null`}
 															onclick={() => toggleNull(row)}
 														/>
-													{/if}
-												{:else if row.table}
-													{#if row.nillable}
-														<div class="studio-properties__table-actions layout-x-end-none">
-															<StudioIconButton
-																icon="mdi:null"
-																size="xs"
-																title="Set it to null"
-																ariaLabel={`Set ${label} to null`}
-																onclick={() => toggleNull(row)}
-															/>
-														</div>
-													{/if}
-													<StudioTableProperty
-														value={row.value}
-														editorClass={row.editorClass}
-														name={row.name}
-														sourceLabels={row.sourceLabels}
-														pickingCell={pickingCellOf(row)}
-														onChange={(rows) => (row.value = rows)}
-														onPickSource={(rowIndex, column, source) =>
-															openTableSourcePicker(row, rowIndex, column, source)}
-													/>
-												{:else if row.flags}
-													<div class="studio-properties__flags" role="group" aria-label={label}>
-														{#each row.flags as flag (flag.mask)}
-															<label class="studio-properties__flag">
-																<input
-																	type="checkbox"
-																	checked={(Number(row.value) & flag.mask) !== 0}
-																	onchange={(event) => {
-																		const mask = Number(row.value) || 0;
-																		row.value = String(
-																			event.currentTarget.checked
-																				? mask | flag.mask
-																				: mask & ~flag.mask
-																		);
-																	}}
-																/>
-																{flag.label}
-															</label>
-														{/each}
 													</div>
-												{:else if row.font}
-													<div class="studio-properties__fallback layout-x-low">
-														<code
-															class="studio-properties__fallback-value"
-															class:studio-properties__fallback-value--compact={!wideField}
-														>
-															{previewValue(row)}
-														</code>
-														<div class="studio-properties__fallback-actions layout-x-low">
-															<StudioIconButton
-																icon="mdi:format-font"
-																size="xs"
-																title="Choose the font"
-																ariaLabel={`Choose ${label}`}
-																onclick={() => (fontRow = row)}
+												{/if}
+												<StudioTableProperty
+													value={row.value}
+													editorClass={row.editorClass}
+													name={row.name}
+													sourceLabels={row.sourceLabels}
+													pickingCell={pickingCellOf(row)}
+													onChange={(rows) => (row.value = rows)}
+													onPickSource={(rowIndex, column, source) =>
+														openTableSourcePicker(row, rowIndex, column, source)}
+												/>
+											{:else if row.flags}
+												<div class="studio-properties__flags" role="group" aria-label={label}>
+													{#each row.flags as flag (flag.mask)}
+														<label class="studio-properties__flag">
+															<input
+																type="checkbox"
+																checked={(Number(row.value) & flag.mask) !== 0}
+																onchange={(event) => {
+																	const mask = Number(row.value) || 0;
+																	row.value = String(
+																		event.currentTarget.checked
+																			? mask | flag.mask
+																			: mask & ~flag.mask
+																	);
+																}}
 															/>
-														</div>
-													</div>
-												{:else if row.qname}
-													<div class="studio-properties__fallback layout-x-low">
-														<code
-															class="studio-properties__fallback-value"
-															class:studio-properties__fallback-value--compact={!wideField}
-														>
-															{previewValue(row)}
-														</code>
-														<div class="studio-properties__fallback-actions layout-x-low">
-															<StudioIconButton
-																icon="mdi:file-tree-outline"
-																size="xs"
-																title={`Choose the ${row.qname === 'element' ? 'element' : 'type'} in the schemas of the project`}
-																ariaLabel={`Choose ${label}`}
-																onclick={() => (qnameRow = row)}
-															/>
-														</div>
-													</div>
-												{:else if type === 'flow-binding'}
-													{#if isLiteralFlowBinding(row) && flowBindingLiteralType(row) === 'boolean'}
-														<StudioBooleanField
-															value={flowBindingLiteralValue(row)}
-															onChange={(nextValue) => setFlowBindingLiteralValue(row, nextValue)}
-															{label}
-															buttons={propertyButtons(row)}
+															{flag.label}
+														</label>
+													{/each}
+												</div>
+											{:else if row.font}
+												<div class="studio-properties__fallback layout-x-low">
+													<code
+														class="studio-properties__fallback-value"
+														class:studio-properties__fallback-value--compact={!wideField}
+													>
+														{previewValue(row)}
+													</code>
+													<div class="studio-properties__fallback-actions layout-x-low">
+														<StudioIconButton
+															icon="mdi:format-font"
+															size="xs"
+															title="Choose the font"
+															ariaLabel={`Choose ${label}`}
+															onclick={() => (fontRow = row)}
 														/>
-													{:else if isLiteralFlowBinding(row)}
-														<PropertyType
-															type={flowBindingLiteralType(row)}
-															bind:value={
-																() => flowBindingLiteralValue(row),
-																(nextValue) => setFlowBindingLiteralValue(row, nextValue)
-															}
-															item={values}
-															originalValue={flowBindingOriginalLiteralValue(row)}
-															segmentCompact={flowBindingLiteralType(row) === 'segment'}
-															actionsHorizontal
-															buttons={propertyButtons(row)}
+													</div>
+												</div>
+											{:else if row.qname}
+												<div class="studio-properties__fallback layout-x-low">
+													<code
+														class="studio-properties__fallback-value"
+														class:studio-properties__fallback-value--compact={!wideField}
+													>
+														{previewValue(row)}
+													</code>
+													<div class="studio-properties__fallback-actions layout-x-low">
+														<StudioIconButton
+															icon="mdi:file-tree-outline"
+															size="xs"
+															title={`Choose the ${row.qname === 'element' ? 'element' : 'type'} in the schemas of the project`}
+															ariaLabel={`Choose ${label}`}
+															onclick={() => (qnameRow = row)}
 														/>
-													{:else}
-														<div class="studio-properties__fallback layout-x-low">
-															<code class="studio-properties__fallback-value">
-																{flowBindingPreview(row.value)}
-															</code>
-															<StudioIconButton
-																icon="mdi:hub"
-																size="xs"
-																title={isPickerOpen(row)
-																	? 'Close binding options'
-																	: 'Choose a source or compose value'}
-																ariaLabel={isPickerOpen(row)
-																	? 'Close binding options'
-																	: 'Choose a source or compose value'}
-																active={isPickerOpen(row)}
-																aria-expanded={isPickerOpen(row)}
-																onclick={() => openPicker(row)}
-															/>
-														</div>
-													{/if}
-												{:else if smartType}
-													<PropertyType
-														type="smarttype"
-														bind:value={() => value, (nextValue) => (row.value = nextValue)}
-														bind:mode={() => smartMode(row), (mode) => setSmartMode(row, mode)}
-														item={SMART_TYPE_MODES}
-														{originalValue}
-														originalMode={row.originalMode}
-														rows={smartMode(row) === 'script' ? textareaRows(row) : undefined}
-														actionsHorizontal
-														buttons={smartTypeButtons(row)}
-													/>
-												{:else if inlineEditable && type === 'boolean'}
+													</div>
+												</div>
+											{:else if type === 'flow-binding'}
+												{#if isLiteralFlowBinding(row) && flowBindingLiteralType(row) === 'boolean'}
 													<StudioBooleanField
-														{value}
-														onChange={(nextValue) => (row.value = nextValue)}
+														value={flowBindingLiteralValue(row)}
+														onChange={(nextValue) => setFlowBindingLiteralValue(row, nextValue)}
 														{label}
 														buttons={propertyButtons(row)}
 													/>
-												{:else if inlineEditable}
+												{:else if isLiteralFlowBinding(row)}
 													<PropertyType
-														{type}
-														bind:value={() => value, (nextValue) => (row.value = nextValue)}
+														type={flowBindingLiteralType(row)}
+														bind:value={
+															() => flowBindingLiteralValue(row),
+															(nextValue) => setFlowBindingLiteralValue(row, nextValue)
+														}
 														item={values}
-														{originalValue}
-														rows={type === 'textarea' ? textareaRows(row) : undefined}
-														adaptiveTextarea={type === 'textarea'}
-														segmentCompact={type === 'segment'}
-														actionsHorizontal={type !== 'textarea'}
+														originalValue={flowBindingOriginalLiteralValue(row)}
+														segmentCompact={flowBindingLiteralType(row) === 'segment'}
+														actionsHorizontal
 														buttons={propertyButtons(row)}
 													/>
 												{:else}
 													<div class="studio-properties__fallback layout-x-low">
-														<code
-															class="studio-properties__fallback-value"
-															class:studio-properties__fallback-value--compact={!wideField}
-														>
-															{previewValue(row)}
+														<code class="studio-properties__fallback-value">
+															{flowBindingPreview(row.value)}
 														</code>
-														<div class="studio-properties__fallback-actions layout-x-low">
-															{#if canOpenCodeProperty(row, selectedId)}
-																<StudioIconButton
-																	icon="mdi:code-tags"
-																	size="xs"
-																	title="Open code editor"
-																	ariaLabel="Open code editor"
-																	onclick={() => openMonaco(row)}
-																/>
-															{/if}
-															<StudioIconButton
-																icon="mdi:hub"
-																size="xs"
-																title={isPickerOpen(row) ? 'Close picker' : 'Open picker'}
-																ariaLabel={isPickerOpen(row) ? 'Close picker' : 'Open picker'}
-																active={isPickerOpen(row)}
-																aria-expanded={isPickerOpen(row)}
-																onclick={() => openPicker(row)}
-															/>
-														</div>
+														<StudioIconButton
+															icon="mdi:hub"
+															size="xs"
+															title={isPickerOpen(row)
+																? 'Close binding options'
+																: 'Choose a source or compose value'}
+															ariaLabel={isPickerOpen(row)
+																? 'Close binding options'
+																: 'Choose a source or compose value'}
+															active={isPickerOpen(row)}
+															aria-expanded={isPickerOpen(row)}
+															onclick={() => openPicker(row)}
+														/>
 													</div>
 												{/if}
-											</div>
-											{#if row.validation?.value === row.value && row.validation?.valid === false}
-												<p class="text-sm text-error-500" role="alert">
-													{row.validation.error || 'This value is not valid.'}
-												</p>
-											{/if}
-											{#if !changed && row.compiledValue !== undefined}
-												<!-- the value of its global symbols, as the properties of the Eclipse Studio show it -->
-												<small
-													class="studio-properties__compiled"
-													title="The value of the global symbols of this property"
-												>
-													⇒ {row.compiledValue}
-												</small>
-											{:else if !changed && row.undefinedSymbols}
-												<small
-													class="studio-properties__compiled studio-properties__compiled--undefined"
-													title="A global symbol of this property has no value"
-												>
-													Undefined global symbol
-												</small>
-											{/if}
-											{#if isPickerOpen(row)}
-												<div class="studio-properties__inline-picker">
-													<StudioSourcePickerPanel
-														{selectedId}
-														active
-														{pickerTarget}
-														{frontendThemeContext}
-														onApply={onPickerApply}
-														onChange={updatePickerDraft}
-														onPick={row.table && typeof pickerTarget?.row === 'number'
-															? (source, label) => pickTableSource(row, source, label)
-															: undefined}
-														embedded
-													/>
+											{:else if smartType}
+												<PropertyType
+													type="smarttype"
+													bind:value={() => value, (nextValue) => (row.value = nextValue)}
+													bind:mode={() => smartMode(row), (mode) => setSmartMode(row, mode)}
+													item={SMART_TYPE_MODES}
+													{originalValue}
+													originalMode={row.originalMode}
+													rows={smartMode(row) === 'script' ? textareaRows(row) : undefined}
+													actionsHorizontal
+													buttons={smartTypeButtons(row)}
+												/>
+											{:else if inlineEditable && type === 'boolean'}
+												<StudioBooleanField
+													{value}
+													onChange={(nextValue) => (row.value = nextValue)}
+													{label}
+													buttons={propertyButtons(row)}
+												/>
+											{:else if inlineEditable}
+												<PropertyType
+													{type}
+													bind:value={() => value, (nextValue) => (row.value = nextValue)}
+													item={values}
+													{originalValue}
+													rows={type === 'textarea' ? textareaRows(row) : undefined}
+													adaptiveTextarea={type === 'textarea'}
+													segmentCompact={type === 'segment'}
+													actionsHorizontal={type !== 'textarea'}
+													buttons={propertyButtons(row)}
+												/>
+											{:else}
+												<div class="studio-properties__fallback layout-x-low">
+													<code
+														class="studio-properties__fallback-value"
+														class:studio-properties__fallback-value--compact={!wideField}
+													>
+														{previewValue(row)}
+													</code>
+													<div class="studio-properties__fallback-actions layout-x-low">
+														{#if canOpenCodeProperty(row, selectedId)}
+															<StudioIconButton
+																icon="mdi:code-tags"
+																size="xs"
+																title="Open code editor"
+																ariaLabel="Open code editor"
+																onclick={() => openMonaco(row)}
+															/>
+														{/if}
+														<StudioIconButton
+															icon="mdi:hub"
+															size="xs"
+															title={isPickerOpen(row) ? 'Close picker' : 'Open picker'}
+															ariaLabel={isPickerOpen(row) ? 'Close picker' : 'Open picker'}
+															active={isPickerOpen(row)}
+															aria-expanded={isPickerOpen(row)}
+															onclick={() => openPicker(row)}
+														/>
+													</div>
 												</div>
 											{/if}
 										</div>
-									{/each}
-								</div>
-							{/if}
+										{#if row.validation?.value === row.value && row.validation?.valid === false}
+											<p class="text-sm text-error-500" role="alert">
+												{row.validation.error || 'This value is not valid.'}
+											</p>
+										{/if}
+										{#if !changed && row.compiledValue !== undefined}
+											<!-- the value of its global symbols, as the properties of the Eclipse Studio show it -->
+											<small
+												class="studio-properties__compiled"
+												title="The value of the global symbols of this property"
+											>
+												⇒ {row.compiledValue}
+											</small>
+										{:else if !changed && row.undefinedSymbols}
+											<small
+												class="studio-properties__compiled studio-properties__compiled--undefined"
+												title="A global symbol of this property has no value"
+											>
+												Undefined global symbol
+											</small>
+										{/if}
+										{#if isPickerOpen(row)}
+											<div class="studio-properties__inline-picker">
+												<StudioSourcePickerPanel
+													{selectedId}
+													active
+													{pickerTarget}
+													{frontendThemeContext}
+													onApply={onPickerApply}
+													onChange={updatePickerDraft}
+													onPick={row.table && typeof pickerTarget?.row === 'number'
+														? (source, label) => pickTableSource(row, source, label)
+														: undefined}
+													embedded
+												/>
+											</div>
+										{/if}
+									</div>
+								{/each}
+							</div>
 						{/snippet}
 					</StudioSection>
 				{/each}
