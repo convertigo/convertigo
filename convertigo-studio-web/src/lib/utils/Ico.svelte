@@ -209,6 +209,7 @@
 	import MdiSwapHorizontal from '~icons/mdi/swap-horizontal';
 	import MdiSync from '~icons/mdi/sync';
 	import MdiTable from '~icons/mdi/table';
+	import MdiTableColumnPlusAfter from '~icons/mdi/table-column-plus-after';
 	import MdiTablet from '~icons/mdi/tablet';
 	import MdiTagOutline from '~icons/mdi/tag-outline';
 	import MdiTagPlusOutline from '~icons/mdi/tag-plus-outline';
@@ -450,6 +451,7 @@
 		'mdi:star-three-points-outline': MdiStarThreePointsOutline,
 		'mdi:sync': MdiSync,
 		'mdi:table': MdiTable,
+		'mdi:table-column-plus-after': MdiTableColumnPlusAfter,
 		'mdi:target': MdiTarget,
 		'mdi:text-box-outline': MdiTextBoxOutline,
 		'mdi:tune-vertical-variant': MdiTuneVerticalVariant,

@@ -33,6 +33,7 @@
 		experimentalFeatures,
 		syncExperimentalFeatures
 	} from '#lib/studio/experimentalFeatures.svelte.js';
+	import { additionsBySource } from '#lib/studio/fieldAdditions.js';
 	import { flowImplementationRoot } from '#lib/studio/flow/flowRoot.js';
 	import FlowViewer from '#lib/studio/flow/FlowViewer.svelte';
 	import {
@@ -90,6 +91,7 @@
 	import StudioEditorPanel from '#lib/studio/StudioEditorPanel.svelte';
 	import StudioEmptyState from '#lib/studio/StudioEmptyState.svelte';
 	import StudioExecutionPanel from '#lib/studio/StudioExecutionPanel.svelte';
+	import StudioFieldAdditions from '#lib/studio/StudioFieldAdditions.svelte';
 	import { flowBrowserPreview, flowSourceReveal } from '#lib/studio/studioFlowEvents.js';
 	import StudioHandlersDialog from '#lib/studio/StudioHandlersDialog.svelte';
 	import StudioIconButton from '#lib/studio/StudioIconButton.svelte';
@@ -389,6 +391,12 @@
 	let sourceChoice = $state(null);
 	/** @type {{ request: RenameRequest, resolve: (update: string | null) => void } | null} */
 	let renameChoice = $state(null);
+	/**
+	 * The lines a context action would add to the sources, shown before it writes them
+	 * @type {{ nodeId: string, action: any, additions: import('#lib/studio/fieldAdditions.js').FieldAdditions } | null}
+	 */
+	let additionsChoice = $state.raw(null);
+	let additionsBusy = $state(false);
 	let newProjectOpen = $state(false);
 	let deployProjectName = $state('');
 	/** the project whose version and archive options are asked before its export or deployment */
@@ -2428,6 +2436,10 @@
 		if (result?.ok === false || result?.isError) {
 			return;
 		}
+		if (result?.additions) {
+			additionsChoice = { nodeId: event.nodeId, action: event.action, additions: result.additions };
+			return;
+		}
 		if (
 			actionId === 'frontbuilder.svelte.dev.stop' ||
 			actionId === 'frontbuilder.svelte.build' ||
@@ -4080,6 +4092,46 @@
 		renameChoice = null;
 	}
 
+	/** The lines being written are not cancelled. */
+	function closeAdditions() {
+		if (!additionsBusy) {
+			additionsChoice = null;
+		}
+	}
+
+	/**
+	 * Asks again the lines to add, beside another field, or writes the chosen ones. The list stays when they are refused.
+	 * @param {{ like: string, changes?: string[] }} payload
+	 */
+	async function askAdditions(payload) {
+		const choice = additionsChoice;
+		if (!choice || additionsBusy) {
+			return;
+		}
+		additionsBusy = true;
+		try {
+			const action = { id: choice.action.id, payload };
+			const result = await runStudioContextAction(choice.nodeId, action);
+			// the list stays when it is refused; a refusal with an error is already shown by the request
+			if (additionsChoice !== choice || result?.error || result?.isError) {
+				return;
+			}
+			if (payload.changes && result?.ok) {
+				additionsChoice = null;
+				toaster.success({
+					description: `'${choice.additions.field}' was added to ${additionsBySource(
+						choice.additions.changes.filter(({ id }) => payload.changes?.includes(id))
+					)
+						.map(({ label }) => label)
+						.join(', ')}`
+				});
+			}
+			await onStudioContextAction({ nodeId: choice.nodeId, action, result });
+		} finally {
+			additionsBusy = false;
+		}
+	}
+
 	/**
 	 * Shows or hides the panel of an item of the activity bar: a side view shows the tools on its tab,
 	 * or hides them when its tab is already visible.
@@ -4934,6 +4986,37 @@
 	<StudioNewProjectDialog onDone={showNewProject} onClose={() => (newProjectOpen = false)} />
 {/if}
 
+{#if additionsChoice}
+	{@const { additions } = additionsChoice}
+	<div class="studio-source-choice" role="presentation" onclick={closeAdditions}>
+		<div
+			class="studio-source-choice__dialog studio-source-choice__dialog--wide studio-source-choice__dialog--tall layout-y-stretch-low"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="studio-additions-title"
+			tabindex="-1"
+			onclick={(event) => event.stopPropagation()}
+			onkeydown={(event) => {
+				event.stopPropagation();
+				if (event.key === 'Escape') closeAdditions();
+			}}
+		>
+			<header class="studio-source-choice__header layout-x-between-low">
+				<strong id="studio-additions-title">
+					Add '{additions.field}' of {additions.entity} to the Flows
+				</strong>
+			</header>
+			<StudioFieldAdditions
+				{additions}
+				busy={additionsBusy}
+				onLike={(like) => askAdditions({ like })}
+				onAnswer={(changes) =>
+					changes ? askAdditions({ like: additions.like, changes }) : closeAdditions()}
+			/>
+		</div>
+	</div>
+{/if}
+
 {#if renameChoice}
 	<div class="studio-source-choice" role="presentation" onclick={() => answerRenameChoice(null)}>
 		<div
@@ -5033,6 +5116,10 @@
 
 	.studio-source-choice__dialog--wide {
 		width: min(40rem, 100%);
+	}
+
+	.studio-source-choice__dialog--tall {
+		max-height: 90vh;
 	}
 
 	.studio-source-choice__header {
