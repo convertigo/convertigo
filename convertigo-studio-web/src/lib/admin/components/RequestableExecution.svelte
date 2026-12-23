@@ -791,7 +791,15 @@ console.log(await response.text());`;
 			}
 		} else {
 			for (const variable of requestable.variable ?? []) {
-				if (!shouldSendVariable(variable)) {
+				if (variable.isFileUpload == 'true') {
+					fd.delete(variable.name);
+					if (shouldSendVariable(variable)) {
+						const values = variable.isMultivalued == 'true' ? variable.multipleValues ?? [] : [variable];
+						for (const { val } of values) {
+							if (val instanceof File) fd.append(variable.name, val);
+						}
+					}
+				} else if (!shouldSendVariable(variable)) {
 					fd.delete(variable.name);
 				}
 			}

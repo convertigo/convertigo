@@ -106,6 +106,9 @@
 			} else {
 				variable.val = variable.value;
 			}
+			if (variable.isFileUpload == 'true' && variable.files) {
+				variable.files = new DataTransfer().files;
+			}
 			if (variable.isMultivalued == 'true') {
 				try {
 					variable.multipleValues = JSON.parse(variable.val).map((val) => ({ val }));
@@ -119,13 +122,24 @@
 
 {#snippet property({ row, obj, defaultValue = undefined })}
 	<div class="min-w-0 flex-1" onfocusin={() => enableVariable(row)}>
-		<PropertyType
-			type={row.isFileUpload == 'true' ? 'file' : row.isMasked == 'true' ? 'password' : 'text'}
-			bind:value={() => obj.val ?? '', (value) => setVariableValue(row, obj, value)}
-			{defaultValue}
-			name={row.name}
-			actionsHorizontal={true}
-		/>
+		{#if row.isFileUpload == 'true'}
+			<input
+				type="file"
+				name={row.name}
+				aria-label={row.name}
+				class="h-9 input-common px-3 text-sm"
+				bind:files={obj.files}
+				onchange={(event) => setVariableValue(row, obj, event.currentTarget.files?.[0] ?? '')}
+			/>
+		{:else}
+			<PropertyType
+				type={row.isMasked == 'true' ? 'password' : 'text'}
+				bind:value={() => obj.val ?? '', (value) => setVariableValue(row, obj, value)}
+				{defaultValue}
+				name={row.name}
+				actionsHorizontal={true}
+			/>
+		{/if}
 	</div>
 {/snippet}
 

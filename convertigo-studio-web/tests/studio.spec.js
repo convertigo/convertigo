@@ -2073,6 +2073,34 @@ test('dashboard runs a transaction in the context of its connector, kept between
 	}
 });
 
+test('dashboard retains an uploaded file when Variables is collapsed and reopened', async ({ page }) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [{ name: 'upload', value: '', isFileUpload: 'true' }]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	const variables = page.getByRole('button', { name: /^Variables/ });
+	await ensureButtonExpanded(page, /^Variables/);
+	const input = page.locator('input[type="file"][name="upload"]');
+	await input.setInputFiles({
+		name: 'upload.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('retained upload')
+	});
+	await variables.click();
+	await expect(input).toBeHidden();
+	await page.locator('.requestable-execution__actions button').filter({ hasText: 'Execute' }).click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	expect(executionRequests[0]).toContain('name="upload"; filename="upload.txt"');
+	expect(executionRequests[0]).toContain('retained upload');
+	await variables.click();
+	await expect(input).toBeVisible();
+	expect(await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.[0]?.name))
+		.toBe('upload.txt');
+});
+
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
 	await mockStudioServices(page, { executionRequests });
@@ -6121,7 +6149,7 @@ async function mockStudioServices(page, options = {}) {
 		});
 	});
 
-	await page.route(`**/projects/${projectName}/.json`, async (route) => {
+	await page.route(`**/projects/${projectName}/.json*`, async (route) => {
 		options.executionRequests?.push(route.request().postData() ?? '');
 		await route.fulfill({
 			status: 200,
