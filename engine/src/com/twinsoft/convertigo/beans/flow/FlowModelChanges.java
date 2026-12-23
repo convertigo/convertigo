@@ -22,6 +22,7 @@ package com.twinsoft.convertigo.beans.flow;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -97,14 +98,20 @@ public final class FlowModelChanges {
 				throw new EngineException("This change of the data model is too old to be undone or redone.");
 			}
 			try {
+				// one restoration for all the changes: each of them, or none
+				var files = new LinkedHashMap<String, JSONObject>();
 				for (var change : undone) {
-					restore(project, bridge, change.texts, "after", "before");
-					log.current = change.previous;
+					follow(files, change.texts, "after", "before");
 				}
 				for (var change : redone.reversed()) {
-					restore(project, bridge, change.texts, "before", "after");
-					log.current = change;
+					follow(files, change.texts, "before", "after");
 				}
+				var response = bridge.restoreModel(project.getFlowEngine(), new JSONArray(files.values()));
+				if (!response.optBoolean("ok", false)) {
+					var error = response.optJSONObject("error");
+					throw new EngineException(error == null ? "Unable to restore the entity model." : error.optString("message"));
+				}
+				log.current = target;
 			} catch (JSONException e) {
 				throw new EngineException("Unable to restore the entity model.", e);
 			}
@@ -127,18 +134,18 @@ public final class FlowModelChanges {
 		return null;
 	}
 
-	private static void restore(Project project, FlowEngineBridge bridge, JSONArray texts, String expected, String value)
-			throws EngineException, JSONException {
-		var files = new JSONArray();
+	/** Adds a step to the files to give back: [{path, expected, value}], one for each file whatever its steps. */
+	private static void follow(Map<String, JSONObject> files, JSONArray texts, String from, String to) throws EngineException, JSONException {
 		for (var i = 0; i < texts.length(); i++) {
 			var text = texts.getJSONObject(i);
-			files.put(new JSONObject().put("path", text.getString("path")).put("expected", text.getString(expected))
-					.put("value", text.getString(value)));
-		}
-		var response = bridge.restoreModel(project.getFlowEngine(), files);
-		if (!response.optBoolean("ok", false)) {
-			var error = response.optJSONObject("error");
-			throw new EngineException(error == null ? "Unable to restore the entity model." : error.optString("message"));
+			var path = text.getString("path");
+			var file = files.computeIfAbsent(path, k -> new JSONObject());
+			if (!file.has("path")) {
+				file.put("path", path).put("expected", text.getString(from));
+			} else if (!file.getString("value").equals(text.getString(from))) {
+				throw new EngineException(path + " changed between these changes of the data model, which are not undone nor redone.");
+			}
+			file.put("value", text.getString(to));
 		}
 	}
 }

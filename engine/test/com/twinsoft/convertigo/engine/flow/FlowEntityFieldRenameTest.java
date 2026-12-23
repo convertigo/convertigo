@@ -132,6 +132,14 @@ public class FlowEntityFieldRenameTest {
 		FlowModelChanges.restore(project, provider, 1);
 		assertEquals(after, Files.readString(model));
 		assertTrue(Files.readString(page).contains("deadline"));
+
+		// two changes in one state, one of which cannot be undone any more: none is
+		provider.applyMutation(owner, rename("name", "title"), false);
+		var last = Files.readString(model);
+		Files.writeString(page, Files.readString(page) + "\n<!-- edited -->");
+		assertThrows(EngineException.class, () -> FlowModelChanges.restore(project, provider, 0));
+		assertEquals(last, Files.readString(model));
+		assertEquals(2, FlowModelChanges.current(project));
 	}
 
 	private Path flowFile() {
