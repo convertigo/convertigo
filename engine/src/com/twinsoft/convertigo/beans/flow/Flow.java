@@ -77,6 +77,7 @@ import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.flow.FlowGenericView;
 import com.twinsoft.convertigo.engine.flow.FlowStaticContract;
 import com.twinsoft.convertigo.engine.flow.FlowSourceLayout;
+import com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper;
 import com.twinsoft.convertigo.engine.util.StringUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 import com.twinsoft.convertigo.engine.util.XmlSchemaUtils;
@@ -232,6 +233,8 @@ public class Flow extends Sequence {
 				}
 			}
 
+			// the JavaScript catches every exception: without this, the request answers an error or a wrong value, not 503
+			HttpServletRequestTwsWrapper.throwIfSessionUnavailable(requestContext.httpSession);
 
 			if (JsonValues.bool(response, "ok", false)) {
 				var result = response.containsKey("result") ? response.get("result") : JsonValues.object();

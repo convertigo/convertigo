@@ -124,6 +124,11 @@ public class HttpServletRequestTwsWrapper extends HttpServletRequestWrapper {
 		return HttpSessionTwsWrapper.unwrap(session);
 	}
 
+	/** Throws again the failure of a session store that did not answer during this request, for a caller that can have caught it. */
+	public static void throwIfSessionUnavailable(HttpSession session) {
+		HttpSessionTwsWrapper.throwIfUnavailable(session);
+	}
+
 	@Override
 	public HttpSession getSession() {
 		if (session == null) {

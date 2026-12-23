@@ -331,4 +331,51 @@ public class ChildInvocationTest {
         });
     }
 
+    /** The failure of a real run on a session whose store stops answering, or null when the run gives an answer. */
+    private Throwable runOnSession(boolean down, String source) throws Exception {
+        provider();
+        var stored = parent.httpSession; stored.setAttribute("cart", "full");
+        var session = (jakarta.servlet.http.HttpSession) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] { jakarta.servlet.http.HttpSession.class }, (proxy, method, args) -> {
+            if (down && "getAttribute".equals(method.getName()) && "cart".equals(args[0]))
+                throw new com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException("Redis does not answer");
+            try { return method.invoke(stored, args); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+        });
+        // the request and the session as GenericServlet gives them
+        parent.httpServletRequest = new com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper(new InternalHttpServletRequest(session) {
+            @Override public Map<String, String[]> getParameterMap() { return Map.of(); }
+        });
+        parent.httpSession = parent.httpServletRequest.getSession();
+        var flow = new Flow() { @Override public void fireRequestableEvent(String event) { } };
+        flow.setName("Root"); flow.setResponseTimeout(60); flow.setParent(project); flow.setFlowSource(source);
+        parent.nativeJson = true; parent.nativeInput = Map.of(); parent.requestedObject = flow;
+        var requester = new NativeJsonRequester(Map.of("__project", "Fixture"), parent.httpServletRequest); requester.context = parent;
+        Log4jHelper.mdcInit(parent);
+        try { flow.run(requester, parent); return null; } catch (Throwable e) { return e; }
+    }
+    private static final String READ_CART = "function Root() { local.value = session.get({ key: 'cart' }); return { cart: local.value }; }";
+    private static final String CATCH_CART = """
+            function Root() {
+            	try({ error: "local.failure", $$try() {
+            		local.value = session.get({ key: "cart" })
+            	}, $$catch() {
+            		local.value = "no cart"
+            	} })
+            	return { cart: local.value }
+            }""";
+    private void assertUnavailable(Throwable failure) {
+        assertTrue("answered " + parent.nativeJsonResponse + ", failure " + failure,
+                com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException.isCause(failure));
+        assertNull(parent.nativeJsonResponse);
+    }
+    @Test public void aReadableSessionGivesItsValue() throws Exception {
+        assertNull(runOnSession(false, READ_CART));
+        assertTrue("" + parent.nativeJsonResponse, ("" + parent.nativeJsonResponse).contains("full"));
+    }
+    @Test public void aSessionStoreThatDoesNotAnswerFailsTheRequest() throws Exception {
+        assertUnavailable(runOnSession(true, READ_CART));
+    }
+    @Test public void aCaughtSessionStoreFailureStillFailsTheRequest() throws Exception {
+        assertUnavailable(runOnSession(true, CATCH_CART));
+    }
 }

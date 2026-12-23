@@ -33,6 +33,7 @@ import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 class HttpSessionTwsWrapper implements HttpSession {
 	private HttpSession session;
 	private String id = "sessionTerminated";
+	private volatile SessionStoreUnavailableException unavailable;
 
 	private HttpSessionTwsWrapper(HttpSession session) {
 		this.session = session;
@@ -151,8 +152,9 @@ class HttpSessionTwsWrapper implements HttpSession {
 	}
 
 	private void onException(Exception e) {
-		if (e instanceof SessionStoreUnavailableException unavailable) {
-			throw unavailable;
+		if (e instanceof SessionStoreUnavailableException failure) {
+			unavailable = failure;
+			throw failure;
 		}
 		try {
 			if (Engine.logEngine.isTraceEnabled()) {
@@ -165,6 +167,12 @@ class HttpSessionTwsWrapper implements HttpSession {
 		}
 	}
 	
+	static void throwIfUnavailable(HttpSession session) {
+		if (session instanceof HttpSessionTwsWrapper wrapper && wrapper.unavailable != null) {
+			throw wrapper.unavailable;
+		}
+	}
+
 	static HttpSession unwrap(HttpSession session) {
 		return session instanceof HttpSessionTwsWrapper wrapper ? wrapper.session : session;
 	}
