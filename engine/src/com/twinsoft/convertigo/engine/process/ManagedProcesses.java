@@ -182,20 +182,21 @@ public final class ManagedProcesses {
 		}
 		File owner = spec.record ? (spec.ownerSet ? spec.owner : getWorkspace()) : null;
 		ProcessRegistry registry = owner == null ? null : registry(owner);
+		spec.stdinWatched = spec.nodePreload && NodePreload.isNode(command.get(0));
 		if (spec.nodePreload) {
 			File preload = NodePreload.install(preloadDir(registry));
 			String path = preload.getAbsolutePath();
-			if (NodePreload.isNode(command.get(0))) {
+			if (spec.stdinWatched) {
 				if (!command.contains(path)) {
 					command.add(1, "--require");
 					command.add(2, path);
 				}
+				// its end tells the preload that the engine is gone
+				builder.redirectInput(ProcessBuilder.Redirect.PIPE);
 			} else {
 				NodePreload.addToNodeOptions(builder.environment(), preload);
 			}
 			builder.environment().put(NodePreload.ENV_PARENT_PID, Long.toString(ProcessHandle.current().pid()));
-			// its end tells the preload that the engine is gone
-			builder.redirectInput(ProcessBuilder.Redirect.PIPE);
 		}
 		installHook();
 		if (isAccepting()) {

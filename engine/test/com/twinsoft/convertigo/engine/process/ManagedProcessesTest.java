@@ -221,6 +221,18 @@ public class ManagedProcessesTest {
 		assertEquals(Integer.valueOf(0), process.exitValue().orElse(-1));
 	}
 
+	/** npm closes the stdin of the install scripts it runs: they still run to their end. */
+	@Test
+	public void aNodeOfATreeOutlivesTheEndOfItsStdin() throws Exception {
+		File node = ProcessTestSupport.node();
+		List<String> lines = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+		ManagedProcess process = service.start(ManagedProcessSpec.of("npm").nodePreload(true).output(lines::add, 2)
+				.command("sh", "-c", ": | '" + node + "' -e \"setTimeout(function () { console.log('done'); }, 1500)\""));
+		assertEquals(0, process.waitFor());
+		assertTrue(process.awaitOutput(Duration.ofSeconds(2)));
+		assertEquals(List.of("done"), lines);
+	}
+
 	@Test
 	public void quotesThePreloadForNodeOptions() {
 		assertEquals("/a/b.js", NodePreload.quote("/a/b.js"));

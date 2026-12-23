@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * when the engine stops, and when the engine dies (Node.js preload, process reaper, Windows job), and its
  * entry in the registry of its workspace lets the next session stop it if all of that failed.
  * <p>
- * Never close the stdin of a process started with the Node.js preload: it would exit.
+ * Never close the stdin of node launched directly with the Node.js preload: it would exit.
  */
 public final class ManagedProcess {
 	public enum State {
@@ -170,8 +170,8 @@ public final class ManagedProcess {
 	}
 
 	/**
-	 * Stops the process and its whole tree: the Node.js processes started with the preload are first asked
-	 * to exit by the end of their stdin, then each process of the tree is asked to stop, leaves first, then
+	 * Stops the process and its whole tree: node launched directly with the preload is first asked to
+	 * exit by the end of its stdin, then each process of the tree is asked to stop, leaves first, then
 	 * destroyed forcibly after the grace delay. Idempotent; the entry of the registry is removed once the
 	 * tree is stopped, kept for the next session otherwise.
 	 *
@@ -187,7 +187,7 @@ public final class ManagedProcess {
 			}
 			Runnable gentle = null;
 			Duration gentleWait = Duration.ZERO;
-			if (spec.nodePreload && process.isAlive()) {
+			if (spec.stdinWatched && process.isAlive()) {
 				gentle = () -> {
 					try {
 						process.getOutputStream().close();

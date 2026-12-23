@@ -84,6 +84,8 @@ public class ProjectProcessesTest {
 		support.own(npm);
 		assertNotNull(ProcessTestSupport.readLine(reader, "ready ", Duration.ofSeconds(10)));
 		assertTrue("the server listens", ProcessTestSupport.waitFor(() -> listens(port), Duration.ofSeconds(20)));
+		// Record the test's own descendants before they can be reparented.
+		ProcessHandle.of(npm).orElseThrow().descendants().forEach(child -> support.own(child.pid()));
 		engine.destroyForcibly().waitFor();
 		return npm;
 	}
@@ -103,5 +105,28 @@ public class ProjectProcessesTest {
 		assertTrue("the port is free", ProcessTestSupport.waitFor(() -> !listens(port), Duration.ofSeconds(3)));
 		assertTrue(ProcessTestSupport.waitDead(npm, Duration.ofSeconds(3)));
 		assertFalse(listens(port));
+	}
+
+	/** A launcher of the npm script replaces NODE_OPTIONS, as cross-env does for ng: the server still stops. */
+	@Test
+	public void theManagedServerStopsWhenAnIntermediateLauncherReplacesNodeOptions() throws Exception {
+		var app = new File(workspace, "app").toPath();
+		Files.writeString(app.resolve("package.json"), """
+				{"name":"demo","version":"1.0.0","scripts":{"serve":"node launcher.js"}}
+				""");
+		Files.writeString(app.resolve("launcher.js"), """
+				var env = Object.assign({}, process.env, {NODE_OPTIONS: '--max-old-space-size=256'});
+				require('child_process').spawn(process.execPath, ['server.js'], {env: env, stdio: 'inherit'});
+				""");
+		Files.writeString(app.resolve("server.js"), """
+				if (process.env.NODE_OPTIONS.indexOf('--max-old-space-size=256') === -1) process.exit(1);
+				require('http').createServer(function (q, s) { s.end('ok'); }).listen(%d);
+				""".formatted(port));
+		Process foreign = support.sleeper();
+
+		serve("app-serve");
+		assertTrue("the port is free after the engine dies",
+				ProcessTestSupport.waitFor(() -> !listens(port), Duration.ofSeconds(4)));
+		assertTrue("the unrelated process stays alive", foreign.isAlive());
 	}
 }

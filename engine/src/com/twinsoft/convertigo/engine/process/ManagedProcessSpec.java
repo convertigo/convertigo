@@ -47,6 +47,8 @@ public final class ManagedProcessSpec {
 	boolean ownerSet = false;
 	boolean record = true;
 	boolean nodePreload = false;
+	/** set when it starts: node launched directly with the preload, which exits at the end of its stdin */
+	boolean stdinWatched = false;
 	Consumer<String> output = null;
 	int outputLines = 20;
 	Charset charset = null;
@@ -70,7 +72,7 @@ public final class ManagedProcessSpec {
 
 	/**
 	 * The process builder to start; its command, directory, environment and redirections are kept. The stdin
-	 * must stay a pipe for the Node.js preload.
+	 * is a pipe for node launched directly with the preload.
 	 */
 	public ManagedProcessSpec builder(ProcessBuilder builder) {
 		this.builder = builder;
