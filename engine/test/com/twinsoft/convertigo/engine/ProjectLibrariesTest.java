@@ -35,6 +35,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 
 /** The class paths of the projects, on libraries compiled for the test: no engine is started. */
@@ -222,7 +223,72 @@ public class ProjectLibrariesTest {
 	}
 
 	@Test
+	public void firstRequestOfAReloadedProjectUsesItsNewLibraries() throws Exception {
+		var jar = jar(new File(libs, "hello.jar"), hello("v1"));
+		var previous = load();
+		var reloaded = libraryProject();
+		jar(jar, hello("v2-reloaded"));
+		ProjectLibraries.checkAtNextUse("App");
+		ProjectLibraries.projectReloaded(reloaded);
+		var proceed = new CountDownLatch(1);
+		ProjectLibraries.beforeSwap = () -> {
+			try {
+				proceed.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		};
+		try {
+			assertEquals("v2-reloaded", version(ProjectLibraries.classLoader(reloaded)));
+			assertEquals("v1", version(previous));
+		} finally {
+			proceed.countDown();
+		}
+	}
+
+	@Test
+	public void aRetainedContextUsesTheLoadedProjectsLibrariesAfterReload() throws Exception {
+		var jar = jar(new File(libs, "hello.jar"), hello("v1"));
+		var retained = libraryProject();
+		var previous = ProjectLibraries.classLoader(retained);
+		assertEquals("v1", version(previous));
+		jar(jar, hello("v2-reloaded"));
+		var reloaded = libraryProject();
+		retained.markUnloaded();
+		ProjectLibraries.checkAtNextUse("App");
+		ProjectLibraries.projectReloaded(reloaded);
+
+		var engine = Engine.theApp;
+		try {
+			Engine.theApp = new Engine();
+			Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+				@Override
+				public Project getLoadedProjectByName(String projectName) {
+					assertEquals("App", projectName);
+					return reloaded;
+				}
+			};
+			assertEquals("v2-reloaded", version(ProjectLibraries.classLoader(retained)));
+			assertEquals("v1", version(previous));
+		} finally {
+			Engine.theApp = engine;
+		}
+	}
+
+	private Project libraryProject() throws EngineException {
+		var project = new Project() {
+			@Override
+			public List<File> getLibrariesDirectories() {
+				return List.of(libs);
+			}
+		};
+		project.setName("App");
+		return project;
+	}
+
+	@Test
 	public void requestsDoNotWaitForANewGeneration() throws Exception {
+		ProjectLibraries.checkPeriod = 600_000;
 		var jar = jar(new File(libs, "hello.jar"), hello("v1"));
 		var dirs = List.of(libs);
 		var first = ProjectLibraries.classLoader("App", () -> dirs, "1.0", false);
@@ -237,6 +303,7 @@ public class ProjectLibrariesTest {
 			}
 		};
 		jar(jar, hello("v2-replaced"));
+		ProjectLibraries.checkAtNextUse("App");
 		assertSame("the request that notices the change keeps the current generation", first,
 				ProjectLibraries.classLoader("App", () -> dirs, "1.0", false));
 		assertTrue("the next generation is built in the background", copied.await(30, TimeUnit.SECONDS));

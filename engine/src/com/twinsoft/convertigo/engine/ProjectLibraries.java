@@ -34,7 +34,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -92,19 +93,29 @@ public final class ProjectLibraries {
 
 	/** @return the current generation of the class path of a project, built if needed */
 	public static ClassLoader classLoader(Project project) {
-		return classLoader(project.getName(), project::getLibrariesDirectories, project.getVersion(), Engine.isStudioMode());
+		return classLoader(project, Engine.isStudioMode());
 	}
 
 	/**
 	 * For a preparation in the background, which must see the generation the next requests of the project use: its
 	 * libraries are checked now, on the calling thread, a new generation being built before answering when they changed
-	 * (as a library of a referenced project deployed again). A check already running elsewhere is not waited for.
+	 * (as a library of a referenced project deployed again). Only the first access after a reload waits for an ongoing check.
 	 *
 	 * @return the current generation of the class path of a project
 	 */
 	public static ClassLoader checkedClassLoader(Project project) {
 		checkAtNextUse(project.getName());
-		return classLoader(project.getName(), project::getLibrariesDirectories, project.getVersion(), true);
+		return classLoader(project, true);
+	}
+
+	private static ClassLoader classLoader(Project project, boolean synchronous) {
+		var engine = Engine.theApp;
+		var manager = engine == null ? null : engine.databaseObjectsManager;
+		var loaded = manager != null && project.hasBeenUnloaded() ? manager.getLoadedProjectByName(project.getName()) : null;
+		var used = loaded == null ? project : loaded;
+		var version = used.getVersion();
+		return classpaths.computeIfAbsent(used.getName(), Classpath::new)
+				.loader(used, used::getLibrariesDirectories, version == null ? "" : version, synchronous);
 	}
 
 	/**
@@ -112,7 +123,7 @@ public final class ProjectLibraries {
 	 * @param synchronous to build a new generation before answering, instead of in the background
 	 */
 	static ProjectClassLoader classLoader(String project, Supplier<List<File>> dirs, String version, boolean synchronous) {
-		return classpaths.computeIfAbsent(project, Classpath::new).loader(dirs, version == null ? "" : version, synchronous);
+		return classpaths.computeIfAbsent(project, Classpath::new).loader(null, dirs, version == null ? "" : version, synchronous);
 	}
 
 	/**
@@ -162,6 +173,14 @@ public final class ProjectLibraries {
 		}
 	}
 
+	/** The first caller of a reloaded project needs the libraries of that version before executing it. */
+	static void projectReloaded(Project project) {
+		var classpath = classpaths.get(project.getName());
+		if (classpath != null && classpath.current != null) {
+			classpath.reloadedProject.set(project);
+		}
+	}
+
 	/** A project removed from the engine: its generation is retired, unless it comes back soon, as a new version. */
 	public static void projectRemoved(String project) {
 		var classpath = classpaths.get(project);
@@ -196,7 +215,8 @@ public final class ProjectLibraries {
 
 	private static final class Classpath {
 		private final String name;
-		private final AtomicBoolean checking = new AtomicBoolean();
+		private final ReentrantLock checking = new ReentrantLock();
+		private final AtomicReference<Project> reloadedProject = new AtomicReference<>();
 		private volatile ProjectClassLoader current;
 		private volatile String stamp;
 		private volatile long nextCheck;
@@ -208,14 +228,27 @@ public final class ProjectLibraries {
 			this.name = name;
 		}
 
-		private ProjectClassLoader loader(Supplier<List<File>> dirs, String version, boolean synchronous) {
+		private ProjectClassLoader loader(Project project, Supplier<List<File>> dirs, String version, boolean synchronous) {
 			removedAt = 0;
+			if (project != null && project == reloadedProject.get()) {
+				checking.lock();
+				try {
+					if (reloadedProject.get() == project) {
+						nextCheck = System.currentTimeMillis() + checkPeriod;
+						check(project, dirs, version, false);
+						reloadedProject.compareAndSet(project, null);
+					}
+					return current;
+				} finally {
+					checking.unlock();
+				}
+			}
 			var loader = current;
 			if (loader == null) {
 				synchronized (this) {
 					if (current == null) {
 						nextCheck = System.currentTimeMillis() + checkPeriod;
-						check(dirs, version, false);
+						check(project, dirs, version, false);
 					}
 					if (current == null) {
 						throw new IllegalStateException("Unable to prepare the libraries of the project " + name);
@@ -227,11 +260,11 @@ public final class ProjectLibraries {
 			if (now >= nextCheck) {
 				nextCheck = now + checkPeriod;
 				if (synchronous) {
-					check(dirs, version, false);
-				} else if (!checking.get()) {
+					check(project, dirs, version, false);
+				} else if (!checking.isLocked()) {
 					executor().execute(() -> {
 						Log4jHelper.mdcClear();
-						check(dirs, version, true);
+						check(project, dirs, version, true);
 					});
 				}
 			}
@@ -239,11 +272,15 @@ public final class ProjectLibraries {
 		}
 
 		/** Builds the next generation if the libraries changed since the current one. */
-		private void check(Supplier<List<File>> dirs, String version, boolean background) {
-			if (!checking.compareAndSet(false, true)) {
+		private void check(Project project, Supplier<List<File>> dirs, String version, boolean background) {
+			if (!checking.tryLock()) {
 				return;
 			}
 			try {
+				// A check queued before the project was replaced must not rebuild its old class path.
+				if (background && project != null && project.hasBeenUnloaded()) {
+					return;
+				}
 				var directories = dirs.get();
 				var entries = new ArrayList<>(ClasspathSnapshot.entries(directories));
 				IOException jarsFailure = null;
@@ -326,7 +363,7 @@ public final class ProjectLibraries {
 				warn("Libraries of the project " + name + ": unable to use the new libraries"
 						+ (current == null ? "" : ", the project keeps the previous ones"), e);
 			} finally {
-				checking.set(false);
+				checking.unlock();
 			}
 		}
 	}

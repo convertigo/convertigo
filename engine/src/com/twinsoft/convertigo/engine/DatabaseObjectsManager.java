@@ -1801,6 +1801,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 					throw e;
 				}
 				prj.undefinedGlobalSymbols = loadingData[0].undefinedGlobalSymbol;
+				ProjectLibraries.projectReloaded(prj);
 
 				synchronized (projects) {
 					XSLTUtils.clearProjectCache(prj.getName());
