@@ -395,6 +395,17 @@ public class CompressionFilter implements Filter {
 			}
 		}
 
+		/** What was written is dropped with its headers: the next body decides again how it is sent. */
+		@Override
+		public void reset() {
+			super.reset();
+			mode = Mode.undecided;
+			outputStream = null;
+			compressionOutputStream = null;
+			printWriter = null;
+			pendingContentLength = null;
+		}
+
 		/**
 		 * Flush OutputStream or PrintWriter
 		 *

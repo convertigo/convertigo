@@ -15,6 +15,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Field;
@@ -29,8 +32,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPInputStream;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -70,6 +79,7 @@ import com.twinsoft.convertigo.engine.flow.rows.RowStreamCommit;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
 import com.twinsoft.convertigo.engine.providers.couchdb.FullSyncClient;
 import com.twinsoft.convertigo.engine.requesters.XmlServletRequester;
+import com.twinsoft.convertigo.engine.servlets.CompressionFilter;
 import com.twinsoft.convertigo.engine.servlets.FullSyncServlet;
 import com.twinsoft.convertigo.engine.servlets.JsonServlet;
 import com.twinsoft.convertigo.engine.servlets.ProjectInstanceForwardFilter;
@@ -249,6 +259,8 @@ public class RedisUnavailableTest {
 		final Map<String, String> headers = new HashMap<>();
 		final List<String> cookies = new ArrayList<>();
 		StringWriter body = new StringWriter();
+		/** What is written by the stream. */
+		final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
 		final HttpServletResponse servlet = proxy(HttpServletResponse.class, (method, args) -> {
 			switch (method) {
@@ -260,12 +272,31 @@ public class RedisUnavailableTest {
 					headers.clear();
 					cookies.clear();
 					body = new StringWriter();
+					bytes.reset();
 				}
 				case "isCommitted" -> {
 					return committed;
 				}
 				case "getWriter" -> {
 					return new PrintWriter(body, true);
+				}
+				case "getHeader" -> {
+					return headers.get(args[0]);
+				}
+				case "getHeaders" -> {
+					return List.of();
+				}
+				case "getOutputStream" -> {
+					return new ServletOutputStream() {
+						@Override public void write(int b) {
+							bytes.write(b);
+						}
+						@Override public boolean isReady() {
+							return true;
+						}
+						@Override public void setWriteListener(WriteListener listener) {
+						}
+					};
 				}
 				default -> { }
 			}
@@ -293,6 +324,7 @@ public class RedisUnavailableTest {
 			case "removeAttribute" -> attributes.remove(args[0]);
 			case "getCookies" -> cookies;
 			case "getContextPath" -> "/convertigo";
+			case "getHeader" -> "Accept-Encoding".equalsIgnoreCase((String) args[0]) ? "gzip" : null;
 			case "getMethod" -> RedisUnavailableTest.method;
 			case "getScheme" -> "http";
 			case "getServerName" -> "localhost";
@@ -699,6 +731,16 @@ public class RedisUnavailableTest {
 			return null;
 		}
 
+		private void serve(ServletRequest request, ServletResponse response) throws IOException, ServletException {
+			try {
+				doRequest((HttpServletRequest) request, (HttpServletResponse) response);
+			} catch (RuntimeException | IOException | ServletException e) {
+				throw e;
+			} catch (Exception e) {
+				throw new ServletException(e);
+			}
+		}
+
 		private Response answer() throws Exception {
 			Engine.theApp.pluginsManager = new PluginsManager();
 			return request(null, this::doRequest);
@@ -721,6 +763,21 @@ public class RedisUnavailableTest {
 			stream(req).write("[1,");
 			throw new SessionStoreUnavailableException("Redis does not answer");
 		}).answer().isUnavailable();
+	}
+
+	@Test public void theRefusalOfACompressedAnswerCanBeRead() throws Exception {
+		Engine.theApp.pluginsManager = new PluginsManager();
+		var servlet = new StreamingServlet((req, resp) -> {
+			req.getSession().setAttribute(USER, "someone");
+			down = true;
+			stream(req).write("not reached");
+		});
+		var response = request(null, (req, resp) -> new CompressionFilter().doFilter(req, resp, servlet::serve));
+		response.isUnavailable();
+		assertEquals("gzip", response.headers.get("Content-Encoding"));
+		try (var body = new GZIPInputStream(new ByteArrayInputStream(response.bytes.toByteArray()))) {
+			assertEquals("Session store unavailable, retry later", new String(body.readAllBytes()));
+		}
 	}
 
 	@Test public void aStreamedAnswerAlreadySentIsLeftAsItIs() throws Exception {
