@@ -51,6 +51,7 @@ public final class RedisContextStore implements ContextStore {
 	private static final String DYNAMIC_CONTEXTS = "dynamicContexts:";
 	private static final String DATA_PREFIX = "__data:";
 	private static final int FORMER_INDEX_BATCH = 500;
+	private static final int PURGE_BATCH = 500;
 	private static final long PURGE_EVERY_MILLIS = 60_000L;
 	private static final long FORMER_INDEX_CHECK_EVERY_MILLIS = 300_000L;
 
@@ -110,6 +111,16 @@ public final class RedisContextStore implements ContextStore {
 			+ "end\n"
 			+ "end\n"
 			+ "return moved\n";
+
+	// Drops the expired contexts from the indexes: KEYS = contexts by expiry, then for each context its hash and the index
+	// of its session; ARGV = now, context ids. A context saved again meanwhile, or still stored, is kept.
+	private static final String LUA_PURGE = ""
+			+ "local purged=0\n"
+			+ "for i=2,#ARGV do local id=ARGV[i]; local score=redis.call('ZSCORE', KEYS[1], id)\n"
+			+ "if score and tonumber(score)<=tonumber(ARGV[1]) and redis.call('EXISTS', KEYS[2*i - 2])==0 then\n"
+			+ "redis.call('ZREM', KEYS[1], id); redis.call('SREM', KEYS[2*i - 1], id); purged=purged + 1 end\n"
+			+ "end\n"
+			+ "return purged\n";
 
 	// Gives the next number of a dynamic context, not used by a stored context (such as the ones of a former version, which
 	// did not count them): KEYS = counter; ARGV = its ttl, 0 without, prefix of the key of the contexts.
@@ -539,7 +550,7 @@ public final class RedisContextStore implements ContextStore {
 	}
 
 	/**
-	 * Called by the vulture of each instance: purges the expired contexts from the index by expiry, and moves the former
+	 * Called by the vulture of each instance: purges the expired contexts from the indexes, and moves the former
 	 * index of all the contexts to the new ones at the first call, then again if an instance of a former version wrote it
 	 * meanwhile (rolling update).
 	 */
@@ -557,7 +568,7 @@ public final class RedisContextStore implements ContextStore {
 		if (now >= nextPurge) {
 			nextPurge = now + PURGE_EVERY_MILLIS;
 			try {
-				int purged = contextsByExpiry.removeRangeByScore(Double.NEGATIVE_INFINITY, true, now, true);
+				int purged = purgeExpiredContexts(now);
 				if (purged > 0) {
 					Engine.logRedis.debug("(RedisContextStore) " + purged + " expired contexts purged from the index");
 				}
@@ -565,6 +576,37 @@ public final class RedisContextStore implements ContextStore {
 				Engine.logRedis.debug("(RedisContextStore) Failed to purge the expired contexts from the index", e);
 			}
 		}
+	}
+
+	/** Drops the expired contexts from the index by expiry and from the ones of their sessions, which may live on. */
+	private int purgeExpiredContexts(long now) {
+		int total = 0;
+		int kept = 0;
+		int read;
+		do {
+			// the ones still stored, whose score comes from an instance with a late clock, must not hide the next ones
+			var contextIds = contextsByExpiry.valueRange(Double.NEGATIVE_INFINITY, true, now, true, kept, PURGE_BATCH);
+			read = contextIds.size();
+			if (read == 0) {
+				break;
+			}
+			var keys = new ArrayList<Object>(1 + contextIds.size() * 2);
+			var args = new ArrayList<Object>(1 + contextIds.size());
+			keys.add(contextsByExpiry.getName());
+			args.add(Long.toString(now));
+			for (var contextId : contextIds) {
+				var sessionId = sessionIdOf(contextId);
+				keys.add(configuration.contextKey(contextId));
+				keys.add(sessionContextsKey(sessionId != null ? sessionId : ""));
+				args.add(contextId);
+			}
+			Number count = client.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, LUA_PURGE,
+					RScript.ReturnType.LONG, keys, args.toArray());
+			int purged = count == null ? 0 : count.intValue();
+			total += purged;
+			kept += read - purged;
+		} while (read == PURGE_BATCH);
+		return total;
 	}
 
 	/** Moves the contexts of the former index that are still stored to the new indexes, and removes it. */

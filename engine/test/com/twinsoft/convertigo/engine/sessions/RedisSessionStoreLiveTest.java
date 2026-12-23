@@ -345,6 +345,45 @@ public class RedisSessionStoreLiveTest {
 		assertFalse("never indexed again", client.getSet(prefix + "index:contexts", StringCodec.INSTANCE).isExists());
 	}
 
+	@Test public void theExpiredContextsLeaveTheIndexOfTheirSession() throws Exception {
+		var contexts = new RedisContextStore(configuration);
+		var sessionId = newId();
+		for (int i = 0; i < 1100; i++) {
+			saveContext(contexts, sessionId + "_expired" + i, 1);
+		}
+		saveContext(contexts, sessionId + "_kept", 300);
+		saveContext(contexts, sessionId + "_expired0", 300);
+		Thread.sleep(1500);
+		contexts.maintain();
+		assertEquals("the contexts still stored stay in the index", Set.of(sessionId + "_kept", sessionId + "_expired0"),
+				contexts.readSessionContextIds(sessionId));
+		assertTrue(contexts.readLiveContextIds().containsAll(Set.of(sessionId + "_kept", sessionId + "_expired0")));
+	}
+
+	@Test public void theContextsStillStoredDoNotHideTheExpiredOnes() throws Exception {
+		var contexts = new RedisContextStore(configuration);
+		var byExpiry = client.<String>getScoredSortedSet(prefix + "index:contextsByExpiry", StringCodec.INSTANCE);
+		var sessionId = newId();
+		try {
+			var stored = new java.util.HashSet<String>();
+			for (int i = 0; i < 500; i++) {
+				var id = sessionId + "_stored" + i;
+				saveContext(contexts, id, 300);
+				// the score of an instance whose clock is late
+				byExpiry.add(i + 1, id);
+				stored.add(id);
+			}
+			saveContext(contexts, sessionId + "_expired", 1);
+			Thread.sleep(1500);
+			contexts.maintain();
+			assertNull("purged behind a whole batch of stored ones", byExpiry.getScore(sessionId + "_expired"));
+			assertEquals(stored, contexts.readSessionContextIds(sessionId));
+			assertNotNull(byExpiry.getScore(sessionId + "_stored0"));
+		} finally {
+			contexts.deleteBySessionPrefix(sessionId + "_");
+		}
+	}
+
 	private static boolean isStoredOrIndexed(String contextId) {
 		var sessionId = contextId.substring(0, contextId.indexOf('_'));
 		return client.getMap(configuration.contextKey(contextId), StringCodec.INSTANCE).isExists()
