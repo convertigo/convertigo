@@ -5,6 +5,7 @@ package com.twinsoft.convertigo.engine;
 
 import static org.junit.Assert.*;
 
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -118,6 +119,35 @@ public class HsqldbPoolShutdownTest {
 			assertFalse(rs.next());
 		}
 		next.close();
+	}
+
+	@Test
+	public void retiringAnOldPoolLeavesTheDatabaseOpenForTheNewPool() throws Exception {
+		var thread = Thread.currentThread();
+		var engine = thread.getContextClassLoader();
+		var old = new ProjectClassLoader(new URL[0], engine, project.getName(), "1", "old", null);
+		var next = new ProjectClassLoader(new URL[0], engine, project.getName(), "2", "next", null);
+		var first = transaction();
+		var second = transaction();
+		try {
+			thread.setContextClassLoader(old);
+			first.open();
+			first.connection.createStatement().execute("CREATE TABLE T (V INTEGER)");
+			first.connection.createStatement().execute("INSERT INTO T VALUES (850)");
+			first.close();
+
+			thread.setContextClassLoader(next);
+			second.open();
+			Engine.theApp.sqlConnectionManager.release(old);
+			try (var statement = second.connection.createStatement();
+					var result = statement.executeQuery("SELECT V FROM T")) {
+				assertTrue(result.next());
+				assertEquals(850, result.getInt(1));
+			}
+		} finally {
+			second.close();
+			thread.setContextClassLoader(engine);
+		}
 	}
 
 	@Test

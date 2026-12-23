@@ -200,7 +200,7 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 
 	/**
 	 * Shuts down the HSQLDB file database of a pool being closed: SqlConnector leaves a pooled one open between
-	 * transactions, and its files must be released before a new version of the project replaces them.
+	 * transactions. The last pool using a database releases its files before a new version replaces them.
 	 * ifexists: a database whose files are already gone is not created again. A driver of the libraries of the
 	 * project is used when the generation of the pool has one, since the database was opened by its classes.
 	 */
@@ -211,14 +211,12 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 				return;
 			}
 			String url = jdbcURL + ";ifexists=true";
-			Driver projectDriver = null;
-			var drivers = projectDrivers.get(poolKey.substring(poolKey.indexOf('\n') + 1));
-			if (drivers != null) {
-				for (var driver : drivers.values()) {
-					if (driver.acceptsURL(url)) {
-						projectDriver = driver;
-						break;
-					}
+			Driver projectDriver = hsqldbProjectDriver(poolKey, url);
+			for (var entry : databasePools.entrySet()) {
+				// Separate project driver instances do not share the same open HSQLDB database.
+				if (!entry.getKey().equals(poolKey) && jdbcURL.equals(dataSourceGetUrl.invoke(entry.getValue()))
+						&& projectDriver == hsqldbProjectDriver(entry.getKey(), url)) {
+					return;
 				}
 			}
 			String user = (String) dataSourceGetUsername.invoke(pool);
@@ -230,6 +228,18 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 		} catch (Exception e) {
 			Engine.logEngine.debug("[SqlConnectionManager] HSQLDB database of '" + poolKey + "' not shut down: " + e.getMessage());
 		}
+	}
+
+	private Driver hsqldbProjectDriver(String poolKey, String url) throws SQLException {
+		var drivers = projectDrivers.get(poolKey.substring(poolKey.indexOf('\n') + 1));
+		if (drivers != null) {
+			for (var driver : drivers.values()) {
+				if (driver.acceptsURL(url)) {
+					return driver;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** Closes the pools of a connector, whatever the generation of the class path of its project. */
