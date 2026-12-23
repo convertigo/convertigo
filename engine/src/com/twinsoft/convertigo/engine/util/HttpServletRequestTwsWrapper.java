@@ -35,6 +35,7 @@ import org.apache.commons.io.IOUtils;
 
 import com.twinsoft.convertigo.engine.enums.HeaderName;
 import com.twinsoft.convertigo.engine.enums.MimeType;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 
 public class HttpServletRequestTwsWrapper extends HttpServletRequestWrapper {	
 	private Map<String, String[]> parameters = new HashMap<String, String[]>();
@@ -124,9 +125,17 @@ public class HttpServletRequestTwsWrapper extends HttpServletRequestWrapper {
 		return HttpSessionTwsWrapper.unwrap(session);
 	}
 
+	/** The failure of a session store that did not answer during this request, for a caller that can have caught it, or null. */
+	public static SessionStoreUnavailableException sessionFailure(HttpSession session) {
+		return HttpSessionTwsWrapper.failure(session);
+	}
+
 	/** Throws again the failure of a session store that did not answer during this request, for a caller that can have caught it. */
 	public static void throwIfSessionUnavailable(HttpSession session) {
-		HttpSessionTwsWrapper.throwIfUnavailable(session);
+		var failure = sessionFailure(session);
+		if (failure != null) {
+			throw failure;
+		}
 	}
 
 	@Override

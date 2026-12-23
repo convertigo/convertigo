@@ -167,10 +167,8 @@ class HttpSessionTwsWrapper implements HttpSession {
 		}
 	}
 	
-	static void throwIfUnavailable(HttpSession session) {
-		if (session instanceof HttpSessionTwsWrapper wrapper && wrapper.unavailable != null) {
-			throw wrapper.unavailable;
-		}
+	static SessionStoreUnavailableException failure(HttpSession session) {
+		return session instanceof HttpSessionTwsWrapper wrapper ? wrapper.unavailable : null;
 	}
 
 	static HttpSession unwrap(HttpSession session) {
