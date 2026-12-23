@@ -25,7 +25,8 @@ let defValues = {
 		property: new Array(10).fill({
 			type: 'Text',
 			description: null,
-			value: ''
+			value: '',
+			originalValue: ''
 		})
 	})
 };

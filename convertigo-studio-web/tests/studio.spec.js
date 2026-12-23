@@ -1041,6 +1041,15 @@ test.describe('work not applied or not saved', () => {
 		await expect(page.getByText(`Project "${projectName}" replaced`)).toBeVisible();
 		await expect(page.getByText('_private/unsaved/20261223-040000')).toBeVisible();
 	});
+
+	test('the configuration whose values never came leaves without a question', async ({ page }) => {
+		await mockStudioServices(page);
+		await page.route('**/configuration.List', (route) => route.fulfill({ status: 503 }));
+		await page.goto('/admin/config/_/');
+		await page.locator('a[href*="/admin/connections"]').first().click();
+		await expect(page).toHaveURL(/\/admin\/connections\//);
+		await expect(page.getByText('You have unsaved changes!')).toHaveCount(0);
+	});
 });
 
 async function openTreeMenu(page, nodeId) {
