@@ -263,8 +263,17 @@ public final class ConvertigoHttpSessionManager implements PropertyChangeEventLi
 			if (provider != null) {
 				provider.flushBuffers();
 			}
+		} catch (SessionStoreUnavailableException e) {
+			throw e;
 		} catch (Exception e) {
 			Engine.logRedis.debug("(ConvertigoSessionManager) flushBuffers failed: " + e.getMessage());
+		}
+	}
+
+	/** Forgets what the current request changed in its session and did not write yet. */
+	public void discardBuffers() {
+		if (provider != null) {
+			provider.discardBuffers();
 		}
 	}
 
@@ -279,6 +288,8 @@ public final class ConvertigoHttpSessionManager implements PropertyChangeEventLi
 			if (current != null) {
 				current.flushRequestSession(request);
 			}
+		} catch (SessionStoreUnavailableException e) {
+			throw e;
 		} catch (Exception e) {
 			Engine.logRedis.debug("(ConvertigoSessionManager) flushRequestSession failed: " + e.getMessage());
 		}

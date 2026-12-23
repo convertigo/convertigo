@@ -390,6 +390,7 @@ public final class RedisContextStore implements ContextStore {
 			ctx.httpState = deserializeHttpState(snapshot.get("__meta:httpState"), contextId);
 			return ctx;
 		} catch (Exception e) {
+			SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to read context " + contextId, e);
 			Engine.logRedis.warn("(RedisContextStore) Failed to read context " + contextId, e);
 			return null;
 		}

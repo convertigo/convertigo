@@ -99,10 +99,13 @@ final class RedisSessionProvider implements SessionProvider {
 		if (sessions.isEmpty()) {
 			return;
 		}
+		SessionStoreUnavailableException notCreated = null;
 		try {
 			for (var session : sessions.values()) {
 				try {
 					session.flush();
+				} catch (SessionStoreUnavailableException e) {
+					notCreated = e;
 				} catch (Exception e) {
 					Engine.logRedis.debug("(RedisSessionProvider) flush session failed: " + e.getMessage());
 				}
@@ -110,6 +113,14 @@ final class RedisSessionProvider implements SessionProvider {
 		} finally {
 			sessions.clear();
 		}
+		if (notCreated != null) {
+			throw notCreated;
+		}
+	}
+
+	@Override
+	public void discardBuffers() {
+		threadSessions.remove();
 	}
 
 	@Override
@@ -127,6 +138,8 @@ final class RedisSessionProvider implements SessionProvider {
 		if (session instanceof RedisHttpSession redisSession) {
 			try {
 				redisSession.flushChanges();
+			} catch (SessionStoreUnavailableException e) {
+				throw e;
 			} catch (Exception e) {
 				Engine.logRedis.debug("(RedisSessionProvider) flush session changes failed: " + e.getMessage());
 			}

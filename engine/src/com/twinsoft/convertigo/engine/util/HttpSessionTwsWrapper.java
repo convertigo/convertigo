@@ -27,6 +27,7 @@ import jakarta.servlet.http.HttpSession;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.sessions.RequestScopedHttpSession;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 
 @SuppressWarnings("deprecation")
 class HttpSessionTwsWrapper implements HttpSession {
@@ -150,6 +151,9 @@ class HttpSessionTwsWrapper implements HttpSession {
 	}
 
 	private void onException(Exception e) {
+		if (e instanceof SessionStoreUnavailableException unavailable) {
+			throw unavailable;
+		}
 		try {
 			if (Engine.logEngine.isTraceEnabled()) {
 				Engine.logEngine.trace("(HttpSessionTwsWrapper) onException [" + id + "]", e);

@@ -372,6 +372,9 @@ public abstract class GenericServlet extends HttpServlet {
 				}
 				if (!(request.getAttribute(com.twinsoft.convertigo.engine.flow.rows.RowStreamCommit.ATTRIBUTE) instanceof StreamCommit stream && stream.committed())) {
 					processException(request, response, e);
+				} else {
+					// a run that streams took the writer, but nothing may have been sent yet
+					SessionStoreUnavailableException.respond(response, e);
 				}
 			}
 			finally {

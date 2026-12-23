@@ -107,6 +107,7 @@ import com.twinsoft.convertigo.engine.enums.MimeType;
 import com.twinsoft.convertigo.engine.enums.Visibility;
 import com.twinsoft.convertigo.engine.requesters.Requester;
 import com.twinsoft.convertigo.engine.requesters.WebServiceServletRequester;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
 import com.twinsoft.convertigo.engine.util.SOAPUtils;
@@ -164,6 +165,9 @@ public class WebServiceServlet extends GenericServlet {
 
 	@Override
     public void processException(HttpServletRequest request, HttpServletResponse response, Exception e) throws ServletException {
+		if (SessionStoreUnavailableException.respond(response, e)) {
+			return;
+		}
 		boolean bThrowHTTP500 = Boolean.parseBoolean(EnginePropertiesManager
 				.getProperty(EnginePropertiesManager.PropertyName.THROW_HTTP_500_SOAP_FAULT));
 

@@ -37,6 +37,7 @@ import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.servlets.WebServiceServlet;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.translators.Translator;
 import com.twinsoft.convertigo.engine.translators.WebServiceTranslator;
 import com.twinsoft.convertigo.engine.util.SOAPUtils;
@@ -189,6 +190,9 @@ public class WebServiceServletRequester extends ServletRequester {
             result = postGetDocument(document);
 		}
 		catch(Throwable e) {
+			if (SessionStoreUnavailableException.isCause(e)) {
+				throw e;
+			}
 			context.isErrorDocument = true;
 			result = SOAPUtils.writeSoapFault(e, context.requestedObject != null ? context.requestedObject.getEncodingCharSet() : "UTF-8");
 		}

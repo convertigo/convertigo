@@ -43,6 +43,13 @@ public interface SessionProvider {
 	}
 
 	/**
+	 * Optional hook for providers that buffer session writes: forgets those of the current request. Default is no-op.
+	 */
+	default void discardBuffers() {
+		// no-op
+	}
+
+	/**
 	 * Optional hook to terminate a session by id (admin tools).
 	 */
 	default boolean terminateSession(String sessionId) {

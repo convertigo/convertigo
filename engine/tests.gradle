@@ -126,6 +126,7 @@ tasks.named('check') {
 	dependsOn 'redisContextSavedBeforeUnlockTest'
 	dependsOn 'redisContextExpiredCopyTest'
 	dependsOn 'redisContextIndexTest'
+	dependsOn 'redisUnavailableTest'
 	dependsOn 'siteClipperStoredContextTest'
 	dependsOn 'multipartUploadFolderTest'
 	dependsOn 'schedulerManagerLoadTest'
@@ -699,6 +700,15 @@ tasks.register('redisContextIndexTest', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.sessions.RedisContextIndexTest'
+}
+
+tasks.register('redisUnavailableTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a request that needs its session or a stored context while Redis does not answer is answered with 503, and leaves the cookie of the client, the session and the context as they were.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.sessions.RedisUnavailableTest'
 }
 
 tasks.register('jsonGroupStepDateTest', JavaExec) {

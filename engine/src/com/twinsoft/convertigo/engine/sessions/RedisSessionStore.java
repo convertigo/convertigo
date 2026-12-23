@@ -376,6 +376,7 @@ final class RedisSessionStore implements SessionStore {
 			Engine.logRedis.debug("(RedisSessionStore) HIT(meta) " + sessionId);
 			return new SessionStoreMeta(creationTime, lastAccessedTime, maxInactive, attributes);
 		} catch (Exception e) {
+			SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to read session meta " + sessionId, e);
 			Engine.logRedis.warn("(RedisSessionStore) Failed to read session meta " + sessionId, e);
 			return null;
 		}
@@ -389,6 +390,7 @@ final class RedisSessionStore implements SessionStore {
 		try {
 			return map(sessionId).get(name);
 		} catch (Exception e) {
+			SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to read attribute '" + name + "' for session " + sessionId, e);
 			Engine.logRedis.warn("(RedisSessionStore) Failed to read attribute '" + name + "' for session " + sessionId, e);
 			return null;
 		}
@@ -409,6 +411,7 @@ final class RedisSessionStore implements SessionStore {
 			}
 			return names;
 		} catch (Exception e) {
+			SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to read attribute names for session " + sessionId, e);
 			Engine.logRedis.warn("(RedisSessionStore) Failed to read attribute names for session " + sessionId, e);
 			return Set.of();
 		}
@@ -449,6 +452,10 @@ final class RedisSessionStore implements SessionStore {
 			Engine.logRedis.debug("(RedisSessionStore) FLUSH " + sessionId + " set=" + setCount + " del="
 					+ delCount + " ttlMillis=" + ttlMillis + (written != null && written.longValue() == 1L ? "" : " (session ended)"));
 		} catch (Exception e) {
+			if (hset != null && hset.containsKey(SessionStoreKeys.META_CREATION)) {
+				// the client must not get the cookie of a session that is not stored
+				SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to create session " + sessionId, e);
+			}
 			Engine.logRedis.warn("(RedisSessionStore) Failed to flush delta for session " + sessionId, e);
 		}
 	}

@@ -19,8 +19,18 @@
 
 package com.twinsoft.convertigo.engine.sessions;
 
+import java.net.SocketException;
+import java.net.UnknownHostException;
+import java.nio.channels.ClosedChannelException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import org.redisson.client.RedisConnectionException;
+import org.redisson.client.RedisNodeNotFoundException;
+import org.redisson.client.RedisReadonlyException;
+import org.redisson.client.RedisReconnectedException;
+import org.redisson.client.RedisRetryException;
+import org.redisson.client.RedisTimeoutException;
 
 import com.twinsoft.convertigo.engine.Engine;
 
@@ -38,6 +48,22 @@ public final class RedisHealth {
 	private static String lastError;
 
 	private RedisHealth() {
+	}
+
+	/**
+	 * True if a command failed because Redis did not process it: no answer, no connection, or a server that is starting
+	 * or changing role. The client gives the failure of a connection as the cause of a plain RedisException.
+	 */
+	public static boolean isNotAnswering(Throwable t) {
+		for (; t != null; t = t.getCause()) {
+			if (t instanceof RedisTimeoutException || t instanceof RedisConnectionException
+					|| t instanceof RedisNodeNotFoundException || t instanceof RedisReconnectedException
+					|| t instanceof RedisRetryException || t instanceof RedisReadonlyException
+					|| t instanceof SocketException || t instanceof UnknownHostException || t instanceof ClosedChannelException) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static void success() {

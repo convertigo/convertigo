@@ -73,6 +73,7 @@ import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
 import com.twinsoft.convertigo.engine.util.Log4jHelper.mdcKeys;
@@ -947,6 +948,9 @@ public abstract class GenericRequester extends Requester {
             }
 		}
 		catch(Throwable e) {
+			if (SessionStoreUnavailableException.isCause(e)) {
+				throw e;
+			}
 			context.nativeJson = false;
 			context.nativeJsonResponse = null;
 			if (!(e instanceof EngineException)) {
