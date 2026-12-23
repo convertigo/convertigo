@@ -3396,6 +3396,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 			if (projectTreeObject.getObject() != project) {
 				// The Engine already discarded the old model. Do not save stale editors,
 				// close the Eclipse resource, or clear the freshly loaded Engine cache.
+				projectTreeObject.keepUnsavedChanges();
 				projectTreeObject.closeAllEditors(false);
 				projectTreeObject.setObject(project);
 				reload(projectTreeObject, project, true);

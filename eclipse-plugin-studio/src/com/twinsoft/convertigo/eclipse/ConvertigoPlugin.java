@@ -1356,6 +1356,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	}
 
 	void stopEmbeddedTomcat() {
+		awaitUnsavedCopies();
 		EmbeddedTomcat tomcatToStop = null;
 		synchronized (embeddedTomcatLock) {
 			if (embeddedTomcat != null) {
@@ -2279,6 +2280,11 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 		});
 	}
 	
+	@Override
+	public void awaitUnsavedCopies() {
+		ProjectTreeObject.awaitUnsavedCopies();
+	}
+
 	public void launchStartupPage(boolean autoClose) {
 		try {
 			String username = "n/a";

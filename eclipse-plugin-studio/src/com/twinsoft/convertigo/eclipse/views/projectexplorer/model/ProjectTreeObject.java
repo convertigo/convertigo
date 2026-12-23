@@ -20,7 +20,10 @@
 package com.twinsoft.convertigo.eclipse.views.projectexplorer.model;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -28,6 +31,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import org.eclipse.core.resources.IFile;
@@ -39,10 +44,12 @@ import org.eclipse.core.resources.IResourceChangeListener;
 import org.eclipse.core.resources.IResourceDelta;
 import org.eclipse.core.resources.IResourceDeltaVisitor;
 import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.jface.notifications.NotificationPopup;
 import org.eclipse.jface.viewers.ICellEditorValidator;
 import org.eclipse.jface.viewers.Viewer;
 import org.eclipse.swt.SWT;
@@ -58,7 +65,9 @@ import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.FileEditorInput;
+import org.eclipse.ui.texteditor.ITextEditor;
 
+import com.twinsoft.convertigo.beans.BeansDefaultValues;
 import com.twinsoft.convertigo.beans.connectors.CouchDbConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
@@ -91,6 +100,7 @@ import com.twinsoft.convertigo.eclipse.views.projectexplorer.TreeObjectEvent;
 import com.twinsoft.convertigo.eclipse.views.projectexplorer.TreeParent;
 import com.twinsoft.convertigo.eclipse.views.sourcepicker.SourcePickerView;
 import com.twinsoft.convertigo.engine.ConvertigoException;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineEvent;
 import com.twinsoft.convertigo.engine.EngineException;
@@ -102,9 +112,11 @@ import com.twinsoft.convertigo.engine.flow.FlowSourceLayout.ChangeKind;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
+import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.ProjectUrlParser;
 import com.twinsoft.convertigo.engine.util.RequiredProjects;
+import com.twinsoft.convertigo.engine.util.YamlConverter;
 
 
 public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEditableTreeObject, IResourceChangeListener {
@@ -1016,6 +1028,84 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 
 	public void closeAllEditors() {
 		closeAllEditors(true);
+	}
+
+	private static final Semaphore unsavedCopies = new Semaphore(Integer.MAX_VALUE);
+
+	/** Waits for the end of the copies of {@link #keepUnsavedChanges()} in progress, 30 seconds at most. */
+	public static void awaitUnsavedCopies() {
+		try {
+			if (unsavedCopies.tryAcquire(Integer.MAX_VALUE, 30, TimeUnit.SECONDS)) {
+				unsavedCopies.release(Integer.MAX_VALUE);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/**
+	 * The Engine replaced this project, by a deployment or a service: keep its unsaved changes in a folder and tell
+	 * where, without a dialog that would hold the one who deploys.
+	 */
+	public void keepUnsavedChanges() {
+		Project project = getObject();
+		boolean changed = hasChanged();
+		boolean[] allKept = { true };
+		Map<String, String> texts = new HashMap<>();
+		IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+		IWorkbenchPage page = window != null ? window.getActivePage() : null;
+		if (page != null) {
+			for (var editor : page.getDirtyEditors()) {
+				if (editor.getEditorInput() instanceof FileEditorInput input
+						&& input.getFile().getFullPath().segment(0).equals(project.getName())) {
+					String file = input.getFile().getProjectRelativePath().toString();
+					try {
+						texts.put(file, Adapters.adapt(editor, ITextEditor.class).getDocumentProvider().getDocument(input).get());
+					} catch (Exception e) {
+						allKept[0] = false;
+						ConvertigoPlugin.logException(e, "Unable to keep the unsaved text of " + file, false);
+					}
+				}
+			}
+		}
+		if (!changed && texts.isEmpty() && allKept[0]) {
+			return;
+		}
+		String folder = DatabaseObjectsManager.UNSAVED_FOLDER + "/" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
+		// not in the UI thread, a big project takes seconds: nothing else uses its replaced objects any more
+		unsavedCopies.acquireUninterruptibly();
+		Engine.execute(() -> {
+			try {
+				File dir = new File(project.getDirFile(), folder);
+				try {
+					if (changed) {
+						// not an export, which would also write the files of the project just deployed
+						dir.mkdirs();
+						YamlConverter.writeYaml(BeansDefaultValues.shrinkProject(CarUtils.exportProjectDocument(project)),
+								new File(dir, "c8oProject.yaml"), new File(dir, "_c8oProject"));
+					}
+				} catch (Exception e) {
+					allKept[0] = false;
+					ConvertigoPlugin.logException(e, "Unable to keep the unsaved project " + project.getName(), false);
+				}
+				for (var text : texts.entrySet()) {
+					try {
+						var file = dir.toPath().resolve("editors/" + text.getKey());
+						Files.createDirectories(file.getParent());
+						Files.writeString(file, text.getValue());
+					} catch (Exception e) {
+						allKept[0] = false;
+						ConvertigoPlugin.logException(e, "Unable to keep the unsaved text of " + text.getKey(), false);
+					}
+				}
+				String title = "Project \"" + project.getName() + "\" replaced";
+				String message = "Your unsaved changes " + (allKept[0] ? "are" : "could not all be") + " kept in its folder\n" + folder;
+				ConvertigoPlugin.logWarning(null, title + ". " + message, false);
+				ConvertigoPlugin.asyncExec(() -> NotificationPopup.forDisplay(Display.getDefault()).title(title, true).text(message).delay(0).open());
+			} finally {
+				unsavedCopies.release();
+			}
+		});
 	}
 
 	@Override

@@ -187,7 +187,17 @@ public class DatabaseObjectsManager implements AbstractManager {
 		 */
 		default public void projectRemoved(String projectName) {
 		}
+
+		/**
+		 * Waits for the unsaved changes a Studio is still writing in {@link #UNSAVED_FOLDER}, before the folder of a
+		 * project is moved.
+		 */
+		default public void awaitUnsavedCopies() {
+		}
 	}
+
+	/** Where a Studio keeps the unsaved changes of a project replaced from outside: the next deployment keeps it. */
+	public static final String UNSAVED_FOLDER = "_private/unsaved";
 
 	public static StudioProjects studioProjects = new StudioProjects() {
 		Map<String, File> projectsDir = new HashMap<String, File>();
@@ -772,6 +782,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 			var projectDir = new File(Engine.projectDir(projectName));
 			var removeDir = projectDir;
 
+			getStudioProjects().awaitUnsavedCopies();
 			if (!bDataOnly) {
 				removeDir = renameForRemoval(projectDir);
 			}
@@ -789,11 +800,18 @@ public class DatabaseObjectsManager implements AbstractManager {
 
 				Engine.logDatabaseObjectManager.info("Deleting _private for project \"" + projectName + "\"");
 				var privateDir = new File(removeDir, "/_private");
-				deleteDir(privateDir);
+				var unsavedDir = new File(removeDir, UNSAVED_FOLDER);
+				if (unsavedDir.exists()) {
+					for (var child : privateDir.listFiles(file -> !file.equals(unsavedDir))) {
+						deleteDir(child);
+					}
+				} else {
+					deleteDir(privateDir);
+				}
 			} else {
 				Engine.logDatabaseObjectManager.info("Deleting  project \"" + projectName + "\"");
 				if (bPreserveEclipe || bPreserveVCS) {
-					if (!projectDir.exists() && !projectDir.mkdirs()) {
+					if (!projectDir.mkdirs() && !projectDir.isDirectory()) {
 						throw new IOException("Unable to recreate the directory \"" + projectDir.getAbsolutePath() + "\".");
 					}
 					for (var child : new String[] { ".project", ".settings", ".git", ".svn" }) {
@@ -810,6 +828,14 @@ public class DatabaseObjectsManager implements AbstractManager {
 							continue;
 						}
 						Files.move(source.toPath(), new File(projectDir, child).toPath());
+					}
+					var unsavedCopies = new File(removeDir, UNSAVED_FOLDER).listFiles();
+					if (bPreserveEclipe && unsavedCopies != null) {
+						// one by one: a Studio may already write another one in the new folder
+						var unsavedDir = Files.createDirectories(projectDir.toPath().resolve(UNSAVED_FOLDER));
+						for (var copy : unsavedCopies) {
+							Files.move(copy.toPath(), unsavedDir.resolve(copy.getName()));
+						}
 					}
 				} else {
 					var link = new File(Engine.PROJECTS_PATH, projectName);

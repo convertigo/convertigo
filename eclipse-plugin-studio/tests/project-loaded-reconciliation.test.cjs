@@ -42,6 +42,7 @@ public class ProjectLoadedTest {
   }
   static class ProjectTreeObject extends TreeObject {
     ProjectTreeObject(Project project) { object = project; }
+    void keepUnsavedChanges() { calls.add("keep:" + (object != Engine.theApp.databaseObjectsManager.loaded)); }
     void closeAllEditors(boolean save) { calls.add("editors:" + save); }
     void setObject(Project project) { object = project; calls.add("bind"); }
   }
@@ -81,7 +82,7 @@ public class ProjectLoadedTest {
     view.root = wrapper;
     Engine.theApp.databaseObjectsManager.loaded = current;
     view.reconcileLoadedProject(current);
-    expect("editors:false", "bind", "rebuild", "properties", "palette");
+    expect("keep:true", "editors:false", "bind", "rebuild", "properties", "palette");
     if (view.root != wrapper || wrapper.getObject() != current) throw new AssertionError("Root wrapper lost");
     view.reconcileLoadedProject(current); // Duplicate callback is a no-op.
     expect();

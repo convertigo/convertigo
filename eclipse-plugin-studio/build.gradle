@@ -87,6 +87,7 @@ task writeManifest(dependsOn: ['copyLicense', 'syncLib', ':engine:unzipSwaggerUI
 					'org.eclipse.egit.ui',
 					'org.eclipse.emf.common',
 					'org.eclipse.emf.ecore',
+					'org.eclipse.jface.notifications',
 					'org.eclipse.jface.text',
 					'org.eclipse.jgit',
 					'org.eclipse.search',
