@@ -67,6 +67,25 @@ public final class FlowWorkingCopies {
 		return new FlowEngine.SourceChanges(Map.copyOf(writes), Set.copyOf(removals));
 	}
 
+	/** Gives new texts to sources of a project: a Flow keeps its own working copy, the Flow engine those of the other files. */
+	public static void apply(FlowEngine owner, Map<String, String> writes, java.util.Collection<String> removals) throws EngineException {
+		var files = new LinkedHashMap<>(writes);
+		var flows = new LinkedHashMap<Flow, String>();
+		var project = owner.getProject();
+		if (project != null) {
+			for (var sequence : project.getSequencesList()) {
+				if (sequence instanceof Flow flow) {
+					try {
+						var source = files.remove(flow.getFlowSourceFile().getCanonicalPath());
+						if (source != null) flows.put(flow, source);
+					} catch (java.io.IOException e) { throw new EngineException("Unable to resolve a Flow source.", e); }
+				}
+			}
+		}
+		if (!files.isEmpty() || !removals.isEmpty()) owner.applySourceChanges(files, removals);
+		flows.forEach(Flow::setFlowSource);
+	}
+
 	private static void addSource(Map<String, String> writes, Set<String> removals, File file, String source)
 			throws EngineException {
 		try {

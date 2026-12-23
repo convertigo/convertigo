@@ -111,6 +111,7 @@
 	import StudioPropertiesPanel from '#lib/studio/StudioPropertiesPanel.svelte';
 	import StudioReferencesPanel from '#lib/studio/StudioReferencesPanel.svelte';
 	import StudioRegistrationDialog from '#lib/studio/StudioRegistrationDialog.svelte';
+	import StudioRenameUsages from '#lib/studio/StudioRenameUsages.svelte';
 	import {
 		followsAgent,
 		isEditableElement,
@@ -164,6 +165,9 @@
 	import { get } from 'svelte/store';
 
 	/** @typedef {'execution' | 'code' | 'flow' | 'doc'} WorkPanel */
+	/**
+	 * @typedef {import('#lib/studio/renameUsages.js').RenameRequest} RenameRequest
+	 */
 	/**
 	 * @typedef {Object} PaletteItem
 	 * @property {string=} id
@@ -383,7 +387,7 @@
 	let pickerRequest = $state(null);
 	/** @type {SourceChoice | null} */
 	let sourceChoice = $state(null);
-	/** @type {{ request: { id: string, objectType: string, oldName: string, newName: string }, resolve: (update: string | null) => void } | null} */
+	/** @type {{ request: RenameRequest, resolve: (update: string | null) => void } | null} */
 	let renameChoice = $state(null);
 	let newProjectOpen = $state(false);
 	let deployProjectName = $state('');
@@ -4052,8 +4056,8 @@
 	}
 
 	/**
-	 * Asks where to update the references of a renamed object, as Eclipse does.
-	 * @param {{ id: string, objectType: string, oldName: string, newName: string }} request
+	 * Asks where to update the references of a renamed object, as Eclipse does, or shows what names it.
+	 * @param {RenameRequest} request
 	 * @returns {Promise<string | null>} UPDATE_ALL, UPDATE_LOCAL, UPDATE_NONE, or null to cancel
 	 */
 	function chooseRenameUpdate(request) {
@@ -4928,6 +4932,7 @@
 	<div class="studio-source-choice" role="presentation" onclick={() => answerRenameChoice(null)}>
 		<div
 			class="studio-source-choice__dialog layout-y-stretch-low"
+			class:studio-source-choice__dialog--wide={renameChoice.request.usages}
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="studio-rename-choice-title"
@@ -4941,38 +4946,52 @@
 			<header class="studio-source-choice__header layout-x-between-low">
 				<div class="layout-y-none">
 					<strong id="studio-rename-choice-title">
-						Update {renameChoice.request.objectType} references
+						{#if renameChoice.request.usages?.unsure.length}
+							This {renameChoice.request.objectType} cannot be renamed safely
+						{:else if renameChoice.request.usages}
+							Rename the {renameChoice.request.objectType} everywhere it is used
+						{:else}
+							Update {renameChoice.request.objectType} references
+						{/if}
 					</strong>
 					<span class="studio-source-choice__target">
 						Replace '{renameChoice.request.oldName}' by '{renameChoice.request.newName}'
 					</span>
 				</div>
 			</header>
-			<div class="studio-source-choice__list layout-y-stretch-low">
-				<!-- svelte-ignore a11y_autofocus -->
-				<button
-					type="button"
-					class="studio-source-choice__option"
-					autofocus
-					onclick={() => answerRenameChoice('UPDATE_ALL')}
-				>
-					<span class="studio-source-choice__option-label">In all loaded projects</span>
-				</button>
-				<button
-					type="button"
-					class="studio-source-choice__option"
-					onclick={() => answerRenameChoice('UPDATE_LOCAL')}
-				>
-					<span class="studio-source-choice__option-label">In the current project only</span>
-				</button>
-				<button
-					type="button"
-					class="studio-source-choice__option"
-					onclick={() => answerRenameChoice('UPDATE_NONE')}
-				>
-					<span class="studio-source-choice__option-label">Nowhere, rename only</span>
-				</button>
-			</div>
+			{#if renameChoice.request.usages}
+				<StudioRenameUsages
+					usages={renameChoice.request.usages}
+					name={renameChoice.request.oldName}
+					onAnswer={(renamed) => answerRenameChoice(renamed ? 'UPDATE_LOCAL' : null)}
+				/>
+			{:else}
+				<div class="studio-source-choice__list layout-y-stretch-low">
+					<!-- svelte-ignore a11y_autofocus -->
+					<button
+						type="button"
+						class="studio-source-choice__option"
+						autofocus
+						onclick={() => answerRenameChoice('UPDATE_ALL')}
+					>
+						<span class="studio-source-choice__option-label">In all loaded projects</span>
+					</button>
+					<button
+						type="button"
+						class="studio-source-choice__option"
+						onclick={() => answerRenameChoice('UPDATE_LOCAL')}
+					>
+						<span class="studio-source-choice__option-label">In the current project only</span>
+					</button>
+					<button
+						type="button"
+						class="studio-source-choice__option"
+						onclick={() => answerRenameChoice('UPDATE_NONE')}
+					>
+						<span class="studio-source-choice__option-label">Nowhere, rename only</span>
+					</button>
+				</div>
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -5004,6 +5023,10 @@
 		background: var(--color-surface-50-950);
 		box-shadow: var(--shadow-follow);
 		padding: var(--spacing);
+	}
+
+	.studio-source-choice__dialog--wide {
+		width: min(40rem, 100%);
 	}
 
 	.studio-source-choice__header {

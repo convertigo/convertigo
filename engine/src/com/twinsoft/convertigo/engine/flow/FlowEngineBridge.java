@@ -1331,7 +1331,9 @@ public class FlowEngineBridge {
 						removals.add(path);
 					}
 				}
-				if (!sources.isEmpty() || !removals.isEmpty()) flowEngine.applySourceChanges(sources, removals);
+				if (!sources.isEmpty() || !removals.isEmpty()) {
+					com.twinsoft.convertigo.beans.flow.FlowWorkingCopies.apply(flowEngine, sources, removals);
+				}
 				if (engineSourceUpdate != null) {
 					flowEngine.setEngineSource(engineSourceUpdate);
 				}
@@ -1453,10 +1455,20 @@ public class FlowEngineBridge {
 		return applyMutation(flowEngine, mutation, includeTree, "");
 	}
 
+	/** What a mutation would change, without changing it. */
+	JSONObject previewMutation(FlowEngine flowEngine, JSONObject mutation) throws EngineException {
+		return applyMutation(flowEngine, mutation, false, "", true);
+	}
+
 	public JSONObject applyMutation(FlowEngine flowEngine, JSONObject mutation, boolean includeTree, String projectionPath) throws EngineException {
+		return applyMutation(flowEngine, mutation, includeTree, projectionPath, false);
+	}
+
+	private JSONObject applyMutation(FlowEngine flowEngine, JSONObject mutation, boolean includeTree, String projectionPath,
+			boolean dryRun) throws EngineException {
 		try {
 			var engineQName = effectiveEngineQName(flowEngine);
-			var request = baseRequest(engineQName, "", flowEngine.getQName(), null)
+			var request = sourceRequest(baseRequest(engineQName, "", flowEngine.getQName(), null), flowEngine)
 					.put("target", "engine")
 					.put("includeTree", includeTree)
 					.put("engineSource", flowEngine.getEngineSource())
@@ -1465,6 +1477,9 @@ public class FlowEngineBridge {
 			if (projectionPath != null && !projectionPath.isBlank()) {
 				request.put("projectionPaths", new JSONArray().put(projectionPath));
 			}
+			if (dryRun) {
+				return invoke(engineQName, "applyMutation", request.put("dryRun", true), null, null, null);
+			}
 			var response = invoke(engineQName, "applyMutation", request, null, null, null);
 			if (response.optBoolean("ok", false) && response.has("source")) {
 				flowEngine.setEngineSource(response.optString("source", flowEngine.getEngineSource()));
@@ -1472,6 +1487,23 @@ public class FlowEngineBridge {
 			if (response.optBoolean("written", false)) {
 				// a change of another file, as the entity model, leaves the Engine source as it was
 				flowEngine.clearFlowVirtualChildrenCache();
+				var text = response.optJSONObject("writtenText");
+				if (text != null && flowEngine.getProject() != null) {
+					com.twinsoft.convertigo.beans.flow.FlowModelChanges.written(flowEngine.getProject(), text.getString("before"),
+							text.getString("after"));
+				}
+			}
+			response.remove("writtenText");
+			var sources = (JSONObject) response.remove("sourceChanges");
+			if (sources != null && response.optBoolean("ok", false)) {
+				// the pages and the Flows that name what was renamed
+				var writes = new LinkedHashMap<String, String>();
+				for (var keys = sources.keys(); keys.hasNext();) {
+					var path = keys.next().toString();
+					writes.put(path, sources.getString(path));
+				}
+				com.twinsoft.convertigo.beans.flow.FlowWorkingCopies.apply(flowEngine, writes, List.of());
+				FlowStudioSupport.afterSourceMutations(flowEngine, writes.keySet());
 			}
 			return response;
 		} catch (JSONException e) {

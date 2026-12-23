@@ -44,6 +44,7 @@ import org.codehaus.jettison.json.JSONObject;
 import org.w3c.dom.Document;
 
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.flow.FlowModelChanges;
 import com.twinsoft.convertigo.beans.flow.FlowWorkingCopies;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.Engine;
@@ -51,6 +52,7 @@ import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
+import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.util.CarUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -84,10 +86,11 @@ public class History extends JSonService {
 	/**
 	 * @param xmlHash the hash of the XML alone: two states with the same one differ only by their Flow sources
 	 * @param flowSources the Flow sources changed and not saved, which are not in the XML of the project
+	 * @param model the text of the entity model, which each change of the Studio writes to its file; it is not in the hash
 	 */
-	private record State(String hash, String xmlHash, byte[] xml, Map<String, String> flowSources) {
+	private record State(String hash, String xmlHash, byte[] xml, Map<String, String> flowSources, String model) {
 		private long size() {
-			long size = xml.length;
+			long size = xml.length + 2L * model.length();
 			for (var entry : flowSources.entrySet()) {
 				size += 2L * (entry.getKey().length() + entry.getValue().length());
 			}
@@ -124,7 +127,15 @@ public class History extends JSonService {
 		private boolean push(State state) {
 			var top = undo.peek();
 			if (top != null && top.hash.equals(state.hash)) {
-				return false;
+				if (top.model.equals(state.model)) {
+					return false;
+				}
+				if (!FlowModelChanges.madeByStudio(project.get(), top.model, state.model)) {
+					// an editor or git changed the entity model: the same state, which follows it
+					undo.pop();
+					undo.push(state);
+					return false;
+				}
 			}
 			undo.push(state);
 			long bytes = 0;
@@ -178,6 +189,9 @@ public class History extends JSonService {
 					history.redo.clear();
 				}
 				if (history.undo.size() > 1) {
+					var previous = history.undo.stream().skip(1).findFirst().get();
+					// first, as it can be refused: the history then stays as it was
+					FlowModelChanges.restore(project, new FlowEngineBridge(), history.undo.peek().model, previous.model);
 					var current = history.undo.pop();
 					history.redo.push(current);
 					project = restore(project, current, history.undo.peek());
@@ -190,6 +204,7 @@ public class History extends JSonService {
 					history.redo.clear();
 				} else if (!history.redo.isEmpty()) {
 					var current = history.undo.peek();
+					FlowModelChanges.restore(project, new FlowEngineBridge(), current.model, history.redo.peek().model);
 					var state = history.redo.pop();
 					history.undo.push(state);
 					project = restore(project, current, state);
@@ -230,7 +245,8 @@ public class History extends JSonService {
 			digest.update(entry.getValue().getBytes(StandardCharsets.UTF_8));
 			digest.update((byte) 0);
 		}
-		return new State(HexFormat.of().formatHex(digest.digest()), xmlHash, bytes.toByteArray(), flowSources);
+		return new State(HexFormat.of().formatHex(digest.digest()), xmlHash, bytes.toByteArray(), flowSources,
+				FlowModelChanges.text(project));
 	}
 
 	/**

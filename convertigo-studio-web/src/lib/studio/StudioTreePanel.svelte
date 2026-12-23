@@ -84,7 +84,7 @@
 	 *  onSourceDrop?: (targetId: string, payload: import('./sourcePickerDnd').SourcePickerDragPayload) => void | Promise<void>,
 	 *  onTreeAction?: (action: string, nodeId: string, options?: { text?: string }) => void | Promise<void>,
 	 *  canPasteInto?: (nodeId: string) => boolean,
-	 *  onChooseRenameUpdate?: (request: { id: string, objectType: string, oldName: string, newName: string }) => Promise<string | null>,
+	 *  onChooseRenameUpdate?: (request: import('./renameUsages.js').RenameRequest) => Promise<string | null>,
 	 *  onMergeEnded?: (projectName: string, result: any) => void | Promise<void>
 	 * }}
 	 */

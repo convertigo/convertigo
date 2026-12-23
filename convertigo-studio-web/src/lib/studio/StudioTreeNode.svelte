@@ -90,7 +90,7 @@
 	 *  onSourceDrop?: (targetId: string, payload: import('./sourcePickerDnd').SourcePickerDragPayload) => void | Promise<void>,
 	 *  onTreeAction?: (action: string, nodeId: string) => void | Promise<void>,
 	 *  canPasteInto?: (nodeId: string) => boolean,
-	 *  onChooseRenameUpdate?: (request: { id: string, objectType: string, oldName: string, newName: string }) => Promise<string | null>
+	 *  onChooseRenameUpdate?: (request: import('./renameUsages.js').RenameRequest) => Promise<string | null>
 	 * }}
 	 */
 	let {
@@ -745,7 +745,8 @@
 					id: node.id,
 					objectType: String(result.objectType ?? 'object'),
 					oldName: currentName,
-					newName: nextName
+					newName: nextName,
+					usages: result.usages
 				});
 				if (!update) {
 					await tick();

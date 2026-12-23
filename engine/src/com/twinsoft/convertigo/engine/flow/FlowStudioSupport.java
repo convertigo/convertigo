@@ -149,6 +149,28 @@ public class FlowStudioSupport {
 		return response.put("previousId", previousId);
 	}
 
+	/**
+	 * What names an object in the sources of the project, for a provider that tells it before a rename.
+	 * @return the usages to change, the ones nothing proves and the same names kept, by kind; null when nothing names it
+	 */
+	public static JSONObject renameUsages(FlowVirtualObject object, String name) throws Exception {
+		return renameUsages(object, name, new FlowEngineBridge());
+	}
+
+	static JSONObject renameUsages(FlowVirtualObject object, String name, FlowEngineBridge bridge) throws Exception {
+		var info = object.getVirtualInfoObject();
+		if (info == null || info.optString("renameUsages").isEmpty() || name.equals(virtualRenameValue(object))
+				|| !(flowAuthoringRoot(object) instanceof FlowEngine flowEngine)) {
+			return null;
+		}
+		var response = bridge.previewMutation(flowEngine, new JSONObject(info.getJSONObject("renameMutation").toString()).put("value", name));
+		if (!isSuccessResponse(response)) {
+			throw new EngineException("Unable to rename projected object: " + response.opt("error"));
+		}
+		var usages = response.optJSONObject("usages");
+		return usages == null || usages.getJSONArray("change").length() + usages.getJSONArray("unsure").length() == 0 ? null : usages;
+	}
+
 	/** Refuses the name an input of a Flow cannot take, before the objects that use it change. */
 	public static void checkInputName(FlowVirtualObject input, String name) throws Exception {
 		var mutation = new JSONObject(input.getVirtualInfoObject().getJSONObject("renameMutation").toString()).put("value", name);

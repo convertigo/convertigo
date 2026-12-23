@@ -104,6 +104,15 @@ public class Rename extends JSonService {
 			if (!FlowStudioSupport.canRenameVirtualObject(virtual)) {
 				throw new com.twinsoft.convertigo.engine.EngineException("This projected object does not support renaming.");
 			}
+			// ASK: the Studio first shows the pages and the Flows that name the object, which its rename changes
+			var usages = "ASK".equals(update) ? renameUsages(virtual, newName) : null;
+			if (usages != null) {
+				response.put("done", false);
+				response.put("ask", true);
+				response.put("objectType", virtual.getVirtualInfoObject().optString("renameUsages"));
+				response.put("usages", usages);
+				return;
+			}
 			var result = renameVirtual(virtual, newName);
 			DboUtils.copyResult(result, response);
 			response.put("ids", ids.put(result.optString("id")));
@@ -227,6 +236,10 @@ public class Rename extends JSonService {
 
 	protected DatabaseObject resolveTarget(String id) throws Exception {
 		return DboUtils.findDbo(id);
+	}
+
+	protected JSONObject renameUsages(FlowVirtualObject object, String name) throws Exception {
+		return FlowStudioSupport.renameUsages(object, name);
 	}
 
 	protected JSONObject renameVirtual(FlowVirtualObject object, String name) throws Exception {
