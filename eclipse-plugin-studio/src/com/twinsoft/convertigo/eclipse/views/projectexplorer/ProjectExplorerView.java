@@ -2415,7 +2415,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 				if (treeObject instanceof ProjectTreeObject) {
 					ProjectTreeObject projectTreeObject = (ProjectTreeObject)treeObject;
 					ConvertigoPlugin.projectManager.setCurrentProject(projectTreeObject);//
-					projectTreeObject.close();// close all editors
+					projectTreeObject.close(true);// close all editors
 				}
 			}
 		}
@@ -2454,17 +2454,17 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		if ((treeObjects != null)) {
 			for (TreeObject treeObject :treeObjects) {
 				if (treeObject instanceof ProjectTreeObject) {
-					unloadProjectTreeObject((ProjectTreeObject)treeObject);
+					unloadProjectTreeObject((ProjectTreeObject)treeObject, true);
 				}
 			}
 		}
 	}
 
-	protected UnloadedProjectTreeObject unloadProjectTreeObject(ProjectTreeObject projectTreeObject) {
+	protected UnloadedProjectTreeObject unloadProjectTreeObject(ProjectTreeObject projectTreeObject, boolean interactive) {
 		if (projectTreeObject == null) throw new IllegalArgumentException("ProjectExplorerView.unloadProjectTreeObject(): project tree object cannot be null!");
 		String projectName = projectTreeObject.getName();
 		TreeParent invisibleRoot = projectTreeObject.getParent();
-		if (projectTreeObject.close()) {
+		if (projectTreeObject.close(interactive)) {
 			UnloadedProjectTreeObject unloadedProjectTreeObject = new UnloadedProjectTreeObject(viewer, projectName);
 			invisibleRoot.addChild(unloadedProjectTreeObject);
 			invisibleRoot.removeChild(projectTreeObject);
@@ -3346,7 +3346,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 				DatabaseObjectsManager.deleteDir(new File(Engine.projectDir(targetProjectName) + "/_private"));
 			}
 			if (projectTreeObject[0] instanceof ProjectTreeObject) {
-				projectTreeObject[0] = unloadProjectTreeObject((ProjectTreeObject) projectTreeObject[0]);
+				projectTreeObject[0] = unloadProjectTreeObject((ProjectTreeObject) projectTreeObject[0], true);
 			}
 		}
 

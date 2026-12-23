@@ -250,7 +250,8 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 	private static Shell mainShell = null;
 	public static synchronized Shell getMainShell() {
 		if (mainShell == null || mainShell.isDisposed()) {
-			mainShell = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell();
+			IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+			mainShell = window != null ? window.getShell() : null;
 		}
 		return mainShell;
 	}
@@ -1057,7 +1058,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 							int response = customDialog.open();
 							switch (response) {
 							case 0: pew.reloadProject(treeProject); break;
-							case 1: treeProject.save(false); break;
+							case 1: treeProject.markAsChanged(true); treeProject.save(false); break;
 							default: treeProject.markAsChanged(true); break;
 							}
 						}

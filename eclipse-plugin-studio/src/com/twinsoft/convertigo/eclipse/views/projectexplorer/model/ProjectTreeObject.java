@@ -135,14 +135,17 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		}
 	}
 	
-	public boolean close() {
+	/** @param interactive false for a reload or a close the user did not ask for: it asks to save only if a window of the Studio is active */
+	public boolean close(boolean interactive) {
 		Engine.logStudio.info("Closing ProjectTree: " + this);
 		
 		// close opened editors
 		closeAllEditors();
 		
 		// save project and copy temporary files to project files
-		save(true);
+		if (interactive || Display.getDefault().getActiveShell() != null) {
+			save(true);
+		}
 		ResourcesPlugin.getWorkspace().removeResourceChangeListener(this);
 
 		// clear Source picker view if needed
@@ -289,8 +292,11 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		Display display = Display.getDefault();
 		Cursor waitCursor = new Cursor(display, SWT.CURSOR_WAIT);
 		
-		Shell shell = display.getActiveShell();
-		if (shell != null) {
+		// no window is active just after a question, or behind another application: the project is saved all the same
+		Shell activeShell = display.getActiveShell();
+		Shell parentShell = activeShell != null ? activeShell : ConvertigoPlugin.getMainShell();
+		Shell shell = parentShell != null ? parentShell : new Shell(display);
+		try {
 			shell.setCursor(waitCursor);
 			
 			try {
@@ -337,6 +343,10 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 			} finally {
 				shell.setCursor(null);
 				waitCursor.dispose();
+			}
+		} finally {
+			if (parentShell == null) {
+				shell.dispose();
 			}
 		}
 		
