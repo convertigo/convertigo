@@ -74,7 +74,7 @@ public class ProcessRegistryTest {
 	@Test
 	public void recordsTheIdentityWithoutTheArgumentsInClear() throws Exception {
 		ProcessRegistry registry = registry();
-		Process process = support.start(new ProcessBuilder("sleep", "601"));
+		Process process = support.start(new ProcessBuilder("sleep", "987654321"));
 		ProcessRegistry.Entry entry = registry.record(FUNCTION, process.toHandle(), Map.of("port", "40001"));
 		assertTrue(entry.getFile().getFileName().toString().matches("ngx-serve_my_project-\\d+\\.properties"));
 		List<ProcessRegistry.Entry> entries = registry.entries(FUNCTION);
@@ -87,7 +87,7 @@ public class ProcessRegistryTest {
 		assertEquals("40001", read.getProperty("port"));
 		assertTrue(read.isOwnedBy(ProcessHandle.current().pid(), ProcessRegistry.startOf(ProcessHandle.current().info())));
 		String text = Files.readString(entry.getFile());
-		assertFalse("the arguments are not written in clear", text.contains("601"));
+		assertFalse("the arguments are not written in clear", text.contains("987654321"));
 		assertTrue(text.contains("commandLineHash="));
 		assertTrue(ProcessRegistry.match(read).isPresent());
 	}
