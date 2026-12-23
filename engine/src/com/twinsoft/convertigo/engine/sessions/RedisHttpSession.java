@@ -316,8 +316,14 @@ final class RedisHttpSession implements HttpSession, Serializable {
 		}
 		var currentJson = current == null || current == NULL ? null : current.toString();
 		if (current == null) {
-			var pins = getAttribute(InstancePins.ATTRIBUTE);
-			currentJson = pins == null ? null : pins.toString();
+			try {
+				var pins = getAttribute(InstancePins.ATTRIBUTE);
+				currentJson = pins == null ? null : pins.toString();
+			} catch (SessionStoreUnavailableException e) {
+				// as a write that fails: the answer of the request does not change, and the pins stored are not replaced
+				Engine.logRedis.warn("(RedisHttpSession) Failed to update the serialization pin of session " + id, e);
+				return;
+			}
 		}
 		var notKeptAnyMore = new HashSet<String>(hset.keySet());
 		for (var name : hdel) {
@@ -456,11 +462,7 @@ final class RedisHttpSession implements HttpSession, Serializable {
 		synchronized (mutex) {
 			ensureValid();
 			var names = new HashSet<String>();
-			try {
-				names.addAll(store.readAttributeNames(id));
-			} catch (Exception ignore) {
-				// ignore
-			}
+			names.addAll(store.readAttributeNames(id));
 			names.addAll(LOCAL_STORE.getAttributeNames(id, resolveLocalTtlSeconds()));
 			for (var entry : cache.entrySet()) {
 				if (entry.getKey() != null && entry.getValue() != NULL) {

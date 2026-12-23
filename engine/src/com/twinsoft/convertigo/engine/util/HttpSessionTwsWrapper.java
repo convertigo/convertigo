@@ -27,6 +27,7 @@ import javax.servlet.http.HttpSession;
 import javax.servlet.http.HttpSessionContext;
 
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 
 @SuppressWarnings("deprecation")
 class HttpSessionTwsWrapper implements HttpSession {
@@ -199,6 +200,9 @@ class HttpSessionTwsWrapper implements HttpSession {
 	}
 
 	private void onException(Exception e) {
+		if (e instanceof SessionStoreUnavailableException unavailable) {
+			throw unavailable;
+		}
 		try {
 			if (Engine.logEngine.isTraceEnabled()) {
 				Engine.logEngine.trace("(HttpSessionTwsWrapper) onException [" + id + "]", e);

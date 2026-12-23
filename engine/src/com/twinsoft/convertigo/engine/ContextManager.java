@@ -73,8 +73,10 @@ import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
 import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.RedisClients;
 import com.twinsoft.convertigo.engine.sessions.RedisContextStore;
+import com.twinsoft.convertigo.engine.sessions.RedisHealth;
 import com.twinsoft.convertigo.engine.sessions.RequestScopedHttpSession;
 import com.twinsoft.convertigo.engine.sessions.SessionStoreMode;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.sessions.StoreIgnore;
 import com.twinsoft.convertigo.engine.util.FileUtils;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
@@ -805,6 +807,11 @@ public class ContextManager extends AbstractRunnableManager {
 				redisLock = RedisClients.getClient().getLock(lockKey);
 				redisLock.lock();
 			} catch (Exception e) {
+				if (RedisHealth.isNotAnswering(e)) {
+					entry.lock.unlock();
+					releaseContextLock(contextID, entry);
+					throw new SessionStoreUnavailableException("Failed to acquire Redis lock for context " + contextID, e);
+				}
 				Engine.logContextManager.warn("(ContextManager) Failed to acquire Redis lock for context " + contextID
 						+ ", continuing with local lock only", e);
 			}
@@ -987,6 +994,8 @@ public class ContextManager extends AbstractRunnableManager {
 				// another instance has already answered that the transaction left open here is lost
 				context.closeSqlTransactions();
 			}
+		} catch (SessionStoreUnavailableException e) {
+			throw e;
 		} catch (Exception e) {
 			Engine.logContextManager.debug("(ContextManager) Failed to refresh context " + context.contextID, e);
 		}
@@ -1323,7 +1332,12 @@ public class ContextManager extends AbstractRunnableManager {
 			// the requests of the session still go to the other instance that holds the transaction
 			var owner = context.get(Context.SQL_TRANSACTION);
 			if (owner == null || here || owner.toString().endsWith(" is lost")) {
-				InstancePins.unpin(session, pin);
+				try {
+					InstancePins.unpin(session, pin);
+				} catch (SessionStoreUnavailableException e) {
+					// the request is already processed: its answer does not change, a next one removes the pin
+					Engine.logContextManager.warn("(ContextManager) Failed to remove the pin '" + pin + "'", e);
+				}
 			}
 		}
 	}

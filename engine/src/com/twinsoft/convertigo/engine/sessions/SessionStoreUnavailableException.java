@@ -16,7 +16,13 @@ package com.twinsoft.convertigo.engine.sessions;
 
 import javax.servlet.http.HttpServletResponse;
 
-/** Raised when a request needs an HTTP session while the Redis session store is not reachable yet. */
+import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.servlets.SessionCookieResponseWrapper;
+
+/**
+ * Raised when a request needs its HTTP session or a stored context and the Redis session store does not answer: neither
+ * is taken as absent.
+ */
 public class SessionStoreUnavailableException extends RuntimeException {
 	private static final long serialVersionUID = 1L;
 
@@ -24,9 +30,20 @@ public class SessionStoreUnavailableException extends RuntimeException {
 		super(message);
 	}
 
+	public SessionStoreUnavailableException(String message, Throwable cause) {
+		super(message, cause);
+	}
+
+	/** Any other failure (a command refused, a value that cannot be read) is left to the caller: Redis answers. */
+	static void throwIfRedisDoesNotAnswer(String message, Throwable cause) {
+		if (RedisHealth.isNotAnswering(cause)) {
+			throw new SessionStoreUnavailableException(message, cause);
+		}
+	}
+
 	/**
 	 * Answers 503 with Retry-After when the throwable comes from an unavailable session store and the response
-	 * is not committed yet.
+	 * is not committed yet. The request leaves its session and the session cookie of the client as they were.
 	 *
 	 * @return true if the response was written
 	 */
@@ -35,11 +52,14 @@ public class SessionStoreUnavailableException extends RuntimeException {
 			return false;
 		}
 		try {
+			ConvertigoHttpSessionManager.getInstance().discardBuffers();
+			SessionCookieResponseWrapper.discard(response);
 			response.reset();
 			response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
 			response.setHeader("Retry-After", "10");
 			response.setContentType("text/plain;charset=UTF-8");
 			response.getWriter().write("Session store unavailable, retry later");
+			Engine.logRedis.warn("(SessionStoreUnavailableException) Request answered with 503: " + RedisHealth.describe(t));
 			return true;
 		} catch (Exception e) {
 			return false;

@@ -66,7 +66,7 @@ public class SessionSerializationFilter implements Filter {
 				try {
 					chain.doFilter(effectiveRequest, responseWrapper);
 				} catch (IOException | ServletException | RuntimeException e) {
-					if (!SessionStoreUnavailableException.respond(httpResponse, e)) {
+					if (!SessionStoreUnavailableException.respond(responseWrapper, e)) {
 						throw e;
 					}
 				} finally {
@@ -81,6 +81,11 @@ public class SessionSerializationFilter implements Filter {
 					}
 					try {
 						ConvertigoHttpSessionManager.getInstance().flushBuffers();
+					} catch (SessionStoreUnavailableException e) {
+						// the new session is not stored: its cookie is not sent, even if the answer already started
+						if (!SessionStoreUnavailableException.respond(responseWrapper, e)) {
+							SessionCookieResponseWrapper.discard(responseWrapper);
+						}
 					} catch (Exception ignored) {
 						// ignore
 					}

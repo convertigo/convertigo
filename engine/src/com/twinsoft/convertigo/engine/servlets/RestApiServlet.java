@@ -57,6 +57,7 @@ import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.requesters.HttpSessionListener;
 import com.twinsoft.convertigo.engine.requesters.Requester;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.util.HttpServletRequestTwsWrapper;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
 import com.twinsoft.convertigo.engine.util.Log4jHelper;
@@ -373,7 +374,12 @@ public class RestApiServlet extends GenericServlet {
 					super.service(request, response);
 				}
 			} catch (Exception e) {
-    			throw new ServletException(e);
+				if (!SessionStoreUnavailableException.respond(response, e)) {
+					throw new ServletException(e);
+				}
+				// the session goes on: the end of this request does not end it
+				request.removeAttribute("convertigo.requester");
+				httpSession = null;
     		} finally {
 				if (scopedRequest != null) {
 					request.setAttribute("convertigo.requireEndOfContext", Boolean.TRUE);

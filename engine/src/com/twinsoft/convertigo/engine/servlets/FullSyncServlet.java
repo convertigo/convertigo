@@ -100,6 +100,7 @@ import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager.FullSyncAuthentication;
 import com.twinsoft.convertigo.engine.providers.couchdb.FullSyncClient;
 import com.twinsoft.convertigo.engine.requesters.HttpSessionListener;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.util.ContentTypeDecoder;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
@@ -735,6 +736,9 @@ public class FullSyncServlet extends HttpServlet {
 					newResponse.close();
 				}
 			}
+		} catch (SessionStoreUnavailableException e) {
+			// answered with 503 by the filter
+			throw e;
 		} catch (SecurityException e) {
 			Engine.logCouchDbManager.warn("(FullSyncServlet) Failed to process request due to a security exception:\n" + e.getMessage() + "\n" + debug);
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);

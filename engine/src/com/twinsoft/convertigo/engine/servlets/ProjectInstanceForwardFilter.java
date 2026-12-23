@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.engine.servlets;
 
+import java.io.File;
 import java.io.IOException;
 
 import javax.servlet.Filter;
@@ -34,6 +35,7 @@ import javax.servlet.http.HttpSession;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.RedisInstanceDiscovery;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 
 /**
  * For clustered usage (Redis session store), sends the requests of a session to the instance its pin names
@@ -95,16 +97,24 @@ public class ProjectInstanceForwardFilter implements Filter {
 			chain.doFilter(request, response);
 			return;
 		}
-		var session = request.getSession(false);
-		if (session == null) {
-			chain.doFilter(request, response);
-			return;
-		}
-
 		var cluster = discovery;
-		var localInstance = cluster.localInstance(request);
-		var pin = InstancePins.elsewhere(session, project, localInstance);
-		if (pin == null || localInstance == null || localInstance.isBlank()) {
+		HttpSession session;
+		String localInstance = null;
+		InstancePins.Pin pin = null;
+		try {
+			session = request.getSession(false);
+			if (session != null) {
+				localInstance = cluster.localInstance(request);
+				pin = InstancePins.elsewhere(session, project, localInstance);
+			}
+		} catch (SessionStoreUnavailableException e) {
+			// the pins are unknown: a file is served here, but another instance may have to run anything else
+			if (!isExistingFile(request)) {
+				throw e;
+			}
+			session = null;
+		}
+		if (session == null || pin == null || localInstance == null || localInstance.isBlank()) {
 			chain.doFilter(request, response);
 			return;
 		}
@@ -179,6 +189,13 @@ public class ProjectInstanceForwardFilter implements Filter {
 	static boolean isStaticPath(HttpServletRequest request) {
 		var path = pathOf(request);
 		return path != null && path.contains("/DisplayObjects/");
+	}
+
+	/** What ProjectsDataFilter serves by itself, without running anything. */
+	private static boolean isExistingFile(HttpServletRequest request) {
+		var path = request.getServletPath() + (request.getPathInfo() != null ? request.getPathInfo() : "");
+		return new File(path.startsWith("/system/") ? Engine.WEBAPP_PATH + path
+				: Engine.resolveProjectPath(Engine.PROJECTS_PATH + path.substring("/projects".length()))).exists();
 	}
 
 	private static String pathOf(HttpServletRequest request) {

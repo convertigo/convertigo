@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.PrintWriter;
 
 import javax.servlet.ServletOutputStream;
+import javax.servlet.ServletResponse;
+import javax.servlet.ServletResponseWrapper;
 import javax.servlet.WriteListener;
 import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletResponse;
@@ -34,9 +36,9 @@ import javax.servlet.http.HttpServletResponseWrapper;
  * {@code beforeOutput} each time the response can reach the client (output stream or writer obtained, flushed or
  * closed, buffer flushed, error or redirect sent), so that the session is written before.
  */
-final class SessionCookieResponseWrapper extends HttpServletResponseWrapper {
+public final class SessionCookieResponseWrapper extends HttpServletResponseWrapper {
 	private final String cookieName;
-	private final Runnable beforeOutput;
+	private Runnable beforeOutput;
 	private Cookie pendingCookie;
 	private ServletOutputStream outputStream;
 	private PrintWriter writer;
@@ -58,6 +60,17 @@ final class SessionCookieResponseWrapper extends HttpServletResponseWrapper {
 			return;
 		}
 		super.addCookie(cookie);
+	}
+
+	/** The response is sent without the session of its request: no new cookie, nothing written. */
+	public static void discard(ServletResponse response) {
+		while (response instanceof ServletResponseWrapper wrapper) {
+			if (wrapper instanceof SessionCookieResponseWrapper sessionWrapper) {
+				sessionWrapper.pendingCookie = null;
+				sessionWrapper.beforeOutput = null;
+			}
+			response = wrapper.getResponse();
+		}
 	}
 
 	void flushSessionCookie() {
