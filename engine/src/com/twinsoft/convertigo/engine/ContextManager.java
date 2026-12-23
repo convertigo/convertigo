@@ -2013,9 +2013,9 @@ public class ContextManager extends AbstractRunnableManager {
 					continue;
 				}
 
-				if ((context.project == null) || (context.lastAccessTime == 0))
+				if ((context.project == null && (contextStore == null || isLocalOnlyContextId(contextID))) || (context.lastAccessTime == 0))
 					continue; // The context has not been completely created, so we ignore this context...
-				else expirationTime = context.lastAccessTime + context.project.getContextTimeout() * 1000;
+				else expirationTime = context.lastAccessTime + contextTimeout(context) * 1000;
 
 				// Engine mode (studio contexts don't expire)
 				if (Engine.isEngineMode()) {
@@ -2039,6 +2039,12 @@ public class ContextManager extends AbstractRunnableManager {
 		}
 	}
 
+	/** In seconds. A copy without project: its request was refused before it ran, the default timeout of a project applies. */
+	private static int contextTimeout(Context context) {
+		var project = context.project;
+		return project == null ? 300 : project.getContextTimeout();
+	}
+
 	/**
 	 * A stored context may still be used by other instances: its copy kept in this JVM only knows the requests of this
 	 * instance. Its expiry here only drops this copy, unless a request of this instance uses it; the stored context
@@ -2050,7 +2056,7 @@ public class ContextManager extends AbstractRunnableManager {
 		}
 		// a request that takes the context meanwhile keeps it, with its open SQL transaction: next pass
 		try (var lock = tryLockContext(context, 0)) {
-			if (lock == null || context.lastAccessTime + context.project.getContextTimeout() * 1000L >= System.currentTimeMillis()) {
+			if (lock == null || context.lastAccessTime + contextTimeout(context) * 1000L >= System.currentTimeMillis()) {
 				return;
 			}
 			if (contexts.remove(contextID, context)) {
