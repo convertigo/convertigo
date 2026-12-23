@@ -66,18 +66,26 @@ final class RedisSessionStore implements SessionStore {
 		META_AND_PREFETCHED_FIELDS = Set.copyOf(fields);
 	}
 	// Writes the delta of a session, unless it was invalidated, and keeps the sessions indexes in the same call, with the
-	// index of the contexts of the session that lives at least as long as the session:
+	// index of the contexts of the session that lives at least as long as the session.
+	// A request only knows the session as it was when the request started, another one may have ended it since: only the
+	// request that creates the session writes one that is not stored, the timeout stored is the one that applies, and a
+	// session that is ending (1 second, see HttpUtils.terminateSession) keeps this timeout.
 	// KEYS = session hash, tombstone, sessions index, counted sessions index, legacy licensed sessions index, index of
 	// the contexts of the session;
-	// ARGV = ttl, set count, fields and values, delete count, fields, session id, counted mode (1 keep, 2 drop, 0 none).
+	// ARGV = ttl, set count, fields and values, delete count, fields, session id, counted mode (1 keep, 2 drop, 0 none),
+	// 1 for the write that creates the session.
 	private static final String LUA_HSET_DEL_AND_TOUCH = ""
 			+ "local key=KEYS[1]; local tomb=KEYS[2];\n"
 			+ "if redis.call('EXISTS', tomb) == 1 then return 0 end\n"
+			+ "if ARGV[#ARGV] ~= '1' and redis.call('EXISTS', key) == 0 then return 0 end\n"
+			+ "local maxField='" + SessionStoreKeys.META_MAX_INACTIVE + "'; local ending=redis.call('HGET', key, maxField) == '1'\n"
 			+ "local ttl=tonumber(ARGV[1]); local setCount=tonumber(ARGV[2]);\n"
 			+ "local idx=3;\n"
 			+ "if setCount>0 then redis.call('HSET', key, unpack(ARGV, idx, idx + setCount*2 - 1)); idx = idx + setCount*2; end\n"
 			+ "local delCount=tonumber(ARGV[idx]); idx = idx + 1;\n"
 			+ "if delCount>0 then redis.call('HDEL', key, unpack(ARGV, idx, idx + delCount - 1)); idx = idx + delCount; end\n"
+			+ "if ending then redis.call('HSET', key, maxField, '1') end\n"
+			+ "local max=tonumber(redis.call('HGET', key, maxField) or ''); if max and max>0 then ttl=max*1000 end\n"
 			+ "if ttl and ttl>0 then redis.call('PEXPIRE', key, ttl)\n"
 			+ "local contexts=redis.call('PTTL', KEYS[6]); if contexts>=0 and contexts<ttl then redis.call('PEXPIRE', KEYS[6], ttl) end end\n"
 			+ "local id=ARGV[idx]; local counted=tonumber(ARGV[idx + 1]);\n"
@@ -373,7 +381,7 @@ final class RedisSessionStore implements SessionStore {
 							|| hdel.contains(SessionAttribute.legacyLicensedSession.value()));
 			var setCount = hset != null ? hset.size() : 0;
 			var delCount = hdel != null ? hdel.size() : 0;
-			var args = new ArrayList<Object>(2 + setCount * 2 + 1 + delCount + 2);
+			var args = new ArrayList<Object>(2 + setCount * 2 + 1 + delCount + 3);
 			args.add(ttlMillis);
 			args.add(setCount);
 			if (setCount > 0) {
@@ -388,6 +396,7 @@ final class RedisSessionStore implements SessionStore {
 			}
 			args.add(sessionId);
 			args.add(keepCountedSession ? COUNTED_KEEP : dropCountedSession ? COUNTED_DROP : COUNTED_NONE);
+			args.add(hset != null && hset.containsKey(SessionStoreKeys.META_CREATION) ? 1 : 0);
 
 			String key = configuration.key(sessionId);
 			String tombstone = tombstoneKey(configuration, sessionId);
@@ -396,7 +405,7 @@ final class RedisSessionStore implements SessionStore {
 							countedSessionsIndex.getName(), legacyLicensedSessionsIndex.getName(),
 							RedisContextStore.sessionContextsKey(configuration, sessionId)), args.toArray());
 			Engine.logRedis.debug("(RedisSessionStore) FLUSH " + sessionId + " set=" + setCount + " del="
-					+ delCount + " ttlMillis=" + ttlMillis + (written != null && written.longValue() == 1L ? "" : " (invalidated)"));
+					+ delCount + " ttlMillis=" + ttlMillis + (written != null && written.longValue() == 1L ? "" : " (session ended)"));
 		} catch (Exception e) {
 			Engine.logRedis.warn("(RedisSessionStore) Failed to flush delta for session " + sessionId, e);
 		}

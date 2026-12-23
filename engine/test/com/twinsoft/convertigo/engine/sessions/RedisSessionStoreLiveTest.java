@@ -157,6 +157,76 @@ public class RedisSessionStoreLiveTest {
 		assertFalse(inIndex("countedSessions", id));
 	}
 
+	private static RedisHttpSession request(String id) {
+		return RedisHttpSession.fromMeta(store, null, configuration, id, store.readMeta(id));
+	}
+
+	private static long remainTimeToLive(String id) {
+		return client.getMap(configuration.key(id), StringCodec.INSTANCE).remainTimeToLive();
+	}
+
+	private static String storedSessionOfSomeone() {
+		var id = newId();
+		var session = RedisHttpSession.newSession(store, null, configuration, id);
+		session.setAttribute(SessionAttribute.authenticatedUser.value(), "someone");
+		SessionAttribute.markCounted(session);
+		session.flush();
+		return id;
+	}
+
+	/** As HttpUtils.terminateSession, called by the Remove session step. */
+	private static void end(String id) {
+		var request = request(id);
+		request.setMaxInactiveInterval(1);
+		request.flush();
+	}
+
+	@Test public void aSessionEndedDuringAnotherRequestStaysEnded() throws Exception {
+		for (var ownTimeout : new boolean[] { false, true }) {
+			var id = storedSessionOfSomeone();
+			var running = request(id);
+			if (ownTimeout) {
+				// the first requestable of a session gives it the timeout of its project
+				running.setMaxInactiveInterval(600);
+			}
+			end(id);
+			running.setAttribute("business", "late");
+			SessionAttribute.markCounted(running);
+			running.flush();
+			assertTrue("own timeout: " + ownTimeout, remainTimeToLive(id) <= 1_000);
+
+			var last = request(id);
+			Thread.sleep(1_200);
+			assertNull("own timeout: " + ownTimeout, store.readMeta(id));
+
+			// a request that ends later does not store it again
+			client.getSet(prefix + "index:countedSessions", StringCodec.INSTANCE).remove(id);
+			last.setAttribute("business", "later");
+			SessionAttribute.markCounted(last);
+			last.flush();
+			assertFalse(client.getMap(configuration.key(id), StringCodec.INSTANCE).isExists());
+			assertFalse(inIndex("countedSessions", id));
+		}
+	}
+
+	@Test public void theTimeoutGivenToASessionIsKeptByTheRequestsAlreadyRunning() throws Exception {
+		var id = storedSessionOfSomeone();
+		var running = request(id);
+		var other = request(id);
+		other.setMaxInactiveInterval(7200);
+		other.flush();
+		assertTrue(remainTimeToLive(id) > 7_100_000);
+		running.flush();
+		assertTrue(remainTimeToLive(id) > 7_100_000);
+		assertEquals(7200, store.readMeta(id).maxInactiveInterval());
+
+		// as stored by a request of a former version that ended after the session: without its timeout
+		client.getMap(configuration.key(id), StringCodec.INSTANCE).remove(SessionStoreKeys.META_MAX_INACTIVE);
+		request(id).flush();
+		assertTrue(remainTimeToLive(id) <= configuration.getDefaultTtlSeconds() * 1000L);
+		assertTrue(remainTimeToLive(id) > (configuration.getDefaultTtlSeconds() - 5) * 1000L);
+	}
+
 	@Test public void theCountedSessionsCheckKeepsTheStoredOnesAndDropsTheOthers() throws Exception {
 		var counted = client.getSet(prefix + "index:countedSessions", StringCodec.INSTANCE);
 		counted.delete();
