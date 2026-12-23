@@ -1737,42 +1737,6 @@
 				id="convertigo.action.newSequence"
 				label="Sequence"
 				menubarPath="convertigo.menu.new/content" />
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobileDeviceAction"
-               enablesFor="1"
-               icon="icons/studio/new.svg"
-               id="convertigo.action.newMobileDevice"
-               label="Mobile device"
-               menubarPath="convertigo.menu.new/content">
-         </action-->
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectEditWSDLAction"
-               enablesFor="1"
-               id="convertigo.action.editProjectWSDL"
-               label="Display wsdl file"
-               menubarPath="edit">
-         </action-->
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectEditXSDAction"
-               enablesFor="1"
-               id="convertigo.action.editProjectXSD"
-               label="Display schema file"
-               menubarPath="edit">
-         </action-->
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectCleanXSDAction"
-               enablesFor="1"
-               id="convertigo.action.cleanProjectXSD"
-               label="Update Web Service"
-               menubarPath="schema">
-         </action-->
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.ProjectValidateXSDAction"
-               enablesFor="1"
-               id="convertigo.action.validateProjectXSD"
-               label="Validate schema file"
-               menubarPath="schema">
-         </action-->
 		</objectContribution>
 		<objectContribution
 			id="convertigo.openProjectTestPlatformContribution"
@@ -2138,20 +2102,6 @@
 					</objectState>
 				</enablement>
 			</action>
-			<!--action
-               class="com.twinsoft.convertigo.eclipse.popup.actions.CreateMobileDeviceAction"
-               enablesFor="1"
-               icon="icons/studio/new.svg"
-               id="convertigo.action.newMobileDevice"
-               label="Mobile device"
-               menubarPath="convertigo.menu.new/content">
-            <enablement>
-               <objectState
-                     name="folderType"
-                     value="14">
-               </objectState>
-            </enablement>
-         </action-->
 			<action
 				class="com.twinsoft.convertigo.eclipse.popup.actions.CreateStepAction"
 				enablesFor="1"
@@ -3804,16 +3754,6 @@
 			class="com.twinsoft.convertigo.eclipse.preferences.EnginePreferencePage"
 			id="EnginePreferencePage"
 			name="Engine" />
-	</extension>
-	<extension
-		point="org.eclipse.ui.propertyPages">
-		<page
-			objectClass="org.eclipse.core.resources.IFile"
-			name="Sample Page"
-			nameFilter="*.*"
-			class="com.twinsoft.convertigo.eclipse.properties.SamplePropertyPage"
-			id="com.twinsoft.convertigo.eclipse.properties.samplePropertyPage">
-		</page>
 	</extension>
 	<extension
 		point="org.eclipse.ui.views">
