@@ -979,7 +979,13 @@ console.log(await response.text());`;
 						<span>{commentSummary(requestable.comment)}</span>
 					{/if}
 				</div>
-				<PropertyType type="segment" bind:value={mode} item={modes} fit={true} />
+				<PropertyType
+					type="segment"
+					bind:value={mode}
+					item={modes}
+					fit={true}
+					tooltip="JSON and XML show the answer here, BIN downloads it as a file."
+				/>
 			</div>
 		{/if}
 
@@ -1011,7 +1017,13 @@ console.log(await response.text());`;
 			]}
 		>
 			{#if !showIntro}
-				<PropertyType type="segment" bind:value={mode} item={modes} fit={true} />
+				<PropertyType
+					type="segment"
+					bind:value={mode}
+					item={modes}
+					fit={true}
+					tooltip="JSON and XML show the answer here, BIN downloads it as a file."
+				/>
 			{/if}
 			<ActionBar wrap full={false}>
 				<Button
