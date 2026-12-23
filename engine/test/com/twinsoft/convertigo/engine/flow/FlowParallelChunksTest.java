@@ -38,6 +38,8 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 public class FlowParallelChunksTest {
 	static {
 		System.setProperty("convertigo.flow.parallel_grace_ms", "500");
+		// the test server of the chunks that send requests
+		System.setProperty("convertigo.flow.http.allowedHosts", "127.0.0.1");
 	}
 
 	// probe state, read and written by the probe block from the lanes
@@ -90,12 +92,25 @@ public class FlowParallelChunksTest {
 		final File file;
 		final Object reference, source;
 		final Method acquire, invoke;
+		/** a call of a project, which gets the classes of the library by its reference to it: http.request needs them */
+		final com.twinsoft.convertigo.engine.Context call;
+		final java.net.URLClassLoader classes;
+		final Engine previous = Engine.theApp;
 
 		Harness() throws Exception {
 			var root = System.getenv("FLOW_ENGINE_RESOURCE_ROOT");
 			org.junit.Assume.assumeNotNull(root);
+			var compiled = new File(new File(root).getAbsoluteFile().getParentFile(), "libs/build/classes");
+			org.junit.Assume.assumeTrue("Run the tests of the library once (tools/run-tests.sh): they compile its classes",
+					new File(compiled, "com/convertigo/libflowengine/HttpAccess.class").isFile());
+			classes = new java.net.URLClassLoader(new java.net.URL[] { compiled.toURI().toURL() }, getClass().getClassLoader());
 			Engine.logEngine = Engine.logBeans = Engine.logContext = org.apache.log4j.Logger.getLogger("parallel-chunks-test");
 			EnginePropertiesManager.initProperties();
+			Engine.theApp = new Engine();
+			call = new com.twinsoft.convertigo.engine.Context("parallel-chunks");
+			call.project = new com.twinsoft.convertigo.beans.core.Project() {
+				@Override public ClassLoader getProjectClassLoader() { return classes; }
+			};
 			file = new File(root, "Engine.js");
 			var bridge = FlowEngineBridge.class;
 			var ref = Class.forName(bridge.getName() + "$EngineRef");
@@ -129,7 +144,7 @@ public class FlowParallelChunksTest {
 				cx.setLanguageVersion(Context.VERSION_ES6);
 				var lookup = acquire.invoke(null, reference, file, source, cx, request, null);
 				var runtime = field(lookup, "runtime");
-				return (Map<?, ?>) invoke.invoke(new FlowEngineBridge(), reference, file, source, "run", request, null, cx,
+				return (Map<?, ?>) invoke.invoke(new FlowEngineBridge(), reference, file, source, "run", request, call, cx,
 						field(runtime, "scope"), field(runtime, "engineObject"), lookup);
 			}
 		}
@@ -137,6 +152,8 @@ public class FlowParallelChunksTest {
 		@Override
 		public void close() throws Exception {
 			FlowEngineBridge.clearCaches();
+			Engine.theApp = previous;
+			classes.close();
 			org.apache.commons.io.FileUtils.deleteDirectory(project.toFile());
 		}
 	}

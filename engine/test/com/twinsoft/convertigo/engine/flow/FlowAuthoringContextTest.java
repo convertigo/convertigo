@@ -210,8 +210,8 @@ public class FlowAuthoringContextTest {
 			var provider = new RhinoProvider();
 			var palette = provider.authoringPalette(f.flow, options());
 			assertTrue(palette.toString(), palette.getBoolean("ok"));
-			var action = item(palette, "shared.page");
-			assertTrue(action != null);
+			// the action of the palette item with its target, as FlowStudioSupport sends it
+			var action = item(palette, "shared.page").getJSONObject("authoringAction").put("targetPath", "nodes");
 			var request = options().put("action", action).put("write", true).put("persist", true);
 			var preview = provider.authoringMutate(f.flow, new JSONObject(request.toString()).put("dryRun", true));
 			assertTrue(preview.toString(), preview.getBoolean("ok"));
