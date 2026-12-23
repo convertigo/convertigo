@@ -1018,6 +1018,8 @@ public class DatabaseObjectsManager implements AbstractManager {
 			for (var entry : entries) if (!entry.name().startsWith(projectName + "/")) throw new IOException("The prepared archive contains another project");
 			return installProjectArchive(filename, projectName, true, false, false, (file, directory, prefix) ->
 					com.twinsoft.convertigo.engine.util.ProjectBundleZip.extractProject(archive, Path.of(directory), entries, budget, projectName));
+		} catch (VersionException failure) {
+			throw failure;
 		} catch (EngineException failure) {
 			Throwable cause = failure;
 			for (int depth = 0; depth < 20 && cause.getCause() != null; depth++) cause = cause.getCause();
@@ -1038,6 +1040,21 @@ public class DatabaseObjectsManager implements AbstractManager {
 						+ "\". Inconsistency between the archive and project names.";
 				Engine.logDatabaseObjectManager.error(message);
 				throw new EngineException(message);
+			}
+
+			try (var zip = new java.util.zip.ZipFile(projectArchiveFilename)) {
+				var descriptor = zip.getEntry(archiveProjectName + "/c8oProject.yaml");
+				if (descriptor != null) {
+					try (var input = zip.getInputStream(descriptor)) {
+						if ("convertigo:".equals(new String(input.readNBytes(11), StandardCharsets.UTF_8))) {
+							var failure = new VersionException("8.5.0 (standard YAML)");
+							failure.setProjectName(archiveProjectName);
+							failure.setProjectPath(projectArchiveFilename);
+							Engine.logDatabaseObjectManager.error(failure.getMessage());
+							throw failure;
+						}
+					}
+				}
 			}
 
 			Engine.logDatabaseObjectManager.trace("Deploying project from \"" + projectArchiveFilename + "\"");
@@ -1085,6 +1102,8 @@ public class DatabaseObjectsManager implements AbstractManager {
 			// Decompressing Convertigo archive
 			Engine.logDatabaseObjectManager.debug("Analyzing the archive entries: " + projectArchiveFilename);
 			extractor.extract(projectArchiveFilename, projectDirPath, archiveProjectName);
+		} catch (VersionException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new EngineException("Unable to deploy the project from the file \"" + projectArchiveFilename + "\".",
 					e);
@@ -1323,6 +1342,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 						try (BufferedReader br = new BufferedReader(
 								new InputStreamReader(new FileInputStream(projectFile), StandardCharsets.UTF_8))) {
 							String line = br.readLine();
+							if (line != null && line.startsWith("convertigo:")) {
+								Engine.logDatabaseObjectManager.error("Project descriptor '" + path + "' uses standard YAML and requires Convertigo 8.5.0 or later.");
+							}
 							Matcher m = pYamlProjectName.matcher("");
 							while (line != null && projectName == null) {
 								m.reset(line);

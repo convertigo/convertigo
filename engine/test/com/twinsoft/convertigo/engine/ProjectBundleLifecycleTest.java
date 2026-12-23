@@ -277,6 +277,17 @@ public class ProjectBundleLifecycleTest {
 		assertEquals(List.of("A"), loaded);
 	}
 
+	@Test public void rejectsStandardYamlBeforeReplacingTheInstalledProject() throws Exception {
+		var previous = install("A", null, "8.4.0.m006");
+		previous.load(); previous.finish();
+		var archive = folder.newFile("A-standard.car").toPath();
+		writeArchive(archive, Map.of("A/c8oProject.yaml", "convertigo: 8.5.0.m006\n↓A [core.Project]: {}\n"));
+		var failure = assertThrows(VersionException.class, () ->
+				manager.deployProject(archive.toString(), "A", true));
+		assertTrue(failure.getMessage(), failure.getMessage().contains("8.5.0"));
+		assertTrue(Files.readString(projects.resolve("A/c8oProject.yaml")).startsWith("↑convertigo:"));
+	}
+
 	@Test public void preservesSingleDeploymentRenamePrioritiesAndTraceNormalization() throws Exception {
 		var archive = projects.resolve("Source-1.car");
 		writeArchive(archive, Map.of("Source/c8oProject.yaml", yaml("Source", null, "8.4.0.m006")
