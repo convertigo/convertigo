@@ -68,8 +68,8 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 			}
 			parameter = "sslMode";
 			value = "disable";
-			explicitOptions = new String[] {parameter, "useSsl", "trustServerCertificate",
-					"disableSslHostnameVerification", "serverSslCert", "trustStore", "keyStore"};
+			// the other TLS options do not enable TLS by themselves; the keys are compared without case: useSsl or useSSL
+			explicitOptions = new String[] {parameter, "useSsl"};
 			int query = jdbcUrl.indexOf('?');
 			String hosts = query < 0 ? jdbcUrl : jdbcUrl.substring(0, query);
 			if (MARIADB_HOST_SSL_MODE.matcher(hosts).find()) {
