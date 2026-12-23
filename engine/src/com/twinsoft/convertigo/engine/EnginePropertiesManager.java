@@ -74,6 +74,7 @@ import com.twinsoft.convertigo.engine.util.Crypto2;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.JsonLogLayout;
 import com.twinsoft.convertigo.engine.util.PropertiesUtils;
+import com.twinsoft.convertigo.engine.util.RecursionGuard;
 
 public class EnginePropertiesManager {
 	private enum Visibility { VISIBLE, HIDDEN, HIDDEN_CLOUD, HIDDEN_SERVER };
@@ -1097,6 +1098,7 @@ public class EnginePropertiesManager {
 			}
 			exvalue = (String) properties.put(property.getKey(), value);
 		}
+		RecursionGuard.applyLimitToJettison();
 		if (!value.equals(exvalue) && Engine.isStarted) {
 			if (property == PropertyName.CONVERTIGO_PRODUCT_VERSION_CHECK) {
 				if ("false".equals(value)) {
@@ -1145,6 +1147,7 @@ public class EnginePropertiesManager {
 
 	public static synchronized void initProperties() throws EngineException {
 		properties = new Properties();
+		RecursionGuard.applyLimitToJettison();
 	}
 
 	public static synchronized void loadProperties() throws EngineException {
@@ -1202,6 +1205,7 @@ public class EnginePropertiesManager {
 			properties.put("convertigo.webapp_path", webappPath);
 			System.out.println("  Adding webapp path: " + webappPath);
 
+			RecursionGuard.applyLimitToJettison();
 			System.out.println("Properties loaded!");
 
 			if (configureLog4J) {
@@ -1367,6 +1371,7 @@ public class EnginePropertiesManager {
 		}
 		String defaultValue = property.getDefaultValue();
 		String exvalue = (String) properties.remove(property.getKey());
+		RecursionGuard.applyLimitToJettison();
 		boolean changed = exvalue != null && !defaultValue.equals(exvalue);
 		if (changed && Engine.isStarted) {
 			Engine.theApp.eventManager.dispatchEvent(new PropertyChangeEvent(property, defaultValue), PropertyChangeEventListener.class);

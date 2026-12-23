@@ -5,6 +5,7 @@ package com.twinsoft.convertigo.engine.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -22,7 +23,10 @@ import org.junit.rules.TemporaryFolder;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 
+import com.twinsoft.convertigo.beans.transactions.JsonHttpTransaction;
+import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 
@@ -178,6 +182,59 @@ public class StackLimitProtectionTest {
 		assertEquals(depth + 1, elementDepth(YamlConverter.readYaml(source).getDocumentElement()));
 	}
 
+	@Test
+	public void appliesEachChangeOfTheLimitToTheNextJsonRead() throws Exception {
+		EnginePropertiesManager.setProperty(LIMIT, "4");
+		assertThrows(JSONException.class, () -> new JSONObject(nestedJsonText(600)));
+		EnginePropertiesManager.setProperty(LIMIT, "0");
+		assertNotNull(new JSONObject(nestedJsonText(1100)));
+
+		var previousPath = Engine.CONFIGURATION_PATH;
+		try {
+			Engine.CONFIGURATION_PATH = folder.getRoot().getPath();
+			var file = folder.getRoot().toPath().resolve("engine.properties");
+			Files.writeString(file, LIMIT.getKey() + "=4\n");
+			EnginePropertiesManager.syncPropertiesFromFile();
+			assertThrows(JSONException.class, () -> new JSONObject(nestedJsonText(600)));
+			Files.delete(file);
+			EnginePropertiesManager.syncPropertiesFromFile();
+			assertNotNull(new JSONObject(nestedJsonText(600)));
+		} finally {
+			Engine.CONFIGURATION_PATH = previousPath;
+		}
+
+		EnginePropertiesManager.setProperty(LIMIT, "4");
+		EnginePropertiesManager.initProperties();
+		assertNotNull(new JSONObject(nestedJsonText(600)));
+	}
+
+	@Test
+	public void namesTheLimitWhenAJsonResponseIsTooDeep() throws Exception {
+		var previousEngine = Engine.theApp;
+		var previousEngineLogger = Engine.logEngine;
+		try {
+			Engine.logEngine = Engine.logBeans;
+			Engine.theApp = new Engine();
+			var transaction = new JsonHttpTransaction();
+			transaction.context = new Context("stack-limit-protection-test");
+			var response = nestedJsonText(600).getBytes("UTF-8");
+			for (String limit : new String[] {"4", "0", "4", LIMIT.getDefaultValue()}) {
+				EnginePropertiesManager.setProperty(LIMIT, limit);
+				var output = transaction.context.outputDocument = XMLUtils.createDom("java");
+				output.appendChild(output.createElement("document"));
+				if (limit.equals("4")) {
+					assertLimit(4, assertThrows(EngineException.class, () -> transaction.makeDocument(response)));
+				} else {
+					transaction.makeDocument(response);
+					assertEquals(602, elementDepth(output.getDocumentElement()));
+				}
+			}
+		} finally {
+			Engine.theApp = previousEngine;
+			Engine.logEngine = previousEngineLogger;
+		}
+	}
+
 	private static void assertLimit(int limit, Exception error) {
 		assertTrue(error.getMessage(), error.getMessage().contains("maximum depth of " + limit));
 		assertTrue(error.getMessage(), error.getMessage().contains(LIMIT.getKey()));
@@ -189,6 +246,10 @@ public class StackLimitProtectionTest {
 			value = i % 2 == 0 ? new JSONArray().put(value) : new JSONObject().put("item", value);
 		}
 		return value;
+	}
+
+	private static String nestedJsonText(int depth) {
+		return "{\"level\":".repeat(depth) + "\"leaf\"" + "}".repeat(depth);
 	}
 
 	private static Object nestedJsonArray(int depth) {

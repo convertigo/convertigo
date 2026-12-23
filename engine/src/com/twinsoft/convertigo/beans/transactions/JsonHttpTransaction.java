@@ -28,6 +28,7 @@ import org.w3c.dom.Element;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
+import com.twinsoft.convertigo.engine.util.RecursionGuard;
 import com.twinsoft.convertigo.engine.util.StringUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
@@ -149,7 +150,9 @@ public class JsonHttpTransaction extends AbstractHttpTransaction {
 					}
 				}
 			} catch (Exception e) {
-				message = StringUtils.reduce(e.getMessage(), 50);
+				message = RecursionGuard.isJettisonLimit(e)
+						? RecursionGuard.limitMessage("JSON to XML conversion", RecursionGuard.getLimit())
+						: StringUtils.reduce(e.getMessage(), 50);
 			}
 			
 			if (value != null || jsonData.equals("null")) {

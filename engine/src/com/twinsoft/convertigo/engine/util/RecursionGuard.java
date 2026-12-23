@@ -7,7 +7,9 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 
+import org.apache.commons.lang3.StringUtils;
 import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -21,12 +23,17 @@ public final class RecursionGuard {
 
 	/** Read once at the start of a protected operation. Non-positive values disable the guard. */
 	public static long getLimit() {
-		long limit = EnginePropertiesManager.getPropertyAsLong(PropertyName.STACK_LIMIT_PROTECTION);
-		int jettisonLimit = jettisonLimit(limit);
-		if (JSONObject.getGlobalRecursionDepthLimit() != jettisonLimit) {
-			JSONObject.setGlobalRecursionDepthLimit(jettisonLimit);
-		}
-		return limit;
+		return EnginePropertiesManager.getPropertyAsLong(PropertyName.STACK_LIMIT_PROTECTION);
+	}
+
+	/** Called when the engine properties are loaded or changed: the next JSON read or written has the current limit. */
+	public static synchronized void applyLimitToJettison() {
+		JSONObject.setGlobalRecursionDepthLimit(jettisonLimit(getLimit()));
+	}
+
+	/** Jettison refuses a JSON that is too deep without naming the engine property. */
+	public static boolean isJettisonLimit(Exception e) {
+		return e instanceof JSONException && StringUtils.startsWith(e.getMessage(), "JSONTokener has reached recursion depth limit");
 	}
 
 	/**
@@ -38,7 +45,7 @@ public final class RecursionGuard {
 		return limit <= 0 || limit >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) limit + 1;
 	}
 
-	static String limitMessage(String operation, long limit) {
+	public static String limitMessage(String operation, long limit) {
 		return operation + " exceeds the maximum depth of " + limit + " (Stack limit protection, engine property "
 				+ PropertyName.STACK_LIMIT_PROTECTION.getKey() + ")";
 	}
