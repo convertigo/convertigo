@@ -165,7 +165,15 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 	}
 	/** The running request is a call of the application: a request the Studio starts waits for its end. */
 	private boolean applicationRunning;
-	void applicationRunning(boolean starts) { synchronized (lock) { applicationRunning = starts || applicationRunning && !workers.isEmpty(); lock.notifyAll(); } }
+	/** The calls of the application taking the debugger at this instant: the end of one does not tell the others are over. */
+	private int applicationStarting;
+	void applicationStarting(boolean starts) {
+		synchronized (lock) {
+			applicationStarting += starts ? 1 : -1;
+			applicationRunning = applicationStarting > 0 || applicationRunning && !workers.isEmpty();
+			lock.notifyAll();
+		}
+	}
 	/** A call of the application that is paused keeps the debugger: the developer is reading it. */
 	void awaitApplicationRequest() {
 		synchronized (lock) {
@@ -251,7 +259,7 @@ public final class JavascriptDebugSession implements Debugger, AutoCloseable {
 				if (stepWorker == worker) stepWorker = worker.parent;
 			}
 			if (pausedWorker == worker) { paused = false; pausedWorker = null; frames = List.of(); failJob(); }
-			if (workers.isEmpty()) { lastException = null; applicationRunning = false; stepWorker = null; event("finished"); }
+			if (workers.isEmpty()) { lastException = null; applicationRunning = applicationStarting > 0; stepWorker = null; event("finished"); }
 			lock.notifyAll();
 		}
 	}

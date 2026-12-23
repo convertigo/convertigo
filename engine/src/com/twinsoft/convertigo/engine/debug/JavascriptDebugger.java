@@ -377,13 +377,13 @@ public final class JavascriptDebugger {
 			return bind(request, label, session);
 		}
 		// told before the debugger takes the call: a request the Studio starts in between waits for it
-		session.applicationRunning(true);
+		session.applicationStarting(true);
 		try {
 			return bind(request, label, session);
 		} catch (IllegalStateException e) {
 			// another call took the debugger in the meantime
 			return bind(request, label, null);
-		} finally { session.applicationRunning(false); }
+		} finally { session.applicationStarting(false); }
 	}
 	private static AutoCloseable bind(HttpServletRequest request, String label, JavascriptDebugSession session) {
 		var parent = execution.get();

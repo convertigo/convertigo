@@ -157,5 +157,16 @@ public class JavascriptDebugSessionTest {
             assertEquals("42;", session.source("source-79").getString("source"));
         }
     }
+    @Test public void aStudioRequestWaitsForEveryCallOfTheApplicationThatStarts() throws Exception {
+        try (var session = new JavascriptDebugSession(); var pool = Executors.newCachedThreadPool()) {
+            session.applicationStarting(true); session.applicationStarting(true);
+            // the first call is over while the second one still takes the debugger
+            session.applicationStarting(false);
+            var studio = pool.submit(session::awaitApplicationRequest);
+            assertThrows(TimeoutException.class, () -> studio.get(200, TimeUnit.MILLISECONDS));
+            session.applicationStarting(false);
+            studio.get(2, TimeUnit.SECONDS);
+        }
+    }
 
 }
