@@ -313,6 +313,7 @@ jobs:
     <<: *defaults
     docker:
     - image: cimg/openjdk:17.0
+    - image: redis:7-alpine
     steps:
     - checkout
 
@@ -332,7 +333,7 @@ jobs:
           mkdir -p "$result_dir"
           status=0
           ./gradlew --console=plain --no-configuration-cache --max-workers=2 --continue \
-            --init-script .circleci/engine_check_reports.gradle :engine:check || status=$?
+            -PredisSessionTestHost=127.0.0.1:6379 --init-script .circleci/engine_check_reports.gradle :engine:check || status=$?
           for report in engine/build/test-results/test/TEST-*.xml; do
             if [ -f "$report" ]; then
               cp "$report" "$result_dir/"
