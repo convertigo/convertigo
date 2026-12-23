@@ -616,6 +616,9 @@
 				applyingContent = false;
 				if (viewState) {
 					editor.restoreViewState(viewState);
+				} else if (pending.documentKey !== shownDocument) {
+					// a short document after a long one read to its end would show below its last line
+					editor.setScrollPosition({ scrollTop: 0, scrollLeft: 0 });
 				}
 			}
 			shownDocument = pending.documentKey;
