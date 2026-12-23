@@ -40,6 +40,8 @@ import com.twinsoft.convertigo.eclipse.views.assistant.AssistantView;
 import com.twinsoft.convertigo.eclipse.views.marketplace.MarketplaceView;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.StudioPreferences;
+import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
+import com.twinsoft.convertigo.engine.util.RequiredProjects;
 import org.eclipse.swt.widgets.Button;
 
 public class StudioPreferencePage extends PreferencePage implements IWorkbenchPreferencePage {
@@ -55,7 +57,7 @@ public class StudioPreferencePage extends PreferencePage implements IWorkbenchPr
 	private BooleanFieldEditor cbAutoUpdateReadme = null;
 	private BooleanFieldEditor cbBrowserOffscreen = null;
 	private BooleanFieldEditor cbExperimentalFeatures = null;
-	private Button cbAutoBuildProdWhileEditing;
+	private Button cbAutoBuildProdWhileEditing = null;
 //	private BooleanFieldEditor cbUseSystemFlowViewer = null;
 	private IntegerFieldEditor intTracePlayerPort = null;
 	private StringFieldEditor localBuildAdditionalPath = null;
@@ -152,9 +154,12 @@ public class StudioPreferencePage extends PreferencePage implements IWorkbenchPr
 		cbAutoUpdateReadme.setPage(this);
 		cbAutoUpdateReadme.setPreferenceStore(getPreferenceStore());
 		cbAutoUpdateReadme.load();
-		cbAutoBuildProdWhileEditing = new Button(groupGeneral, SWT.CHECK);
-		cbAutoBuildProdWhileEditing.setText("Build the production app while editing (when dev mode is running)");
-		cbAutoBuildProdWhileEditing.setSelection(StudioPreferences.autoBuildProdWhileEditing());
+		// without this library, no application is built while editing: the option would change nothing
+		if (RequiredProjects.isLoaded(FlowEngineBridge.ENGINE_PROJECT)) {
+			cbAutoBuildProdWhileEditing = new Button(groupGeneral, SWT.CHECK);
+			cbAutoBuildProdWhileEditing.setText("Build the production app while editing (when dev mode is running)");
+			cbAutoBuildProdWhileEditing.setSelection(StudioPreferences.autoBuildProdWhileEditing());
+		}
 
 		cbExperimentalFeatures = new BooleanFieldEditor(
 				ConvertigoPlugin.PREFERENCE_EXPERIMENTAL_FEATURES,
@@ -270,7 +275,9 @@ public class StudioPreferencePage extends PreferencePage implements IWorkbenchPr
 		cbAutoCreateProjectReference.loadDefault();
 		cbAutoCreateProjectGitRepository.loadDefault();
 		cbAutoUpdateReadme.loadDefault();
-		cbAutoBuildProdWhileEditing.setSelection(StudioPreferences.DEFAULT_AUTO_BUILD_PROD_WHILE_EDITING);
+		if (cbAutoBuildProdWhileEditing != null) {
+			cbAutoBuildProdWhileEditing.setSelection(StudioPreferences.DEFAULT_AUTO_BUILD_PROD_WHILE_EDITING);
+		}
 		cbBrowserOffscreen.loadDefault();
 		localBuildAdditionalPath.loadDefault();
 		localBuildFolder.loadDefault();
@@ -309,11 +316,13 @@ public class StudioPreferencePage extends PreferencePage implements IWorkbenchPr
 		cbAutoOpenDefaultConnector.store();
 		cbAutoCreateProjectReference.store();
 		cbAutoUpdateReadme.store();
-		try {
-			StudioPreferences.setAutoBuildProdWhileEditing(cbAutoBuildProdWhileEditing.getSelection());
-		} catch (Exception e) {
-			Engine.logStudio.warn("Unable to save the workspace Studio preferences", e);
-			return false;
+		if (cbAutoBuildProdWhileEditing != null) {
+			try {
+				StudioPreferences.setAutoBuildProdWhileEditing(cbAutoBuildProdWhileEditing.getSelection());
+			} catch (Exception e) {
+				Engine.logStudio.warn("Unable to save the workspace Studio preferences", e);
+				return false;
+			}
 		}
 		cbAutoCreateProjectGitRepository.store();
 		cbBrowserOffscreen.store();
