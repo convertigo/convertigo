@@ -215,6 +215,26 @@ public class XMLUtils {
 		return own;
 	}
 
+	/**
+	 * By default, the XML parsers of the JDK, which read the SOAP requests, refuse more than 100 levels of elements
+	 * and more than 200 attributes in an element. At the start of the server, the depth takes the stack limit
+	 * protection and the attributes the usual limit of the other StAX parsers. A limit set by the administrator, by
+	 * a system property or in the XML configuration file of the JDK, is kept.
+	 */
+	public static void applyJdkXmlLimits() {
+		long depth = RecursionGuard.getLimit();
+		// 0: no limit
+		applyJdkXmlLimit("jdk.xml.maxElementDepth", "100", depth <= 0 || depth > Integer.MAX_VALUE ? 0 : depth);
+		applyJdkXmlLimit("jdk.xml.elementAttributeLimit", "200", 1000);
+	}
+
+	private static void applyJdkXmlLimit(String name, String jdkDefault, long limit) {
+		if (System.getProperty(name) == null
+				&& jdkDefault.equals(String.valueOf(DocumentBuilderFactory.newDefaultInstance().getAttribute(name)))) {
+			System.setProperty(name, Long.toString(limit));
+		}
+	}
+
 	private static DocumentBuilderFactory newDocumentBuilderFactory(int variant) {
 		XmlUseCounter.factory();
 		if (variant == JDK) {

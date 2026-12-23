@@ -20,6 +20,7 @@ import javax.xml.stream.XMLEventFactory;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -39,6 +40,7 @@ import com.eviware.soapui.impl.wsdl.WsdlProject;
 import com.eviware.soapui.impl.wsdl.support.wsdl.WsdlImporter;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 
 public class XmlRuntimeCompatibilityTest {
 	@Rule public TemporaryFolder folder = new TemporaryFolder();
@@ -60,6 +62,54 @@ public class XmlRuntimeCompatibilityTest {
 		assertEquals("p:sample", restored.getDocumentElement().getNodeName());
 		assertEquals(TEXT, restored.getDocumentElement().getTextContent().trim());
 		assertTrue(xml.contains("urn:compat"));
+	}
+
+	@Test public void jdkParsersFollowTheStackLimitProtection() throws Exception {
+		var depth = "jdk.xml.maxElementDepth";
+		var attributes = "jdk.xml.elementAttributeLimit";
+		var previousDepth = System.clearProperty(depth);
+		var previousAttributes = System.clearProperty(attributes);
+		var limit = EnginePropertiesManager.getOriginalProperty(PropertyName.STACK_LIMIT_PROTECTION);
+		try {
+			EnginePropertiesManager.setProperty(PropertyName.STACK_LIMIT_PROTECTION, "300");
+			XMLUtils.applyJdkXmlLimits();
+			readStax("<a>".repeat(300) + "</a>".repeat(300));
+			assertThrows(XMLStreamException.class, () -> readStax("<a>".repeat(301) + "</a>".repeat(301)));
+			readStax(elementWithAttributes(1000));
+			assertThrows(XMLStreamException.class, () -> readStax(elementWithAttributes(1001)));
+
+			System.clearProperty(depth);
+			EnginePropertiesManager.setProperty(PropertyName.STACK_LIMIT_PROTECTION, "0");
+			XMLUtils.applyJdkXmlLimits();
+			readStax("<a>".repeat(3000) + "</a>".repeat(3000));
+
+			// the choices of the administrator
+			System.setProperty(depth, "50");
+			System.setProperty(attributes, "60");
+			XMLUtils.applyJdkXmlLimits();
+			assertThrows(XMLStreamException.class, () -> readStax("<a>".repeat(51) + "</a>".repeat(51)));
+			assertThrows(XMLStreamException.class, () -> readStax(elementWithAttributes(61)));
+		} finally {
+			EnginePropertiesManager.setProperty(PropertyName.STACK_LIMIT_PROTECTION, limit);
+			restore(depth, previousDepth);
+			restore(attributes, previousAttributes);
+		}
+	}
+
+	private static void restore(String name, String value) {
+		if (value == null) System.clearProperty(name);
+		else System.setProperty(name, value);
+	}
+
+	private static String elementWithAttributes(int count) {
+		var element = new StringBuilder("<a");
+		for (int i = 0; i < count; i++) element.append(" x").append(i).append("='1'");
+		return element.append("/>").toString();
+	}
+
+	private static void readStax(String xml) throws XMLStreamException {
+		var reader = XMLInputFactory.newFactory().createXMLStreamReader(new StringReader(xml));
+		while (reader.hasNext()) reader.next();
 	}
 
 	@Test public void staxFactoriesAndServiceDiscoveryRoundTripXml() throws Exception {

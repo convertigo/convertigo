@@ -399,6 +399,7 @@ public class Engine {
 			// If the engine has been stopped by the admin, we must reload
 			// properties
 			EnginePropertiesManager.loadProperties();
+			XMLUtils.applyJdkXmlLimits();
 
 			boolean bProjectsDataCompatibilityMode = Boolean.parseBoolean(EnginePropertiesManager
 					.getProperty(PropertyName.PROJECTS_DATA_COMPATIBILITY_MODE));
