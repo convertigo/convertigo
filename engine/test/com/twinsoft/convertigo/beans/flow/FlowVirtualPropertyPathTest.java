@@ -13,6 +13,9 @@ import static org.junit.Assert.*;
 import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 
+import com.twinsoft.convertigo.beans.core.DatabaseObject.ExportOption;
+import com.twinsoft.convertigo.engine.util.XMLUtils;
+
 public class FlowVirtualPropertyPathTest {
 	private FlowVirtualObject object() throws Exception {
 		var object = new FlowVirtualObject() {
@@ -107,5 +110,17 @@ public class FlowVirtualPropertyPathTest {
 		assertEquals("Provider display, not node identity", object.getSummary());
 		object.setDefinitionProperty("label", "Business label");
 		assertEquals("Provider display, not node identity", object.getSummary());
+	}
+
+	@Test public void anExpressionIsShownAndEditedAsItsText() throws Exception {
+		var object = object();
+		object.setVirtualInfo("{\"propertyDefinitions\":{\"value\":{\"kind\":\"expression\",\"definitionPath\":\"props.value\"}}}");
+		object.setDefinition("{\"props\":{\"value\":{\"mode\":\"expression\",\"expression\":\"page.rows.length\"}}}");
+		var shown = XMLUtils.prettyPrintElement(object.toXml(XMLUtils.createDom(), ExportOption.bIncludeDisplayName));
+		assertTrue(shown, shown.contains("value=\"page.rows.length\""));
+		assertTrue(object.setDynamicProperty("value", " page.rows.filter((r) => r.open).length\n"));
+		var value = (JSONObject) object.getDefinitionProperty("value");
+		assertEquals("expression", value.getString("mode"));
+		assertEquals("page.rows.filter((r) => r.open).length", value.getString("expression"));
 	}
 }

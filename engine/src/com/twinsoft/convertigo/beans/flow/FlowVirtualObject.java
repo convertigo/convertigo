@@ -550,7 +550,8 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 		}
 		var definition = getDefinitionObject();
 		if (definition != null && hasDeclaredProperty(name)) {
-			var edited = convertEditedValue(name, value);
+			var edited = expressionText(descriptor, getDefinitionProperty(name)) == null ? convertEditedValue(name, value)
+					: editedExpression(name, value);
 			setDefinitionProperty(name, invertedValue(propertyDefinition(name), edited));
 			return true;
 		}
@@ -624,7 +625,8 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 						}
 					}
 				}
-			} else if ((isEditableScalarKind() && !(value instanceof JSONObject) && !(value instanceof JSONArray))
+			} else if ((isEditableScalarKind() && !(value instanceof JSONObject)
+						&& (!(value instanceof JSONArray) || hasDeclaredProperty("#flow_value")))
 					|| ("scope".equals(virtualKind) && "config".equals(virtualType) && value instanceof JSONObject)) {
 				var definition = propertyDefinition("#flow_value");
 				appendDynamicProperty(document, root, "#flow_value", propertyLabel("#flow_value", definition),
@@ -1051,7 +1053,30 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	}
 
 	private Object projectedPropertyValue(String key, JSONObject definition) {
-		return invertedValue(definition, declaredOrCurrentValue(key));
+		var value = declaredOrCurrentValue(key);
+		var expression = expressionText(definition, value);
+		return expression == null ? invertedValue(definition, value) : expression;
+	}
+
+	/**
+	 * The text of an expression property stored as {"mode": "expression", "expression": text}, which is what an author
+	 * reads and writes; null for another value.
+	 */
+	private static String expressionText(JSONObject definition, Object value) {
+		return definition != null && "expression".equals(definition.optString("kind")) && value instanceof JSONObject json
+				&& "expression".equals(json.optString("mode")) && json.opt("expression") instanceof String text ? text : null;
+	}
+
+	/** The edited text of an expression property, which a picker may send as its stored form. */
+	private Object editedExpression(String name, String text) throws EngineException {
+		try {
+			if (expressionText(propertyDefinition(name), parseDefinitionValue(text)) != null) {
+				return convertEditedValue(name, text);
+			}
+			return new JSONObject().put("mode", "expression").put("expression", text.strip());
+		} catch (JSONException e) {
+			throw new EngineException("Unable to build the expression.", e);
+		}
 	}
 
 	// Value of a projected property as the user must see it: declared default when the
