@@ -3093,12 +3093,18 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		viewer.getControl().setFocus();
 	}
 
-	public void close() {
+	/**
+	 * @param forced true to close even if the save asked for a project failed
+	 * @return <code>false</code> if a project could not be saved: nothing is closed then
+	 */
+	public boolean close(boolean forced) {
 		if (ConvertigoPlugin.projectManager.hasProjectExplorerView()) {
-			addedTreeObjects.clear();
-
 			//close all opened editors
-			closeAllProjects();
+			if (!closeAllProjects(forced)) {
+				return false;
+			}
+
+			addedTreeObjects.clear();
 
 			// Remove all listeners
 			clearSelectionChangedListeners();
@@ -3111,6 +3117,7 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 
 			ConvertigoPlugin.projectManager.setProjectExplorerView(null);
 		}
+		return true;
 	}
 
 	private ListenerList<ISelectionChangedListener> selectionChangedListeners = new ListenerList<ISelectionChangedListener>();
@@ -3186,19 +3193,27 @@ public class ProjectExplorerView extends ViewPart implements ObjectsProvider, Co
 		}
 	}
 
-	private void closeAllProjects() {
+	private boolean closeAllProjects(boolean forced) {
 		ViewContentProvider provider = (ViewContentProvider)viewer.getContentProvider();
 		if (provider != null) {
-			Object[] objects = provider.getTreeRoot().getChildren().toArray();
-			for (int i=0; i<objects.length; i++) {
-				TreeObject treeObject = (TreeObject)objects[i];
-				if (treeObject instanceof ProjectTreeObject) {
-					ProjectTreeObject projectTreeObject = (ProjectTreeObject)treeObject;
-					ConvertigoPlugin.projectManager.setCurrentProject(projectTreeObject);//
-					projectTreeObject.close();// close all editors
+			List<ProjectTreeObject> projects = new ArrayList<>();
+			for (TreeObject treeObject : provider.getTreeRoot().getChildren()) {
+				if (treeObject instanceof ProjectTreeObject projectTreeObject) {
+					projects.add(projectTreeObject);
 				}
 			}
+			// save them all before unloading any: the Studio stays usable if one cannot be saved
+			for (ProjectTreeObject projectTreeObject : projects) {
+				ConvertigoPlugin.projectManager.setCurrentProject(projectTreeObject);//
+				if (!projectTreeObject.saveBeforeClose() && !forced) {// close all editors
+					return false;
+				}
+			}
+			for (ProjectTreeObject projectTreeObject : projects) {
+				projectTreeObject.unload();
+			}
 		}
+		return true;
 	}
 
 	private boolean loadedProjectsHaveReferences() {

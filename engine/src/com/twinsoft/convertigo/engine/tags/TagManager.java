@@ -884,6 +884,21 @@ public final class TagManager {
 
 	@FunctionalInterface public interface ProjectWriter { void write() throws Exception; }
 
+	/**
+	 * The user keeps the project of the Studio over files changed outside it: its working tags stay, and the next save
+	 * writes them over the changed source, as it writes the rest of the project.
+	 */
+	public synchronized void keepWorkingCopy(Project project) throws IOException {
+		State state = state(project);
+		FileStamp stamp = FileStamp.of(state.path);
+		String actual = TagDocument.fingerprint(state.path);
+		if (state.diagnostic != null || actual.equals(state.fingerprint)) return;
+		try { state.base = TagDocument.read(state.path, false); }
+		catch (IOException e) { state.base = new TagDocument(false); }
+		state.fingerprint = actual; state.stamp = stamp;
+		if (state.dirty()) changed(state.project, state);
+	}
+
 	/** Serialize the project and its sidecar under the same domain lock, clearing dirty only on success. */
 	public synchronized void save(Project project, Path source, ProjectWriter writer) throws EngineException {
 		try {

@@ -112,6 +112,8 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 	// One refresh of the Flow virtual tree at a time per project, the source changes received meanwhile merged
 	private final FlowTreeRefreshQueue flowTreeRefreshQueue = new FlowTreeRefreshQueue(Engine::execute, this::refreshFlowVirtualTreePass);
 	private boolean isCheckMissingProjects = false;
+	// Whether the last save asked was refused or failed: the project then stays open with its changes
+	private boolean saveFailed = false;
 
 	public ProjectTreeObject(Viewer viewer, Project object) {
 		this(viewer, object, false);
@@ -149,6 +151,15 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 	}
 	
 	public boolean close() {
+		if (!saveBeforeClose()) {
+			return false;
+		}
+		unload();
+		return true;
+	}
+
+	/** @return <code>false</code> if the save asked was refused or failed: closing the project would lose its changes */
+	public boolean saveBeforeClose() {
 		Engine.logStudio.info("Closing ProjectTree: " + this);
 		
 		// close opened editors
@@ -156,6 +167,11 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		
 		// save project and copy temporary files to project files
 		save(true);
+		return !saveFailed;
+	}
+
+	/** Releases the project, without asking to save it: {@link #saveBeforeClose()} did. */
+	public void unload() {
 		ResourcesPlugin.getWorkspace().removeResourceChangeListener(this);
 
 		// clear Source picker view if needed
@@ -168,7 +184,6 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 				ConvertigoPlugin.asyncExec(() -> ConvertigoPlugin.getDefault().refreshPaletteView());
 			}
 		});
-		return true;
 	}
 
 	private void clearSourcePickerView() {
@@ -306,6 +321,7 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 	 */
 	public boolean save(boolean bDialog) {
 		boolean ret = false;
+		saveFailed = false;
 		
 		Display display = Display.getDefault();
 		Cursor waitCursor = new Cursor(display, SWT.CURSOR_WAIT);
@@ -353,6 +369,7 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 					}
 				}
 			} catch (Exception e) {
+				saveFailed = true;
 				ConvertigoPlugin.logException(e, "Unable to save the project!");
 				ConvertigoPlugin.logInfo("Project NOT saved!");
 			} finally {

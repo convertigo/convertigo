@@ -104,7 +104,7 @@ class ConvertigoPartListener implements IPartListener {
 			((SequenceEditor)part).close();// close editor properly
 		}
 		if (part instanceof ProjectExplorerView) {
-			((ProjectExplorerView)part).close();// close view properly
+			((ProjectExplorerView)part).close(true);// close view properly
 		}
 		if (part instanceof SourcePickerView) {
 			((SourcePickerView)part).close();// close view properly

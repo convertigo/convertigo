@@ -426,6 +426,45 @@ public class TagManagerTest {
 		assertTrue(read(Scope.projectObjects).path("readOnly").asBoolean());
 		assertThrows(EngineException.class, () -> save(project)); assertTrue(project.hasChanged); assertEquals("{\"schemaVersion\":99}", Files.readString(source(project)));
 	}
+	private String externalSource(java.util.function.Consumer<TagDocument> edit) throws Exception {
+		TagDocument external = TagDocument.read(source(project), false); edit.accept(external);
+		TagDocument.write(source(project), external.bytes(), TagDocument.fingerprint(source(project)));
+		return Files.readString(source(project));
+	}
+	@Test public void keptWorkingCopyIsSavedOverAnExternalChange() throws Exception {
+		String id = create(Scope.projectObjects, "studio"); assign(Scope.projectObjects, id, first.getFullQName()); save(project);
+		first.setName("Renamed"); manager.reconcile();
+		String incoming = externalSource(external -> { external.tags.get(id).put("label", "incoming"); external.assignments.clear(); });
+		assertThrows(EngineException.class, () -> save(project)); assertEquals(incoming, Files.readString(source(project)));
+		manager.keepWorkingCopy(project); save(project);
+		var saved = TagDocument.read(source(project), false);
+		assertEquals("studio", saved.tags.get(id).path("label").asText());
+		assertEquals(java.util.Set.of("Demo.sq:Renamed"), saved.assignments.keySet());
+		assertFalse(read(Scope.projectObjects).path("dirty").asBoolean()); assertFalse(read(Scope.projectObjects).path("readOnly").asBoolean());
+	}
+	@Test public void keptWorkingCopyWithoutADraftStillReplacesTheExternalTags() throws Exception {
+		String id = create(Scope.projectObjects, "studio"); save(project);
+		externalSource(external -> external.tags.get(id).put("label", "incoming"));
+		manager.keepWorkingCopy(project); assertTrue(project.hasChanged); save(project);
+		assertEquals("studio", TagDocument.read(source(project), false).tags.get(id).path("label").asText());
+	}
+	@Test public void keptWorkingCopyReplacesASourceLeftWithConflictMarkers() throws Exception {
+		String id = create(Scope.projectObjects, "studio"); save(project); assign(Scope.projectObjects, id, first.getFullQName());
+		Files.writeString(source(project), "<<<<<<< HEAD\n{}\n");
+		manager.keepWorkingCopy(project); save(project);
+		assertEquals(java.util.Set.of(first.getFullQName()), TagDocument.read(source(project), false).assignments.keySet());
+	}
+	@Test public void keepingTheWorkingCopyAcceptsOnlyTheChangeAlreadySeen() throws Exception {
+		String id = create(Scope.projectObjects, "studio"); save(project); assign(Scope.projectObjects, id, first.getFullQName());
+		externalSource(external -> external.tags.get(id).put("label", "incoming")); manager.keepWorkingCopy(project);
+		String later = externalSource(external -> external.tags.get(id).put("label", "later"));
+		assertThrows(EngineException.class, () -> save(project)); assertEquals(later, Files.readString(source(project)));
+	}
+	@Test public void keepingTheWorkingCopyWithoutExternalChangeDoesNothing() throws Exception {
+		String id = create(Scope.projectObjects, "studio"); save(project); String source = Files.readString(source(project));
+		manager.keepWorkingCopy(project); assertFalse(project.hasChanged); save(project);
+		assertEquals(source, Files.readString(source(project))); assertTrue(read(Scope.projectObjects).path("tags").has(id));
+	}
 	@Test public void cleanExternalEditPreservesBoundIdentityDuringRename() throws Exception {
 		String id = create(Scope.projectObjects, "before"); assign(Scope.projectObjects, id, first.getFullQName()); save(project);
 		TagDocument external = TagDocument.read(source(project), false); external.tags.get(id).put("label", "external");

@@ -162,6 +162,7 @@ import com.twinsoft.convertigo.engine.requesters.InternalJsonRequester;
 import com.twinsoft.convertigo.engine.requesters.InternalRequester;
 import com.twinsoft.convertigo.engine.studio.StudioPsc;
 import com.twinsoft.convertigo.engine.studio.StudioPsc.DeploymentKey;
+import com.twinsoft.convertigo.engine.tags.TagManager;
 import com.twinsoft.convertigo.engine.util.CachedIntrospector;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.LogWrapper;
@@ -1053,7 +1054,7 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 				Set<File> affectedProjects = new HashSet<>();
 				for (String f : files) {
 					Engine.logStudio.trace("(Git Event) change for " + f);
-					if (f.endsWith(".yaml")) {
+					if (f.endsWith(".yaml") || f.endsWith("_c8oProject/tags.json")) {
 						File file = new File(workDir, f);
 						if (file.getName().equals("c8oProject.yaml")) {
 							affectedProjects.add(file.getParentFile());
@@ -1088,6 +1089,13 @@ public class ConvertigoPlugin extends AbstractUIPlugin implements IStartup, Stud
 								new ButtonSpec("Save", false),
 								new ButtonSpec("Do nothing", false));
 							int response = customDialog.open();
+							if (response != 0) {
+								try {
+									TagManager.get().keepWorkingCopy(treeProject.getObject());
+								} catch (IOException e) {
+									logException(e, "Unable to keep the tags of " + name);
+								}
+							}
 							switch (response) {
 							case 0: pew.reloadProject(treeProject); break;
 							case 1: treeProject.save(false); break;

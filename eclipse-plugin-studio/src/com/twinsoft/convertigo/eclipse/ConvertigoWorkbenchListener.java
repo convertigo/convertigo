@@ -46,8 +46,9 @@ class ConvertigoWorkbenchListener implements IWorkbenchListener {
 		ConvertigoPlugin plugin = ConvertigoPlugin.getDefault();
 		plugin.setShuttingDown(true);
 		var projectExplorerView = plugin.getProjectExplorerView();
-		if (projectExplorerView != null) {
-			projectExplorerView.close();
+		if (projectExplorerView != null && !projectExplorerView.close(forced)) {
+			plugin.setShuttingDown(false);
+			return false;
 		}
 		plugin.stopEmbeddedTomcat();
 		return true;
