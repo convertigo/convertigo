@@ -96,6 +96,13 @@ public class FlowStudioTargetTest {
 		assertEquals("Shop.Customers", FlowStudioSupport.targetName(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"Customers\"}}")));
 	}
 
+	@Test public void aComponentGoesToTheFlowItCallsByItself() {
+		var component = node("{\"props\":{\"entity\":\"Order\"}}");
+		assertEquals("", FlowStudioSupport.targetName(component));
+		component.setVirtualInfo("{\"calls\":\".Customers\"}");
+		assertEquals("Shop.Customers", FlowStudioSupport.targetName(component));
+	}
+
 	@Test public void aComputedOrMissingNameLeadsNowhere() {
 		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"${input.name}\"}}")));
 		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"set\",\"props\":{\"flow\":\"Customers\"}}")));

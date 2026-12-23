@@ -755,7 +755,7 @@ public class FlowStudioSupport {
 
 	/**
 	 * The name of the object a node names: its requestable (".Seq" or "Seq" in its own project, "other.Seq", "other.Conn.Tx"),
-	 * or the Flow of its project that a flow.call runs. Empty when it names none, or with a computed value.
+	 * or the Flow of its project that a flow.call runs or a component calls. Empty when it names none, or with a computed value.
 	 */
 	public static String targetName(DatabaseObject targetDbo) {
 		if (!(targetDbo instanceof FlowVirtualObject fvo) || fvo.getProject() == null) {
@@ -778,6 +778,10 @@ public class FlowStudioSupport {
 			}
 			var flow = "flow.call".equals(definition.optString("block", fvo.getVirtualType())) && props.opt("flow") instanceof String value
 					? value.strip() : "";
+			if (flow.isEmpty() && fvo.getVirtualInfoObject() instanceof JSONObject info && info.optString("calls").startsWith(".")) {
+				// a component says the Flow it calls when its properties name none
+				flow = info.optString("calls").substring(1);
+			}
 			return flow.matches("[A-Za-z0-9_$-]+") ? project + "." + flow : "";
 		} catch (Exception e) {
 			return "";
