@@ -106,6 +106,15 @@ describe('Instance selection', () => {
 		expect(Instances.current).toBe('pod-a');
 		expect(Instances.unreachable).toBe(null);
 	});
+	it('keeps the login and logout pages when a session is refused or ends, and mounts the others again', () => {
+		const key = (route) => Instances.viewKey(route);
+		const before = ['/(root)/login', '/(root)/logout', '/(app)/admin/symbols'].map(key);
+		Instances.reset();
+		expect(key('/(root)/login')).toBe(before[0]);
+		expect(key('/(root)/logout')).toBe(before[1]);
+		expect(key('/(app)/admin/symbols')).not.toBe(before[2]);
+	});
+
 	it('resets routing, discovery and the outage when a session ends', () => {
 		const revision = Instances.revision;
 		Instances.reset();

@@ -232,7 +232,7 @@
 	{/snippet}
 </Toast.Group>
 {#if authBootstrapped}
-	{#key Instances.revision}
+	{#key Instances.viewKey(page.route.id)}
 		{@render children?.()}
 	{/key}
 {:else}

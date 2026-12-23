@@ -59,6 +59,14 @@ export default {
 	get revision() {
 		return state.revision;
 	},
+	/**
+	 * What the page of a route is mounted for: another instance mounts it again. The login and logout
+	 * pages stay, they change the session and tell its result themselves.
+	 * @param {string | null | undefined} routeId
+	 */
+	viewKey(routeId) {
+		return routeId?.startsWith('/(root)/') ? null : state.revision;
+	},
 	/** Set when the instance chosen in the console cannot be reached from the instance that answered. */
 	get unreachable() {
 		return state.unreachable;
