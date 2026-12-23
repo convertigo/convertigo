@@ -194,9 +194,16 @@ public class ContextManager extends AbstractRunnableManager {
 		return RequestScopedHttpSession.isRequestScopedId(contextId);
 	}
 
-	/** Contexts that are never read, locked or written in the shared session store. */
+	/**
+	 * Contexts that are never read, locked or written in the shared session store. Each instance has its own contexts of a
+	 * pool, with their open connections, under the same ids as the ones of the other instances.
+	 */
 	public static boolean isLocalOnlyContextId(String contextId) {
-		return isContainerContextId(contextId) || isRequestScopedContextId(contextId);
+		return isContainerContextId(contextId) || isRequestScopedContextId(contextId) || isPoolContextId(contextId);
+	}
+
+	private static boolean isPoolContextId(String contextId) {
+		return contextId != null && contextId.startsWith(POOL_CONTEXT_ID_PREFIX);
 	}
 
 	private static boolean isSharedSessionId(String sessionID) {
@@ -780,8 +787,9 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextID == null || contextID.isBlank()) {
 			return NOOP_LOCK;
 		}
-		// request-scoped contexts, like container ones, only exist in this JVM for the current request
-		final boolean isContainer = containerContext || isRequestScopedContextId(contextID);
+		// request-scoped contexts, like container ones, only exist in this JVM for the current request, and the contexts of
+		// a pool only in this JVM
+		final boolean isContainer = containerContext || isRequestScopedContextId(contextID) || isPoolContextId(contextID);
 
 		var retained = retainContextLock(contextID);
 		var entry = retained.entry();
@@ -851,8 +859,9 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextID == null || contextID.isBlank()) {
 			return NOOP_LOCK;
 		}
-		// request-scoped contexts, like container ones, only exist in this JVM for the current request
-		final boolean isContainer = containerContext || isRequestScopedContextId(contextID);
+		// request-scoped contexts, like container ones, only exist in this JVM for the current request, and the contexts of
+		// a pool only in this JVM
+		final boolean isContainer = containerContext || isRequestScopedContextId(contextID) || isPoolContextId(contextID);
 
 		var retained = retainContextLock(contextID);
 		var entry = retained.entry();
@@ -979,7 +988,7 @@ public class ContextManager extends AbstractRunnableManager {
 
 	public void refreshContextFromStoreIfNeeded(Context context) {
 		if (context == null || contextStore == null || !ConvertigoHttpSessionManager.isRedisMode()
-				|| isContainerContextName(context.name) || isRequestScopedContextId(context.contextID)) {
+				|| isContainerContextName(context.name) || isLocalOnlyContextId(context.contextID)) {
 			return;
 		}
 		try {
@@ -1284,7 +1293,7 @@ public class ContextManager extends AbstractRunnableManager {
 	}
 
 	public void evictFromCache(Context context, boolean save) {
-		if (context == null || isContainerContextName(context.name)) {
+		if (context == null || isContainerContextName(context.name) || isPoolContextId(context.contextID)) {
 			return;
 		}
 		contexts.remove(context.contextID, context);

@@ -56,6 +56,7 @@ import com.twinsoft.convertigo.engine.ContextManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.requesters.GenericRequester;
+import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.translators.Translator;
 
@@ -693,6 +694,30 @@ public class RedisContextSavedBeforeUnlockTest {
 		assertTrue("saved by the end transaction (" + contexts.events + ")", contexts.events.contains("save " + id + " 1"));
 		assertNull("the context does not come back with it (" + contexts.events + ")", contexts.data.get(id));
 		assertNull(manager.get(id));
+	}
+
+	@Test public void theContextsOfAPoolStayOnTheirInstance() throws Exception {
+		var context = new Context(ContextManager.getPoolContextID(PROJECT, "connector", "pool", "1"));
+		context.name = "1";
+		context.lastAccessTime = System.currentTimeMillis();
+		manager.add(context);
+		for (int i = 0; i < 2; i++) {
+			// as its start transaction, which leaves its connection open in the context
+			var requester = new PoolRequester() {
+				@Override protected Object coreProcessRequest() {
+					this.context.set("n", 1);
+					return null;
+				}
+				@Override public Translator getTranslator() {
+					return new IncrRequester(null, null, false, null).getTranslator();
+				}
+			};
+			requester.processRequest(context);
+			assertSame("ready for the requests that take a context of the pool", context, manager.get(context.contextID));
+		}
+		assertEquals("not saved for the other instances (" + contexts.events + ")", 0, contexts.saves());
+		assertTrue(ContextManager.isLocalOnlyContextId(context.contextID));
+		assertFalse(ContextManager.isLocalOnlyContextId(contextId("default")));
 	}
 
 	@Test public void aContextThatExpiresDuringItsRequestIsKeptByThisRequest() throws Exception {
