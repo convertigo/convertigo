@@ -1136,17 +1136,15 @@ public class ContextManager extends AbstractRunnableManager {
 	private Context get(String contextID, String contextName, String projectName) throws EngineException {
 		Context context = get(contextID);
 		if (context == null && contextStore != null && !isLocalOnlyContextId(contextID)) {
+			// Read without the creation lock, which all the requests of the engine share. The state read may already be a
+			// former one: the request reads it again if it changed, once it holds the lock of the context
+			var stored = contextStore.read(contextID);
 			synchronized (contextCreationMutex) {
 				context = get(contextID);
-				if (context == null) {
-					context = contextStore.read(contextID);
-					if (context != null) {
-						context.storedAccessTime = context.lastAccessTime;
-						contexts.put(contextID, context);
-						return context;
-					}
-				} else {
-					return context;
+				if (context == null && stored != null) {
+					context = stored;
+					context.storedAccessTime = context.lastAccessTime;
+					contexts.put(contextID, context);
 				}
 			}
 		}

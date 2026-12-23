@@ -31,7 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 import javax.servlet.FilterChain;
 import javax.servlet.http.Cookie;
@@ -115,8 +117,10 @@ public class RedisContextSavedBeforeUnlockTest {
 		final List<String> events = new CopyOnWriteArrayList<>();
 		final List<Integer> ttls = new CopyOnWriteArrayList<>();
 		final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+		volatile Consumer<String> beforeRead = contextId -> {};
 
 		@Override public Context read(String contextId) {
+			beforeRead.accept(contextId);
 			var stored = data.get(contextId);
 			if (stored == null) {
 				return null;
@@ -552,6 +556,44 @@ public class RedisContextSavedBeforeUnlockTest {
 				otherInstance.shutdownNow();
 			}
 		}
+	}
+
+	@Test public void aSlowReadOfAContextDoesNotHoldTheRequestsOfTheOtherContexts() throws Exception {
+		incr("slow", false);
+		incr("other", false);
+		var reading = new CountDownLatch(1);
+		var otherOver = new CountDownLatch(1);
+		var inTime = new CopyOnWriteArrayList<Boolean>();
+		contexts.beforeRead = contextId -> {
+			if (contextId.equals(contextId("slow")) && inTime.isEmpty()) {
+				reading.countDown();
+				try {
+					inTime.add(otherOver.await(5, TimeUnit.SECONDS));
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+		};
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var slow = new Thread(() -> {
+			try {
+				incr("slow", false);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		slow.start();
+		reading.await();
+		incr("other", false);
+		// a request of the same context, run entirely between the start and the end of the read
+		contexts.data.get(contextId("slow")).put("n", 10);
+		contexts.data.get(contextId("slow")).put("lastAccessTime", System.currentTimeMillis() + 5);
+		otherOver.countDown();
+		slow.join();
+		assertTrue(failures.toString(), failures.isEmpty());
+		assertEquals("the other context is served during the read", List.of(true), inTime);
+		assertEquals(2, contexts.stored(contextId("other"), "n"));
+		assertEquals(11, contexts.stored(contextId("slow"), "n"));
 	}
 
 	/** Runs a request that waits for the lock of its context while another instance, which holds it, does something. */
