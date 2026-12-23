@@ -312,6 +312,7 @@ public abstract class GenericRequester extends Requester {
 						Engine.theApp.contextManager.remove(context);
 					}
 					if (context.isDestroying) {
+						ContextManager.unregisterRequestContext(cacheRequest, context);
 						needRetry = true;
 						continue;
 					}

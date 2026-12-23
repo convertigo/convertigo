@@ -246,6 +246,14 @@ public class ContextManager extends AbstractRunnableManager {
 		return Boolean.FALSE.equals(cache.put(context.contextID, Boolean.FALSE));
 	}
 
+	/** The request gives up a context it registered, removed meanwhile: the next one of this id is read from the store. */
+	public static void unregisterRequestContext(HttpServletRequest request, Context context) {
+		var cache = requestContextCache(request);
+		if (cache != null) {
+			cache.remove(context.contextID);
+		}
+	}
+
 	/**
 	 * Redis: saves a context of the request before its lock is released, so that the next request of the context, here
 	 * or on another instance, finds what this one changed. The end of the request then only evicts it.
@@ -971,6 +979,13 @@ public class ContextManager extends AbstractRunnableManager {
 			if (storedLastAccess != null && storedLastAccess > 0 && storedLastAccess == expectedLastAccess) {
 				return;
 			}
+			if (storedLastAccess == null && expectedLastAccess > 0 && isLastHoldOfContextLock(context.contextID)) {
+				// read from the store, then removed by another request, here or on another instance, while this one was
+				// waiting for its lock: this request gets a new context, as when the context is removed on this instance
+				context.isDestroying = true;
+				contexts.remove(context.contextID, context);
+				return;
+			}
 		} catch (Exception ignore) {
 			// fallback to full refresh
 		}
@@ -1555,6 +1570,8 @@ public class ContextManager extends AbstractRunnableManager {
 									e);
 						} finally {
 							context.isDestroying = true;
+							// the end transaction saved the context at its end, as any request
+							deleteFromStore(contextID);
 						}
 						// Unlocks device if any
 						// WARNING: removing the device pool MUST BE DONE AFTER the end transaction!!!

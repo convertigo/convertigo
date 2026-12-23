@@ -10,6 +10,7 @@ package com.twinsoft.convertigo.engine.sessions;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -19,6 +20,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,6 +47,8 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.w3c.dom.Document;
 
+import com.twinsoft.convertigo.beans.connectors.HttpConnector;
+import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
 import com.twinsoft.convertigo.engine.Engine;
@@ -547,6 +551,87 @@ public class RedisContextSavedBeforeUnlockTest {
 			} finally {
 				otherInstance.shutdownNow();
 			}
+		}
+	}
+
+	/** Runs a request that waits for the lock of its context while another instance, which holds it, does something. */
+	private void incrWhileAnotherInstanceHolds(String name, boolean requestKnownBeforeTheLock, Runnable meanwhile) throws Exception {
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var waiting = new Thread(() -> {
+			try {
+				incr(name, requestKnownBeforeTheLock);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		// the other instance only shares the store and the locks with this one
+		try (var lock = manager.lockContext(contextId(name))) {
+			waiting.start();
+			while (!manager.locks.get(contextId(name)).hasQueuedThread(waiting)) {
+				Thread.sleep(1);
+			}
+			meanwhile.run();
+		}
+		waiting.join();
+		assertTrue(failures.toString(), failures.isEmpty());
+	}
+
+	@Test public void aContextRemovedByAnotherInstanceDoesNotComeBack() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "removed-elsewhere-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			incr(name, requestKnownBeforeTheLock);
+			incr(name, requestKnownBeforeTheLock);
+			assertEquals(2, contexts.stored(id, "n"));
+			incrWhileAnotherInstanceHolds(name, requestKnownBeforeTheLock, () -> contexts.delete(id));
+			assertEquals("a new context (" + contexts.events + ")", 1, contexts.stored(id, "n"));
+			assertNull(manager.get(id));
+
+			// removed, then created again by the other instance: its new context is the one used
+			incrWhileAnotherInstanceHolds(name, requestKnownBeforeTheLock, () -> {
+				contexts.delete(id);
+				var other = new Context(id);
+				other.name = name;
+				other.lastAccessTime = System.currentTimeMillis() + 5;
+				other.set("n", 100);
+				contexts.save(other, 300);
+			});
+			assertEquals(101, contexts.stored(id, "n"));
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	@Test public void aContextIsRemovedAfterTheEndTransactionOfItsConnector() throws Exception {
+		var id = contextId("ended");
+		incr("ended", false, Map.of(), requester -> {
+			var connector = new HttpConnector();
+			connector.setName("connector");
+			connector.setEndTransactionName("End");
+			var opened = Context.class.getDeclaredField("opened_connectors");
+			opened.setAccessible(true);
+			((Collection<Connector>) opened.get(requester.context)).add(connector);
+		}, (request, context) -> {
+			assertNotNull(contexts.data.get(id));
+			manager.remove(context);
+		});
+		assertTrue("saved by the end transaction (" + contexts.events + ")", contexts.events.contains("save " + id + " 1"));
+		assertNull("the context does not come back with it (" + contexts.events + ")", contexts.data.get(id));
+		assertNull(manager.get(id));
+	}
+
+	@Test public void aContextThatExpiresDuringItsRequestIsKeptByThisRequest() throws Exception {
+		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
+			var name = "expired-meanwhile-" + requestKnownBeforeTheLock;
+			var id = contextId(name);
+			incr(name, requestKnownBeforeTheLock);
+			incr(name, requestKnownBeforeTheLock, Map.of(), requester -> {
+				contexts.data.remove(id);
+				// the sequence calls another one in its own context
+				var inner = new IncrRequester(requester.request, name, true, null);
+				inner.processRequest(requester.request);
+				assertSame(requester.context, inner.context);
+			}, null);
+			assertEquals(3, contexts.stored(id, "n"));
 		}
 	}
 
