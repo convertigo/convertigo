@@ -886,6 +886,120 @@ test('studio tags keep the occurrence opened toward a selected object', async ({
 	).toHaveCount(1);
 });
 
+test.describe('work not applied or not saved', () => {
+	/** @param {import('@playwright/test').Page} page */
+	async function openProjectProperties(page) {
+		await page.route('**/admin/services/studio.properties.Get', (route) =>
+			route.fulfill({
+				json: {
+					properties: {
+						Comment: {
+							name: 'comment',
+							displayName: 'Comment',
+							category: 'Base properties',
+							class: 'java.lang.String',
+							kind: 'dbo',
+							isMultiline: true,
+							value: '',
+							originalValue: ''
+						}
+					}
+				}
+			})
+		);
+		await selectTreeNode(page, projectName);
+		await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+		await expect(propertyComment(page)).toBeVisible();
+	}
+
+	/** @param {import('@playwright/test').Page} page */
+	function propertyComment(page) {
+		return page.locator('.studio-properties textarea').first();
+	}
+
+	/** @param {import('@playwright/test').Page} page */
+	async function typeCode(page) {
+		await page.getByRole('button', { name: 'Open code editor' }).first().click();
+		const editor = page.locator('.studio-editor .monaco-editor').first();
+		await expect(editor).toBeVisible({ timeout: 20000 });
+		await editor.locator('.view-lines').click();
+		await page.keyboard.type('typedCode');
+		await expect(editor).toContainText('typedCode');
+	}
+
+	/** @param {import('@playwright/test').Page} page the kinds of the dialogs, all accepted */
+	function dialogs(page) {
+		/** @type {string[]} */
+		const seen = [];
+		page.on('dialog', async (dialog) => {
+			seen.push(dialog.type());
+			await dialog.accept();
+		});
+		return seen;
+	}
+
+	test('typed code comes back with its closed view, and the browser asks before it leaves', async ({
+		page
+	}) => {
+		const seen = dialogs(page);
+		await mockStudioServices(page);
+		await page.goto('/studio/');
+		await openProjectProperties(page);
+		await typeCode(page);
+		await page.getByRole('button', { name: 'Close the Code view' }).click();
+		await expect(page.locator('.studio-editor .monaco-editor')).toHaveCount(0);
+		await page.getByRole('button', { name: 'Open code editor' }).first().click();
+		await expect(page.locator('.studio-editor .monaco-editor').first()).toContainText('typedCode');
+		expect(seen).toEqual([]);
+		await page.reload();
+		expect(seen).toEqual(['beforeunload']);
+	});
+
+	test('typed code comes back after the login an expired session asks', async ({ page }) => {
+		await mockStudioServices(page);
+		const checked = page.waitForResponse('**/engine.CheckAuthentication');
+		await page.goto('/studio/');
+		const authentication = await (await checked).json();
+		await openProjectProperties(page);
+		let expired = false;
+		await page.route('**/admin/services/**', async (route) => {
+			const service = route.request().url();
+			if (!expired) return route.fallback();
+			if (service.includes('engine.Authenticate')) {
+				expired = false;
+				return route.fulfill({ json: authentication });
+			}
+			await route.fulfill({
+				json: service.includes('engine.CheckAuthentication')
+					? { admin: { authenticated: false } }
+					: { error: 'Authentication failure: user not logged in' }
+			});
+		});
+		await typeCode(page);
+		expired = true;
+		await page.getByRole('tab', { name: 'Palette', exact: true }).click();
+		await page.locator('.studio-tree-node__toggle-button').first().click();
+		await page.getByLabel('Username').fill('admin');
+		await page.getByLabel('Password', { exact: true }).fill('password');
+		await page.getByRole('button', { name: 'Login' }).click();
+		await page.getByRole('tab', { name: 'Code', exact: true }).click();
+		await expect(page.locator('.studio-editor .monaco-editor').first()).toContainText('typedCode');
+	});
+
+	test('the browser asks before it leaves with a property typed and not applied', async ({
+		page
+	}) => {
+		const seen = dialogs(page);
+		await mockStudioServices(page);
+		await page.goto('/studio/');
+		await openProjectProperties(page);
+		await propertyComment(page).fill('typed');
+		await page.reload();
+		expect(seen).toEqual(['beforeunload']);
+	});
+
+});
+
 async function openTreeMenu(page, nodeId) {
 	await page
 		.locator('button.studio-tree-node__content[data-node-id="' + nodeId + '"]')

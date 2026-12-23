@@ -1006,7 +1006,17 @@
 		}
 		monacoRow = undefined;
 	}
+
+	/** @param {BeforeUnloadEvent} event a value typed and not applied is only in this page */
+	function warnTyped(event) {
+		if (hasChanges) {
+			event.preventDefault();
+			event.returnValue = '';
+		}
+	}
 </script>
+
+<svelte:window onbeforeunload={warnTyped} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="studio-properties layout-y-stretch" onkeydown={handleSaveKey}>

@@ -233,6 +233,33 @@ function panelFunction(name, env) {
 	return Function('env', `with (env) { return (${panel.slice(start, end)}); }`)(env);
 }
 
+describe('A tab whose text goes on being typed while it is applied', () => {
+	it.each(['saveSourceDocument', 'saveEditor'])('stays not applied: %s', async (name) => {
+		const tab = { id: script, propertyName: 'comment', content: 'sent', originalValue: 'read' };
+		const typeMore = async () => {
+			tab.content = 'sent and typed';
+			return { done: true };
+		};
+		const env = {
+			activeTab: tab,
+			activeTabDirty: true,
+			saving: false,
+			error: '',
+			refreshSerial: 0,
+			properties: {},
+			COMPONENT_CODE: /~never$/,
+			onMutationBusyChange: vi.fn(),
+			call: vi.fn(typeMore),
+			save: vi.fn(typeMore),
+			loadProperties: vi.fn().mockResolvedValue(true),
+			findEditorProperty: () => ({}),
+			getPropertyLanguage: () => 'text'
+		};
+		await panelFunction(name, env)(tab);
+		expect(tab).toMatchObject({ content: 'sent and typed', originalValue: 'sent' });
+	});
+});
+
 describe('A source tab with changes not applied', () => {
 	const tabs = () => [
 		{
@@ -247,7 +274,7 @@ describe('A source tab with changes not applied', () => {
 	];
 
 	it('stays open when the editor shows another object', () => {
-		const env = { editorTabs: tabs(), activeTabKey: `${script}:source` };
+		const env = { editorTabs: tabs(), codeTabs: { activeKey: `${script}:source` } };
 		panelFunction('closeUnfocusedEditorTabs', env)('Project.sq:Other:comment');
 		expect(env.editorTabs.map((tab) => tab.key)).toEqual([`${script}:source`]);
 	});
@@ -255,13 +282,13 @@ describe('A source tab with changes not applied', () => {
 	it('is shown as it is when its source is asked again, without reading it', async () => {
 		const env = {
 			editorTabs: tabs(),
-			activeTabKey: `${sequence}:comment`,
+			codeTabs: { activeKey: `${sequence}:comment` },
 			error: 'An older message',
 			call: vi.fn()
 		};
 		await panelFunction('loadSourceDocument', env)(script, 0);
 		expect(env.call).not.toHaveBeenCalled();
-		expect(env).toMatchObject({ activeTabKey: `${script}:source`, error: '' });
+		expect(env).toMatchObject({ codeTabs: { activeKey: `${script}:source` }, error: '' });
 		expect(env.editorTabs[0]).toMatchObject({ content: 'typed', originalValue: 'read' });
 		expect(env.editorTabs[0].revealLine).toBeUndefined();
 	});
@@ -278,7 +305,7 @@ describe('A source tab without changes, asked again', () => {
 		/** @type {Record<string, any>} */
 		const env = {
 			editorTabs: [],
-			activeTabKey: '',
+			codeTabs: { activeKey: '' },
 			error: '',
 			loading: false,
 			sourceToken: 0,
@@ -304,7 +331,7 @@ describe('A source tab without changes, asked again', () => {
 			focused: true
 		};
 		env.editorTabs.push(tab);
-		env.activeTabKey = tab.key;
+		env.codeTabs.activeKey = tab.key;
 		const reading = panelFunction('loadSourceDocument', env)(script, 0);
 		typing(tab);
 		answer({
@@ -316,7 +343,11 @@ describe('A source tab without changes, asked again', () => {
 			readOnly: false
 		});
 		await reading;
-		expect(env).toMatchObject({ editorTabs: [tab], activeTabKey: tab.key, loading: false });
+		expect(env).toMatchObject({
+			editorTabs: [tab],
+			codeTabs: { activeKey: tab.key },
+			loading: false
+		});
 		return tab;
 	}
 

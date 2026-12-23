@@ -1,5 +1,6 @@
 <script>
 	import SaveCancelButtons from '#lib/admin/components/SaveCancelButtons.svelte';
+	import Authentication from '#lib/common/Authentication.svelte.js';
 	import { createDatabaseObjectProperties } from '#lib/common/DatabaseObjectProperties.svelte.js';
 	import LightSvelte from '#lib/common/Light.svelte.js';
 	import Editor from '#lib/studio/editor/Editor.svelte';
@@ -12,7 +13,8 @@
 	} from '#lib/studio/propertyEditors.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
+	import { closeCodeTabs, codeTabs, ownCodeTabs } from './codeTabs.svelte.js';
 	import {
 		debugCommand,
 		debugSession,
@@ -97,9 +99,13 @@
 	let lastOpenRequest = '';
 	let lastSourceRequest = '';
 	let sourceToken = 0;
+	$effect(() => {
+		const user = Authentication.user;
+		untrack(() => ownCodeTabs(user));
+	});
+	onDestroy(closeCodeTabs);
 	/** @type {EditorTab[]} */
-	let editorTabs = $state([]);
-	let activeTabKey = $state('');
+	let editorTabs = $derived(codeTabs.tabs);
 
 	let requestedProperty = $derived(
 		!isSourceTarget(editorTarget, selectedId) && loadedId === selectedId
@@ -118,7 +124,7 @@
 				].join(':')
 			: ''
 	);
-	let activeTab = $derived(editorTabs.find((tab) => tab.key === activeTabKey) ?? null);
+	let activeTab = $derived(editorTabs.find((tab) => tab.key === codeTabs.activeKey) ?? null);
 	/**
 	 * reads the declaration of the blocks of a project, once and then when they changed; blocks that cannot
 	 * be read leave the editor without them, as a check that cannot run leaves it without problems
@@ -356,7 +362,7 @@
 		tab.revealLine = frame.line - offset;
 		tab.revealSerial = target.serial;
 		tab.focused = true;
-		activeTabKey = tab.key;
+		codeTabs.activeKey = tab.key;
 	}
 
 	/**
@@ -533,8 +539,8 @@
 				if (index >= 0) {
 					editorTabs.splice(index, 1);
 				}
-				if (activeTabKey === tab.key) {
-					activeTabKey = editorTabs[Math.min(index, editorTabs.length - 1)]?.key ?? '';
+				if (codeTabs.activeKey === tab.key) {
+					codeTabs.activeKey = editorTabs[Math.min(index, editorTabs.length - 1)]?.key ?? '';
 				}
 			} else {
 				tab.content = value;
@@ -565,7 +571,7 @@
 				existing.content = persisted;
 				existing.originalValue = persisted;
 			}
-			activeTabKey = existing.key;
+			codeTabs.activeKey = existing.key;
 			if (select) selectObject(existing.id);
 			return;
 		}
@@ -587,7 +593,7 @@
 			language: getPropertyLanguage({ ...property, value: content }, objectId),
 			focused: false
 		});
-		activeTabKey = key;
+		codeTabs.activeKey = key;
 		if (select) selectObject(objectId);
 	}
 
@@ -631,7 +637,7 @@
 				changed.revealSerial = Date.now();
 			}
 			error = '';
-			activeTabKey = changed.key;
+			codeTabs.activeKey = changed.key;
 			return;
 		}
 		// a source asked later replaces this one, which a slow answer must not bring back
@@ -654,7 +660,7 @@
 					response?.error?.message ?? response?.message ?? 'This source cannot be opened.'
 				);
 				// the reason shows in place of the editor, the open tabs stay in the strip
-				activeTabKey = '';
+				codeTabs.activeKey = '';
 				return;
 			}
 			const displayName = String(response?.fileName ?? 'Flow source');
@@ -672,7 +678,7 @@
 					existing.revealLine = line;
 					existing.revealSerial = Date.now();
 				}
-				activeTabKey = existing.key;
+				codeTabs.activeKey = existing.key;
 				return;
 			}
 			const content = String(response?.content ?? '');
@@ -693,7 +699,7 @@
 				focused: false,
 				...(line ? { revealLine: line, revealSerial: Date.now() } : {})
 			});
-			activeTabKey = key;
+			codeTabs.activeKey = key;
 			if (select) selectObject(objectId);
 		} catch (err) {
 			error = String(err instanceof Error ? err.message : err);
@@ -822,7 +828,7 @@
 	function selectEditorTab(tab) {
 		tab.focused = true;
 		error = '';
-		activeTabKey = tab.key;
+		codeTabs.activeKey = tab.key;
 		selectObject(tab.id);
 	}
 
@@ -836,8 +842,8 @@
 				editorTabs.splice(index, 1);
 			}
 		}
-		if (!editorTabs.some((tab) => tab.key === activeTabKey)) {
-			activeTabKey = editorTabs[0]?.key ?? '';
+		if (!editorTabs.some((tab) => tab.key === codeTabs.activeKey)) {
+			codeTabs.activeKey = editorTabs[0]?.key ?? '';
 		}
 	}
 
@@ -872,11 +878,11 @@
 		if (!canCloseEditorTab(editorTabs[index])) {
 			return;
 		}
-		const wasActive = activeTabKey === key;
+		const wasActive = codeTabs.activeKey === key;
 		editorTabs.splice(index, 1);
 		if (wasActive) {
 			const nextTab = editorTabs[Math.min(index, editorTabs.length - 1)] ?? editorTabs.at(-1);
-			activeTabKey = nextTab?.key ?? '';
+			codeTabs.activeKey = nextTab?.key ?? '';
 			if (nextTab) {
 				selectObject(nextTab.id);
 			}
@@ -930,7 +936,9 @@
 				error = `No editable property found for ${tab.displayName}`;
 				return;
 			}
-			row.value = tab.content;
+			// what is typed while it is applied is not applied
+			const applied = tab.content;
+			row.value = applied;
 			if (
 				!(await save({
 					persist: false,
@@ -940,14 +948,14 @@
 						const nextId = result.selectedId || result.id || savedId;
 						tab.id = nextId;
 						tab.key = createTabKey(nextId, tab.propertyName);
-						activeTabKey = tab.key;
+						codeTabs.activeKey = tab.key;
 					}
 				}))
 			) {
 				return;
 			}
-			tab.originalValue = tab.content;
-			tab.language = getPropertyLanguage({ ...row, value: tab.content }, tab.id);
+			tab.originalValue = applied;
+			tab.language = getPropertyLanguage({ ...row, value: applied }, tab.id);
 		} finally {
 			saving = false;
 			onMutationBusyChange(false, handled);
@@ -966,15 +974,16 @@
 		let handled = false;
 		onMutationBusyChange(true);
 		try {
+			const applied = tab.content;
 			const result = await call('studio.source.Set', {
 				id: tab.id,
-				content: tab.content,
+				content: applied,
 				revision: tab.revision ?? ''
 			});
 			// a Flow source answers its revision and whether its working copy is unsaved
 			const flowSource = typeof result?.dirty === 'boolean';
 			if (result?.done || flowSource) {
-				tab.originalValue = tab.content;
+				tab.originalValue = applied;
 				tab.revision = String(result.revision ?? '');
 				tab.changedElsewhere = false;
 				if (flowSource) {
@@ -1076,11 +1085,14 @@
 	{#if editorTabs.length > 0}
 		<div class="studio-editor__tabs layout-x-none" role="tablist" aria-label="Open editors">
 			{#each editorTabs as tab (tab.key)}
-				<div class="studio-editor__tab" class:studio-editor__tab--active={tab.key === activeTabKey}>
+				<div
+					class="studio-editor__tab"
+					class:studio-editor__tab--active={tab.key === codeTabs.activeKey}
+				>
 					<button
 						type="button"
 						role="tab"
-						aria-selected={tab.key === activeTabKey}
+						aria-selected={tab.key === codeTabs.activeKey}
 						class="studio-editor__tab-main"
 						title={tab.debugLabel ?? `${tab.displayName} - ${tab.id}`}
 						onclick={() => selectEditorTab(tab)}
