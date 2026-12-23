@@ -270,6 +270,30 @@ public final class DboRemoval {
 		return response.put("done", true);
 	}
 
+	/**
+	 * The files of a renamed Flow follow it, as working copies: the save of the project writes its learned
+	 * schemas under its new name and deletes the ones, and the FlowScript, of its former name.
+	 */
+	static void renamedFlow(Flow flow, String oldName) throws Exception {
+		var project = flow.getProject();
+		var flowEngine = project.getFlowEngine();
+		if (flowEngine == null) {
+			return;
+		}
+		// the Flow writes this file itself: it may be a former name it takes back
+		flowEngine.discardSource(flow.getFlowSourceFile().getPath());
+		var schemas = new java.util.HashMap<String, String>();
+		var removals = orphanFlowSources(project, oldName);
+		var oldFolder = File.separator + "schemas" + File.separator + oldName + File.separator;
+		for (var path : removals) {
+			if (path.contains(oldFolder) && flowEngine.hasSource(path)) {
+				schemas.put(path.replace(oldFolder, File.separator + "schemas" + File.separator + flow.getName() + File.separator),
+						flowEngine.getSource(path));
+			}
+		}
+		flowEngine.applySourceChanges(schemas, removals);
+	}
+
 	private static JSONArray relativePaths(Project project, List<String> sources) throws Exception {
 		var root = project.getDirFile().getCanonicalPath();
 		var paths = new JSONArray();

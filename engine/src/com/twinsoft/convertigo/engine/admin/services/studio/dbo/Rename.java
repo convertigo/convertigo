@@ -20,20 +20,28 @@
 package com.twinsoft.convertigo.engine.admin.services.studio.dbo;
 
 
+import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
 
+import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.RequestableObject;
+import com.twinsoft.convertigo.beans.flow.Flow;
+import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
+import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
+import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
+import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
 @ServiceDefinition(
 		name = "Rename",
@@ -83,8 +91,17 @@ public class Rename extends JSonService {
 		boolean done = false;
 		JSONArray ids = new JSONArray();
 		DatabaseObject dbo = resolveTarget(id);
-		if (dbo instanceof com.twinsoft.convertigo.beans.flow.FlowVirtualObject virtual) {
-			if (!com.twinsoft.convertigo.engine.flow.FlowStudioSupport.canRenameVirtualObject(virtual)) {
+		// an input of the header of a Flow has a variable, which other objects use by its name: both are renamed as one
+		var inputId = "";
+		if (dbo instanceof FlowVirtualObject node) {
+			var variable = FlowStudioSupport.inputVariable(node);
+			if (variable != null) {
+				inputId = node.getParent().getFullQName() + "." + newName;
+				dbo = variable;
+			}
+		}
+		if (dbo instanceof FlowVirtualObject virtual) {
+			if (!FlowStudioSupport.canRenameVirtualObject(virtual)) {
 				throw new com.twinsoft.convertigo.engine.EngineException("This projected object does not support renaming.");
 			}
 			var result = renameVirtual(virtual, newName);
@@ -130,25 +147,52 @@ public class Rename extends JSonService {
 				// the tree of the Eclipse Studio renames it
 				Project.checkName(newName);
 				if (!newName.equals(project.getName())
-						&& com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.existsProject(newName)) {
+						&& Engine.theApp.databaseObjectsManager.existsProject(newName)) {
 					throw new ServiceException("The project \"" + newName + "\" already exists.");
 				}
 				com.twinsoft.convertigo.engine.mobile.MobileBuilder.releaseBuilder(project);
-				com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.renameProject(project, newName, true);
+				Engine.theApp.databaseObjectsManager.renameProject(project, newName, true);
 				done = true;
 				response.put("id", project.getName());
 				ids.put(project.getName());
 			} else {
 				String oldName = dbo.getName();
 				
+				var target = (dbo instanceof RequestableVariable ? dbo.getParent() : dbo).getQName();
+				var input = dbo instanceof RequestableVariable && dbo.getParent() instanceof Flow flow
+						? FlowStudioSupport.inputNode(flow, oldName) : null;
+				
+				// read before the rename, the file is named after the Flow
+				var source = dbo instanceof Flow flow ? flow.getFlowSource() : null;
+				
 				// changes bean name and does the refactoring
 				done = DboUtils.changeBeanName(ids, dbo, oldName, newName, update);
+				
+				if (done && dbo instanceof Flow flow && !oldName.equals(flow.getName())) {
+					DboRemoval.renamedFlow(flow, oldName);
+					// its function has the name of the Flow
+					flow.setFlowSource(source.replaceFirst("(?m)^function " + java.util.regex.Pattern.quote(oldName) + "\\(",
+							java.util.regex.Matcher.quoteReplacement("function " + flow.getName() + "(")));
+				}
+				
+				if (done && input != null) {
+					// the header and the code of the Flow, which the variables of its inputs follow
+					try {
+						renameVirtual(input, dbo.getName());
+					} catch (Exception e) {
+						dbo.setName(oldName);
+						throw e;
+					}
+				}
+				if (done) {
+					response.put("requestableProjectionId", renameInFlows(dbo, target, oldName, update));
+				}
 				
 				// notify for app generation
 				if (done) {
 					BuilderUtils.dboChanged(dbo, "name", oldName, newName);
 					// the name the object took: a normalized one, or one with a number when it was taken
-					response.put("id", dbo.getFullQName());
+					response.put("id", inputId.isEmpty() ? dbo.getFullQName() : inputId);
 				}
 			}
 		}
@@ -157,11 +201,36 @@ public class Rename extends JSonService {
 		response.put("ids", ids);
 	}
 
+	/**
+	 * Updates the nodes of the Flows and of the pages that name the renamed object, or that send it as an input.
+	 * @param target the former qualified name of the object, or the one of the requestable of a variable
+	 * @return the projects changed, whose tree is to be read again
+	 */
+	private static JSONArray renameInFlows(DatabaseObject dbo, String target, String oldName, String update) throws Exception {
+		var changed = new JSONArray();
+		if (!(dbo instanceof RequestableObject || dbo instanceof Connector || dbo instanceof RequestableVariable)
+				|| !"UPDATE_LOCAL".equals(update) && !"UPDATE_ALL".equals(update)) {
+			return changed;
+		}
+		// only its transactions are named with a connector
+		var end = dbo instanceof Connector ? "." : "";
+		var projects = Engine.theApp.databaseObjectsManager;
+		for (var name : "UPDATE_ALL".equals(update) ? projects.getAllProjectNamesList(true) : List.of(dbo.getProject().getName())) {
+			var project = projects.getOriginalProjectByName(name);
+			if (project != null && (dbo instanceof RequestableVariable
+					? FlowStudioSupport.renameSentInput(project, target, oldName, dbo.getName())
+					: FlowStudioSupport.renameTarget(project, target + end, dbo.getQName() + end))) {
+				changed.put(name);
+			}
+		}
+		return changed;
+	}
+
 	protected DatabaseObject resolveTarget(String id) throws Exception {
 		return DboUtils.findDbo(id);
 	}
 
-	protected JSONObject renameVirtual(com.twinsoft.convertigo.beans.flow.FlowVirtualObject object, String name) throws Exception {
-		return com.twinsoft.convertigo.engine.flow.FlowStudioSupport.renameVirtualObject(object, name);
+	protected JSONObject renameVirtual(FlowVirtualObject object, String name) throws Exception {
+		return FlowStudioSupport.renameVirtualObject(object, name);
 	}
 }

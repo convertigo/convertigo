@@ -25,9 +25,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 import org.apache.commons.io.FileUtils;
 import org.codehaus.jettison.json.JSONArray;
@@ -40,8 +42,10 @@ import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.references.ProjectSchemaReference;
+import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
+import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 
 public class FlowStudioSupport {
 
@@ -794,6 +798,105 @@ public class FlowStudioSupport {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	/** The nodes of the Flows and of the FlowEngine of a project, with the object each one names. */
+	public static void walkTargets(DatabaseObject root, BiConsumer<FlowVirtualObject, String> consumer) throws Exception {
+		new WalkHelper() {
+			{
+				walkFlowVirtualObjects = true;
+			}
+
+			@Override
+			protected void walk(DatabaseObject object) throws Exception {
+				if (object instanceof FlowVirtualObject node) {
+					var name = targetName(node);
+					if (!name.isEmpty()) {
+						consumer.accept(node, name);
+					}
+				}
+				super.walk(object);
+			}
+		}.init(root);
+	}
+
+	/**
+	 * The nodes of a project that name a renamed sequence, Flow, transaction or connector name it under its new name,
+	 * written as they were (".Seq" stays relative to its project).
+	 * @param oldName its former qualified name: "project.Seq", "project.Conn.Tx", or "project.Conn." for a connector, which
+	 * a sequence of the same name does not follow
+	 * @return whether a node changed
+	 */
+	public static boolean renameTarget(DatabaseObject root, String oldName, String newName) throws Exception {
+		var nodes = new LinkedHashMap<FlowVirtualObject, String>();
+		walkTargets(root, (node, name) -> {
+			if (node.isDefinitionWritable() && (name.equals(oldName) || oldName.endsWith(".") && name.startsWith(oldName))) {
+				nodes.put(node, newName + name.substring(oldName.length()));
+			}
+		});
+		for (var entry : nodes.entrySet()) {
+			var node = entry.getKey();
+			var name = entry.getValue();
+			var local = name.substring(name.indexOf('.') + 1);
+			if (node.getDefinitionProperty("requestable") instanceof String requestable && !requestable.isBlank()) {
+				node.setDefinitionProperty("requestable", requestable.strip().startsWith(".") ? "." + local : name);
+			} else {
+				node.setDefinitionProperty("flow", local);
+			}
+		}
+		return !nodes.isEmpty();
+	}
+
+	/** The nodes of a project that call a requestable send a renamed input under its new name. */
+	public static boolean renameSentInput(DatabaseObject root, String target, String oldName, String newName) throws Exception {
+		var calls = new ArrayList<FlowVirtualObject>();
+		walkTargets(root, (node, name) -> {
+			if (name.equals(target) && node.isDefinitionWritable()) {
+				calls.add(node);
+			}
+		});
+		var changed = false;
+		for (var call : calls) {
+			// a Flow sends an object, whose other inputs keep their rank
+			if (call.getDefinitionProperty("input") instanceof JSONObject input && input.has(oldName) && !input.has(newName)) {
+				var renamed = new JSONObject();
+				for (var keys = input.keys(); keys.hasNext();) {
+					var key = String.valueOf(keys.next());
+					renamed.put(key.equals(oldName) ? newName : key, input.get(key));
+				}
+				call.setDefinitionProperty("input", renamed);
+				changed = true;
+			}
+			// a page has a Variable for each one
+			for (var group : call.getDatabaseObjectChildren()) {
+				for (var child : group.getDatabaseObjectChildren()) {
+					if (child instanceof FlowVirtualObject variable && "Variable".equals(variable.getVirtualType())
+							&& oldName.equals(variable.getDefinitionProperty("name"))) {
+						variable.setDefinitionProperty("name", newName);
+						changed = true;
+					}
+				}
+			}
+		}
+		return changed;
+	}
+
+	/** The node of a Flow that declares an input in its header; null when it declares none of this name. */
+	public static FlowVirtualObject inputNode(Flow flow, String name) throws Exception {
+		for (var folder : flow.getFlowVirtualChildren()) {
+			for (var child : folder instanceof FlowVirtualObject ? folder.getDatabaseObjectChildren() : List.<DatabaseObject>of()) {
+				if (child instanceof FlowVirtualObject node && "input".equals(node.getVirtualKind()) && name.equals(virtualRenameValue(node))) {
+					return node;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** The variable of an input declared in the header of a Flow, from its node; null for another node. */
+	public static RequestableVariable inputVariable(FlowVirtualObject node) throws Exception {
+		return "input".equals(node.getVirtualKind()) && flowAuthoringRoot(node) instanceof Flow flow
+				&& flow.getVariable(virtualRenameValue(node)) instanceof RequestableVariable variable ? variable : null;
 	}
 
 	/** The object a node names, as an id of the tree (its full qname); empty when there is nothing to go to. */

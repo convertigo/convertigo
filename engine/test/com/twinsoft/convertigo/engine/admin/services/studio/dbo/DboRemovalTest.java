@@ -191,4 +191,37 @@ public class DboRemovalTest {
 		assertEquals("saved keep", Files.readString(kept));
 		assertFalse("nothing left to remove", DboRemoval.removeOrphanFlow(project, "SeedLab").getBoolean("done"));
 	}
+
+	@Test
+	public void theFilesOfARenamedFlowFollowItAtTheSaveOfTheProject() throws Exception {
+		var directory = folder.newFolder();
+		var source = directory.toPath().resolve("_flow/flows/Before.flow.js");
+		var schema = directory.toPath().resolve("_flow/schemas/Before/seed.out.schema.json");
+		Files.createDirectories(schema.getParent());
+		Files.createDirectories(source.getParent());
+		Files.writeString(source, "saved");
+		Files.writeString(schema, "{\"type\":\"object\"}");
+		var project = project(directory);
+		var flow = new Flow();
+		flow.setName("Before");
+		project.add(flow);
+
+		flow.setName("After");
+		DboRemoval.renamedFlow(flow, "Before");
+		assertTrue("a working copy until the save", Files.isRegularFile(source));
+		project.getFlowEngine().saveSources();
+		assertFalse(Files.exists(source));
+		assertFalse(Files.exists(schema));
+		assertEquals("{\"type\":\"object\"}",
+				Files.readString(directory.toPath().resolve("_flow/schemas/After/seed.out.schema.json")).strip());
+
+		// it takes its former name back
+		Files.createDirectories(source.getParent());
+		Files.writeString(source.resolveSibling("After.flow.js"), "saved by the Flow");
+		flow.setName("Before");
+		DboRemoval.renamedFlow(flow, "After");
+		project.getFlowEngine().saveSources();
+		assertTrue(Files.isRegularFile(schema));
+		assertFalse(Files.exists(directory.toPath().resolve("_flow/schemas/After/seed.out.schema.json")));
+	}
 }

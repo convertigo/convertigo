@@ -10,12 +10,18 @@
 package com.twinsoft.convertigo.beans.flow;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
+import java.util.List;
+
+import org.codehaus.jettison.json.JSONException;
 import org.junit.Test;
 
 import com.twinsoft.convertigo.beans.core.Connector;
+import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.Sequence;
 import com.twinsoft.convertigo.beans.core.Transaction;
@@ -112,5 +118,74 @@ public class FlowStudioTargetTest {
 		assertEquals("", FlowStudioSupport.targetObjectId(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"Removed\"}}")));
 		// a project that is not loaded is not loaded for a menu
 		assertEquals("", FlowStudioSupport.targetObjectId(node("{\"props\":{\"requestable\":\"lib_Auth.Login\"}}")));
+	}
+
+	/** A writable node, which keeps what is written in its definition, and its nodes. */
+	private static FlowVirtualObject writable(String type, String definition, DatabaseObject... children) {
+		var project = new Project() {
+			@Override
+			public String getName() {
+				return "Shop";
+			}
+		};
+		return new FlowVirtualObject(project, "node", "node", type, "nodes[0]", "", definition) {
+			@Override
+			public Project getProject() {
+				return project;
+			}
+
+			@Override
+			public boolean isDefinitionWritable() {
+				return true;
+			}
+
+			@Override
+			public void setDefinitionProperty(String key, Object value) throws EngineException {
+				try {
+					var definition = getDefinitionObject();
+					definition.getJSONObject("props").put(key, value);
+					setDefinition(definition.toString());
+				} catch (JSONException e) {
+					throw new EngineException("test", e);
+				}
+			}
+
+			@Override
+			public List<DatabaseObject> getDatabaseObjectChildren() {
+				return List.of(children);
+			}
+		};
+	}
+
+	@Test public void theNodesThatNameARenamedRequestableFollowIt() throws Exception {
+		var local = writable("flow.call", "{\"props\":{\"requestable\":\".Orders\"}}");
+		var qualified = writable("flow.call", "{\"props\":{\"requestable\":\"Shop.Orders\"}}");
+		var called = writable("flow.call", "{\"block\":\"flow.call\",\"props\":{\"flow\":\"Orders\"}}");
+		var other = writable("flow.call", "{\"props\":{\"requestable\":\".Orders2\"}}");
+		var transaction = writable("flow.call", "{\"props\":{\"requestable\":\".Orders.List\"}}");
+		var root = writable("flow", "{}", local, qualified, called, other, transaction);
+		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
+		assertEquals(".Sales", local.getDefinitionProperty("requestable"));
+		assertEquals("Shop.Sales", qualified.getDefinitionProperty("requestable"));
+		assertEquals("Sales", called.getDefinitionProperty("flow"));
+		assertEquals(".Orders2", other.getDefinitionProperty("requestable"));
+		// the connector of the same name is another object
+		assertEquals(".Orders.List", transaction.getDefinitionProperty("requestable"));
+		assertTrue(FlowStudioSupport.renameTarget(root, "Shop.Orders.", "Shop.Erp."));
+		assertEquals(".Erp.List", transaction.getDefinitionProperty("requestable"));
+		assertFalse(FlowStudioSupport.renameTarget(root, "Shop.Orders", "Shop.Sales"));
+	}
+
+	@Test public void theCallsOfARequestableSendARenamedInput() throws Exception {
+		var sent = writable("flow.call", "{\"props\":{\"requestable\":\".Orders\",\"input\":{\"id\":1,\"day\":2}}}");
+		var variable = writable("Variable", "{\"props\":{\"name\":\"id\",\"value\":\"3\"}}");
+		var page = writable("CallSequence", "{\"props\":{\"requestable\":\".Orders\"}}", writable("slot", "[]", variable));
+		var elsewhere = writable("flow.call", "{\"props\":{\"requestable\":\".Other\",\"input\":{\"id\":1}}}");
+		var root = writable("flow", "{}", sent, page, elsewhere);
+		assertTrue(FlowStudioSupport.renameSentInput(root, "Shop.Orders", "id", "orderId"));
+		assertEquals("{\"orderId\":1,\"day\":2}", sent.getDefinitionProperty("input").toString());
+		assertEquals("orderId", variable.getDefinitionProperty("name"));
+		assertEquals("{\"id\":1}", elsewhere.getDefinitionProperty("input").toString());
+		assertFalse(FlowStudioSupport.renameSentInput(root, "Shop.Orders", "id", "orderId"));
 	}
 }
