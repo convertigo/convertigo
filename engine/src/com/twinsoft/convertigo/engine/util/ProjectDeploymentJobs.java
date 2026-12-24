@@ -461,8 +461,9 @@ public final class ProjectDeploymentJobs {
 			active.remove(id);
 		}
 
-		private synchronized void beat() {
-			saveQuietly();
+		synchronized void beat() {
+			// one may wait for the end of the deployment, whose record is then final
+			if (endedAt == 0) saveQuietly();
 		}
 
 		public synchronized Snapshot snapshot() {

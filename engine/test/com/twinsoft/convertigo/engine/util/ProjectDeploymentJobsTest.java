@@ -202,6 +202,17 @@ public class ProjectDeploymentJobsTest {
 		assertEquals(ProjectDeploymentJobs.SUCCEEDED, other.read(job.id()).state());
 	}
 
+	@Test public void leavesTheRecordOfAnEndedDeploymentToAHeartbeatThatWaitedForItsEnd() throws Exception {
+		var jobs = new ProjectDeploymentJobs(folder.newFolder().toPath(), "pod-a", 60_000, 60_000);
+		var job = jobs.create("DeployBundle", "admin", true, FILES, "sha256:1");
+		job.running();
+		job.end(ProjectDeploymentJobs.SUCCEEDED, "");
+		long ended = jobs.read(job.id()).updatedAt();
+		Thread.sleep(5);
+		job.beat();
+		assertEquals(ended, jobs.read(job.id()).updatedAt());
+	}
+
 	@Test public void neverListsATemporaryOrForeignFile() throws Exception {
 		Path root = folder.newFolder().toPath();
 		var jobs = new ProjectDeploymentJobs(root, "pod-a", 60_000, 60_000);
