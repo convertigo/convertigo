@@ -3413,6 +3413,36 @@ test('admin asks before leaving or closing a project with unsaved properties', a
 	await expect(question).toHaveCount(0);
 });
 
+test('admin closes the export of a project once its archive is received', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/projects.ExportOptions', (route) =>
+		route.fulfill({
+			json: { admin: { options: { option: [{ name: 'includeStubs', display: 'Include stubs' }] } } }
+		})
+	);
+	let refused = true;
+	await page.route('**/admin/services/projects.Export', (route) =>
+		refused
+			? route.fulfill({ status: 500, json: { error: { message: 'The export failed' } } })
+			: route.fulfill({
+					headers: { 'content-disposition': `attachment; filename="${projectName}.car"` },
+					contentType: 'application/octet-stream',
+					body: 'archive'
+				})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Export project').click();
+	const dialog = page.getByRole('dialog').filter({ hasText: 'Include stubs' });
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	await expect(page.getByText('The export failed').first()).toBeVisible();
+	await expect(dialog).toBeVisible();
+	refused = false;
+	const download = page.waitForEvent('download');
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	expect((await download).suggestedFilename()).toBe(`${projectName}.car`);
+	await expect(dialog).toHaveCount(0);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
