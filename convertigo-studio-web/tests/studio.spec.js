@@ -3582,6 +3582,23 @@ test('admin shows and keeps the roles given to a user out of the console', async
 	]);
 });
 
+test('admin tells that the session has ended before asking the login', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	await expect(page.getByRole('button', { name: 'Delete All' })).toBeEnabled();
+	await page.route('**/admin/services/**', (route) =>
+		route.fulfill({
+			json: route.request().url().includes('engine.CheckAuthentication')
+				? { admin: { authenticated: false } }
+				: { error: 'Authentication failure: user not logged in' }
+		})
+	);
+	await page.getByRole('button', { name: 'Delete All' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+	await expect(page.getByLabel('Username')).toBeVisible();
+	await expect(page.getByText('Your session has ended. Log in again to go on.')).toHaveCount(1);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

@@ -416,6 +416,7 @@ function handleStateMessage(res, service, showFeedback = true) {
 				if (Authentication.loggingOut) {
 					return;
 				}
+				const hadSession = Authentication.authenticated;
 				Authentication.checkAuthentication().finally(() => {
 					if (!browser) {
 						return;
@@ -428,6 +429,13 @@ function handleStateMessage(res, service, showFeedback = true) {
 					const isDashboardRoute = location.pathname.startsWith(resolve('/dashboard/'));
 					if (!Authentication.authenticated) {
 						if (!isLoginRoute) {
+							if (hadSession) {
+								toaster.error({
+									id: 'session-ended',
+									description: 'Your session has ended. Log in again to go on.',
+									duration: 15000
+								});
+							}
 							const redirect = encodeURIComponent(location.pathname + location.search);
 							goto(`${resolve('/login/')}${redirect ? `?redirect=${redirect}` : ''}`);
 						}
