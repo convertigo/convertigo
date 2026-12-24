@@ -1954,6 +1954,40 @@ test('admin shows an error over a dialog and keeps what is typed in it', async (
 	await expect(dialog).toHaveCount(0);
 });
 
+test('admin shows and keeps the roles given to a user out of the console', async ({ page }) => {
+	await mockStudioServices(page);
+	const roles = ['LOGS_VIEW', 'LOGS_CONFIG'].map((name) => ({ name }));
+	/** @type {string[][]} */
+	const saved = [];
+	await page.route('**/admin/services/roles.*', (route) => {
+		if (serviceName(route.request().url()) === 'roles.Edit') {
+			saved.push(new URLSearchParams(route.request().postData() ?? '').getAll('roles'));
+			return route.fulfill({ json: { admin: { response: { state: 'success' } } } });
+		}
+		const role = ['LOGS_VIEW', 'MONITOR_AGENT', 'WEB_ADMIN'].map((name) => ({ name }));
+		return route.fulfill({
+			json: { admin: { users: { user: [{ name: 'operator', role }] }, roles: { role: roles } } }
+		});
+	});
+	await page.goto('/admin/roles/');
+	const row = page.locator('tr', { hasText: 'operator' });
+	await expect(row).toContainText('Web Admin');
+	await expect(row).toContainText('Monitor Agent');
+	await row.getByRole('button', { name: 'Edit user' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	await row.getByRole('button', { name: 'Edit user' }).click();
+	await dialog.getByText('Web Admin', { exact: true }).click();
+	await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	const given = saved.map((names) => names.filter((name) => name.trim()).sort());
+	expect(given).toEqual([
+		['LOGS_VIEW', 'MONITOR_AGENT', 'WEB_ADMIN'],
+		['LOGS_VIEW', 'MONITOR_AGENT']
+	]);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
