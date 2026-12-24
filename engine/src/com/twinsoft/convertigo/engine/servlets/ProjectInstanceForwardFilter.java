@@ -33,9 +33,12 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.enums.HeaderName;
+import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.RedisInstanceDiscovery;
 import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
+import com.twinsoft.convertigo.engine.util.HttpUtils;
 
 /**
  * For clustered usage (Redis session store), sends the requests of a session to the instance its pin names
@@ -134,6 +137,7 @@ public class ProjectInstanceForwardFilter implements Filter {
 			AdminInstanceForwardFilter.respondUnreachable(response, pin.instance, localInstance, baseUrl,
 					new IOException("Pinned instance is not registered in Redis (discovery entry expired or unavailable)"),
 					HEADER_INSTANCE_PIN, pin.name);
+			applyCorsHeaders(request, response);
 			return;
 		}
 
@@ -141,14 +145,28 @@ public class ProjectInstanceForwardFilter implements Filter {
 		if (targetUrl == null) {
 			AdminInstanceForwardFilter.respondUnreachable(response, pin.instance, localInstance, baseUrl,
 					new IOException("Pinned instance has an invalid URL"));
+			applyCorsHeaders(request, response);
 			return;
 		}
 		response.setHeader(HEADER_INSTANCE_PIN, pin.name);
+		applyCorsHeaders(request, response);
 		// a stopped instance stays registered until its discovery entry expires (30 s): a release pin does not wait for it
 		if (!AdminInstanceForwardFilter.forward(request, response, targetUrl, baseUrl, pin.instance, localInstance, forwardedBy, -1,
 				pin.releasesWhenLost(), true)) {
 			release(request, response, chain, session, pin, localInstance, "does not accept connections");
+		} else if (!response.containsHeader(HeaderName.AccessControlAllowOrigin.value())) {
+			// an error answered here has reset the response
+			applyCorsHeaders(request, response);
 		}
+	}
+
+	/**
+	 * The CORS headers of a request that is not served here: HttpURLConnection never sends its Origin, the instance that
+	 * answers does not know that they are needed.
+	 */
+	private static void applyCorsHeaders(HttpServletRequest request, HttpServletResponse response) {
+		RequestAttribute.corsOrigin.remove(request);
+		HttpUtils.applyCorsHeaders(request, response);
 	}
 
 	private static void release(HttpServletRequest request, HttpServletResponse response, FilterChain chain, HttpSession session,
@@ -158,6 +176,8 @@ public class ProjectInstanceForwardFilter implements Filter {
 				+ "' " + why + ": pin released, request served by " + localInstance);
 		response.setHeader(HEADER_INSTANCE_RELEASED, pin.instance);
 		request.setAttribute(ATTRIBUTE_INSTANCE_RELEASED, pin.instance);
+		// the failed forward has reset the response: the CORS headers are set again
+		RequestAttribute.corsOrigin.remove(request);
 		chain.doFilter(request, response);
 	}
 
