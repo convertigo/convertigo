@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { PROJECT_TEMPLATES, projectNameError, projectTemplateSettings } from './projectTemplates';
 
 	/**
@@ -170,7 +171,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

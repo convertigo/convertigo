@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, toaster } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * @typedef {{ name: string, label: string, description: string, group: string, custom?: boolean, checked: boolean }} VariableOption
@@ -99,7 +100,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

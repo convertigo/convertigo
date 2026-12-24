@@ -1,6 +1,7 @@
 <script>
 	import Light from '#lib/common/Light.svelte.js';
 	import { untrack } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { pscOfMessage, registration, registrationUrl, savePsc } from './registration.svelte.js';
 	import StudioProxyDialog from './StudioProxyDialog.svelte';
 
@@ -76,7 +77,7 @@
 
 <svelte:window onmessage={onMessage} />
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

@@ -1,5 +1,6 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { resolveConflict } from './treeMerge.svelte.js';
 
 	/**
@@ -154,7 +155,7 @@
 {/snippet}
 
 {#if conflict}
-	<div class="studio-dialog" role="presentation" use:portal onclick={onClose}>
+	<div class="studio-dialog" role="presentation" use:dialogBackdrop use:portal onclick={onClose}>
 		<div
 			class="studio-dialog__box studio-file-merge"
 			role="dialog"

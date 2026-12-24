@@ -1,4 +1,5 @@
 <script>
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { formatLifetime, LIFETIME_MODES, parseLifetime, WEEK_DAYS } from './responseLifetime';
 
 	/**
@@ -33,7 +34,7 @@
 	let result = $derived(formatLifetime({ mode, seconds, time, day }));
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

@@ -2,6 +2,7 @@
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
 	import { untrack } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import {
 		initialSteps,
 		moveStep,
@@ -50,13 +51,6 @@
 	});
 
 	/**
-	 * @param {HTMLElement} node
-	 */
-	function focus(node) {
-		node.focus();
-	}
-
-	/**
 	 * Shows the dialog over the whole window, out of the view whose panel would contain it: in the body of
 	 * the document of the view, the Studio or a window the view was moved to.
 	 * @param {HTMLElement} node
@@ -72,14 +66,13 @@
 </script>
 
 {#if upstream}
-	<div class="studio-dialog" role="presentation" use:portal onclick={onClose}>
+	<div class="studio-dialog" role="presentation" use:dialogBackdrop use:portal onclick={onClose}>
 		<div
 			class="studio-dialog__box studio-rebase"
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="studio-rebase-title"
 			tabindex="-1"
-			use:focus
 			onclick={(event) => event.stopPropagation()}
 			onkeydown={(event) => {
 				event.stopPropagation();

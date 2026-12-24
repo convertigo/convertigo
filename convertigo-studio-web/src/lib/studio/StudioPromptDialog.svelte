@@ -1,4 +1,5 @@
 <script>
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { answerStudioPrompt, studioPromptState } from './studioPrompt.svelte.js';
 
 	/** the question the page asks, as window.prompt, which the desktop Studio does not support */
@@ -8,18 +9,15 @@
 	$effect.pre(() => {
 		value = request?.value ?? '';
 	});
-
-	/**
-	 * @param {HTMLInputElement} node
-	 */
-	function focus(node) {
-		node.focus();
-		node.select();
-	}
 </script>
 
 {#if request}
-	<div class="studio-dialog" role="presentation" onclick={() => answerStudioPrompt(null)}>
+	<div
+		class="studio-dialog"
+		role="presentation"
+		use:dialogBackdrop
+		onclick={() => answerStudioPrompt(null)}
+	>
 		<div
 			class="studio-dialog__box"
 			role="dialog"
@@ -41,7 +39,13 @@
 				<div class="studio-dialog__body">
 					<label class="studio-prompt__field">
 						<span id="studio-prompt-title">{request.message}</span>
-						<input class="input-common" bind:value use:focus />
+						<!-- svelte-ignore a11y_autofocus -->
+						<input
+							class="input-common"
+							bind:value
+							autofocus
+							onfocus={(event) => event.currentTarget.select()}
+						/>
 					</label>
 				</div>
 				<footer class="studio-dialog__footer">

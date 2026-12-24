@@ -1,6 +1,8 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
+	import { serviceErrorMessage } from '#lib/utils/serviceError.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * The version of a project and what its archive includes, asked before an export or a deployment as
@@ -55,7 +57,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

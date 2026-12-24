@@ -3,6 +3,7 @@
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
 	import { onMount } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { studioPreferences } from './studioPreferences.svelte.js';
 
 	/**
@@ -112,7 +113,7 @@
 	});
 </script>
 
-<div class="studio-marketplace" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-marketplace" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-marketplace__box"
 		role="dialog"

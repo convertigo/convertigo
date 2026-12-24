@@ -28,6 +28,7 @@
 	import { call } from '#lib/utils/service.js';
 	import { tick, untrack } from 'svelte';
 	import { flowTypeDisplayName } from './blockDefinition';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { trackPropertyApply } from './propertyApply.svelte.js';
 	import StudioBooleanField from './StudioBooleanField.svelte';
 	import StudioEmptyState from './StudioEmptyState.svelte';
@@ -1076,6 +1077,7 @@
 					<div
 						class="studio-properties__wide"
 						role="presentation"
+						use:dialogBackdrop
 						use:portal
 						onclick={() => (wideConflict = null)}
 					>

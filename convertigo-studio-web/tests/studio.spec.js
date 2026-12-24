@@ -1342,6 +1342,19 @@ test.describe('source control of several projects', () => {
 		await expect(apply).toBeEnabled();
 	});
 
+	test('the credentials a remote asks are typed at once', async ({ page }) => {
+		await openSourceControl(page, { remote: true, upstream: 'origin/main' });
+		await page.route('**/admin/services/studio.git.SourceControl', async (route) => {
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			if (params.get('action') !== 'fetch') return route.fallback();
+			await route.fulfill({
+				json: { repository: true, authRequired: true, remoteUrl: 'https://git.example/a.git' }
+			});
+		});
+		await page.getByRole('button', { name: 'Fetch', exact: true }).click();
+		await expect(page.getByRole('dialog').getByLabel('User')).toBeFocused();
+	});
+
 	test('an operation continued asks before it loses the changes not saved', async ({ page }) => {
 		/** @type {string[]} */
 		const questions = [];
@@ -5330,6 +5343,48 @@ test('studio goes from the mark of an object to the object below that has the pr
 	await expect(row(`${sequenceId}:st`).locator('xpath=..')).toHaveClass(
 		/studio-tree-node__row--selected/
 	);
+});
+
+test('studio dialogs take the keys as they open and stay when a text is selected out of them', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	const preferences = page.getByRole('dialog', { name: 'Studio preferences' });
+	const open = page.getByRole('button', { name: 'Studio preferences', exact: true });
+	await open.click();
+	await expect(preferences).toBeFocused();
+	// the Tab key stays in the dialog, both ways
+	await page.keyboard.press('Shift+Tab');
+	await expect(preferences.getByRole('button').last()).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(preferences.getByRole('checkbox').first()).toBeFocused();
+	// a dialog over another one gives the keys back to it
+	await preferences.getByRole('button', { name: 'Configure…' }).click();
+	const proxy = page.getByRole('dialog', { name: 'Network proxy' });
+	await expect(proxy).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(proxy).toHaveCount(0);
+	await expect(preferences).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(preferences).toHaveCount(0);
+	await expect(open).toBeFocused();
+
+	await expandTreeNode(page, projectName);
+	await selectTreeNode(page, `${projectName}/`);
+	await page.getByRole('button', { name: 'Actions for Files' }).click();
+	await page.getByRole('menuitem', { name: 'New file…' }).click();
+	const field = page.locator('[aria-labelledby="studio-prompt-title"]').getByRole('textbox');
+	await field.fill('a-long-name.txt');
+	const box = await field.boundingBox();
+	if (!box) throw new Error('No field');
+	await page.mouse.move(box.x + 60, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(5, box.y + box.height / 2, { steps: 4 });
+	await page.mouse.up();
+	await expect(field).toHaveValue('a-long-name.txt');
+	await page.mouse.click(5, box.y);
+	await expect(field).toHaveCount(0);
 });
 
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {

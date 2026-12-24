@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * Imports the BAPIs of the SAP repository of an SAP JCo connector as its transactions, as the design of
@@ -55,7 +56,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

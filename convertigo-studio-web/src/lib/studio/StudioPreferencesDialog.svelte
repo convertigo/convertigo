@@ -1,6 +1,7 @@
 <script>
 	import { call } from '#lib/utils/service.js';
 	import { onMount } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { setExperimentalFeatures } from './experimentalFeatures.svelte.js';
 	import { registration } from './registration.svelte.js';
 	import {
@@ -89,7 +90,7 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * The pictures of an application, as the Capture Manager of the Eclipse Studio: the capture of the
@@ -103,7 +104,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

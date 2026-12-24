@@ -1,6 +1,7 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, toaster } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * Creates or updates the translations files of an NGX application, as the Eclipse Studio does: the
@@ -99,7 +100,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

@@ -1,5 +1,6 @@
 <script>
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * Chooses the font of an NGX application, as the font editor of the Eclipse Studio: a font of the
@@ -125,7 +126,7 @@
 	{/if}
 </svelte:head>
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

@@ -1,5 +1,6 @@
 <script>
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { jsonPathPreview, parseJsonPath, parseSample, toJsonPath } from './nativeJson.js';
 	import { portal } from './portal.js';
 	import StudioJsonTree from './StudioJsonTree.svelte';
@@ -66,7 +67,13 @@
 	}
 </script>
 
-<div class="studio-json-path" role="presentation" use:portal onclick={() => onClose?.()}>
+<div
+	class="studio-json-path"
+	role="presentation"
+	use:dialogBackdrop
+	use:portal
+	onclick={() => onClose?.()}
+>
 	<div
 		class="studio-json-path__box"
 		role="dialog"

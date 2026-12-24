@@ -2,6 +2,7 @@
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
 	import { onMount } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { loadRegistration, registration } from './registration.svelte.js';
 	import { studioActivity } from './studioActivity.svelte.js';
 
@@ -180,7 +181,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"
@@ -244,14 +250,12 @@
 					{:else}
 						<label class="studio-dialog__field">
 							<span>Convertigo server</span>
-							<!-- svelte-ignore a11y_autofocus -->
 							<input
 								class="input-common"
 								list="studio-deploy-servers"
 								bind:value={server}
 								onchange={() => chooseServer(server)}
 								placeholder="myserver.example.com/convertigo"
-								autofocus
 							/>
 							<datalist id="studio-deploy-servers">
 								{#each servers as candidate (candidate.server)}

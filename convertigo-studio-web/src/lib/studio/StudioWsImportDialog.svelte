@@ -2,6 +2,7 @@
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, toaster } from '#lib/utils/service.js';
 	import { untrack } from 'svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * Imports a remote REST or SOAP web service into a project, as the web service reference wizards of
@@ -71,7 +72,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !busy && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !busy && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

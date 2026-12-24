@@ -1,5 +1,6 @@
 <script>
 	import Projects from '#lib/common/Projects.svelte.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { formatProjectReference, parseProjectReference } from './projectReference';
 
 	/**
@@ -37,7 +38,7 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

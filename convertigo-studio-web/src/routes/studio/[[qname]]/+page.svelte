@@ -20,6 +20,7 @@
 		setProjectsClosed
 	} from '#lib/studio/closedProjects.svelte.js';
 	import { implicitTransactionId } from '#lib/studio/defaultTransaction.js';
+	import { dialogBackdrop } from '#lib/studio/dialogBackdrop.js';
 	import {
 		areEquivalentDboObjectIds,
 		inferMovedObjectId,
@@ -4723,7 +4724,12 @@
 />
 
 {#if sourceChoice}
-	<div class="studio-source-choice" role="presentation" onclick={cancelSourceChoice}>
+	<div
+		class="studio-source-choice"
+		role="presentation"
+		use:dialogBackdrop
+		onclick={cancelSourceChoice}
+	>
 		<div
 			class="studio-source-choice__dialog layout-y-stretch-low"
 			role="dialog"
@@ -5012,7 +5018,7 @@
 
 {#if additionsChoice}
 	{@const { additions } = additionsChoice}
-	<div class="studio-source-choice" role="presentation" onclick={closeAdditions}>
+	<div class="studio-source-choice" role="presentation" use:dialogBackdrop onclick={closeAdditions}>
 		<div
 			class="studio-source-choice__dialog studio-source-choice__dialog--wide studio-source-choice__dialog--tall layout-y-stretch-low"
 			role="dialog"
@@ -5042,7 +5048,12 @@
 {/if}
 
 {#if renameChoice}
-	<div class="studio-source-choice" role="presentation" onclick={() => answerRenameChoice(null)}>
+	<div
+		class="studio-source-choice"
+		role="presentation"
+		use:dialogBackdrop
+		onclick={() => answerRenameChoice(null)}
+	>
 		<div
 			class="studio-source-choice__dialog layout-y-stretch-low"
 			class:studio-source-choice__dialog--wide={renameChoice.request.usages}

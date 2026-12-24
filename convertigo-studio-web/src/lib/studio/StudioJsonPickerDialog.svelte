@@ -1,6 +1,7 @@
 <script>
 	import AutoSvg from '#lib/utils/AutoSvg.svelte';
 	import { call, getUrl, toaster } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import {
 		parseJavaScript,
 		parseSample,
@@ -161,7 +162,13 @@
 	}
 </script>
 
-<div class="studio-json-picker" role="presentation" use:portal onclick={() => onClose?.()}>
+<div
+	class="studio-json-picker"
+	role="presentation"
+	use:dialogBackdrop
+	use:portal
+	onclick={() => onClose?.()}
+>
 	<div
 		class="studio-json-picker__box"
 		role="dialog"

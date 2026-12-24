@@ -1,5 +1,6 @@
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * The credentials a remote asks to fetch, pull or push: a user and a password or a token, which the
@@ -22,13 +23,6 @@
 	});
 
 	/**
-	 * @param {HTMLInputElement} node
-	 */
-	function focus(node) {
-		node.focus();
-	}
-
-	/**
 	 * Shows the dialog over the whole window, out of the view whose panel would contain it.
 	 * @param {HTMLElement} node
 	 */
@@ -43,7 +37,13 @@
 </script>
 
 {#if url}
-	<div class="studio-dialog" role="presentation" use:portal onclick={() => onAnswer(null)}>
+	<div
+		class="studio-dialog"
+		role="presentation"
+		use:dialogBackdrop
+		use:portal
+		onclick={() => onAnswer(null)}
+	>
 		<div
 			class="studio-dialog__box"
 			role="dialog"
@@ -70,7 +70,8 @@
 					<small class="studio-credentials__url">{url}</small>
 					<label class="studio-credentials__field">
 						<span>User</span>
-						<input class="input-common" autocomplete="username" bind:value={username} use:focus />
+						<!-- svelte-ignore a11y_autofocus -->
+						<input class="input-common" autocomplete="username" bind:value={username} autofocus />
 					</label>
 					<label class="studio-credentials__field">
 						<span>Password or token</span>

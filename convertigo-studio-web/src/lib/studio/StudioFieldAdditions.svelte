@@ -41,11 +41,6 @@
 		await onLike(select.value);
 		select.value = additions.like;
 	}
-
-	/** @param {HTMLElement} node */
-	function focus(node) {
-		node.focus();
-	}
 </script>
 
 {#snippet notes(/** @type {ReturnType<typeof usagesBySource>} */ list)}
@@ -64,11 +59,12 @@
 <div class="studio-field-additions layout-y-stretch-low">
 	<label class="studio-field-additions__like">
 		<span>Like which field?</span>
+		<!-- svelte-ignore a11y_autofocus -->
 		<select
 			class="input-common"
 			value={additions.like}
 			disabled={busy}
-			use:focus
+			autofocus
 			onchange={changeLike}
 		>
 			{#each additions.fields ?? [] as name (name)}

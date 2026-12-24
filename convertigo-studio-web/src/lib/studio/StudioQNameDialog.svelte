@@ -1,5 +1,6 @@
 <script>
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * Chooses a type or an element of the schemas of the project for a qualified name property, as the
@@ -74,7 +75,7 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => onClose?.()}>
+<div class="studio-dialog" role="presentation" use:dialogBackdrop onclick={() => onClose?.()}>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

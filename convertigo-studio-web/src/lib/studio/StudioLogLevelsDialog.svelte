@@ -1,6 +1,7 @@
 <script>
 	import PropertyType from '#lib/admin/components/PropertyType.svelte';
 	import Configuration from '#lib/admin/Configuration.svelte.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 
 	/**
 	 * The levels of the logs of the engine, as the "Configure Log level" of the engine log view of the
@@ -39,7 +40,12 @@
 	}
 </script>
 
-<div class="studio-dialog" role="presentation" onclick={() => !saving && onClose?.()}>
+<div
+	class="studio-dialog"
+	role="presentation"
+	use:dialogBackdrop
+	onclick={() => !saving && onClose?.()}
+>
 	<div
 		class="studio-dialog__box"
 		role="dialog"

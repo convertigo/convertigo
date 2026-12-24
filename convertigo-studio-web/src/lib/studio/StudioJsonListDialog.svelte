@@ -1,5 +1,6 @@
 <script>
 	import { call } from '#lib/utils/service.js';
+	import { dialogBackdrop } from './dialogBackdrop.js';
 	import { jsonListFields, jsonListValue, parseJsonList } from './nativeJson.js';
 	import { portal } from './portal.js';
 
@@ -96,7 +97,13 @@
 	}
 </script>
 
-<div class="studio-json-list" role="presentation" use:portal onclick={() => onClose?.()}>
+<div
+	class="studio-json-list"
+	role="presentation"
+	use:dialogBackdrop
+	use:portal
+	onclick={() => onClose?.()}
+>
 	<div
 		class="studio-json-list__box"
 		role="dialog"

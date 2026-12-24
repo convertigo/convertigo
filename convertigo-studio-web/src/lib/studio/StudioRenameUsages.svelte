@@ -15,11 +15,6 @@
 	let refused = $derived(usages.unsure.length > 0);
 	let shown = $derived(usagesBySource(refused ? usages.unsure : usages.change));
 	let kept = $derived(usagesBySource(usages.other));
-
-	/** @param {HTMLButtonElement} node */
-	function focus(node) {
-		node.focus();
-	}
 </script>
 
 {#snippet sources(/** @type {ReturnType<typeof usagesBySource>} */ list)}
@@ -53,7 +48,8 @@
 		</details>
 	{/if}
 	<footer class="layout-x-end-low">
-		<button type="button" class="button-secondary" use:focus onclick={() => onAnswer(false)}>
+		<!-- svelte-ignore a11y_autofocus -->
+		<button type="button" class="button-secondary" autofocus onclick={() => onAnswer(false)}>
 			{refused ? 'Close' : 'Cancel'}
 		</button>
 		{#if !refused}
