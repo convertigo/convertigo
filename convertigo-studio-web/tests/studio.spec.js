@@ -3169,6 +3169,72 @@ test('configuration keeps pending edits when the server rejects the save', async
 	await expect(save).toBeEnabled();
 });
 
+/**
+ * Serves one FullSync design document; state.readable false makes its reading fail.
+ * @param {import('@playwright/test').Page} page
+ * @param {{ readable?: boolean, saved?: any[], document?: any }} state
+ */
+async function mockFullSync(page, state) {
+	const designDoc = {
+		_id: '_design/app',
+		_rev: '1-a',
+		language: 'javascript',
+		views: { by_date: { map: 'function (doc) { emit(doc.date); }' } }
+	};
+	await page.route('**/fullsync/**', async (route) => {
+		const request = route.request();
+		if (!['fetch', 'xhr'].includes(request.resourceType())) {
+			return route.fallback();
+		}
+		const { pathname } = new URL(request.url());
+		if (request.method() === 'PUT') {
+			state.saved?.push(pathname);
+			return route.fulfill({ json: { ok: true, id: 'doc', rev: '2-b' } });
+		}
+		if (pathname.endsWith('/doc')) {
+			return route.fulfill({ json: state.document });
+		}
+		if (state.readable === false) {
+			return route.fulfill({
+				status: 500,
+				json: { error: 'unavailable', reason: 'The database does not answer' }
+			});
+		}
+		return route.fulfill({
+			json: pathname.endsWith('/_design/app')
+				? designDoc
+				: { total_rows: 1, rows: [{ id: designDoc._id, key: designDoc._id, doc: designDoc }] }
+		});
+	});
+	// the preview server only has the prerendered pages of the placeholders
+	await page.route('**/admin/fullsync/db/**', (route) =>
+		route.request().resourceType() === 'document'
+			? route.continue({
+					url: new URL(
+						route.request().url().includes('/_design/')
+							? '/admin/fullsync/_/_design/_/_view/_/edit/'
+							: '/admin/fullsync/_/_/',
+						route.request().url()
+					).toString()
+				})
+			: route.fallback()
+	);
+}
+
+test('admin does not edit a FullSync view it could not read', async ({ page }) => {
+	const state = { readable: false };
+	await mockStudioServices(page);
+	await mockFullSync(page, state);
+	await page.goto('/admin/fullsync/db/_design/app/_view/by_date/edit/');
+	await expect(page.getByText('The database does not answer').first()).toBeVisible();
+	await expect(page.locator('.view-editor-form')).toHaveCount(0);
+	state.readable = true;
+	await page.getByRole('button', { name: 'Retry', exact: true }).click();
+	await expect(page.locator('input[name="viewEditorName"]')).toHaveValue('by_date');
+	await expect(page.locator('.view-editor-form')).toContainText('doc.date');
+	await expect(page.getByText('The database does not answer')).toHaveCount(0);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

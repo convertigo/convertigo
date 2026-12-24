@@ -151,6 +151,8 @@
 	);
 	let viewEditorNewDesignDocName = $state('');
 	let viewEditorLoadedKey = $state('');
+	/** the view could not be read: saving the editor would replace it */
+	let viewEditorUnread = $state(false);
 
 	let currentTab = $derived(section == 'mango' || section == 'index' ? section : 'all');
 	let currentMode = $derived(mode || '');
@@ -1513,6 +1515,7 @@
 		const stateKey = `${database}|${selectedDesignDocId}|${selectedViewName}`;
 		if (stateKey == viewEditorLoadedKey) return;
 		viewEditorLoadedKey = stateKey;
+		viewEditorUnread = false;
 
 		let designDocId = selectedDesignDocId;
 		let viewName = selectedViewName;
@@ -1520,8 +1523,11 @@
 		if (!designDoc && designDocId != 'new-doc') {
 			try {
 				designDoc = await getDesignDocument(database, designDocId);
-			} catch {
-				designDoc = null;
+			} catch (error) {
+				if (viewEditorLoadedKey != stateKey) return;
+				viewEditorUnread = true;
+				showError(error);
+				return;
 			}
 		}
 
@@ -2045,7 +2051,17 @@
 	{/if}
 
 	{#if currentTab == 'all'}
-		{#if isViewEditor}
+		{#if isViewEditor && viewEditorUnread}
+			<Button
+				label="Retry"
+				icon="mdi:refresh"
+				class="button-primary w-fit!"
+				onclick={() => {
+					lastError = '';
+					viewEditorLoadedKey = '';
+				}}
+			/>
+		{:else if isViewEditor}
 			<section class="fullsync-main-panel view-editor-panel">
 				<header class="view-editor-header">
 					<h3 class="text-xl font-semibold text-strong">
