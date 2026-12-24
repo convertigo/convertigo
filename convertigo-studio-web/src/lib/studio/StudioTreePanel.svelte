@@ -77,7 +77,6 @@
 	 *  onContextActionStart?: (event: { nodeId: string, action: any }) => void,
 	 *  canShowInFrontend?: (nodeId: string) => boolean,
 	 *  onShowInFrontend?: (nodeId: string) => void | Promise<void>,
-	 *  canRevealInPalette?: (nodeId: string) => boolean,
 	 *  onRevealInPalette?: (nodeId: string) => void | Promise<void>,
 	 *  canRevealBlockDefinition?: (nodeId: string) => boolean,
 	 *  onRevealBlockDefinition?: (nodeId: string) => void | Promise<void>,
@@ -111,7 +110,6 @@
 		onContextActionStart,
 		canShowInFrontend,
 		onShowInFrontend,
-		canRevealInPalette,
 		onRevealInPalette,
 		canRevealBlockDefinition,
 		onRevealBlockDefinition,
@@ -1671,7 +1669,6 @@
 				{onContextActionStart}
 				{canShowInFrontend}
 				{onShowInFrontend}
-				{canRevealInPalette}
 				{onRevealInPalette}
 				{canRevealBlockDefinition}
 				{onRevealBlockDefinition}

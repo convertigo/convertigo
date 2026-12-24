@@ -5541,6 +5541,48 @@ test('a row longer than the tree is selected without hiding the start of the oth
 	expect(await scrolled()).toBe(0);
 });
 
+test('a step shows its block in the palette from its menu', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.treeview.ContextMenu', (route) =>
+		route.fulfill({
+			json: {
+				items: [
+					{
+						id: 'studio.palette.reveal',
+						label: 'Reveal in palette',
+						group: 'Backend',
+						clientAction: 'palette.reveal',
+						enabled: true
+					}
+				]
+			}
+		})
+	);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: initStepId,
+				properties: {
+					P_JavaClass: {
+						name: 'P_JavaClass',
+						displayName: 'Java class',
+						category: 'Information',
+						value: 'com.twinsoft.convertigo.beans.steps.JsonFieldStep'
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await expandTreeNode(page, sequenceId);
+	await expandTreeNode(page, `${sequenceId}:st`);
+	await openTreeMenu(page, initStepId);
+	await page.getByRole('menuitem', { name: /^Reveal in palette/ }).click();
+	await expect(page.locator('[data-palette-item-key]:focus')).toContainText('JSON field');
+});
+
 test('the name shown for a button leaves the button it covers to the mouse', async ({ page }) => {
 	await mockStudioServices(page, { flowPicker: true });
 	await page.goto('/studio/');

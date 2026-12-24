@@ -32,7 +32,6 @@
 	 *  canRename?: boolean,
 	 *  canDelete?: boolean,
 	 *  canShowInFrontend?: boolean,
-	 *  canRevealInPalette?: boolean,
 	 *  canRevealDefinition?: boolean,
 	 *  canCopy?: boolean,
 	 *  canPaste?: boolean,
@@ -72,7 +71,6 @@
 		canRename = false,
 		canDelete = false,
 		canShowInFrontend = false,
-		canRevealInPalette = false,
 		canRevealDefinition = false,
 		canCopy = false,
 		canPaste = false,
@@ -323,9 +321,6 @@
 		return items.map((item) => {
 			if (item.clientAction === 'frontend.reveal') {
 				return { ...item, enabled: item.enabled !== false && canShowInFrontend };
-			}
-			if (item.clientAction === 'palette.reveal') {
-				return { ...item, enabled: item.enabled !== false && canRevealInPalette };
 			}
 			if (item.clientAction === 'definition.reveal') {
 				return { ...item, enabled: item.enabled !== false && canRevealDefinition };

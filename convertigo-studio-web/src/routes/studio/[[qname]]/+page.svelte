@@ -2142,13 +2142,10 @@
 		return isFrontendAuthoringNodeId(id);
 	}
 
-	function canRevealInPalette(id) {
-		return isFrontendAuthoringNodeId(id);
-	}
-
 	async function revealInPalette(id) {
 		const item = await resolveSelectedTreeDocumentation(id);
 		if (!item?.isBlockDefinition) {
+			toaster.info({ description: 'The palette does not hold this block.' });
 			return;
 		}
 		selectedTreeDocItem = item;
@@ -4394,7 +4391,6 @@
 		onContextActionStart={onStudioContextActionStart}
 		{canShowInFrontend}
 		onShowInFrontend={showInFrontend}
-		{canRevealInPalette}
 		onRevealInPalette={revealInPalette}
 		{canRevealBlockDefinition}
 		onRevealBlockDefinition={revealBlockDefinition}
