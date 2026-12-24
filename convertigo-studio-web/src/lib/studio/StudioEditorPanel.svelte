@@ -983,7 +983,10 @@
 			// a Flow source answers its revision and whether its working copy is unsaved
 			const flowSource = typeof result?.dirty === 'boolean';
 			if (result?.done || flowSource) {
-				tab.originalValue = applied;
+				tab.originalValue = typeof result.content === 'string' ? result.content : applied;
+				if (tab.content === applied) {
+					tab.content = tab.originalValue;
+				}
 				tab.revision = String(result.revision ?? '');
 				tab.changedElsewhere = false;
 				if (flowSource) {

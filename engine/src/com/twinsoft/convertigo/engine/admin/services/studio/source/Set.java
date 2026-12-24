@@ -144,11 +144,15 @@ public class Set extends JSonService {
 				source.flow().setFlowSource(content);
 				FlowEngineBridge.invalidateProjectDataCaches(source.flow().getProject().getDirFile().getPath());
 			}
+			var applied = source.flow().getFlowSource();
 			response.put("id", id);
-			response.put("revision", Get.sha256(source.flow().getFlowSource()));
+			response.put("revision", Get.sha256(applied));
 			response.put("dirty", source.flow().isFlowSourceDirty());
+			if (!applied.equals(content)) {
+				response.put("content", applied);
+			}
 			// kept as the working copy even when invalid, as the Flow MCP keeps it: the editor shows why
-			Get.putFlowCheck(response, source.flow(), source.flow().getFlowSource());
+			Get.putFlowCheck(response, source.flow(), applied);
 			return;
 		}
 		var path = source.file().getPath();

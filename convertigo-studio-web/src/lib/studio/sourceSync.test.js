@@ -228,4 +228,29 @@ describe('The tab of a source read again by the code editor', () => {
 			changedElsewhere: true
 		});
 	});
+
+	it.each([false, true])(
+		'uses the applied text as the reference after normalization, typed again: %s',
+		async (typeAgain) => {
+			const tab = openedTab({ content: '' });
+			const env = environment();
+			Object.assign(env, {
+				saving: false,
+				error: '',
+				COMPONENT_CODE: /~never$/,
+				onMutationBusyChange: vi.fn(),
+				onSave: vi.fn()
+			});
+			env.call.mockImplementation(async () => {
+				if (typeAgain) tab.content = 'typed during Apply';
+				return { dirty: true, revision: 'default revision', content: 'default script' };
+			});
+			await panelFunction('saveSourceDocument', env)(tab);
+			expect(tab).toMatchObject({
+				content: typeAgain ? 'typed during Apply' : 'default script',
+				originalValue: 'default script',
+				revision: 'default revision'
+			});
+		}
+	);
 });
