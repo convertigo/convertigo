@@ -56,7 +56,7 @@ async function doCall(action, param) {
 			param?.target ? new FormData(param.target) : param
 		);
 		if (!res.isError) {
-			values.refresh();
+			await values.refresh();
 		}
 		return res;
 	} finally {
@@ -84,12 +84,7 @@ let values = {
 	},
 
 	async configure(e) {
-		e.preventDefault?.();
-		const params = e.preventDefault ? new FormData(e.target) : e;
-		const res = await call('scheduler.CreateScheduledElements', params);
-		if (!res.isError) {
-			await values.refresh();
-		}
+		const res = await doCall('CreateScheduledElements', e);
 		return !res.isError;
 	},
 	/** Changes the state of an element only: the server keeps the rest as it is saved, not as it was read here. */

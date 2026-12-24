@@ -3666,6 +3666,25 @@ for (const { path, open, submit, file, service } of [
 	});
 }
 
+test('admin saves a scheduled element once when Save is clicked twice', async ({ page }) => {
+	await mockStudioServices(page);
+	let sent = 0;
+	await page.route('**/admin/services/scheduler.*', async (route) => {
+		if (serviceName(route.request().url()) === 'scheduler.CreateScheduledElements') {
+			sent++;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		await route.fulfill({ json: { admin: {} } });
+	});
+	await page.goto('/admin/scheduler/');
+	await page.getByRole('button', { name: 'New Cron' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('input[name="name"]').fill('nightly');
+	await dialog.getByRole('button', { name: 'Save' }).dblclick();
+	await expect(dialog).toHaveCount(0);
+	expect(sent).toBe(1);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
