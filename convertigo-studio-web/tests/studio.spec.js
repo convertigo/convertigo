@@ -1757,6 +1757,55 @@ test('configuration keeps what is typed when the server refuses to save it', asy
 	await expect(host).toHaveValue('new-host');
 });
 
+test('admin closes the export of a project once its archive is received', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/projects.ExportOptions', (route) =>
+		route.fulfill({
+			json: { admin: { options: { option: [{ name: 'includeStubs', display: 'Include stubs' }] } } }
+		})
+	);
+	/** @type {number} */
+	let refused = 500;
+	let unreachable = true;
+	await page.route('**/admin/services/projects.Export', (route) =>
+		unreachable
+			? route.fulfill({ status: 502, headers: { 'x-c8o-instance-unreachable': 'pod-b' }, json: {} })
+			: refused
+			? route.fulfill({ status: refused, json: { error: { message: 'The export failed' } } })
+			: route.fulfill({
+					headers: { 'content-disposition': `attachment; filename="${projectName}.car"` },
+					contentType: 'application/octet-stream',
+					body: 'archive'
+				})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Export project').click();
+	const dialog = page.getByRole('dialog').filter({ hasText: 'Include stubs' });
+	// the chosen instance is unreachable
+	let unanswered = page.waitForResponse('**/admin/services/projects.Export');
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	await unanswered;
+	await expect(dialog.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+	unreachable = false;
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	await expect(page.getByText('The export failed').first()).toBeVisible();
+	await expect(dialog).toBeVisible();
+	// the same without an answer of the server
+	refused = 503;
+	unanswered = page.waitForResponse('**/admin/services/projects.Export');
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	await unanswered;
+	await expect(dialog.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+	refused = 0;
+	const download = page.waitForEvent('download');
+	// the calls are not sent for a while after a silence of the server
+	await expect(async () => {
+		await dialog.getByRole('button', { name: 'Export', exact: true }).click({ timeout: 3000 });
+		await expect(dialog).toHaveCount(0, { timeout: 3000 });
+	}).toPass();
+	expect((await download).suggestedFilename()).toBe(`${projectName}.car`);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
