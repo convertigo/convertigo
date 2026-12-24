@@ -249,6 +249,17 @@ public class RedisContextSavedBeforeUnlockTest {
 			return lock.tryLock() ? lock::unlock : null;
 		}
 
+		@Override public void ifNotLockedHere(String contextID, Runnable runnable) {
+			var lock = locks.computeIfAbsent(contextID, id -> new ReentrantLock());
+			if (lock.tryLock()) {
+				try {
+					runnable.run();
+				} finally {
+					lock.unlock();
+				}
+			}
+		}
+
 		@Override public boolean isLastHoldOfContextLock(String contextID) {
 			var lock = locks.get(contextID);
 			return lock == null || lock.getHoldCount() <= 1;
@@ -915,6 +926,21 @@ public class RedisContextSavedBeforeUnlockTest {
 		}
 	}
 
+	@Test public void whatNeedsAContextWithoutRequestIsNotRunWhileOneHoldsIt() throws Exception {
+		use(SessionStoreMode.tomcat, new LegacySessionProvider());
+		var tomcat = new ContextManager();
+		var contextsField = ContextManager.class.getDeclaredField("contexts");
+		contextsField.setAccessible(true);
+		contextsField.set(tomcat, new ConcurrentHashMap<String, Context>());
+		var runs = new ArrayList<String>();
+		try (var lock = tomcat.lockContext("s_held")) {
+			tomcat.ifNotLockedHere("s_held", () -> runs.add("held"));
+			tomcat.ifNotLockedHere("s_other", () -> runs.add("other"));
+		}
+		tomcat.ifNotLockedHere("s_held", () -> runs.add("released"));
+		assertEquals(List.of("other", "released"), runs);
+	}
+
 	private static final String SQL_URL = "jdbc:hsqldb:mem:contextconnections";
 	private Project sqlProject;
 	private Connection observer;
@@ -1311,6 +1337,68 @@ public class RedisContextSavedBeforeUnlockTest {
 	/** One request of the context, direct or as the step of a sequence, that runs this transaction. */
 	private void call(String contextName, boolean step, String transaction) throws Exception {
 		incr(contextName, step, Map.of(), requester -> transaction(requester, transaction), null);
+	}
+
+	/** One request of a sequence, that runs this transaction in a named context. */
+	private void step(String contextName, String transaction) throws Exception {
+		incr("sequence", false, Map.of(), requester -> new IncrRequester(requester.request, contextName, true,
+				step -> transaction(step, transaction)).processRequest(requester.request), null);
+	}
+
+	@Test(timeout = 30000) public void theSequencesGiveBackTheConnectionsOfTheirNamedContexts() throws Exception {
+		manualCommitProject();
+		int max = ((SqlConnector) sqlProject.getConnectorByName("db")).getJdbcMaxConnection();
+		// this one has a transaction left open: it keeps its connection, whatever the others do
+		step("open", "insert");
+		var connector = (SqlConnector) manager.get(contextId("open")).getConnector();
+		var connection = connector.connection;
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var threads = new ArrayList<Thread>();
+		for (int t = 0; t < 4; t++) {
+			int index = t;
+			var thread = new Thread(() -> {
+				try {
+					for (int i = 0; i < max; i++) {
+						step(i % 2 == 0 ? "named" : "named-" + index + "-" + i, "insertEach");
+					}
+				} catch (Throwable e) {
+					failures.add(e);
+				}
+			});
+			threads.add(thread);
+			thread.start();
+		}
+		for (var thread : threads) {
+			thread.join();
+		}
+		assertEquals(List.of(), failures);
+		assertEquals(4 * max, count("T"));
+		assertSame(connector, manager.get(contextId("open")).getConnector());
+		assertSame(connection, connector.connection);
+		assertFalse(connection.isClosed());
+		step("open", "commit");
+		assertEquals(4 * max + 1, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
+	@Test(timeout = 30000) public void aSequenceLeavesItsNamedContextToTheRequestThatTookIt() throws Exception {
+		manualCommitProject();
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			var held = new AtomicReference<AutoCloseable>();
+			var opened = new AtomicReference<Connection>();
+			var context = incr("taken", true, Map.of(), requester -> opened.set(connection(requester)), (request, ended) ->
+				held.set(executor.submit(() -> manager.lockContext(contextId("taken"))).get()));
+			assertSame(opened.get(), ((SqlConnector) context.getConnector()).connection);
+			assertFalse(opened.get().isClosed());
+			executor.submit(() -> {
+				held.get().close();
+				return null;
+			}).get();
+			((SqlConnector) context.getConnector()).close();
+		} finally {
+			executor.shutdownNow();
+		}
 	}
 
 	private String pins() {
