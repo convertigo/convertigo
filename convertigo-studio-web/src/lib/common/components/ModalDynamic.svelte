@@ -83,6 +83,10 @@
 		event.preventDefault();
 	}}
 	finalFocusEl={() => (opener?.isConnected ? opener : null)}
+	onRequestDismiss={(event) => {
+		// the dialog under this one is closed: an error or a question shown over it is still to be read
+		event.preventDefault();
+	}}
 	onOpenChange={(e) => {
 		opened = e.open;
 		if (!opened) {
