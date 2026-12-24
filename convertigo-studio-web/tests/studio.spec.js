@@ -2279,6 +2279,22 @@ test('dashboard retains an uploaded file when Variables is collapsed and reopene
 		.toBe('upload.txt');
 });
 
+test('dashboard tells where the answer of a binary run goes, also without a file', async ({ page }) => {
+	await mockStudioServices(page, { state: createStudioState() });
+	await page.route(`**/projects/${projectName}/.bin`, (route) => route.fulfill({ status: 204 }));
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	const execution = page.locator('.requestable-execution').first();
+	await execution.getByText('BIN', { exact: true }).click();
+	const request = page.waitForRequest(`**/projects/${projectName}/.bin`);
+	await execution
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await request;
+	await expect(execution).toContainText('run it in JSON or XML to read the answer');
+});
+
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
 	await mockStudioServices(page, { executionRequests });

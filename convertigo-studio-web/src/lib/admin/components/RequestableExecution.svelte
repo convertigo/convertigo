@@ -805,7 +805,13 @@ console.log(await response.text());`;
 			}
 		}
 		if (mode.toUpperCase() === 'BIN') {
-			updateResponse({ content: '', loading: false });
+			validation = null;
+			xmlResponse = false;
+			updateResponse({
+				content:
+					'The browser downloads the file of the answer. Without a file to download, run it in JSON or XML to read the answer.',
+				loading: false
+			});
 			submitBinary(target, fd);
 			return;
 		}
