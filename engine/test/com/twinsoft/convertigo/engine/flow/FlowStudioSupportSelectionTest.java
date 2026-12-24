@@ -328,6 +328,8 @@ public class FlowStudioSupportSelectionTest {
 				assertEquals("paste", mutation.optString("op"));
 				assertEquals("frontAst.children[0]", mutation.optString("from"));
 				assertEquals("effective source at copy time", mutation.optString("sourceSnapshot"));
+				// the place is only left to the provider when the user chose none
+				assertEquals(calls[0] == 1 ? "" : "auto", mutation.optString("position", ""));
 				try { return new JSONObject().put("ok", false).put("message", "Test rejection"); }
 				catch (Exception e) { throw new AssertionError(e); }
 			}
@@ -337,9 +339,11 @@ public class FlowStudioSupportSelectionTest {
 		};
 		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), bridge).getBoolean("done"));
 		assertEquals(1, calls[0]);
+		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), "auto", bridge).getBoolean("done"));
+		assertEquals(2, calls[0]);
 		clipboard.remove("sourceSnapshot");
 		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), bridge).getBoolean("done"));
-		assertEquals(1, calls[0]);
+		assertEquals(2, calls[0]);
 	}
 
 	@Test

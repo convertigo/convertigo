@@ -246,6 +246,10 @@ public class FlowStudioSupport {
 					.put("from", clipboard.optString("sourceMutationPath"))
 					.put("sourceSnapshot", clipboard.getString("sourceSnapshot"))
 					.put("snapshotSourcePath", clipboard.optString("snapshotSourcePath"));
+			if (!"inside".equals(position)) {
+				// its provider puts it in the target, or after it when the target does not hold such an object
+				mutation.put("position", "auto").put("traits", clipboard.optJSONArray("traits"));
+			}
 			var projectionRoot = frontendProjectionRoot(target, sourcePath(target));
 			var response = applyProjectedSourceMutation(engine, target, sourcePath(target), mutation, bridge);
 			var done = response.optBoolean("ok", false) && sourceMutationChanged(response);
