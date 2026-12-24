@@ -3659,12 +3659,12 @@
 			toaster.warning({ description: `Save ${projectName} before converting it.` });
 			return;
 		}
-		const targetName = window
-			.prompt(
+		const targetName = (
+			await studioPrompt(
 				`${projectName} will use the new version of the Mobile Builder. Enter the name of a converted copy, or keep ${projectName} to convert the project itself.`,
 				projectName
 			)
-			?.trim();
+		)?.trim();
 		if (!targetName) {
 			return;
 		}

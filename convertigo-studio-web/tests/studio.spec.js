@@ -5387,6 +5387,21 @@ test('studio dialogs take the keys as they open and stay when a text is selected
 	await expect(field).toHaveCount(0);
 });
 
+test('studio asks in its own dialog the name of a project converted to NGX', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {(string | null)[]} */
+	const converted = [];
+	await page.route('**/admin/services/studio.project.ConvertToNgx', (route) => {
+		converted.push(new URLSearchParams(route.request().postData() ?? '').get('targetName'));
+		return route.fulfill({ json: { done: true } });
+	});
+	await page.goto('/studio/');
+	await openTreeMenu(page, projectName);
+	await page.getByRole('menuitem', { name: 'Convert the mobile application to NGX…' }).click();
+	await answerStudioPrompt(page, 'Converted');
+	await expect.poll(() => converted).toEqual(['Converted']);
+});
+
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {
 	const state = createStudioState();
 	await mockStudioServices(page, { state });
