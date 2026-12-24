@@ -37,6 +37,7 @@ import org.junit.rules.TemporaryFolder;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 
 /** The filter of the log lines, a JavaScript condition on the fields of each line. */
 public class LogManagerFilterTest {
@@ -107,6 +108,14 @@ public class LogManagerFilterTest {
 		assertEquals("12", filter("typeof user == \"undefined\""));
 		assertEquals("3", filter("[\"bob\", \"carol\"].includes(user)"));
 		assertEquals("34", filter("var d = new Date(2026, 0, 1); d.getFullYear() == 2026 && category.contains(\"Context\")"));
+	}
+
+	@Test
+	public void rejectsTheSameInvalidFilterOnEverySearch() throws Exception {
+		assertEquals("2", filter("level == \"ERROR\""));
+		assertThrows(ServiceException.class, () -> filter("("));
+		assertThrows(ServiceException.class, () -> filter("("));
+		assertEquals("2", filter("level == \"ERROR\""));
 	}
 
 	@Test

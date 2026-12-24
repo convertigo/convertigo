@@ -263,14 +263,12 @@ public class LogManager implements Closeable {
 			filter = "";
 		}
 		if (!this.filter.equals(filter)) {
-			this.filter = filter;
 			if (filter.length() != 0) {
 				Context js_context = js_factory.enterContext();
 				try {
 					js_and.reset(filter);
 					js_or.reset(js_and.replaceAll(" && "));
-					filter = js_or.replaceAll(" || ");
-					js_filter = js_context.compileString(filter, "filter", 0, null);
+					js_filter = js_context.compileString(js_or.replaceAll(" || "), "filter", 0, null);
 				} catch (EvaluatorException e) {
 					throw new ServiceException("Failed to compile JS filter : " + e.getMessage(), e);
 				} finally {
@@ -279,6 +277,7 @@ public class LogManager implements Closeable {
 			} else {
 				js_filter = null;
 			}
+			this.filter = filter;
 			bContinue = false;
 		}
 	}
