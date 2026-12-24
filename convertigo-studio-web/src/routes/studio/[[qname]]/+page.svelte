@@ -2686,7 +2686,7 @@
 			return;
 		}
 		toaster.info({
-			description: `The project ${projectName} has no frontend application to run.`
+			description: `The project ${projectName} has no frontend application to run. To run a sequence or a transaction, select it and press F5.`
 		});
 	}
 
