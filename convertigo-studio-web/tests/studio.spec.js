@@ -5421,9 +5421,25 @@ test('studio hosts the Flow binding web component and applies its value on touch
 	await expect(picker.locator('html')).toHaveAttribute('data-flow-theme', 'dark');
 	const pickerFrame = page.locator('iframe[title="Flow picker for Text"]');
 	const sourceDocument = await pickerFrame.getAttribute('srcdoc');
+	const shownColor = (/** @type {string} */ name) =>
+		picker.locator('html').evaluate((root, name) => {
+			const probe = document.createElement('span');
+			probe.style.color = `var(--flow-editor-${name})`;
+			root.append(probe);
+			const color = getComputedStyle(probe).color;
+			probe.remove();
+			return color;
+		}, name);
+	await expect.poll(() => shownColor('text-strong')).toBe('rgb(255, 255, 255)');
 	await page.getByLabel('Toggle light mode').click();
 	await expect(picker.locator('html')).toHaveAttribute('data-flow-theme', 'light');
+	await expect.poll(() => shownColor('text-strong')).toBe('rgb(31, 31, 31)');
 	expect(await pickerFrame.getAttribute('srcdoc')).toBe(sourceDocument);
+	// the page of the picker, which reads no style of the Studio, is given its colors and its font
+	expect(await shownColor('primary-bg')).toBe('rgb(24, 207, 255)');
+	await expect
+		.poll(() => picker.locator('html').evaluate(() => [...document.fonts].map((f) => f.family)))
+		.toContain('IBM Plex Sans Variable');
 	await picker.getByRole('button', { name: 'Source' }).click();
 	await picker.getByRole('combobox', { name: 'Source' }).selectOption('local.points');
 	// the value of the picker is a change of the Properties, which their Apply sets without saving

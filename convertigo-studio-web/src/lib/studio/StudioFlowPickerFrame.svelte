@@ -3,6 +3,7 @@
 	import Light from '#lib/common/Light.svelte.js';
 	import { call, serverRetryDelay } from '#lib/utils/service.js';
 	import { themeContextFromMessage } from './flowAuthoring';
+	import { pickerFont, pickerLook } from './flowPickerLook';
 	import { editorPage, knownEditorRevisions, pickerRequest } from './flowPickerRequests';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 
@@ -32,6 +33,7 @@
 		onChange = () => {}
 	} = $props();
 
+	let host = $state(/** @type {HTMLElement | null} */ (null));
 	let frame = $state(/** @type {HTMLIFrameElement | null} */ (null));
 	let payload = $state(/** @type {any} */ (null));
 	let loading = $state(false);
@@ -100,16 +102,29 @@
 
 	$effect(() => {
 		const theme = Light.mode;
-		const targetFrame = frame;
-		const id = bridgeId;
-		if (!targetFrame?.contentWindow || !id || !payload?.html) {
-			return;
+		if (frame && bridgeId && payload?.html) {
+			postTheme(frame, bridgeId, theme);
 		}
-		targetFrame.contentWindow.postMessage(
-			{ channel: 'convertigo-flow-picker', bridgeId: id, type: 'theme', theme },
+	});
+
+	/**
+	 * The colors go with the theme: once built, the styles of the Studio resolve to one theme only.
+	 * @param {HTMLIFrameElement} targetFrame
+	 * @param {string} id
+	 * @param {string} theme
+	 */
+	function postTheme(targetFrame, id, theme) {
+		targetFrame.contentWindow?.postMessage(
+			{
+				channel: 'convertigo-flow-picker',
+				bridgeId: id,
+				type: 'theme',
+				theme,
+				look: host ? pickerLook(host) : ''
+			},
 			'*'
 		);
-	});
+	}
 
 	/**
 	 * @param {HTMLIFrameElement} targetFrame
@@ -138,13 +153,18 @@
 		if (!targetFrame?.contentWindow || !id || !payload?.html) {
 			return;
 		}
-		targetFrame.contentWindow.postMessage(
-			{ channel: 'convertigo-flow-picker', bridgeId: id, type: 'theme', theme: Light.mode },
-			'*'
-		);
+		postTheme(targetFrame, id, Light.mode);
 		if (frontendThemeContext) {
 			postContext(targetFrame, id, frontendThemeContext);
 		}
+		void pickerFont().then((font) => {
+			if (font && targetFrame === frame && id === bridgeId) {
+				targetFrame.contentWindow?.postMessage(
+					{ channel: 'convertigo-flow-picker', bridgeId: id, type: 'font', font },
+					'*'
+				);
+			}
+		});
 	}
 
 	/**
@@ -301,7 +321,7 @@
 	 * @param {string} id
 	 */
 	function frameDocument(editorPayload, id) {
-		if (!editorPayload?.html || !editorPayload?.state || !id) {
+		if (!editorPayload?.html || !editorPayload?.state || !id || !host) {
 			return '';
 		}
 		const data = safeScriptJson({
@@ -309,7 +329,7 @@
 			state: editorPayload.state,
 			requests: editorPayload.requests ?? {}
 		});
-		const bootstrap = `<script>(function () {
+		const bootstrap = `<style id="studio-look">${pickerLook(host)}</style><script>(function () {
 			var data = ${data};
 			var pending = {}, requests = 0;
 			function reply(message) {
@@ -342,7 +362,10 @@
 			window.addEventListener('message', function (event) {
 				var message = event.data || {};
 				if (event.source !== window.parent || message.channel !== 'convertigo-flow-picker' || message.bridgeId !== data.bridgeId) return;
-				if (message.type === 'theme') {
+				if (message.type === 'font') {
+					document.fonts.add(new FontFace('IBM Plex Sans Variable', message.font, { weight: '100 700' }));
+				} else if (message.type === 'theme') {
+					document.getElementById('studio-look').textContent = message.look;
 					data.state.theme = message.theme;
 					if (typeof window.flowSetTheme === 'function') window.flowSetTheme(message.theme);
 				} else if (message.type === 'context') {
@@ -371,7 +394,7 @@
 	}
 </script>
 
-<div class="studio-flow-picker">
+<div class="studio-flow-picker" bind:this={host}>
 	{#if loading}
 		<StudioEmptyState message="Loading Flow picker" loading />
 	{:else if error && !payload}
@@ -413,6 +436,45 @@
 		height: 100%;
 		min-height: 0;
 		background: light-dark(var(--color-surface-50), var(--color-surface-950));
+
+		/* the look of the controls of the Studio, for the pages of the pickers: see flowPickerLook.js */
+		--flow-editor-ui-font-family: var(--typo-base--font-family);
+		--flow-editor-control-font-size: 12.8px;
+		--flow-editor-control-min-height: 30px;
+		--flow-editor-control-radius: 6.4px;
+		--flow-editor-bg: light-dark(var(--color-surface-50), var(--color-surface-950));
+		--flow-editor-surface: var(--studio-main-bg);
+		--flow-editor-input-bg: var(--studio-control-bg);
+		--flow-editor-control-bg: var(--studio-control-bg);
+		--flow-editor-secondary-bg: var(--studio-control-bg);
+		--flow-editor-border: var(--studio-control-line);
+		--flow-editor-divider: var(--studio-control-line);
+		--flow-editor-control-border: var(--studio-control-line);
+		--flow-editor-border-strong: var(--studio-control-line);
+		--flow-editor-secondary-border: var(--studio-control-line);
+		--flow-editor-text: var(--studio-text);
+		--flow-editor-text-strong: var(--studio-text-strong);
+		--flow-editor-control-text: var(--studio-text-strong);
+		--flow-editor-secondary-text: var(--studio-text-strong);
+		--flow-editor-summary-text: var(--studio-text-strong);
+		--flow-editor-label: var(--studio-text-strong);
+		--flow-editor-text-muted: var(--studio-text-idle);
+		--flow-editor-link: light-dark(var(--color-primary-700), var(--color-primary-400));
+		--flow-editor-icon: light-dark(var(--color-primary-700), var(--color-primary-400));
+		--flow-editor-accent: var(--color-primary-500);
+		--flow-editor-accent-border: var(--color-primary-500);
+		--flow-editor-primary-bg: var(--color-primary-500);
+		--flow-editor-primary-active: var(--color-primary-500);
+		--flow-editor-primary-text: var(--color-primary-contrast-dark);
+		--flow-editor-selection-bg: var(--studio-selection-focus-bg);
+		--flow-editor-selection-bg-strong: var(--studio-selection-focus-bg);
+		--flow-editor-selection-border: var(--color-primary-500);
+		--flow-editor-selection-edge: var(--color-primary-500);
+		--flow-editor-selection-text: var(--studio-text-strong);
+		--flow-editor-imported-bg: var(--studio-selection-bg);
+		--flow-editor-imported-border: var(--studio-control-line);
+		--flow-editor-imported-edge: var(--color-primary-500);
+		--flow-editor-imported-text: var(--studio-text-strong);
 	}
 
 	.studio-flow-picker__frame {
