@@ -22,7 +22,6 @@
 		install,
 		remove,
 		calling,
-		loading,
 		configure,
 		del,
 		mappingsConfigure,
@@ -59,6 +58,19 @@
 	let allExported = $derived(exportRows.length > 0 && selectedExportCount == exportRows.length);
 	const modalYesNo = getContext('modalYesNo');
 	onMount(() => guardUnsavedChanges(() => exporting && selectedExportCount > 0, modalYesNo));
+
+	/** the updates of each row: an updated row is mounted again, the others keep what is typed in them */
+	const updates = $state({});
+	const rowName = ({ name, link, last }, index) => name ?? link ?? (last ? 'last' : index);
+	const rowId = (row, index) => `${rowName(row, index)}:${updates[rowName(row, index)] ?? 0}`;
+
+	async function update(event, row, service) {
+		const res = await service(event);
+		if (!res.isError) {
+			const name = rowName(row, 0);
+			updates[name] = (updates[name] ?? 0) + 1;
+		}
+	}
 
 	function selectAllForExport(selected) {
 		for (const { category, row } of exportRows) {
@@ -229,22 +241,21 @@
 </ModalDynamic>
 
 {#snippet cell({ row, def, category })}
-	{@const {
-		name,
-		projectName,
-		link,
-		certificateName,
-		virtualServerName,
-		imputationGroup,
-		userName,
-		group,
-		password,
-		type,
-		validPass,
-		last
-	} = row}
-	{#if loading}
-		<AutoPlaceholder {loading} />
+	<!-- one constant each: a field typed in stays while its own value does not change -->
+	{@const name = row.name}
+	{@const projectName = row.projectName}
+	{@const link = row.link}
+	{@const certificateName = row.certificateName}
+	{@const virtualServerName = row.virtualServerName}
+	{@const imputationGroup = row.imputationGroup}
+	{@const userName = row.userName}
+	{@const group = row.group}
+	{@const password = row.password}
+	{@const type = row.type}
+	{@const validPass = row.validPass}
+	{@const last = row.last}
+	{#if !init}
+		<AutoPlaceholder loading />
 	{:else if def.name == 'Certificate / Store' && def.setup}
 		{#if exporting}
 			{name}
@@ -379,7 +390,7 @@
 						icon: 'mdi:update',
 						title: def.setup ? 'Update certificate entry' : 'Update mapping',
 						cls: 'button-ico-primary',
-						onclick: def.setup ? configure : mappingsConfigure
+						onclick: (event) => update(event, row, def.setup ? configure : mappingsConfigure)
 					}
 				]}
 				size="6"
@@ -470,6 +481,7 @@
 		</div>
 		<TableAutoCard
 			class="text-left"
+			fnRowId={rowId}
 			definition={[
 				['Certificate / Store', 'min-w-52'],
 				['Type', 'min-w-48'],
@@ -507,6 +519,7 @@
 		<TableAutoCard
 			title="Mappings for anonymous users"
 			class="text-left"
+			fnRowId={rowId}
 			definition={[
 				['Project Name', 'min-w-52'],
 				['Certificate / Store', 'min-w-52'],
@@ -541,6 +554,7 @@
 		<TableAutoCard
 			title="Mappings for carioca users"
 			class="text-left"
+			fnRowId={rowId}
 			definition={[
 				['Project Name', 'min-w-52'],
 				['Virtual Server', 'min-w-60'],

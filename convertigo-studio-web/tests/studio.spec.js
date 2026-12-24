@@ -3443,6 +3443,45 @@ test('admin closes the export of a project once its archive is received', async 
 	await expect(dialog).toHaveCount(0);
 });
 
+test('admin keeps the passwords typed for the other certificates when one is updated', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const updated = [];
+	const certificate = (/** @type {string} */ name) => ({
+		name,
+		type: 'client',
+		password: '',
+		group: '',
+		validPass: updated.includes(name) ? 'true' : 'false'
+	});
+	await page.route('**/admin/services/certificates.*', (route) => {
+		if (serviceName(route.request().url()) === 'certificates.Configure') {
+			updated.push(new URLSearchParams(route.request().postData() ?? '').get('name_0'));
+			return route.fulfill({ json: { admin: { message: 'updated' } } });
+		}
+		return route.fulfill({
+			json: {
+				admin: {
+					certificates: { certificate: ['first.p12', 'second.p12'].map(certificate) },
+					candidates: {},
+					bindings: { anonymous: {}, carioca: {} }
+				}
+			}
+		});
+	});
+	await page.goto('/admin/certificates/');
+	const row = (/** @type {string} */ name) => page.locator(`tr[data-custom="${name}"]`);
+	const password = (/** @type {string} */ name) => row(name).locator('input[name="pwd_0"]');
+	await password('first.p12').fill('first password');
+	await password('second.p12').fill('second password');
+	await row('first.p12').getByRole('button', { name: 'Update certificate entry' }).click();
+	await expect(row('first.p12').getByText('Invalid password')).toHaveCount(0);
+	expect(updated).toEqual(['first.p12']);
+	await expect(password('first.p12')).toHaveValue('');
+	await expect(password('second.p12')).toHaveValue('second password');
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
