@@ -2857,7 +2857,7 @@ test('dashboard keeps the values of the variables when their sequence is folded'
 	await expect(text).toHaveValue('preset');
 });
 
-test('studio keeps the response of a sequence on it when another one is selected', async ({
+test('studio keeps the values and the response of a sequence on it when another one is selected', async ({
 	page
 }) => {
 	const otherName = 'OtherSequence';
@@ -2884,6 +2884,8 @@ test('studio keeps the response of a sequence on it when another one is selected
 	};
 
 	await selectTreeNode(page, sequenceId);
+	const typed = page.locator('.requestable-execution input[type="text"]').first();
+	await typed.fill('typed for this run');
 	await execute.click();
 	await expect(shown).toContainText('Loading');
 	await selectTreeNode(page, otherId);
@@ -2902,6 +2904,9 @@ test('studio keeps the response of a sequence on it when another one is selected
 	await expect(shown).toContainText(otherName);
 	await selectTreeNode(page, sequenceId);
 	await expect(shown).toContainText(`"${sequenceName}"`);
+	// indented, a line for each value
+	await expect(shown.locator('.view-line')).toHaveCount(3);
+	await expect(typed).toHaveValue('typed for this run');
 	await selectTreeNode(page, otherId);
 	await expect(shown).toContainText(`"${otherName}"`);
 });

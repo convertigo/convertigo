@@ -1,6 +1,7 @@
 <script>
 	import RequestableExecution from '#lib/admin/components/RequestableExecution.svelte';
 	import { checkArray } from '#lib/utils/service.js';
+	import { untrack } from 'svelte';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 
 	/**
@@ -47,6 +48,8 @@
 		buildRequestableSourceKey(projectName, selectedRequestable, executionKind, connectorName)
 	);
 	let appliedRequestableSourceKey = '';
+	/** the requestables shown, by their declaration: one selected again has the values typed for its run */
+	const shownRequestables = new Map();
 	let requestableKey = $derived(
 		requestable
 			? `${projectName}\u0000${executionKind}\u0000${connectorName}\u0000${requestable.name ?? ''}`
@@ -133,7 +136,11 @@
 			return;
 		}
 		appliedRequestableSourceKey = requestableSourceKey;
-		requestable = cloneRequestable(selectedRequestable);
+		const key = requestableSourceKey;
+		untrack(() => {
+			requestable = shownRequestables.get(key) ?? cloneRequestable(selectedRequestable);
+			shownRequestables.set(key, requestable);
+		});
 	});
 </script>
 
