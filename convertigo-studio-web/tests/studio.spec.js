@@ -5300,6 +5300,33 @@ test('studio edits a literal Flow binding directly without loading the picker', 
 	});
 });
 
+test('studio offers an editor beside a property only when it does more than its field', async ({
+	page
+}) => {
+	const flowPickerRequests = [];
+	await mockStudioServices(page, { flowPickerRequests, flowPicker: true });
+	await page.goto('/studio/');
+
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const field = (/** @type {string} */ name) =>
+		page.locator('.studio-properties__field').filter({ hasText: name });
+	// a boolean and a comment are edited in their field
+	await expect(field('Is active').getByRole('checkbox')).toBeChecked();
+	await expect(field('Is active').getByRole('button', { name: /options/ })).toHaveCount(0);
+	await expect(field('Comment').getByRole('textbox')).toBeVisible();
+	await expect(field('Comment').getByRole('button', { name: /options/ })).toHaveCount(0);
+	// a boolean that takes an expression keeps the editor that composes it
+	await expect(field('Loading').getByRole('checkbox')).not.toBeChecked();
+	await expect(
+		field('Loading').getByRole('button', { name: 'Open Loading options' })
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Choose a source or compose Text' })).toBeVisible();
+	expect(flowPickerRequests).toHaveLength(0);
+});
+
 test('studio chooses the schema type of a step among the types of the project', async ({
 	page
 }) => {
@@ -8430,6 +8457,36 @@ function flowPropertiesResponse() {
 				shortDescription: 'Application CSS class names.',
 				editorClass: 'flow-binding-editor',
 				flowKind: 'binding',
+				flowType: 'string',
+				value: ''
+			},
+			loading: {
+				name: 'loading',
+				displayName: 'Loading',
+				category: 'Base properties',
+				class: 'java.lang.Boolean',
+				editorClass: 'flow-value-editor',
+				flowKind: 'value',
+				flowType: 'boolean',
+				value: false
+			},
+			$$disabled: {
+				name: '$$disabled',
+				displayName: 'Is active',
+				category: 'Base properties',
+				class: 'java.lang.Boolean',
+				editorClass: 'flow-boolean-editor',
+				flowKind: 'boolean',
+				flowType: 'boolean',
+				value: true
+			},
+			$$comment: {
+				name: '$$comment',
+				displayName: 'Comment',
+				category: 'Base properties',
+				class: 'java.lang.String',
+				editorClass: 'flow-text-editor',
+				flowKind: 'text',
 				flowType: 'string',
 				value: ''
 			}

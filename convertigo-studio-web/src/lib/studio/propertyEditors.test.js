@@ -10,6 +10,7 @@ import {
 	flowBindingLiteralTyped,
 	flowBindingPreview,
 	getPropertyLanguage,
+	hasOwnEditor,
 	hasPropertyPossibleValues,
 	isCodeEditorProperty,
 	isIonProperty,
@@ -505,5 +506,34 @@ describe('Studio literal of a binding', () => {
 		expect(asEditorValue({ path: 'id' })).toBe(JSON.stringify({ path: 'id' }, null, 2));
 		expect(asEditorValue(null)).toBe('');
 		expect(asEditorValue(12)).toBe('12');
+	});
+});
+
+describe('Studio editor of a provider beside the field of a property', () => {
+	const row = (editorClass, flowType, more = {}) => ({ editorClass, flowType, value: '', ...more });
+
+	it('is not offered when it would repeat the field', () => {
+		expect(hasOwnEditor(row('flow-text-editor', 'string'))).toBe(false);
+		expect(hasOwnEditor(row('flow-boolean-editor', 'boolean', { value: false }))).toBe(false);
+		for (const type of ['string', 'number', 'integer', 'boolean']) {
+			expect(hasOwnEditor(row('flow-literal-editor', type))).toBe(false);
+		}
+		const values = [{ value: 'context' }, { value: 'engine' }];
+		expect(hasOwnEditor(row('flow-literal-editor', '', { value: 'engine', values }))).toBe(false);
+		expect(hasOwnEditor(row('null', 'string'))).toBe(false);
+		expect(hasOwnEditor({ editorClass: 'NgxSmartSourcePropertyDescriptor' })).toBe(false);
+	});
+
+	it('is offered to choose a source, to compose an expression and to edit a type of its own', () => {
+		for (const kind of ['binding', 'expression', 'value', 'template']) {
+			expect(hasOwnEditor(row(`flow-${kind}-editor`, 'boolean', { value: false }))).toBe(true);
+			expect(hasOwnEditor(row(`flow-${kind}-editor`, 'string'))).toBe(true);
+		}
+		for (const kind of ['array', 'icon', 'color', 'path', 'schema', 'requestable', 'theme']) {
+			expect(hasOwnEditor(row(`flow-${kind}-editor`, 'string'))).toBe(true);
+		}
+		for (const type of ['object', 'array', '']) {
+			expect(hasOwnEditor(row('flow-literal-editor', type))).toBe(true);
+		}
 	});
 });

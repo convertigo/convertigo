@@ -396,6 +396,25 @@ function isTextProperty(row) {
 }
 
 /**
+ * Whether the editor the provider declares for a property does more than the field of its row: choose
+ * a source, compose an expression, or edit a type of its own (columns, icon, color, path, schema…).
+ * The editor of a text, of a boolean, or of a literal that is a scalar or a choice, is this field.
+ *
+ * @param {any} row
+ * @returns {boolean}
+ */
+export function hasOwnEditor(row) {
+	const editor = String(row?.editorClass ?? '');
+	if (!editor.startsWith('flow-') || ['flow-text-editor', 'flow-boolean-editor'].includes(editor)) {
+		return false;
+	}
+	return !(
+		editor === 'flow-literal-editor' &&
+		(SCALAR_TYPES.has(String(row.flowType ?? '').toLowerCase()) || hasPropertyPossibleValues(row))
+	);
+}
+
+/**
  * @param {any} row
  * @returns {boolean}
  */

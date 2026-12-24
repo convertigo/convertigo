@@ -16,6 +16,7 @@
 		flowBindingLiteralTyped,
 		flowBindingPreview,
 		getPropertyLanguage,
+		hasOwnEditor,
 		hasPropertyPossibleValues,
 		isIonProperty,
 		isSamePropertyPickerTarget,
@@ -682,7 +683,7 @@
 				onclick: () => toggleNull(row)
 			});
 		}
-		if (String(row?.editorClass ?? '').startsWith('flow-')) {
+		if (hasOwnEditor(row)) {
 			const binding = isFlowBindingProperty(row);
 			const label = String(row?.displayName ?? row?.name ?? 'property');
 			buttons.push({
