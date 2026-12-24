@@ -40,7 +40,7 @@ const adminInstance = browser
  * 	timeoutMs?: number,
  * 	showFeedback?: boolean,
  * 	textValues?: boolean
- * }} CallOptions textValues: keeps the texts of an XML answer as they are, 01000 is not the number 1000
+ * }} CallOptions textValues: preserves whitespace and skips type conversion in XML text.
  */
 
 let modalAlert;
@@ -227,6 +227,7 @@ export async function call(service, data = {}, options = {}) {
 					ignoreAttributes: false,
 					attributeNamePrefix: '',
 					parseTagValue: !options.textValues,
+					trimValues: !options.textValues,
 					// Admin services return same-origin XML payloads with encoded descriptions.
 					processEntities: {
 						enabled: true,

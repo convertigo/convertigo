@@ -16,6 +16,7 @@ const job = `<admin service="List">
 		<parameter name="price"><value>1.10</value><value>2</value></parameter>
 		<parameter name="flag"><value>true</value></parameter>
 		<parameter name="empty"><value/></parameter>
+		<parameter name="spaces"><value>  ABC  </value><value>  </value></parameter>
 	</element>
 </admin>`;
 
@@ -35,6 +36,7 @@ it('reads the parameters of a job as they were typed', async () => {
 		code: ['01000'],
 		price: ['1.10', '2'],
 		flag: ['true'],
-		empty: ['']
+		empty: [''],
+		spaces: ['  ABC  ', '  ']
 	});
 });
