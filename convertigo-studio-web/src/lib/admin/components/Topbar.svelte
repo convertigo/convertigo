@@ -4,7 +4,7 @@
 	import Instances from '#lib/admin/Instances.svelte.js';
 	import Authentication from '#lib/common/Authentication.svelte.js';
 	import LightSwitch from '#lib/common/components/LightSwitch.svelte';
-	import { refreshPage } from '#lib/common/ServiceHelper.svelte.js';
+	import { askGuards, refreshPage } from '#lib/common/ServiceHelper.svelte.js';
 	import Time from '#lib/common/Time.svelte.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { resolve } from '#lib/utils/route.js';
@@ -65,6 +65,18 @@
 	}
 
 	const instanceOptions = $derived(Instances.options);
+	/** the instance shown by the selector, while the page may refuse to leave the current one */
+	let instanceChoice = $derived(Instances.current);
+
+	/** Another instance mounts the page again: its unsaved changes are asked first. */
+	async function chooseInstance(value) {
+		instanceChoice = value;
+		if (value !== Instances.current && (await askGuards())) {
+			Instances.current = value;
+		}
+		instanceChoice = Instances.current;
+	}
+
 	const isDashboardRoute = $derived(page.route.id?.includes('dashboard') ?? false);
 	const dashboardLoginHref = $derived.by(() => {
 		const redirect = encodeURIComponent(page.url.pathname + page.url.search + page.url.hash);
@@ -134,7 +146,7 @@
 							item={instanceOptions}
 							disabled={Instances.loading}
 							class="select h-fit! input-common w-48 px-2 py-none text-sm lg:w-64 xl:w-80 2xl:w-100"
-							bind:value={Instances.current}
+							bind:value={() => instanceChoice, chooseInstance}
 							aria-label="Target pod"
 						/>
 						{#if Instances.activeName}

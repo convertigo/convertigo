@@ -3039,9 +3039,13 @@ test('dashboard recovers a missing Monaco chunk without replaying Execute', asyn
 	await expect(notice).toHaveCount(0);
 });
 
-async function openNotificationConfiguration(page) {
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {(page: import('@playwright/test').Page) => Promise<any>} mockServices
+ */
+async function openNotificationConfiguration(page, mockServices = mockStudioServices) {
 	const posts = [];
-	await mockStudioServices(page);
+	await mockServices(page);
 	await page.route('**/configuration.List', (route) =>
 		route.fulfill({
 			json: {
@@ -3353,6 +3357,28 @@ test('admin keeps the properties typed when the server refuses to save them', as
 	await expect(field('comment')).toHaveValue('typed comment');
 	await expect(field('version')).toHaveValue('typed version');
 	await expect(page.getByRole('button', { name: 'Save changes' }).first()).toBeEnabled();
+});
+
+test('admin asks before another instance replaces the unsaved changes of a page', async ({
+	page
+}) => {
+	await openNotificationConfiguration(page, mockAdminInstances);
+	const selector = page.getByRole('combobox', { name: 'Target pod' });
+	const host = page.locator('[name="NOTIFICATIONS_SMTP_HOST"]');
+	await expect(selector).toHaveValue('pod-a');
+	await host.fill('new-host');
+	await selector.selectOption('pod-b');
+	await expect(page.getByText('You have unsaved changes!')).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(selector).toHaveValue('pod-a');
+	await expect(host).toHaveValue('new-host');
+	await selector.selectOption('pod-b');
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(selector).toHaveValue('pod-b');
+	await expect(host).toHaveValue('old-host');
+	await selector.selectOption('pod-a');
+	await expect(selector).toHaveValue('pod-a');
+	await expect(page.getByText('You have unsaved changes!')).toHaveCount(0);
 });
 
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {

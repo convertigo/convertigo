@@ -65,16 +65,27 @@ export function guardUnsavedChanges(hasChanges, modalYesNo) {
 }
 
 /**
+ * Asks the checks registered with guardRefresh, before the page is refreshed, closed or mounted again.
+ * @returns {Promise<boolean>} false if a check keeps the page as is
+ */
+export async function askGuards() {
+	for (const guard of [...guards]) {
+		if (!(await guard())) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
  * Reloads the data of the displayed page, after the checks registered with guardRefresh: the stores
  * keep their values until the new ones arrive.
  * @param {...(() => any)} others other reloads to run with it, once the checks have passed
  * @returns {Promise<boolean>} false if a check kept the page as is
  */
 export async function refreshPage(...others) {
-	for (const guard of [...guards]) {
-		if (!(await guard())) {
-			return false;
-		}
+	if (!(await askGuards())) {
+		return false;
 	}
 	await Promise.all([
 		...others.map((other) => other()),
