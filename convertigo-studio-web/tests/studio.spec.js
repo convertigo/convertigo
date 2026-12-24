@@ -5385,6 +5385,78 @@ test('studio edits a project reference by its parts', async ({ page }) => {
 	});
 });
 
+test('studio applies the XPath typed in the source picker, also without Enter', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				properties: {
+					Expression: {
+						name: 'expression',
+						class: 'com.twinsoft.convertigo.beans.common.SmartType',
+						category: 'Base properties',
+						smartType: true,
+						mode: 'source',
+						value: 'Read: .'
+					}
+				}
+			}
+		})
+	);
+	const source = {
+		ownerId: sequenceId,
+		sourceId: sequenceId,
+		sourceName: 'Read',
+		sourcePriority: '12',
+		anchor: '//document/read',
+		available: true,
+		tree: { type: 'element', label: 'read', displayXpath: '//document/read', children: [] }
+	};
+	/** @type {(string | null)[]} */
+	const evaluated = [];
+	/** @type {(string | null)[]} */
+	const applied = [];
+	await page.route('**/admin/services/studio.sourcepicker.*', (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		const xpath = params.get('xpath');
+		if (serviceName(route.request().url()).endsWith('.Apply')) {
+			applied.push(xpath);
+			return route.fulfill({ json: { done: true, id: sequenceId } });
+		} else if (serviceName(route.request().url()).endsWith('.Evaluate')) {
+			evaluated.push(xpath);
+			return route.fulfill({
+				json: xpath?.endsWith('[')
+					? { error: { message: 'Expected ], but found nothing' } }
+					: { ...source, xpath: '.' + xpath?.slice(source.anchor.length), displayXpath: xpath }
+			});
+		}
+		return route.fulfill({ json: { ...source, xpath: '.', displayXpath: source.anchor } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Open source picker' }).click();
+	const xpath = page.getByRole('textbox', { name: 'XPath suffix' });
+	const picker = page.locator('.studio-source-picker');
+	const apply = picker.getByRole('button', { name: 'Apply', exact: true });
+
+	// one the engine cannot evaluate is told, and stays typed
+	await xpath.fill('/item[');
+	await apply.click();
+	await expect(picker.getByRole('alert')).toHaveText('Expected ], but found nothing');
+	await expect(xpath).toHaveValue('/item[');
+	expect(applied).toEqual([]);
+
+	await xpath.fill('/item/name');
+	await apply.click();
+	await expect.poll(() => applied).toEqual(['./item/name']);
+	expect(evaluated).toEqual(['//document/read/item[', '//document/read/item/name']);
+});
+
 test('studio builds the response lifetime of a requestable', async ({ page }) => {
 	const propertyUpdates = [];
 	await mockStudioServices(page, { propertyUpdates, lifetimeProperty: true });

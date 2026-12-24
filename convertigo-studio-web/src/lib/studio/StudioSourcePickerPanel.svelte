@@ -2,6 +2,7 @@
 	import { draggedData } from '#lib/utils/dndStore.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
+	import { serviceErrorMessage } from '#lib/utils/serviceError.js';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { experimentalFeatures } from './experimentalFeatures.svelte.js';
@@ -26,6 +27,7 @@
 	 *  editorClass?: string,
 	 *  mode?: string,
 	 *  value?: any,
+	 *  row?: number,
 	 *  serial?: number
 	 * }} PickerTarget
 	 */
@@ -135,6 +137,10 @@
 	let loadSerial = 0;
 	let model = $state(/** @type {SourceModel | null} */ (null));
 	let xpathSuffixInput = $state('');
+	/** the XPath of the result shown, which another one typed since does not have yet */
+	let evaluatedSuffix = '';
+	let evaluateSerial = 0;
+	let evaluationError = $state('');
 	let relativeXPath = $state('.');
 	let selectedTreeXPath = $state('');
 	let showJsonPreview = $state(false);
@@ -357,6 +363,8 @@
 			}
 			model = normalizeModel(response);
 			xpathSuffixInput = toXPathSuffix(model.displayXpath || model.anchor || '', model.anchor);
+			evaluatedSuffix = xpathSuffixInput;
+			evaluationError = '';
 			relativeXPath = model.xpath || '.';
 			selectedTreeXPath = '';
 			collapsedNodes = new SvelteSet();
@@ -653,25 +661,47 @@
 		}
 	}
 
+	/**
+	 * @returns {Promise<boolean>} whether the XPath typed is evaluated: it stays typed when it cannot be
+	 */
 	async function evaluateXPath() {
 		if (!model?.ownerId) {
-			return;
+			return false;
 		}
+		const source = loadSerial;
+		const serial = ++evaluateSerial;
 		evaluating = true;
-		error = '';
+		evaluationError = '';
 		try {
-			const response = await call('studio.sourcepicker.Evaluate', {
-				id: model.ownerId,
-				sourcePriority: model.sourcePriority,
-				xpath: fullXPathInput() || '.'
-			});
+			const response = await call(
+				'studio.sourcepicker.Evaluate',
+				{
+					id: model.ownerId,
+					sourcePriority: model.sourcePriority,
+					xpath: fullXPathInput() || '.'
+				},
+				{ silentError: () => true }
+			);
+			if (source !== loadSerial || serial !== evaluateSerial) {
+				// another source or another XPath shows since
+				return false;
+			}
+			if (typeof response?.xpath !== 'string') {
+				evaluationError = serviceErrorMessage(response?.error, 'This XPath cannot be evaluated.');
+				return false;
+			}
 			model = normalizeModel({ ...model, ...response });
 			xpathSuffixInput = toXPathSuffix(model.displayXpath || fullXPathInput(), model.anchor);
+			evaluatedSuffix = xpathSuffixInput;
 			relativeXPath = model.xpath || '.';
+			return Boolean(model.available);
 		} catch (err) {
-			error = String(err instanceof Error ? err.message : err);
+			evaluationError = String(err instanceof Error ? err.message : err);
+			return false;
 		} finally {
-			evaluating = false;
+			if (serial === evaluateSerial) {
+				evaluating = false;
+			}
 		}
 	}
 
@@ -723,8 +753,22 @@
 	}
 
 	async function applySource() {
-		if (!canApply || !pickerTarget?.propertyName || !model?.sourcePriority) {
+		if (applying || !canApply || !pickerTarget?.propertyName || !model?.sourcePriority) {
 			return;
+		}
+		if (!jsonTabActive && xpathSuffixInput !== evaluatedSuffix) {
+			// an XPath typed without Enter, or a node whose evaluation is not over, is the one to apply
+			const { id, propertyName, row } = pickerTarget;
+			applying = true;
+			const evaluated = await evaluateXPath();
+			applying = false;
+			const same =
+				pickerTarget?.id === id &&
+				pickerTarget.propertyName === propertyName &&
+				pickerTarget.row === row;
+			if (!evaluated || !same) {
+				return;
+			}
 		}
 		if (onPick) {
 			// the source goes to its editor, as a cell of a table, which saves it with the other changes
@@ -1478,6 +1522,9 @@
 							onclick={evaluateXPath}
 						/>
 					</div>
+					{#if evaluationError}
+						<small class="studio-source-picker__xpath-error" role="alert">{evaluationError}</small>
+					{/if}
 				</section>
 
 				<section class="studio-source-picker__result">
@@ -1782,6 +1829,10 @@
 		border: 1px solid var(--color-surface-200-800);
 		border-radius: 0.35rem;
 		background: var(--color-surface-50-950);
+	}
+
+	.studio-source-picker__xpath-error {
+		color: var(--color-error-600-400);
 	}
 
 	.studio-source-picker__xpath-anchor {
