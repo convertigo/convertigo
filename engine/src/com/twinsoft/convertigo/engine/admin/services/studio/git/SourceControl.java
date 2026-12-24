@@ -1316,6 +1316,8 @@ public class SourceControl extends JSonService {
 		try (var formatter = new DiffFormatter(out)) {
 			formatter.setRepository(repository);
 			formatter.setPathFilter(PathFilter.create(path));
+			// all the lines of the file, which the Studio compares side by side
+			formatter.setContext(1_000_000);
 			formatter.format(parent == null ? null : parent.getTree(), commit.getTree());
 		}
 		return out.toString(StandardCharsets.UTF_8);
@@ -1413,6 +1415,8 @@ public class SourceControl extends JSonService {
 		try (var formatter = new DiffFormatter(out); var reader = repository.newObjectReader()) {
 			formatter.setRepository(repository);
 			formatter.setPathFilter(PathFilter.create(path));
+			// all the lines of the file, which the Studio compares side by side
+			formatter.setContext(1_000_000);
 			var head = repository.resolve("HEAD^{tree}");
 			var oldTree = head == null ? new EmptyTreeIterator() : new CanonicalTreeParser(null, reader, head);
 			List<org.eclipse.jgit.diff.DiffEntry> entries = new ArrayList<>(formatter.scan(oldTree, new FileTreeIterator(repository)));

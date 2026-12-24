@@ -55,10 +55,11 @@
 	 *  dirty?: boolean,
 	 *  onPulled?: (projectName: string, reloaded?: string[]) => void | Promise<void>,
 	 *  onMerging?: (projectName: string) => void | Promise<void>,
-	 *  onShowTree?: () => void
+	 *  onShowTree?: () => void,
+	 *  onCompare?: (comparison: { key: string, name: string, path: string, label: string, diff: string }) => void
 	 * }}
 	 */
-	let { projectName = '', dirty = false, onPulled, onMerging, onShowTree } = $props();
+	let { projectName = '', dirty = false, onPulled, onMerging, onShowTree, onCompare } = $props();
 
 	/** the actions that start an operation of Git or go on with it, which may stop */
 	const STARTING = new Set([
@@ -122,8 +123,8 @@
 	let message = $state(typedMessages[openedProject] ?? '');
 	let busy = $state('');
 	let error = $state('');
+	/** the file whose differences were asked, a file changed or one of a commit */
 	let diffPath = $state('');
-	let diff = $state('');
 	let branchesOpen = $state(false);
 	/** @type {{ local: string[], remote: string[] }} */
 	let branches = $state({ local: [], remote: [] });
@@ -136,8 +137,6 @@
 	let commitOpen = $state('');
 	/** @type {{ commit?: any, files: ChangedFile[] } | null} */
 	let commitDetails = $state(null);
-	let commitDiffPath = $state('');
-	let commitDiff = $state('');
 	/** @type {{ name: string, commit: string, annotation?: string }[]} */
 	let tags = $state([]);
 	let amend = $state(false);
@@ -364,9 +363,6 @@
 			return;
 		}
 		await run(action, { paths: JSON.stringify(files.map((file) => file.path)) });
-		if (diffPath && files.some((file) => file.path === diffPath)) {
-			await showDiff(diffPath);
-		}
 	}
 
 	/**
@@ -500,28 +496,6 @@
 				commit: result?.commit,
 				files: Array.isArray(result?.files) ? result.files : []
 			};
-		}
-	}
-
-	/**
-	 * @param {string} id the commit
-	 * @param {string} path a file it changed
-	 */
-	async function showCommitDiff(id, path) {
-		if (commitDiffPath === path) {
-			commitDiffPath = '';
-			return;
-		}
-		commitDiffPath = path;
-		commitDiff = '';
-		const result = await call('studio.git.SourceControl', {
-			projectName,
-			action: 'show',
-			commit: id,
-			path
-		});
-		if (commitDiffPath === path) {
-			commitDiff = String(result?.diff ?? '');
 		}
 	}
 
@@ -928,18 +902,25 @@
 	}
 
 	/**
+	 * Shows the differences of a file, since the last commit or those of a commit.
 	 * @param {string} path
+	 * @param {string} [commit]
 	 */
-	async function showDiff(path) {
-		if (diffPath === path && diff) {
-			diffPath = '';
-			return;
-		}
+	async function showDiff(path, commit = '') {
 		diffPath = path;
-		diff = '';
-		const result = await call('studio.git.SourceControl', { projectName, action: 'diff', path });
-		if (diffPath === path) {
-			diff = String(result?.diff ?? result?.error?.message ?? '');
+		const result = await call('studio.git.SourceControl', {
+			projectName,
+			path,
+			...(commit ? { action: 'show', commit } : { action: 'diff' })
+		});
+		if (diffPath === path && typeof result?.diff === 'string') {
+			onCompare?.({
+				key: `compare:${commit}:${path}`,
+				name: fileName(path).name,
+				path,
+				label: commit ? `changed by ${commit}` : 'changed since the last commit',
+				diff: result.diff
+			});
 		}
 	}
 
@@ -951,27 +932,6 @@
 		const relative = path.slice(status?.prefix?.length ?? 0);
 		const index = relative.lastIndexOf('/');
 		return { name: relative.slice(index + 1), dir: index < 0 ? '' : relative.slice(0, index) };
-	}
-
-	/**
-	 * @param {string} line
-	 */
-	function lineKind(line) {
-		if (
-			line.startsWith('+++') ||
-			line.startsWith('---') ||
-			line.startsWith('diff ') ||
-			line.startsWith('index ')
-		) {
-			return 'meta';
-		}
-		return line.startsWith('+')
-			? 'added'
-			: line.startsWith('-')
-				? 'removed'
-				: line.startsWith('@@')
-					? 'hunk'
-					: '';
 	}
 </script>
 
@@ -1014,12 +974,6 @@
 				{STATUS_LETTERS[file.kind] ?? '?'}
 			</span>
 		</div>
-		{#if diffPath === file.path}
-			<pre class="studio-git__diff">{#if diff}{#each diff.split('\n') as line, index (index)}<span
-							class={['studio-git__line', lineKind(line) && `studio-git__line--${lineKind(line)}`]}
-							>{line}{'\n'}</span
-						>{/each}{:else}Reading the differences…{/if}</pre>
-		{/if}
 	{/each}
 {/snippet}
 
@@ -1039,12 +993,12 @@
 			</small>
 			{#each commitDetails.files as file (file.path)}
 				{@const parts = fileName(file.path)}
-				<div class={['studio-git__file', commitDiffPath === file.path && 'studio-git__file--open']}>
+				<div class={['studio-git__file', diffPath === file.path && 'studio-git__file--open']}>
 					<button
 						type="button"
 						class="studio-git__file-name"
 						title={file.path}
-						onclick={() => showCommitDiff(id, file.path)}
+						onclick={() => showDiff(file.path, id)}
 					>
 						<span>{parts.name}</span>
 						<small>{parts.dir}</small>
@@ -1056,15 +1010,6 @@
 						{STATUS_LETTERS[file.kind] ?? 'R'}
 					</span>
 				</div>
-				{#if commitDiffPath === file.path}
-					<pre
-						class="studio-git__diff">{#if commitDiff}{#each commitDiff.split('\n') as line, index (index)}<span
-									class={[
-										'studio-git__line',
-										lineKind(line) && `studio-git__line--${lineKind(line)}`
-									]}>{line}{'\n'}</span
-								>{/each}{:else}Reading the differences…{/if}</pre>
-				{/if}
 			{:else}
 				<small>No file of the project changed.</small>
 			{/each}
@@ -2391,40 +2336,5 @@
 
 	.studio-git__status--conflicting {
 		color: var(--color-error-600-400);
-	}
-
-	.studio-git__diff {
-		max-height: 18rem;
-		overflow: auto;
-		margin: 0.15rem 0.5rem 0.4rem 1rem;
-		border: 1px solid var(--studio-line);
-		border-radius: 0.3rem;
-		background: var(--studio-chrome-bg);
-		padding: 0.35rem 0;
-		font-family: var(--font-mono, ui-monospace, monospace);
-		font-size: 0.7rem;
-		line-height: 1.45;
-	}
-
-	.studio-git__line {
-		display: block;
-		padding: 0 0.5rem;
-		white-space: pre;
-	}
-
-	.studio-git__line--added {
-		background: color-mix(in oklab, var(--color-success-500) 16%, transparent);
-	}
-
-	.studio-git__line--removed {
-		background: color-mix(in oklab, var(--color-error-500) 16%, transparent);
-	}
-
-	.studio-git__line--hunk {
-		color: var(--color-primary-600-400);
-	}
-
-	.studio-git__line--meta {
-		color: var(--studio-text-idle);
 	}
 </style>

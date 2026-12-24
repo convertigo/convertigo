@@ -384,6 +384,8 @@
 	let logsPanelOpen = $derived(DOCK_BOTTOM_VIEWS.some((id) => dockVisible[id]));
 	/** @type {EditorTarget | null} */
 	let editorTarget = $state(null);
+	/** @type {any} the versions of a file the code editor compares, asked by the source control */
+	let comparison = $state.raw(null);
 	let debugTarget = $state(/** @type {{source: any, frame: any, serial: number} | null} */ (null));
 	/** @type {EditorTarget | null} */
 	let pickerTarget = $state(null);
@@ -4422,6 +4424,14 @@
 				refreshStudioViews();
 			}}
 			onShowTree={() => dock?.show('projects')}
+			onCompare={(asked) => {
+				comparison = { ...asked, serial: Date.now() };
+				if (profile === 'frontend') {
+					setFrontendResult('code');
+				} else {
+					setWorkPanel('code');
+				}
+			}}
 		/>
 	{/key}
 {/snippet}
@@ -4484,6 +4494,7 @@
 		selectedId={viewSelectedId}
 		{editorTarget}
 		{debugTarget}
+		{comparison}
 		active={codeEditorActive}
 		onSave={refreshAfterPropertySave}
 		onFileSave={refreshAfterFileSave}

@@ -1271,6 +1271,32 @@ test.describe('source control of several projects', () => {
 		}
 	});
 
+	test('the changes of a file show side by side in the code editor, and leave it as it was', async ({
+		page
+	}) => {
+		await openSourceControl(page, {
+			changes: [{ path: 'notes.txt', kind: 'modified' }],
+			diff: [
+				'diff --git a/notes.txt b/notes.txt',
+				'@@ -1,3 +1,3 @@',
+				' kept line',
+				'-limit = 500',
+				'+limit = 1000',
+				' last line',
+				''
+			].join('\n')
+		});
+		await page.getByRole('button', { name: 'notes.txt', exact: true }).click();
+		const comparison = page.locator('.studio-comparison');
+		await expect(comparison.locator('.editor.original')).toContainText('limit = 500');
+		await expect(comparison.locator('.editor.modified')).toContainText('limit = 1000');
+		await expect(comparison.locator('.editor.modified')).toContainText('last line');
+		await expect(page.getByText('notes.txt, changed since the last commit')).toBeVisible();
+		await expect(page.getByRole('textbox', { name: 'Commit message' })).toBeVisible();
+		await page.getByRole('button', { name: 'Close notes.txt (changes)' }).click();
+		await expect(comparison).toHaveCount(0);
+	});
+
 	test('a file in conflict is staged only when it is asked for itself', async ({ page }) => {
 		/** @type {string[]} */
 		const questions = [];

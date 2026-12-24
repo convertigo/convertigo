@@ -21,6 +21,8 @@
 		inspectFrame,
 		variablePreviews
 	} from './debugSession.svelte.js';
+	import { comparedTexts } from './editor/comparison.js';
+	import Comparison from './editor/Comparison.svelte';
 	import { findZones } from './editor/editableZones.js';
 	import { blockDeclarations } from './editor/flowScript.js';
 	import { COMPONENT_CODE, lineOfPath } from './editorTarget.js';
@@ -42,6 +44,7 @@
 	 * @property {string} originalValue
 	 * @property {string} language
 	 * @property {boolean=} readOnly
+	 * @property {{ before: string, after: string, path: string }=} comparison the two versions of a file it compares
 	 * @property {string=} debugLabel
 	 * @property {boolean=} debugSource
 	 * @property {boolean=} sourceDocument
@@ -87,6 +90,7 @@
 		onSelectObject = () => {},
 		reloadProject = null,
 		debugTarget = null,
+		comparison = null,
 		refreshSerial = 0
 	} = $props();
 
@@ -307,6 +311,43 @@
 			if (tab && key) void loadBreakpoints(tab);
 		});
 	});
+
+	let lastComparison = 0;
+	$effect(() => {
+		const asked = comparison;
+		if (asked && asked.serial !== lastComparison) {
+			lastComparison = asked.serial;
+			untrack(() => showComparison(asked));
+		}
+	});
+
+	/**
+	 * Shows two versions of a file in their own tab, to read only.
+	 * @param {{ key: string, name: string, path: string, label: string, diff: string }} asked
+	 */
+	function showComparison({ key, name, path, label, diff }) {
+		const texts = comparedTexts(diff);
+		const tab = {
+			key,
+			// shown under its name: it is no object of the tree
+			id: `${path}, ${label}`,
+			propertyName: '',
+			displayName: `${name} (changes)`,
+			content: texts ? '' : diff || 'No difference',
+			originalValue: texts ? '' : diff || 'No difference',
+			language: 'text',
+			readOnly: true,
+			focused: true,
+			comparison: texts ? { ...texts, path } : undefined
+		};
+		const index = editorTabs.findIndex((item) => item.key === key);
+		if (index < 0) {
+			editorTabs.push(tab);
+		} else {
+			editorTabs[index] = tab;
+		}
+		codeTabs.activeKey = key;
+	}
 
 	let lastDebugTarget = 0;
 	$effect(() => {
@@ -871,7 +912,9 @@
 		tab.focused = true;
 		error = '';
 		codeTabs.activeKey = tab.key;
-		selectObject(tab.id);
+		if (!tab.key.startsWith('compare:')) {
+			selectObject(tab.id);
+		}
 	}
 
 	/**
@@ -925,7 +968,7 @@
 		if (wasActive) {
 			const nextTab = editorTabs[Math.min(index, editorTabs.length - 1)] ?? editorTabs.at(-1);
 			codeTabs.activeKey = nextTab?.key ?? '';
-			if (nextTab) {
+			if (nextTab && !nextTab.key.startsWith('compare:')) {
 				selectObject(nextTab.id);
 			}
 		}
@@ -1285,7 +1328,12 @@
 					</button>
 				{/if}
 				{#if activeTab.readOnly}
-					<span class="studio-editor__readonly" title="Library sources are shown read-only">
+					<span
+						class="studio-editor__readonly"
+						title={activeTab.key.startsWith('compare:')
+							? 'A comparison is read-only'
+							: 'Library sources are shown read-only'}
+					>
 						<Ico icon="mdi:lock-outline" size={3.4} />
 						Read-only source
 					</span>
@@ -1365,29 +1413,35 @@
 				</div>
 			{/if}
 			<div class="studio-editor__monaco" onfocusin={markActiveTabFocused}>
-				<Editor
-					bind:content={activeTab.content}
-					documentKey={activeTab.key}
-					language={activeTab.language}
-					{theme}
-					readOnly={activeTab.readOnly === true}
-					breakpoints={debuggable && debuggerAttached ? (activeTab.breakpoints ?? []) : null}
-					{debugValues}
-					onBreakpointToggle={toggleBreakpoint}
-					currentLine={debuggable ? currentLine : 0}
-					revealLine={activeTab.revealLine ?? 0}
-					revealSerial={activeTab.revealSerial ?? 0}
-					path={typedPath(activeTab)}
-					onSave={() => void saveEditor()}
-					typesProject={typedPath(activeTab) ? activeTab.id.split(/[.:/]/)[0] : ''}
-					editableZones={zones.length > 0}
-					{zonesFocus}
-					{zoneReveal}
-					markers={activeTab.check?.diagnostics ?? []}
-					flowScript={activeTab.flowScript
-						? { declaration: blockDeclarationOf[activeTab.id.split(/[.:/]/)[0]] ?? '' }
-						: null}
-				/>
+				{#if activeTab.comparison}
+					{#key activeTab.comparison}
+						<Comparison {...activeTab.comparison} {theme} />
+					{/key}
+				{:else}
+					<Editor
+						bind:content={activeTab.content}
+						documentKey={activeTab.key}
+						language={activeTab.language}
+						{theme}
+						readOnly={activeTab.readOnly === true}
+						breakpoints={debuggable && debuggerAttached ? (activeTab.breakpoints ?? []) : null}
+						{debugValues}
+						onBreakpointToggle={toggleBreakpoint}
+						currentLine={debuggable ? currentLine : 0}
+						revealLine={activeTab.revealLine ?? 0}
+						revealSerial={activeTab.revealSerial ?? 0}
+						path={typedPath(activeTab)}
+						onSave={() => void saveEditor()}
+						typesProject={typedPath(activeTab) ? activeTab.id.split(/[.:/]/)[0] : ''}
+						editableZones={zones.length > 0}
+						{zonesFocus}
+						{zoneReveal}
+						markers={activeTab.check?.diagnostics ?? []}
+						flowScript={activeTab.flowScript
+							? { declaration: blockDeclarationOf[activeTab.id.split(/[.:/]/)[0]] ?? '' }
+							: null}
+					/>
+				{/if}
 			</div>
 		</div>
 	{:else if loading}
