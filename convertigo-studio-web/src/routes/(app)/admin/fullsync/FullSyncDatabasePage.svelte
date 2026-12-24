@@ -9,6 +9,7 @@
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
 	import LightSvelte from '$lib/common/Light.svelte.js';
 	import Editor from '$lib/studio/editor/Editor.svelte';
+	import { copyText } from '$lib/utils/copyText';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import RightPart from '../RightPart.svelte';
@@ -852,7 +853,7 @@
 	async function copyRow(row) {
 		if (!row) return;
 		try {
-			await navigator.clipboard.writeText(pretty(row.raw ?? row));
+			await copyText(pretty(row.raw ?? row));
 			showSuccess('Row copied');
 		} catch (error) {
 			showError(error);

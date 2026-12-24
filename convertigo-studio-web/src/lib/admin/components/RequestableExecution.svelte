@@ -9,6 +9,7 @@
 	import { commentSummary } from '$lib/common/docBlocks.js';
 	import LightSvelte from '$lib/common/Light.svelte';
 	import RequestableResponseEditor from '$lib/dashboard/RequestableResponseEditor.svelte';
+	import { copyText } from '$lib/utils/copyText';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { callRequestable, getUrl, toaster } from '$lib/utils/service';
 	import { fly } from 'svelte/transition';
@@ -363,7 +364,7 @@ console.log(await response.text());`;
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(content);
+			await copyText(content);
 			toaster.success({
 				description: `Copied ${copyFormats.find(({ value }) => value === format)?.label ?? 'preset'}`,
 				duration: 2000
