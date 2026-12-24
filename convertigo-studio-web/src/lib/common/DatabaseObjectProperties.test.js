@@ -110,6 +110,24 @@ describe('createDatabaseObjectProperties', () => {
 		expect(model.hasChanges).toBe(true);
 	});
 
+	it('keeps the properties of the object when they cannot be read again, not those of another', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Failed', isError: true });
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		expect(model.properties.map(({ value }) => value)).toEqual(['typed']);
+		expect(model.loading).toBe(false);
+
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Failed', isError: true });
+		await model.onSelectionChange({ selectedValue: ['Project.second'] });
+		expect(model.properties).toEqual([]);
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('second'));
+		await model.onSelectionChange({ selectedValue: ['Project.second'] });
+		expect(model.properties.map(({ value }) => value)).toEqual(['second']);
+	});
+
 	it('clears validation on cancel, selection and replacement of the validated value', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
 		const model = createDatabaseObjectProperties();

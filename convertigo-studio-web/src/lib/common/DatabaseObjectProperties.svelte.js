@@ -93,10 +93,19 @@ export function createDatabaseObjectProperties() {
 			if (serial !== selectionLoadSerial || id !== nextId) {
 				return;
 			}
-			diagnostics = Array.isArray(res?.diagnostics) ? res.diagnostics : [];
+			if (!res?.properties) {
+				// not read: the properties of this object stay, those of another one go
+				if (propertiesId !== nextId) {
+					propertiesId = '';
+					properties = [];
+					diagnostics = [];
+				}
+				return;
+			}
+			diagnostics = Array.isArray(res.diagnostics) ? res.diagnostics : [];
 			const typed = propertiesId === nextId ? getChanges() : [];
 			propertiesId = nextId;
-			properties = Object.entries(res?.properties ?? {}).map(([k, p]) => {
+			properties = Object.entries(res.properties).map(([k, p]) => {
 				const maskedString = p.isMasked === true && p.class === 'java.lang.String';
 				const value = maskedString ? undefined : p.value;
 				return {
