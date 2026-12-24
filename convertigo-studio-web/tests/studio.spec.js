@@ -2070,6 +2070,27 @@ test('logs search from the time as it is typed or pasted', async ({ page }) => {
 	await expect.poll(() => starts[0]).toMatch(/ 01:02:03,004$/);
 });
 
+test('admin tells that the session has ended before asking the login', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	await expect(page.getByRole('button', { name: 'Delete All' })).toBeEnabled();
+	let ended = false;
+	await page.route('**/admin/services/**', (route) => {
+		const url = route.request().url();
+		ended ||= url.includes('global_symbols.DeleteAll');
+		if (!ended) return route.fallback();
+		return route.fulfill({
+			json: url.includes('engine.CheckAuthentication')
+				? { admin: { authenticated: false } }
+				: { error: 'Authentication failure: user not logged in' }
+		});
+	});
+	await page.getByRole('button', { name: 'Delete All' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+	await expect(page.getByLabel('Username')).toBeVisible();
+	await expect(page.getByText('Your session has ended. Log in again to go on.')).toHaveCount(1);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
