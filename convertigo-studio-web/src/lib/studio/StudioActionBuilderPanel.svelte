@@ -21,6 +21,7 @@
 		onActionStart,
 		onActionEnd,
 		onBuilt,
+		onNotBuilt,
 		onServerStop,
 		onFailedChange,
 		onActivity,
@@ -92,6 +93,7 @@
 				failure = error instanceof Error && error.cause ? studioBuilderFailure(error.cause) : error;
 				lines = [...lines.slice(-1999), error instanceof Error ? error.message : String(error)];
 				onFailedChange?.(true);
+				if (command === 'build') onNotBuilt?.();
 				onActivity?.({ phase: '', progress: -1, result: 'failed', serial: ++serial });
 			}
 		} finally {

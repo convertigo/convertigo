@@ -4575,11 +4575,12 @@
 			// a first build gives the project its application
 			void Projects.refresh();
 			showLocalBuild();
-			if (archiveAfterBuild) {
+			if (archiveAfterBuild?.projectName === applicationProjectName) {
 				archiveRequest = archiveAfterBuild;
-				archiveAfterBuild = null;
 			}
+			archiveAfterBuild = null;
 		}}
+		onNotBuilt={() => (archiveAfterBuild = null)}
 		serveRequest={builderServeRequest}
 		onServeRequestTaken={() => (builderServeRequest = 0)}
 		buildRequest={builderBuildRequest}
@@ -4989,10 +4990,11 @@
 			}
 		}}
 		onBuild={() => {
-			// the builder builds the application of the selected project, as the deploy wizard of Eclipse
+			// the builder builds the application of the project, as the deploy wizard of Eclipse
 			archiveAfterBuild = archiveRequest;
 			archiveRequest = null;
 			selectedId = archiveAfterBuild?.projectName ?? selectedId;
+			showApplication(archiveAfterBuild?.projectName ?? '');
 			bottomView = 'build';
 			setLogsPanelOpen(true);
 			builderBuildRequest = Date.now();

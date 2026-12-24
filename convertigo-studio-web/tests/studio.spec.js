@@ -3120,6 +3120,73 @@ for (const [production, served] of /** @type {const} */ ([
 	});
 }
 
+test('studio builds the application of the project to deploy, not the one shown', async ({
+	page
+}) => {
+	const projects = [projectName, 'Library'];
+	await mockStudioServices(page, { projects });
+	await page.route('**/admin/services/studio.treeview.ContextMenu**', async (route) => {
+		const id = new URLSearchParams(route.request().postData() ?? '').get('id') ?? '';
+		if (!projects.includes(id)) {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({
+			json: { menu: { items: [{ id: 'frontend.execute', label: 'Execute' }] } }
+		});
+	});
+	await page.route('**/admin/services/studio.project.ArchiveOptions', (route) =>
+		route.fulfill({
+			json: { options: [], version: '1.0', unbuiltMessage: 'The application is not built.' }
+		})
+	);
+	/** @type {string[]} */
+	const builds = [];
+	/** @type {import('@playwright/test').WebSocketRoute | undefined} */
+	let builder;
+	await page.routeWebSocket(/studio\.ngxbuilder\.WsBuilder/, (ws) => {
+		builder = ws;
+		ws.onMessage((message) => {
+			const { action, project } = JSON.parse(String(message));
+			if (action === 'attach') {
+				for (const [type, value] of [
+					['production', 'built'],
+					['state', 'dev:idle'],
+					['state', 'local:idle']
+				]) {
+					ws.send(JSON.stringify({ type, value }));
+				}
+			} else if (action === 'build_local') {
+				builds.push(project);
+			}
+		});
+	});
+	await page.goto('/studio/');
+	// the application of the first project shows
+	await selectTreeNode(page, projectName);
+	await page.getByRole('radio', { name: 'Frontend' }).click();
+	await expect.poll(() => Boolean(builder)).toBe(true);
+
+	const dialog = page.getByRole('dialog', { name: 'Export Library' });
+	const build = dialog.getByRole('button', { name: 'Build for production' });
+	await page.getByRole('radio', { name: 'Backend' }).click();
+	await openTreeMenu(page, 'Library');
+	await page.getByRole('menuitem', { name: 'Export as .car' }).click();
+	await build.click();
+	await expect.poll(() => builds).toEqual(['Library']);
+	// once built, the dialog comes back
+	builder?.send(JSON.stringify({ type: 'built', value: 'success' }));
+	await expect(dialog).toBeVisible();
+
+	// not after a build that failed: the next one was not asked for the export
+	await build.click();
+	await expect.poll(() => builds).toEqual(['Library', 'Library']);
+	builder?.send(JSON.stringify({ type: 'built', value: 'failed' }));
+	builder?.send(JSON.stringify({ type: 'built', value: 'success' }));
+	await page.waitForTimeout(500);
+	await expect(dialog).toHaveCount(0);
+});
+
 test('studio tree shows a project an agent creates through the MCP', async ({ page }) => {
 	const projects = [projectName];
 	await mockStudioServices(page, { projects });

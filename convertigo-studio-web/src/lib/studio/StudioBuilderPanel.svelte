@@ -19,6 +19,7 @@
 	 *  active?: boolean,
 	 *  onLoad?: (url: string) => void,
 	 *  onBuilt?: () => void,
+	 *  onNotBuilt?: () => void,
 	 *  onServerStop?: () => void,
 	 *  onServeStart?: () => void,
 	 *  onFailedChange?: (failed: boolean) => void,
@@ -34,6 +35,7 @@
 		active = false,
 		onLoad,
 		onBuilt,
+		onNotBuilt,
 		onServerStop,
 		onServeStart,
 		onFailedChange,
@@ -360,8 +362,8 @@
 						}
 					}
 					// a build ending before the production build asked for a deployment does not deploy
-					if (value === 'success' && !pendingBuild) {
-						onBuilt?.();
+					if (!pendingBuild) {
+						(value === 'success' ? onBuilt : onNotBuilt)?.();
 					}
 				} else if (type === 'production') {
 					// none only for an NGX application without its production build
