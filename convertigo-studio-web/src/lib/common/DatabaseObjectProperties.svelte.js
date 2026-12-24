@@ -18,6 +18,8 @@ function normalizeCategory(category) {
 export function createDatabaseObjectProperties() {
 	let id = $state('');
 	let properties = $state([]);
+	/** the object of these properties, until those of the object selected are read */
+	let propertiesId = '';
 	/** the errors and warnings the engine tells on the object, as the object of a frontend page has them */
 	let diagnostics = $state([]);
 	let loading = $state(false);
@@ -78,6 +80,7 @@ export function createDatabaseObjectProperties() {
 		}
 	}
 
+	/** Reads the properties of an object; those of the object shown keep the values typed and not applied yet. */
 	async function onSelectionChange(e) {
 		const nextId = e.selectedValue[0];
 		const serial = ++selectionLoadSerial;
@@ -91,6 +94,8 @@ export function createDatabaseObjectProperties() {
 				return;
 			}
 			diagnostics = Array.isArray(res?.diagnostics) ? res.diagnostics : [];
+			const typed = propertiesId === nextId ? getChanges() : [];
+			propertiesId = nextId;
 			properties = Object.entries(res?.properties ?? {}).map(([k, p]) => {
 				const maskedString = p.isMasked === true && p.class === 'java.lang.String';
 				const value = maskedString ? undefined : p.value;
@@ -106,6 +111,14 @@ export function createDatabaseObjectProperties() {
 					category: normalizeCategory(p.category)
 				};
 			});
+			for (const { name, value, mode, isNull, validation } of typed) {
+				const property = properties.find((candidate) => candidate.name === name);
+				if (property) {
+					Object.assign(property, { value, validation });
+					if ('mode' in property) property.mode = mode;
+					if ('isNull' in property) property.isNull = isNull;
+				}
+			}
 		} finally {
 			if (serial === selectionLoadSerial && id === nextId) {
 				loading = false;
@@ -113,8 +126,8 @@ export function createDatabaseObjectProperties() {
 		}
 	}
 
-	function cancel() {
-		properties.forEach((p) => {
+	function cancel(changes = properties) {
+		changes.forEach((p) => {
 			p.value = p.originalValue;
 			delete p.validation;
 			if ('mode' in p) {
@@ -199,6 +212,10 @@ export function createDatabaseObjectProperties() {
 			return true;
 		}
 		if (id === saveId) {
+			// refused: its value comes back, unless another one was typed since
+			cancel(
+				changes.filter((property, index) => (property.value ?? '') === submitted[index].value)
+			);
 			onSelectionChange({ selectedValue: [saveId] });
 		}
 		return false;

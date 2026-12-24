@@ -55,6 +55,48 @@ describe('createDatabaseObjectProperties', () => {
 		});
 	});
 
+	it('keeps what is typed while a change is applied or read again, not a refused value', async () => {
+		const both = (comment, label) => ({
+			properties: {
+				...propertiesResponse(comment).properties,
+				Label: { name: 'label', class: 'java.lang.String', value: label }
+			}
+		});
+		const [comment, label] = [0, 1];
+		vi.mocked(call).mockResolvedValueOnce(both('old', ''));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+
+		// read again as the label is typed
+		model.properties[comment].value = 'new';
+		vi.mocked(call).mockResolvedValueOnce({ done: true });
+		await model.save();
+		const answer = deferred();
+		vi.mocked(call).mockReturnValueOnce(answer.promise);
+		const reading = model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[label].value = 'typed';
+		answer.resolve(both('new', ''));
+		await reading;
+		expect(model.properties.map(({ value }) => value)).toEqual(['new', 'typed']);
+		expect(model.getChanges().map(({ name }) => name)).toEqual(['label']);
+
+		// the engine refuses the label as the comment is typed
+		const refusal = deferred();
+		vi.mocked(call).mockReturnValueOnce(refusal.promise);
+		const saving = model.save();
+		model.properties[comment].value = 'typed too';
+		vi.mocked(call).mockResolvedValueOnce(both('new', ''));
+		refusal.resolve({ error: 'Refused', isError: true });
+		expect(await saving).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties.map(({ value }) => value)).toEqual(['typed too', '']);
+
+		// another object has its own values
+		vi.mocked(call).mockResolvedValueOnce(both('other', 'other'));
+		await model.onSelectionChange({ selectedValue: ['Project.second'] });
+		expect(model.properties.map(({ value }) => value)).toEqual(['other', 'other']);
+	});
+
 	it('clears validation on cancel, selection and replacement of the validated value', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
 		const model = createDatabaseObjectProperties();

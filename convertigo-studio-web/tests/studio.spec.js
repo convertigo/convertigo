@@ -986,6 +986,71 @@ test.describe('work not applied or not saved', () => {
 		await expect(page.locator('.studio-editor .monaco-editor').first()).toContainText('typedCode');
 	});
 
+	/**
+	 * The properties of the project, with two texts whose engine answers slowly.
+	 * @param {import('@playwright/test').Page} page
+	 * @returns {Promise<Record<string, string>>} what the engine has
+	 */
+	async function openSlowProperties(page) {
+		await mockStudioServices(page);
+		/** @type {Record<string, string>} */
+		const engine = { comment: '', label: '' };
+		let delay = 0;
+		await page.route('**/admin/services/studio.properties.*', async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, delay));
+			if (route.request().url().endsWith('Set')) {
+				const params = new URLSearchParams(route.request().postData() ?? '');
+				for (const { name, value } of JSON.parse(params.get('props') ?? '[]')) engine[name] = value;
+				await route.fulfill({ json: { done: true, id: projectName } });
+				return;
+			}
+			const properties = Object.entries(engine).map(([name, value]) => ({
+				name,
+				displayName: name,
+				category: 'Base properties',
+				class: 'java.lang.String',
+				kind: 'dbo',
+				isMultiline: true,
+				value
+			}));
+			await route.fulfill({
+				json: { properties: Object.fromEntries(properties.map((row) => [row.name, row])) }
+			});
+		});
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+		await expect(page.locator('.studio-properties textarea')).toHaveCount(2);
+		delay = 600;
+		return engine;
+	}
+
+	test('a property typed while another one is applied stays as it is typed', async ({ page }) => {
+		const engine = await openSlowProperties(page);
+		const fields = page.locator('.studio-properties textarea');
+		await fields.nth(0).fill('first');
+		await fields.nth(1).click();
+		await page.keyboard.type('typed meanwhile', { delay: 130 });
+		// the first one is applied, then the properties are read again
+		await page.waitForTimeout(1500);
+		await page.screenshot({ path: test.info().outputPath('typed-meanwhile.png') });
+		expect(engine.comment).toBe('first');
+		await expect(fields.nth(0)).toHaveValue('first');
+		await expect(fields.nth(1)).toHaveValue('typed meanwhile');
+	});
+
+	test('a property left while another one is applied is applied next', async ({ page }) => {
+		const engine = await openSlowProperties(page);
+		const fields = page.locator('.studio-properties textarea');
+		await fields.nth(0).fill('first');
+		await fields.nth(1).click();
+		await page.waitForTimeout(350);
+		await fields.nth(1).fill('second');
+		await fields.nth(0).click();
+		await expect.poll(() => engine).toEqual({ comment: 'first', label: 'second' });
+		await expect(fields.nth(1)).toHaveValue('second');
+	});
+
 	test('the browser asks before it leaves with a property typed and not applied', async ({
 		page
 	}) => {

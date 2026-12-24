@@ -345,7 +345,7 @@
 	 */
 	async function showObject(nextId) {
 		// the changes are applied before the object shows again, or another one
-		if (id && hasChanges && valid && !saving) {
+		if (id && hasChanges && valid && (!saving || nextId !== id)) {
 			await saveChanges();
 			if (requestedSelectionId !== nextId) {
 				return;
@@ -865,8 +865,18 @@
 		return trackPropertyApply(applyChanges());
 	}
 
-	async function applyChanges() {
-		if (saving || !valid || !getChanges().length) {
+	let applied = Promise.resolve();
+
+	/**
+	 * @returns {Promise<void>} once the changes are applied, after those being applied
+	 */
+	function applyChanges() {
+		applied = applied.then(applyNextChanges, applyNextChanges);
+		return applied;
+	}
+
+	async function applyNextChanges() {
+		if (!valid || !getChanges().length) {
 			return;
 		}
 		let handled = false;
