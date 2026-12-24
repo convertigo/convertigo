@@ -5662,9 +5662,13 @@ test('a property that proposes values lists them all, a boolean of a step is cho
 	await selectTreeNode(page, initStepId);
 	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
 
-	const proposed = page.getByRole('combobox', { name: 'Values proposed' });
+	const proposed = page.getByRole('combobox', { name: 'Values proposed for Entity' });
 	await expect(proposed.locator('option')).toHaveText(['', 'Customer', 'Order']);
 	await expect(proposed).toHaveValue('Order');
+	// its text is typed as well, under the mouse as from the keyboard
+	const text = page.locator('input[list]');
+	await text.click();
+	await expect(text).toBeFocused();
 	// a choice is applied at once, as in the other lists of the properties
 	await proposed.selectOption('Customer');
 	await expect.poll(() => propertyUpdates.length).toBe(1);
@@ -5675,6 +5679,55 @@ test('a property that proposes values lists them all, a boolean of a step is cho
 		[expect.objectContaining({ name: 'entity', value: 'Customer' })],
 		[expect.objectContaining({ name: 'checked', value: 'false' })]
 	]);
+});
+
+test('the code of a step the engine refuses stays in its field with the reason', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: new URLSearchParams(route.request().postData() ?? '').get('id'),
+				properties: {
+					'Record key': {
+						name: 'key',
+						displayName: 'Record key',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						flowKind: 'expression',
+						flowType: 'object',
+						value: '{ id: input.id }'
+					}
+				}
+			}
+		})
+	);
+	const reason = 'The code is not valid: Unexpected token';
+	await page.route('**/admin/services/studio.properties.Set', (route) =>
+		route.fulfill({
+			contentType: 'application/xml',
+			body: `<?xml version="1.0" encoding="UTF-8"?><error><message>Flow virtual mutation failed: ${reason}</message><exception>com.twinsoft.convertigo.engine.EngineException</exception><stacktrace><![CDATA[at x]]></stacktrace></error>`
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await expandTreeNode(page, sequenceId);
+	await expandTreeNode(page, `${sequenceId}:st`);
+	await selectTreeNode(page, initStepId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const field = page.locator('.studio-properties input[type="text"]');
+	await expect(field).toHaveValue('{ id: input.id }');
+	await field.fill('{ id: input.id }x');
+	await field.press('Tab');
+	const told = page.locator('.studio-properties').getByRole('alert');
+	await expect(told).toHaveText(reason);
+	await expect(field).toHaveValue('{ id: input.id }x');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	// left with its object, the text is told once more
+	await selectTreeNode(page, sequenceId);
+	await expect(page.locator('[data-scope="toast"]').getByText('{ id: input.id }x')).toBeVisible();
 });
 
 test('the object of a step opens in the code editor without a false error', async ({ page }) => {
@@ -8917,7 +8970,7 @@ function flowPropertiesResponse() {
 function flowPickerResponse() {
 	const initial = { mode: 'literal', value: 'Fresh Flow chart benchmark' };
 	return {
-		html: `<!doctype html><html><body><div id="app"></div><script>
+		html: `<!doctype html><html><head><style>:root { --flow-editor-selection-text: white; }</style></head><body><div id="app"></div><script>
 		window.flowSetTheme = function (theme) {
 			document.documentElement.dataset.flowTheme = theme;
 			document.documentElement.style.colorScheme = theme;

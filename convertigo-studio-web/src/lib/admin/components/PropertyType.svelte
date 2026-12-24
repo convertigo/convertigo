@@ -423,7 +423,9 @@
 							<!-- the list of the field only offers what completes its text: this one offers them all -->
 							<select
 								class="proposals__all"
-								aria-label={label ? `Values proposed for ${label}` : 'Values proposed'}
+								aria-label={rest['aria-label']
+									? `Values proposed for ${rest['aria-label']}`
+									: 'Values proposed'}
 								disabled={loading}
 								{value}
 								onchange={(event) => (value = event.currentTarget.value)}
@@ -611,7 +613,8 @@
 		display: none !important;
 	}
 
-	.proposals__all {
+	/* more specific than the width a panel gives to its lists: the text of the field stays under the mouse */
+	.proposals select.proposals__all {
 		position: absolute;
 		inset: 0 0 0 auto;
 		width: 2rem;
@@ -627,7 +630,7 @@
 		pointer-events: none;
 	}
 
-	.proposals__all:focus-visible + .proposals__arrow {
+	.proposals select.proposals__all:focus-visible + .proposals__arrow {
 		border-radius: 0.25rem;
 		outline: 1px solid var(--color-primary-500);
 	}

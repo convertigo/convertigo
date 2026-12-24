@@ -15,6 +15,18 @@ function normalizeCategory(category) {
 	return category.startsWith('@') ? category.slice(1) : category;
 }
 
+/**
+ * Why the engine refuses a value, without the name of the layer that tells it.
+ * @param {any} content the answer
+ * @returns {string} empty for another failure, as a lost session
+ */
+function refusal(content) {
+	const { exception, message } = content?.error ?? {};
+	return /\.EngineException$/.test(String(exception ?? ''))
+		? String(message ?? '').replace(/^Flow virtual mutation failed: /, '')
+		: '';
+}
+
 export function createDatabaseObjectProperties() {
 	let id = $state('');
 	let properties = $state([]);
@@ -167,11 +179,18 @@ export function createDatabaseObjectProperties() {
 			delete copy.validation;
 			return copy;
 		});
-		const res = await call('studio.properties.Set', {
-			id: saveId,
-			props: JSON.stringify(submitted),
-			save: persist
-		});
+		const res = await call(
+			'studio.properties.Set',
+			{
+				id: saveId,
+				props: JSON.stringify(submitted),
+				save: persist
+			},
+			// the code of a step the engine refuses is told under its field, where it stays to be corrected
+			...(changes.every((property) => property.flowKind)
+				? [{ silentError: (_text, content) => refusal(content) }]
+				: [])
+		);
 		if (res?.done) {
 			changes.forEach((p, index) => {
 				const { value, mode, isNull } = submitted[index];
@@ -210,6 +229,13 @@ export function createDatabaseObjectProperties() {
 				}
 			}
 			return true;
+		}
+		if (res?.silentError) {
+			changes.forEach((property, index) => {
+				const { value } = submitted[index];
+				property.validation = { value, valid: false, error: refusal(res) };
+			});
+			return false;
 		}
 		if (id === saveId) {
 			// refused: its value comes back, unless another one was typed since

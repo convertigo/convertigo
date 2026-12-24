@@ -27,7 +27,7 @@
 		writtenBooleanValues
 	} from '#lib/studio/propertyEditors.js';
 	import Ico from '#lib/utils/Ico.svelte';
-	import { call } from '#lib/utils/service.js';
+	import { call, toaster } from '#lib/utils/service.js';
 	import { tick, untrack } from 'svelte';
 	import { flowTypeDisplayName } from './blockDefinition';
 	import { dialogBackdrop } from './dialogBackdrop.js';
@@ -352,6 +352,17 @@
 			await saveChanges();
 			if (requestedSelectionId !== nextId) {
 				return;
+			}
+		}
+		if (id !== nextId) {
+			for (const { displayName, value, validation } of getChanges()) {
+				if (validation?.valid === false && validation.value === value) {
+					// left with the object: what was typed is told, to be written again
+					toaster.error({
+						description: `${displayName} is not changed: ${validation.error || 'this value is not valid.'}\n${value}`,
+						duration: 10000
+					});
+				}
 			}
 		}
 		await onSelectionChange({ selectedValue: [nextId] }).finally(() => {
@@ -1555,6 +1566,7 @@
 													{type}
 													bind:value={() => value, (nextValue) => (row.value = nextValue)}
 													item={values ?? writtenBooleanValues(row)}
+													aria-label={['combo-text', 'segment'].includes(type) ? label : undefined}
 													{originalValue}
 													rows={type === 'textarea' ? textareaRows(row) : undefined}
 													adaptiveTextarea={type === 'textarea'}
@@ -1594,7 +1606,7 @@
 											{/if}
 										</div>
 										{#if row.validation?.value === row.value && row.validation?.valid === false}
-											<p class="text-sm text-error-500" role="alert">
+											<p class="studio-properties__refused text-sm text-error-500" role="alert">
 												{row.validation.error || 'This value is not valid.'}
 											</p>
 										{/if}
@@ -2169,6 +2181,10 @@
 		grid-template-columns: minmax(0, 1fr);
 		align-items: stretch;
 		background: color-mix(in oklab, var(--color-primary-500) 4%, transparent);
+	}
+
+	.studio-properties__refused {
+		grid-column: 1 / -1;
 	}
 
 	.studio-properties__inline-picker {

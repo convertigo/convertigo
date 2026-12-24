@@ -108,6 +108,17 @@
 	});
 
 	/**
+	 * The look of the Studio for the pages that take the color of their texts from it too: those of a
+	 * former library write in white, whatever the color under them.
+	 * @param {any} editorPayload
+	 */
+	function studioLook(editorPayload) {
+		return host && editorPayload?.html?.includes('--flow-editor-selection-text')
+			? pickerLook(host)
+			: '';
+	}
+
+	/**
 	 * The colors go with the theme: once built, the styles of the Studio resolve to one theme only.
 	 * @param {HTMLIFrameElement} targetFrame
 	 * @param {string} id
@@ -120,7 +131,7 @@
 				bridgeId: id,
 				type: 'theme',
 				theme,
-				look: host ? pickerLook(host) : ''
+				look: studioLook(payload)
 			},
 			'*'
 		);
@@ -329,7 +340,7 @@
 			state: editorPayload.state,
 			requests: editorPayload.requests ?? {}
 		});
-		const bootstrap = `<style id="studio-look">${pickerLook(host)}</style><script>(function () {
+		const bootstrap = `<style id="studio-look">${studioLook(editorPayload)}</style><script>(function () {
 			var data = ${data};
 			var pending = {}, requests = 0;
 			function reply(message) {
@@ -458,9 +469,9 @@
 		--flow-editor-secondary-text: var(--studio-text-strong);
 		--flow-editor-summary-text: var(--studio-text-strong);
 		--flow-editor-label: var(--studio-text-strong);
-		--flow-editor-text-muted: var(--studio-text-idle);
-		--flow-editor-link: light-dark(var(--color-primary-700), var(--color-primary-400));
-		--flow-editor-icon: light-dark(var(--color-primary-700), var(--color-primary-400));
+		--flow-editor-text-muted: light-dark(var(--studio-text-idle), #a3a6a9);
+		--flow-editor-link: light-dark(var(--color-primary-900), var(--color-primary-400));
+		--flow-editor-icon: light-dark(var(--color-primary-900), var(--color-primary-400));
 		--flow-editor-accent: var(--color-primary-500);
 		--flow-editor-accent-border: var(--color-primary-500);
 		--flow-editor-primary-bg: var(--color-primary-500);

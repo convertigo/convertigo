@@ -308,6 +308,8 @@ describe('Studio property choices', () => {
 		expect(writtenBooleanValues({ ...row, originalValue: 'input.all' })).toBeNull();
 		expect(writtenBooleanValues({ ...row, value: '' })).toBeNull();
 		expect(writtenBooleanValues({ ...row, flowType: 'string' })).toBeNull();
+		// a boolean of the engine has its check box
+		expect(writtenBooleanValues({ ...row, class: 'java.lang.Boolean' })).toBeNull();
 	});
 
 	it('takes a typed text beside the values a property proposes', () => {

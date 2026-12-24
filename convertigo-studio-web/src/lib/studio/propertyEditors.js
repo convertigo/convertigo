@@ -289,6 +289,7 @@ const BOOLEANS = ['false', 'true'];
 export function writtenBooleanValues(row) {
 	return row?.flowType === 'boolean' &&
 		['expression', 'value'].includes(row.flowKind) &&
+		!String(row.class ?? '').endsWith('Boolean') &&
 		BOOLEANS.includes(String(row.value)) &&
 		BOOLEANS.includes(String(row.originalValue ?? row.value))
 		? BOOLEANS
