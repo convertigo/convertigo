@@ -1,3 +1,8 @@
+<script module>
+	/** the opened dialogs: the last one is over the others, wherever it is in the document */
+	const stack = [];
+</script>
+
 <script>
 	import { Dialog, Portal } from '@skeletonlabs/skeleton-svelte';
 	import { browser } from '$app/environment';
@@ -10,6 +15,8 @@
 	let params = $state();
 	let resolve;
 	let reject;
+	let zIndex = $state(50);
+	const id = $props.id();
 
 	export async function open(p) {
 		p?.currentTarget?.blur?.();
@@ -34,15 +41,13 @@
 	}
 
 	$effect(() => {
-		if (!browser) return;
-		const previousOverflow = document.body.style.overflow;
-		if (opened) {
-			document.body.style.overflow = 'hidden';
-		} else {
-			document.body.style.overflow = '';
-		}
+		if (!browser || !opened) return;
+		zIndex = 49 + stack.push(id);
+		document.body.style.overflow = 'hidden';
 		return () => {
-			document.body.style.overflow = previousOverflow;
+			stack.splice(stack.indexOf(id), 1);
+			// not the value found at the opening: the dialog had already changed it
+			document.body.style.overflow = stack.length ? 'hidden' : '';
 		};
 	});
 
@@ -79,8 +84,14 @@
 >
 	<Dialog.Trigger class="hidden" />
 	<Portal>
-		<Dialog.Backdrop class="fixed inset-0 z-50 bg-surface-50-950/60 backdrop-blur-sm" />
-		<Dialog.Positioner class="fixed inset-0 z-50 layout-x-none justify-center p-low">
+		<Dialog.Backdrop
+			class="fixed inset-0 bg-surface-50-950/60 backdrop-blur-sm"
+			style="z-index: {zIndex}"
+		/>
+		<Dialog.Positioner
+			class="fixed inset-0 layout-x-none justify-center p-low"
+			style="z-index: {zIndex}"
+		>
 			<Dialog.Content class={`relative max-h-full overflow-auto ${cls}`}>
 				{#if params}
 					{@render children?.({ setResult, close, params })}
