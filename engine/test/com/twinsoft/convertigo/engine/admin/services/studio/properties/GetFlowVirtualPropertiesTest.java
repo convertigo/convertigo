@@ -114,6 +114,7 @@ public class GetFlowVirtualPropertiesTest {
 						.put("kind", "select")
 						.put("type", "string")
 						.put("enum", new JSONArray().put("small").put("medium").put("large"))))
+				.put("valueTexts", new JSONObject().put("size", "@page.size"))
 				.toString());
 
 		var document = XMLUtils.getDefaultDocumentBuilder().newDocument();
@@ -127,6 +128,7 @@ public class GetFlowVirtualPropertiesTest {
 		assertEquals("select", property.getString("flowKind"));
 		assertEquals("string", property.getString("flowType"));
 		assertEquals("medium", property.getString("value"));
+		assertEquals("what the property reads is not told as the source writes it", "@page.size", property.getString("valueText"));
 		assertEquals(new JSONArray().put("small").put("medium").put("large").toString(),
 				property.getJSONArray("values").toString());
 	}

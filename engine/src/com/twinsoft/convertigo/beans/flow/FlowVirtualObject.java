@@ -681,6 +681,12 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 				property.setAttribute("flowType", type);
 			}
 		}
+		// the reference it reads, as the source writes it
+		var info = getVirtualInfoObject();
+		var texts = info == null ? null : info.optJSONObject("valueTexts");
+		if (texts != null && !texts.optString(name).isBlank()) {
+			property.setAttribute("valueText", texts.optString(name));
+		}
 		if (isMultilineValue(value)) {
 			property.setAttribute("isMultiline", "true");
 		}

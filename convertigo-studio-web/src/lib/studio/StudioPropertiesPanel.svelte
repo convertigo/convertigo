@@ -14,7 +14,7 @@
 		flowBindingLiteralInput,
 		flowBindingLiteralText,
 		flowBindingLiteralTyped,
-		flowBindingPreview,
+		flowBindingRowPreview,
 		flowLiteralBinding,
 		getPropertyLanguage,
 		hasOwnEditor,
@@ -1523,7 +1523,7 @@
 												{:else}
 													<div class="studio-properties__fallback layout-x-low">
 														<code class="studio-properties__fallback-value">
-															{flowBindingPreview(row.value)}
+															{flowBindingRowPreview(row)}
 														</code>
 														<StudioIconButton
 															icon="mdi:hub"

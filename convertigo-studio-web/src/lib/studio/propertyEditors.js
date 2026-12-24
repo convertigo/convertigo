@@ -138,6 +138,19 @@ export function flowBindingPreview(binding) {
 	return asEditorValue(binding) || 'empty';
 }
 
+/**
+ * What a property reads: the reference of the source as the tree shows it, or, once another one is
+ * chosen and not applied yet, its expression.
+ *
+ * @param {any} row
+ * @returns {string}
+ */
+export function flowBindingRowPreview(row) {
+	return row?.valueText && row.value === row.originalValue
+		? row.valueText
+		: flowBindingPreview(row?.value);
+}
+
 /** @param {any} value */
 function parseFlowBinding(value) {
 	try {

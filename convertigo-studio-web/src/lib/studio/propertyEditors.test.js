@@ -9,6 +9,7 @@ import {
 	flowBindingLiteralText,
 	flowBindingLiteralTyped,
 	flowBindingPreview,
+	flowBindingRowPreview,
 	flowLiteralBinding,
 	getPropertyLanguage,
 	hasOwnEditor,
@@ -217,6 +218,14 @@ describe('Studio inline property picker', () => {
 				source: { category: 'route', value: 'route', label: 'Current route' }
 			})
 		).toBe('Current route');
+	});
+
+	it('shows the reference of the source until another one is chosen', () => {
+		const value = JSON.stringify({ mode: 'source', source: { category: 'local', name: 'reason' } });
+		const row = { value, originalValue: value, valueText: '@page.reason' };
+		expect(flowBindingRowPreview(row)).toBe('@page.reason');
+		const other = JSON.stringify({ mode: 'source', source: { category: 'local', name: 'note' } });
+		expect(flowBindingRowPreview({ ...row, value: other })).toBe('local.note');
 	});
 
 	it('takes the default of a property left alone as a literal, neither a reference nor a list', () => {
