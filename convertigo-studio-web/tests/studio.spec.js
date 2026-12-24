@@ -6296,6 +6296,21 @@ test('studio creates, renames and deletes the files of a project', async ({ page
 	expect(state.files).toEqual(['readme.md']);
 });
 
+test('the palette tells what its search hides, and shows it', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await selectTreeNode(page, projectName);
+	await page.getByRole('tab', { name: 'Palette', exact: true }).click();
+	const search = page.locator('#studio-palette-search');
+	await expect(page.locator('[data-palette-item-key]').first()).toBeAttached();
+	await search.fill('no such component');
+	await expect(page.getByText('No component matches “no such component” here')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all components' }).click();
+	await expect(search).toHaveValue('');
+	await expect(page.locator('[data-palette-item-key]').first()).toBeAttached();
+});
+
 test('studio adds a palette step from the flow and opens inline rename', async ({ page }) => {
 	const state = createStudioState();
 	await mockStudioServices(page, { state });

@@ -558,7 +558,21 @@
 		{:else if !selectedId}
 			<StudioEmptyState message="No object selected" icon="mdi:cursor-default-click-outline" />
 		{:else if filteredCategories.length === 0}
-			<StudioEmptyState message="No component available" />
+			{#if query.trim() && paletteContext.categories.length > 0}
+				<!-- the search stays while objects are selected one after the other: what it hides here is told -->
+				<StudioEmptyState icon="mdi:magnify">
+					<span>No component matches “{query.trim()}” here</span>
+					<Button
+						label="Show all components"
+						icon="mdi:close"
+						class="button-secondary"
+						full={false}
+						onclick={() => (query = '')}
+					/>
+				</StudioEmptyState>
+			{:else}
+				<StudioEmptyState message="No component available" />
+			{/if}
 		{:else}
 			<AccordionGroup
 				class="studio-palette__categories"
