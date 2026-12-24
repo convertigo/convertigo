@@ -6950,6 +6950,32 @@ test('a property written as an expression shows it in its field, which changes i
 	});
 });
 
+test('a variable to execute tells what it expects, from its description when it has no comment', async ({
+	page
+}) => {
+	await mockStudioServices(page, {
+		state: createStudioState({
+			variables: [
+				{ name: 'roles', value: '', comment: '', description: 'Uppercase names such as MANAGER' },
+				{ name: 'user', value: '', comment: 'The account', description: 'Its description' },
+				{ name: 'label', value: '', comment: '', description: 'Flow input label' },
+				{ name: 'other', value: '', comment: '', description: 'new variable' }
+			]
+		})
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, projectName + ':sq');
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Execution', exact: true }).click();
+	const panel = page.locator('.studio-execution');
+	await expect(panel.getByText('Uppercase names such as MANAGER')).toBeVisible();
+	await expect(panel.getByText('The account')).toBeVisible();
+	await expect(panel.getByText('Its description')).toHaveCount(0);
+	await expect(panel.getByText('Flow input label')).toHaveCount(0);
+	await expect(panel.getByText('new variable')).toHaveCount(0);
+});
+
 test('studio shows the validation of a response with its requestable only', async ({ page }) => {
 	const other = `${projectName}.sq:OtherSequence`;
 	const state = createStudioState();

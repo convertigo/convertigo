@@ -27,7 +27,7 @@
 			: {}
 	);
 	let hasComments = $derived.by(() =>
-		requestable.variable?.some(({ comment }) => String(comment ?? '').trim().length > 0)
+		requestable.variable?.some((variable) => variableHelp(variable).length > 0)
 	);
 	let initializationKey = $derived.by(() =>
 		JSON.stringify({
@@ -48,6 +48,17 @@
 			Boolean(requestable.variable?.length) &&
 			requestable.variable.every((variable) => isVariableSelected(variable))
 	);
+
+	/**
+	 * What a variable is told to expect: its comment, else its description unless it only names it.
+	 * @param {{ name?: string, comment?: any, description?: any }} variable
+	 * @returns {string}
+	 */
+	function variableHelp({ name, comment, description }) {
+		const text = String(comment ?? '').trim() || String(description ?? '').trim();
+		// what the engine gives to a variable nobody described
+		return [name, `Flow input ${name}`, 'new variable'].includes(text) ? '' : text;
+	}
 
 	/**
 	 * @param {{ send?: any }} variable
@@ -270,7 +281,7 @@
 							</div>
 						{:else if def.name == 'Comment'}
 							<RichText
-								source={row.comment}
+								source={variableHelp(row)}
 								collapsible
 								collapsedHeight={48}
 								class="text-xs text-surface-600-400"
