@@ -6909,6 +6909,47 @@ test('a bound property shows its reference in its field, which changes it as the
 	await expect(field).toHaveValue('@page.note');
 });
 
+test('a property written as an expression shows it in its field, which changes it', async ({
+	page
+}) => {
+	const propertyUpdates = [];
+	await mockStudioServices(page, { propertyUpdates, flowPicker: true });
+	await page.route('**/admin/services/studio.properties.Get', (route) => {
+		const response = flowPropertiesResponse();
+		Object.assign(response.properties.text, {
+			value: JSON.stringify({ mode: 'expression', expression: 'page.me?.isManager === true' })
+		});
+		return route.fulfill({ json: response });
+	});
+	await page.goto('/studio/');
+
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const field = page
+		.locator('.studio-properties__field')
+		.filter({ hasText: 'TEXT' })
+		.getByRole('textbox');
+	const apply = page.getByRole('button', { name: 'Apply', exact: true });
+	await expect(field).toHaveValue('page.me?.isManager === true');
+	await field.fill('');
+	await field.pressSequentially('page.total > 3');
+	await expect(field).toHaveValue('page.total > 3');
+	await field.fill('');
+	await field.pressSequentially('@page.note.text');
+	await expect(field).toHaveValue('@page.note.text');
+	await field.fill('page.me?.isManager === true');
+	await expect(apply).toBeDisabled();
+	await field.fill('page.total > 3');
+	await apply.click();
+	await expect.poll(() => propertyUpdates.length).toBe(1);
+	expect(JSON.parse(JSON.parse(propertyUpdates[0].get('props') ?? '[]')[0]?.value)).toEqual({
+		mode: 'expression',
+		expression: 'page.total > 3'
+	});
+});
+
 test('studio shows the validation of a response with its requestable only', async ({ page }) => {
 	const other = `${projectName}.sq:OtherSequence`;
 	const state = createStudioState();

@@ -4,12 +4,14 @@ import {
 	canOpenCodeProperty,
 	choiceControl,
 	findPrimaryEditorProperty,
+	flowBindingExpression,
 	flowBindingLiteralFieldText,
 	flowBindingLiteralInput,
 	flowBindingLiteralText,
 	flowBindingLiteralTyped,
 	flowBindingPreview,
 	flowBindingRowPreview,
+	flowExpressionBinding,
 	flowLiteralBinding,
 	getPropertyLanguage,
 	hasOwnEditor,
@@ -28,6 +30,22 @@ import {
 } from './propertyEditors';
 
 describe('Studio property editor language detection', () => {
+	it('reads and writes the expression of a property, and nothing else, as its source has it', () => {
+		const binding = JSON.stringify({ mode: 'expression', expression: 'page.total > 3' });
+		expect(flowBindingExpression(binding)).toBe('page.total > 3');
+		expect(flowBindingPreview(binding)).toBe('page.total > 3');
+		expect(flowExpressionBinding('page.total > 3')).toBe(binding);
+		expect(flowBindingExpression(flowExpressionBinding(' '))).toBeNull();
+		expect(flowExpressionBinding(' @page.total')).toBe('@page.total');
+		for (const other of [
+			'text',
+			{ mode: 'literal', value: 'a' },
+			{ mode: 'expression', parts: [{ kind: 'expression', expression: 'a' }] }
+		]) {
+			expect(flowBindingExpression(other)).toBeNull();
+		}
+	});
+
 	it('opens Convertigo expressions as JavaScript even before they contain code', () => {
 		const row = {
 			name: 'expression',

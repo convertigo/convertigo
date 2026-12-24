@@ -10,11 +10,13 @@
 		asEditorValue,
 		canOpenCodeProperty,
 		choiceControl,
+		flowBindingExpression,
 		flowBindingLiteralFieldText,
 		flowBindingLiteralInput,
 		flowBindingLiteralText,
 		flowBindingLiteralTyped,
 		flowBindingRowPreview,
+		flowExpressionBinding,
 		flowLiteralBinding,
 		getPropertyLanguage,
 		hasOwnEditor,
@@ -487,6 +489,20 @@
 	 */
 	function isFlowBindingProperty(row) {
 		return row?.editorClass === 'flow-binding-editor';
+	}
+
+	/**
+	 * a property written as an expression of one line shows it in its field, which changes it, for as long as it is one,
+	 * a reference or is emptied
+	 * @param {any} row
+	 */
+	function isExpressionFlowBinding(row) {
+		return (
+			/^.+$/.test(flowBindingExpression(row?.originalValue) ?? '') &&
+			(flowBindingExpression(row?.value) != null ||
+				isTypedReference(row?.value) ||
+				row?.value === flowExpressionBinding(''))
+		);
 	}
 
 	/** @param {any} row */
@@ -1508,7 +1524,26 @@
 													</div>
 												</div>
 											{:else if type === 'flow-binding'}
-												{#if isLiteralFlowBinding(row) && flowBindingLiteralType(row) === 'boolean'}
+												{#if isExpressionFlowBinding(row)}
+													<PropertyType
+														type="text"
+														bind:value={
+															() =>
+																flowBindingExpression(row.value) ??
+																(isTypedReference(row.value) ? row.value : ''),
+															(nextValue) =>
+																(row.value =
+																	nextValue === flowBindingExpression(row.originalValue)
+																		? row.originalValue
+																		: flowExpressionBinding(nextValue))
+														}
+														originalValue={flowBindingExpression(row.originalValue)}
+														style="font-family: var(--font-mono, monospace)"
+														spellcheck="false"
+														actionsHorizontal
+														buttons={propertyButtons(row)}
+													/>
+												{:else if isLiteralFlowBinding(row) && flowBindingLiteralType(row) === 'boolean'}
 													<StudioBooleanField
 														value={flowBindingLiteralValue(row)}
 														onChange={(nextValue) => setFlowBindingLiteralValue(row, nextValue)}

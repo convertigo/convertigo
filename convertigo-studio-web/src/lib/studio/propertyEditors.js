@@ -132,6 +132,9 @@ export function flowBindingPreview(binding) {
 	if (parsed.mode === 'expression' && Array.isArray(parsed.parts)) {
 		return expressionPartsPreview(parsed.parts) || 'Expression';
 	}
+	if (parsed.mode === 'expression' && parsed.expression) {
+		return String(parsed.expression);
+	}
 	if (parsed.mode === 'source') {
 		return sourceBindingPreview(parsed);
 	}
@@ -165,6 +168,38 @@ export function isTypedReference(text) {
 		/^@(?:[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])*|(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])+)$/.test(
 			text.trim()
 		)
+	);
+}
+
+/**
+ * The expression a property of a page holds, as its source writes it (`page.me?.isManager === true`), null for a
+ * literal, a reference or a value composed in the picker.
+ *
+ * @param {any} value the value of the property
+ * @returns {string | null}
+ */
+export function flowBindingExpression(value) {
+	const binding = parseFlowBinding(value);
+	return binding?.mode === 'expression' && typeof binding.expression === 'string'
+		? binding.expression
+		: null;
+}
+
+/**
+ * The value of a property whose field shows an expression, for the text typed in it: a reference stays one. Emptied,
+ * it holds nothing.
+ *
+ * @param {any} text
+ * @returns {string}
+ */
+export function flowExpressionBinding(text) {
+	if (isTypedReference(text)) {
+		return text.trim();
+	}
+	return JSON.stringify(
+		String(text ?? '').trim()
+			? { mode: 'expression', expression: String(text) }
+			: { mode: 'literal', value: '' }
 	);
 }
 
