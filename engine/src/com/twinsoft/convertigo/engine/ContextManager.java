@@ -330,6 +330,7 @@ public class ContextManager extends AbstractRunnableManager {
 					// in use by another request of the context, which evicts it: it must keep finding it meanwhile
 					continue;
 				}
+				manager.releaseSqlConnections(ctx);
 				manager.evictFromCache(ctx, false);
 			}
 		} finally {
@@ -338,6 +339,27 @@ public class ContextManager extends AbstractRunnableManager {
 			} catch (Exception ignore) {
 			}
 		}
+	}
+
+	/**
+	 * Gives back the SQL connections of a context that the end of its request evicts: they would stay open until a garbage
+	 * collection. A transaction that still runs or is left open keeps its connection, and so does another request of this
+	 * instance that has just taken the context.
+	 */
+	private void releaseSqlConnections(Context context) {
+		if (context.isAsync || context.getOpenedConnectors().stream().noneMatch(SqlConnector.class::isInstance)) {
+			return;
+		}
+		ifNotLockedHere(context.contextID, () -> {
+			for (var connector : context.getOpenedConnectors()) {
+				if (connector instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
+					var closer = sqlConnector.detachConnection();
+					if (closer != null) {
+						Engine.execute(closer::clean);
+					}
+				}
+			}
+		});
 	}
 
 	public void init() throws EngineException {
@@ -965,6 +987,19 @@ public class ContextManager extends AbstractRunnableManager {
 				}
 			}
 		};
+	}
+
+	/**
+	 * Runs this unless a request of this instance holds the lock of the context or waits for it; one that comes meanwhile
+	 * waits for its end. For what the other instances do not share: Redis is not asked.
+	 */
+	public void ifNotLockedHere(String contextID, Runnable runnable) {
+		contextLocks.compute(contextID, (id, entry) -> {
+			if (entry == null) {
+				runnable.run();
+			}
+			return entry;
+		});
 	}
 
 	public void deleteFromStore(String contextID) {

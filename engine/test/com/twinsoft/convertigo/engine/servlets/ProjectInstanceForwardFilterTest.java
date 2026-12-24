@@ -41,9 +41,11 @@ import org.junit.rules.TemporaryFolder;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
 import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
 import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.SessionStoreMode;
+import com.twinsoft.convertigo.engine.util.HttpUtils;
 
 /**
  * Actual HTTP requests through Tomcat: the "relay" context runs {@link ProjectInstanceForwardFilter} in front of the
@@ -120,6 +122,16 @@ public class ProjectInstanceForwardFilterTest {
 			}
 		});
 		target.addServletMappingDecoded("/projects/Status/.json", "status");
+		// a sequence that sets its own response headers
+		Tomcat.addServlet(target, "headers", new HttpServlet() {
+			private static final long serialVersionUID = 1L;
+			@Override protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
+				response.setHeader("Access-Control-Allow-Origin", "https://chosen.example");
+				response.setHeader("X-Custom", "1");
+				response.getWriter().write("headers of the project");
+			}
+		});
+		target.addServletMappingDecoded("/projects/Headers/.json", "headers");
 
 		tomcat.start();
 		var port = tomcat.getConnector().getLocalPort();
@@ -155,6 +167,8 @@ public class ProjectInstanceForwardFilterTest {
 		}
 
 		@Override protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
+			// as the servlets of the engine
+			HttpUtils.applyCorsHeaders(request, response);
 			String body;
 			if ("params".equals(request.getQueryString())) {
 				// the form parameters, as a sequence reads them (the request body must still be whole)
@@ -293,6 +307,103 @@ public class ProjectInstanceForwardFilterTest {
 			var proxy = post("/projects/Status/.json?407", "a=1");
 			assertEquals(502, proxy.statusCode());
 			assertEquals(TARGET, proxy.headers().firstValue("X-C8O-Instance-Unreachable").orElse(null));
+		}
+	}
+
+	private static final String ORIGIN = "https://app.example";
+
+	private HttpResponse<String> crossOrigin(HttpClient client, String method, String path) throws Exception {
+		var request = HttpRequest.newBuilder(URI.create(relayBase + path)).header("Origin", ORIGIN);
+		if ("OPTIONS".equals(method)) {
+			request.header("Access-Control-Request-Method", "POST").header("Access-Control-Request-Headers", "x-token");
+		}
+		return client.send(request.method(method, "POST".equals(method) ? BodyPublishers.ofString("a=1")
+				: BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+	}
+
+	/** What a browser needs to give the answer to the page: a single allowed origin, its own. */
+	private static void assertAllowed(HttpResponse<String> response) {
+		var seen = response.request().method() + " " + response.statusCode() + " " + response.headers().map();
+		assertEquals(seen, List.of(ORIGIN), response.headers().allValues("Access-Control-Allow-Origin"));
+		assertEquals(seen, List.of("true"), response.headers().allValues("Access-Control-Allow-Credentials"));
+		if ("OPTIONS".equals(response.request().method())) {
+			assertTrue(seen, response.headers().firstValue("Access-Control-Allow-Methods").orElse("").contains("POST"));
+			assertEquals(seen, List.of("x-token"), response.headers().allValues("Access-Control-Allow-Headers"));
+		}
+	}
+
+	@Test public void aPageOfAnotherOriginReadsTheAnswersOfThePinnedInstance() throws Exception {
+		pin(pinJson(TARGET, "lib_Tigo", "error"));
+		for (var method : List.of("POST", "GET", "OPTIONS")) {
+			var response = crossOrigin(client, method, "/projects/lib_Tigo/.json");
+			assertTrue(response.body(), response.body().startsWith("target|"));
+			assertAllowed(response);
+			assertTrue(response.headers().map().toString(), response.headers().firstValue("Access-Control-Expose-Headers")
+					.orElse("").toLowerCase().contains("x-c8o-instance"));
+		}
+		// a browser sends its preflight without the cookie of the session: it is answered here
+		var preflight = crossOrigin(HttpClient.newHttpClient(), "OPTIONS", "/projects/lib_Tigo/.json");
+		assertTrue(preflight.body(), preflight.body().startsWith("local|"));
+		assertAllowed(preflight);
+
+		// the same origin gets no CORS header
+		var same = post("/projects/lib_Tigo/.json", "a=1").headers().map().keySet().stream()
+				.filter(name -> name.toLowerCase().startsWith("access-control-")).toList();
+		assertEquals(List.of(), same);
+	}
+
+	@Test public void aPageOfAnotherOriginReadsWhatTheProjectAnswers() throws Exception {
+		pin(pinJson(TARGET, "Status", "error"));
+		var error = crossOrigin(client, "POST", "/projects/Status/.json?500");
+		assertEquals("answer of the project", error.body());
+		assertAllowed(error);
+
+		// the headers set by a sequence replace those of the engine, as when it runs here
+		pin(pinJson(TARGET, "Headers", "error"));
+		var chosen = crossOrigin(client, "POST", "/projects/Headers/.json");
+		assertEquals("headers of the project", chosen.body());
+		assertEquals(List.of("https://chosen.example"), chosen.headers().allValues("Access-Control-Allow-Origin"));
+		assertEquals(chosen.headers().allValues("Access-Control-Allow-Origin"), crossOrigin(client, "HEAD",
+				"/projects/Headers/.json").headers().allValues("Access-Control-Allow-Origin"));
+		assertTrue(chosen.headers().map().toString(), chosen.headers().firstValue("Access-Control-Expose-Headers")
+				.orElse("").toLowerCase().contains("x-custom"));
+	}
+
+	@Test public void aPageOfAnotherOriginReadsTheAnswerWithoutThePinnedInstance() throws Exception {
+		int closed;
+		try (var socket = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+			closed = socket.getLocalPort();
+		}
+		instances.put("down-1", "http://127.0.0.1:" + closed + "/target");
+		for (var instance : List.of("down-1", GONE)) {
+			for (var method : List.of("POST", "OPTIONS")) {
+				// served here
+				pin(pinJson(instance, "lib_Tigo", "release"));
+				var released = crossOrigin(client, method, "/projects/lib_Tigo/.json");
+				assertTrue(released.body(), released.body().startsWith("local|"));
+				assertEquals(instance, released.headers().firstValue("X-C8O-Instance-Released").orElse(null));
+				assertAllowed(released);
+
+				// or refused
+				pin(pinJson(instance, "lib_Tigo", "error"));
+				var refused = crossOrigin(client, method, "/projects/lib_Tigo/.json");
+				assertEquals(502, refused.statusCode());
+				assertTrue(refused.body(), refused.body().contains("\"instance\":\"" + instance + "\""));
+				assertAllowed(refused);
+			}
+		}
+	}
+
+	@Test public void theCorsPolicyOfTheEngineAppliesToThePinnedProjects() throws Exception {
+		var policy = EnginePropertiesManager.getOriginalProperty(PropertyName.CORS_POLICY);
+		try {
+			EnginePropertiesManager.setProperty(PropertyName.CORS_POLICY, "https://other.example");
+			pin(pinJson(TARGET, "lib_Tigo", "error"));
+			var response = crossOrigin(client, "POST", "/projects/lib_Tigo/.json");
+			assertTrue(response.body(), response.body().startsWith("target|"));
+			assertEquals(List.of(), response.headers().allValues("Access-Control-Allow-Origin"));
+		} finally {
+			EnginePropertiesManager.setProperty(PropertyName.CORS_POLICY, policy);
 		}
 	}
 

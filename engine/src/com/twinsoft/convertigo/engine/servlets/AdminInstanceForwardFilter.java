@@ -60,6 +60,7 @@ import com.twinsoft.convertigo.engine.sessions.ConvertigoHttpSessionManager;
 import com.twinsoft.convertigo.engine.sessions.RedisHealth;
 import com.twinsoft.convertigo.engine.sessions.RedisInstanceDiscovery;
 import com.twinsoft.convertigo.engine.util.AdminUploadLimits;
+import com.twinsoft.convertigo.engine.util.ServletUtils;
 
 /**
  * For clustered admin usage (Redis session store), allows sticking an admin request to a specific
@@ -423,6 +424,7 @@ public class AdminInstanceForwardFilter implements Filter {
 			}
 			response.setStatus(status);
 			copyResponseHeaders(conn, response);
+			ServletUtils.exposeCustomHeaders(request, response);
 
 			if (!"HEAD".equalsIgnoreCase(method)) {
 				var in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
@@ -529,7 +531,10 @@ public class AdminInstanceForwardFilter implements Filter {
 					continue;
 				}
 				for (var v : values) {
-					if (v != null) {
+					if (v != null && lower.startsWith("access-control-allow-")) {
+						// chosen by a sequence of the target: replaces the one of the engine, a browser refuses two
+						response.setHeader(name, v);
+					} else if (v != null) {
 						response.addHeader(name, v);
 					}
 				}

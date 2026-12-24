@@ -442,9 +442,9 @@ describe('createDatabaseObjectProperties', () => {
 		comment.name = 'comment';
 		comment.value = 'new comment';
 		await editor.save();
-		expect(JSON.parse(vi.mocked(call).mock.lastCall?.[1].props)).toMatchObject([
-			{ name: 'comment', value: 'new comment' }
-		]);
+		const sent = JSON.parse(vi.mocked(call).mock.lastCall?.[1].props);
+		expect(sent.map(({ name }) => name)).toEqual(['comment']);
+		expect(sent[0].value).toBe('new comment');
 	});
 
 	it('distinguishes an explicit clear from an unchanged masked value and discards saved drafts', async () => {

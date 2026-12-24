@@ -109,11 +109,14 @@
 			? `${projectName}\u0000${kind}\u0000${connectorName}\u0000${requestable.name ?? ''}`
 			: ''
 	);
-	let responseKey = $state('');
-	let responseContent = $state('');
-	let responseLanguage = $state('json');
-	let responseLoading = $state(false);
-	let responseRevision = $state(0);
+	/**
+	 * @typedef {{ content: string, language: string, loading: boolean, revision: number, run: number }} RunResponse
+	 * @typedef {{ key: string, target: RequestableLike | null, dbo: string, project: string, connector: string, kind: string }} Shown
+	 * @typedef {Shown & { id: number }} Run
+	 */
+	/** The response of the last run of each requestable shown by this component. */
+	let responses = $state(/** @type {Record<string, RunResponse>} */ ({}));
+	let lastRun = 0;
 	let copyAsSource = $state('');
 	let hasVariables = $derived((requestable?.variable?.length ?? 0) > 0);
 	let hasTestcases = $derived((requestable?.testcase?.length ?? 0) > 0);
@@ -123,40 +126,33 @@
 		{ value: 'fetch', label: 'fetch', icon: 'mdi:code-tags' },
 		{ value: 'body', label: 'POST body', icon: 'mdi:content-copy' }
 	];
-	let responseView = $derived.by(() => {
-		if (responseKey === requestableKey) {
-			return {
-				content: responseContent,
-				language: responseLanguage,
-				loading: responseLoading
-			};
-		}
-		// the last result of the requestable shows again, as its editor of the Eclipse Studio keeps it
-		const kept = lastResults.get(requestableKey);
-		return {
-			content: requestable?.response || kept?.content || '',
-			language: requestable?.response
-				? (requestable?.language ?? 'json')
-				: (kept?.language ?? 'json'),
-			loading: requestable?.loading === true
-		};
-	});
+	let responseView = $derived(
+		responses[requestableKey] ?? savedResponse(requestableKey, requestable)
+	);
 	let hasResponse = $derived(responseView.content.length > 0 || responseView.loading);
 	/**
-	 * The data the connector of the transaction got, as the connector editors of the Eclipse Studio show it.
-	 * @type {{ kind: string, text?: string, headers?: string[], rows?: string[][], total?: number } | null}
+	 * What goes with the response of each requestable: whether it was run in the XML mode, without the sheet of the
+	 * requestable, what its validation tells and the data its connector got.
+	 * @typedef {{ kind: string, text?: string, headers?: string[], rows?: string[][], total?: number }} RawData
+	 * @typedef {{ xml: boolean, validation?: { valid: boolean, message: string } | null, rawData?: RawData | null }} RunDetails
 	 */
-	let rawData = $state(null);
+	let details = $state(/** @type {Record<string, RunDetails>} */ ({}));
+	/** The data the connector of the transaction got, as the connector editors of the Eclipse Studio show it. */
+	let rawData = $derived(details[requestableKey]?.rawData ?? null);
 	let watchesConnector = $derived(
 		connectorData && kind === 'transaction' && Boolean(connectorName)
 	);
 	/** the response shown was run in the XML mode, without the sheet of the requestable */
-	let xmlResponse = $state(false);
+	let xmlResponse = $derived(details[requestableKey]?.xml === true);
 	/** the sequence runs in the debug mode, stopping before each step as in the Eclipse Studio */
 	let debug = $state(false);
-	let debugToken = $state('');
-	/** @type {{ active?: boolean, running?: boolean, paused?: boolean, stepByStep?: boolean, step?: { id: string, name: string } } | null} */
-	let debugState = $state(null);
+	/** @typedef {{ active?: boolean, running?: boolean, paused?: boolean, stepByStep?: boolean, step?: { id: string, name: string } }} DebugState */
+	/** the debug session of each requestable that runs in the debug mode */
+	let debugSessions = $state(
+		/** @type {Record<string, { token: string, state: DebugState | null }>} */ ({})
+	);
+	let debugToken = $derived(debugSessions[requestableKey]?.token ?? '');
+	let debugState = $derived(debugSessions[requestableKey]?.state ?? null);
 	let debuggable = $derived(stubbable && kind === 'sequence');
 	/**
 	 * The native JSON steps of the sequence, as the Native JSON steps panel of the sequence editor of the Eclipse
@@ -176,8 +172,9 @@
 		nativeTracked &&
 			Boolean(nativeInfo?.native || nativeInfo?.nativeSteps || nativeRun?.rows?.length)
 	);
-	/** the context of the running execution, which Stop aborts */
-	let runningContext = $state('');
+	/** the context of the running execution of each requestable, which Stop aborts */
+	let runningContexts = $state(/** @type {Record<string, string>} */ ({}));
+	let runningContext = $derived(runningContexts[requestableKey] ?? '');
 	/** the stubs recorded for the requestable, the default one first */
 	let stubFiles = $state(/** @type {string[]} */ ([]));
 	let defaultStub = $state('');
@@ -206,14 +203,16 @@
 	/**
 	 * @param {string} id
 	 * @param {boolean} selectJson
+	 * @returns {Promise<boolean>} whether the sequence is a JSON native one
 	 */
 	async function loadNativeInfo(id, selectJson) {
 		const result = await call('studio.debug.NativeJson', { action: 'list', id });
+		const native = result?.native === true;
 		if (id !== nativeInfoId) {
-			return;
+			return native;
 		}
 		nativeInfo = {
-			native: result?.native === true,
+			native,
 			nativeExecution: result?.nativeExecution === true,
 			nativeSteps: result?.nativeSteps === true,
 			bridges: Array.isArray(result?.bridges) ? result.bridges : []
@@ -226,6 +225,7 @@
 		) {
 			mode = 'JSON';
 		}
+		return native;
 	}
 
 	/**
@@ -276,7 +276,7 @@
 		}
 	});
 	let responseTheme = $derived(LightSvelte.light ? '' : 'vs-dark');
-	let responseEditorKey = $derived(`${requestableKey}\u0000${responseRevision}`);
+	let responseEditorKey = $derived(`${requestableKey}\u0000${responseView.revision}`);
 
 	/**
 	 * Saves the XML response as the default stub of the requestable, as Create stub from XML in Eclipse.
@@ -286,11 +286,12 @@
 			return;
 		}
 		const id = requestableId;
-		let result = await call('studio.dbo.CreateStub', { id, xml: responseView.content });
+		const xml = responseView.content;
+		let result = await call('studio.dbo.CreateStub', { id, xml });
 		if (result?.exists && window.confirm(`The stub ${result.file} exists. Replace it?`)) {
 			result = await call('studio.dbo.CreateStub', {
 				id,
-				xml: responseView.content,
+				xml,
 				overwrite: 'true'
 			});
 		}
@@ -300,7 +301,7 @@
 	}
 
 	/** what the validation of the last XML response against the schema of the project tells */
-	let validation = $state(/** @type {{ valid: boolean, message: string } | null} */ (null));
+	let validation = $derived(details[requestableKey]?.validation ?? null);
 
 	const AUTO_VALIDATE = 'studio.execution.autoValidate';
 	/** each XML response is validated once it comes, as the auto validate of the Schema view of Eclipse */
@@ -329,19 +330,21 @@
 	/**
 	 * Validates the XML response against the schema of the project, as the auto validate of the Schema
 	 * view of the Eclipse Studio.
+	 * @param {Shown} [target] the requestable that answered, the selected one by default
 	 */
-	async function validateResponse() {
-		if (!requestable?.name) {
+	async function validateResponse({ key, target, dbo, connector, kind } = shown()) {
+		const detail = details[key];
+		if (!target?.name || !detail) {
 			return;
 		}
 		const result = await call('studio.treeview.Schema', {
-			id: requestableId,
+			id: dbo,
 			action: 'validate',
-			requestable:
-				kind === 'transaction' ? `${connectorName}__${requestable.name}` : requestable.name,
-			xml: responseView.content
+			requestable: kind === 'transaction' ? `${connector}__${target.name}` : target.name,
+			xml: responses[key]?.content ?? ''
 		});
-		validation =
+		// another run of the requestable has its own details
+		detail.validation =
 			typeof result?.valid === 'boolean'
 				? { valid: result.valid, message: String(result.summary ?? '') }
 				: null;
@@ -370,24 +373,26 @@
 	/**
 	 * Follows the debug session of a sequence run: its current step and, while it stops, the output
 	 * document built so far.
+	 * @param {Run} run
 	 * @param {string} token
 	 * @param {boolean} json
 	 */
-	async function followDebug(token, json) {
+	async function followDebug(run, token, json) {
+		const { key } = run;
 		let stepId = '';
-		while (debugToken === token) {
+		while (debugSessions[key]?.token === token) {
 			const result = await call('studio.debug.Steps', { token, json: String(json) });
-			if (debugToken !== token) {
+			if (debugSessions[key]?.token !== token) {
 				return;
 			}
 			const state = result?.state;
-			debugState = state?.active ? state : null;
-			if (state?.step?.id && state.step.id !== stepId) {
+			debugSessions[key].state = state?.active ? state : null;
+			if (state?.step?.id && state.step.id !== stepId && key === requestableKey) {
 				stepId = state.step.id;
 				onDebugStep?.(stepId);
 			}
 			if (state?.paused && typeof state.output === 'string') {
-				updateResponse({ content: state.output, language: json ? 'json' : 'xml' });
+				updateResponse(run, { content: state.output, language: json ? 'json' : 'xml' });
 			}
 			await new Promise((resolve) => setTimeout(resolve, state?.paused ? 700 : 300));
 		}
@@ -406,36 +411,81 @@
 	 * @param {'step' | 'run' | 'pause' | 'stop'} action
 	 */
 	async function debugAction(action) {
+		const key = requestableKey;
 		const token = debugToken;
 		if (!token) {
 			return;
 		}
 		const result = await call('studio.debug.Steps', { token, action });
-		if (debugToken === token) {
-			debugState = result?.state?.active ? result.state : null;
+		if (debugSessions[key]?.token === token) {
+			debugSessions[key].state = result?.state?.active ? result.state : null;
 		}
 	}
 
 	/**
+	 * The last result of the requestable shows again, as its editor of the Eclipse Studio keeps it.
+	 * @param {string} key
+	 * @param {RequestableLike | null} target
+	 * @returns {RunResponse}
+	 */
+	function savedResponse(key, target) {
+		const kept = lastResults.get(key);
+		return {
+			content: target?.response || kept?.content || '',
+			language: (target?.response ? target.language : kept?.language) ?? 'json',
+			loading: target?.loading === true,
+			revision: 0,
+			run: 0
+		};
+	}
+
+	/**
+	 * @returns {Shown} the selected requestable
+	 */
+	function shown() {
+		return {
+			key: requestableKey,
+			target: requestable,
+			dbo: requestableId,
+			project: projectName,
+			connector: connectorName,
+			kind
+		};
+	}
+
+	/**
+	 * @returns {Run}
+	 */
+	function startRun() {
+		return { id: ++lastRun, ...shown() };
+	}
+
+	/**
+	 * Updates the response of the requestable that was run, which may no longer be the selected one.
+	 * @param {Run} run
 	 * @param {{content?: string, language?: string, loading?: boolean}} next
 	 */
-	function updateResponse(next) {
-		const previousContent = responseView.content;
-		const previousLanguage = responseView.language;
-		responseKey = requestableKey;
-		responseContent = 'content' in next ? (next.content ?? '') : responseView.content;
-		responseLanguage = 'language' in next ? (next.language ?? 'json') : responseView.language;
-		responseLoading = 'loading' in next ? next.loading === true : responseView.loading;
-		if (responseContent !== previousContent || responseLanguage !== previousLanguage) {
-			responseRevision += 1;
+	function updateResponse({ id, key, target }, next) {
+		const previous = responses[key] ?? savedResponse(key, target);
+		if (previous.run > id) {
+			return;
 		}
-		if (requestable) {
-			requestable.response = responseContent;
-			requestable.language = responseLanguage;
-			requestable.loading = responseLoading;
+		const { content, language, loading } = { ...previous, ...next };
+		const changed = content !== previous.content || language !== previous.language;
+		responses[key] = {
+			content,
+			language,
+			loading,
+			revision: previous.revision + (changed ? 1 : 0),
+			run: id
+		};
+		if (target) {
+			target.response = content;
+			target.language = language;
+			target.loading = loading;
 		}
-		if (!responseLoading && requestableKey) {
-			lastResults.set(requestableKey, { content: responseContent, language: responseLanguage });
+		if (!loading && key) {
+			lastResults.set(key, { content, language });
 		}
 	}
 
@@ -692,7 +742,7 @@ console.log(await response.text());`;
 	 * @param {HTMLFormElement} form
 	 * @param {FormData} data
 	 */
-	function submitBinary(form, data) {
+	function submitBinary(form, data, project) {
 		const token = localStorage.getItem('x-xsrf-token');
 		if (token && !data.has('__xsrfToken')) {
 			data.append('__xsrfToken', token);
@@ -712,7 +762,7 @@ console.log(await response.text());`;
 		const previous = Object.fromEntries(attributes.map((name) => [name, form.getAttribute(name)]));
 		form.addEventListener('formdata', replaceFormData, { once: true });
 		try {
-			form.action = getUrl('projects/' + projectName + '/.' + mode.toLowerCase());
+			form.action = getUrl('projects/' + project + '/.bin');
 			form.method = 'POST';
 			form.enctype = [...data.values()].some((value) => value instanceof File)
 				? 'multipart/form-data'
@@ -755,17 +805,53 @@ console.log(await response.text());`;
 	/**
 	 * @param {SubmitEvent & { currentTarget: HTMLFormElement }} event
 	 */
-	async function run(event) {
+	async function submit(event) {
 		event.preventDefault();
 		if (!requestable || !projectName || disabled || responseView.loading) {
 			return;
 		}
 		const submitter = /** @type {HTMLButtonElement | null} */ (event.submitter);
 		if (submitter?.value === '__clear') {
-			updateResponse({ content: '', loading: false });
+			updateResponse(startRun(), { content: '', loading: false });
 			return;
 		}
 		await execute(event.currentTarget, submitter?.value ?? '');
+	}
+
+	/**
+	 * @param {HTMLFormElement} target
+	 * @param {string} testcase the test case whose variables the requestable runs with, or none
+	 */
+	function requestData(target, testcase) {
+		const fd = new FormData(target);
+		if (testcase) {
+			fd.append('__testcase', testcase);
+			for (const key of [...fd.keys()]) {
+				if (!String(key).startsWith('__')) {
+					fd.delete(key);
+				}
+			}
+		} else {
+			// the fields of the folded variables are not in the form: their values are
+			for (const variable of requestable?.variable ?? []) {
+				fd.delete(variable.name);
+				if (!shouldSendVariable(variable)) {
+					continue;
+				}
+				if (variable.isFileUpload == 'true') {
+					const values =
+						variable.isMultivalued == 'true' ? (variable.multipleValues ?? []) : [variable];
+					for (const { val } of values) {
+						if (val instanceof File) fd.append(variable.name, val);
+					}
+				} else {
+					for (const value of variableValues(variable)) {
+						fd.append(variable.name, value);
+					}
+				}
+			}
+		}
+		return fd;
 	}
 
 	/**
@@ -776,98 +862,76 @@ console.log(await response.text());`;
 		if (!requestable || !projectName || disabled || responseView.loading) {
 			return;
 		}
+		// another requestable may be selected while this one runs: all that follows is about this one
+		const run = startRun();
+		const { key, dbo, project, connector } = run;
+		const requester = mode;
+		const format = requester.toUpperCase();
+		const watches = watchesConnector;
+		const native = nativeTracked;
+		const debugs = debug && debuggable;
+		let fd = requestData(target, testcase);
 		// a property of the Studio committed as the button takes the focus is applied before the run
 		await settlePropertyApply();
-		if (responseView.loading) {
+		if (responses[key]?.loading) {
 			return;
 		}
-		const fd = new FormData(target);
-		if (testcase) {
-			fd.append('__testcase', testcase);
-			for (const key of [...fd.keys()]) {
-				if (!String(key).startsWith('__')) {
-					fd.delete(key);
-				}
-			}
-		} else {
-			for (const variable of requestable.variable ?? []) {
-				if (variable.isFileUpload == 'true') {
-					fd.delete(variable.name);
-					if (shouldSendVariable(variable)) {
-						const values = variable.isMultivalued == 'true' ? variable.multipleValues ?? [] : [variable];
-						for (const { val } of values) {
-							if (val instanceof File) fd.append(variable.name, val);
-						}
-					}
-				} else if (!shouldSendVariable(variable)) {
-					fd.delete(variable.name);
-				}
-			}
+		if (key === requestableKey) {
+			fd = requestData(target, testcase);
 		}
-		if (mode.toUpperCase() === 'BIN') {
-			validation = null;
-			xmlResponse = false;
-			updateResponse({
+		details[key] = { xml: format === 'XML' };
+		const detail = details[key];
+		if (format === 'BIN') {
+			updateResponse(run, {
 				content:
 					'The browser downloads the file of the answer. Without a file to download, run it in JSON or XML to read the answer.',
 				loading: false
 			});
-			submitBinary(target, fd);
+			submitBinary(target, fd, project);
 			return;
 		}
-		updateResponse({ content: 'Loading ...', loading: true });
-		validation = null;
-		xmlResponse = mode.toUpperCase() === 'XML';
-		rawData = null;
-		if (watchesConnector) {
-			await call('studio.dbo.ConnectorData', {
-				action: 'watch',
-				project: projectName,
-				connector: connectorName
-			});
-		}
-		let context = String(fd.get('__context') ?? '');
-		if (context === 'studio-web-execution-*') {
-			// a new context, named here so that Stop can abort it
-			context = `studio-web-execution-${randomId()}`;
-			fd.set('__context', context);
-		}
-		// Stop aborts the run in its context: the new one of a sequence or the one of the connector of a transaction
-		runningContext = context;
-		let nativeToken = '';
-		let nativeRunning = true;
-		if (nativeTracked && requestableKey) {
-			// the engine keeps the JSON of the native steps of this run for this token
-			nativeToken = randomId();
-			fd.set('__native', nativeToken);
-			lastNativeRuns.set(requestableKey, { token: nativeToken, rows: [] });
-			void followNative(requestableKey, nativeToken, () => nativeRunning);
-			if (nativeInfoId) {
-				void loadNativeInfo(nativeInfoId, false);
-			}
-		}
+		updateResponse(run, { content: 'Loading ...', loading: true });
 		let token = '';
-		if (debug && debuggable) {
-			token = randomId();
-			await call('studio.debug.Steps', { action: 'start' });
-			fd.append('__debug', token);
-			debugToken = token;
-			void followDebug(token, mode.toUpperCase() === 'JSON');
-		}
+		let nativeRunning = true;
 		try {
-			const data = await callRequestable(mode, projectName, fd).finally(() => {
-				if (token && debugToken === token) {
-					debugToken = '';
-					debugState = null;
+			if (watches) {
+				await call('studio.dbo.ConnectorData', { action: 'watch', project, connector });
+			}
+			let context = String(fd.get('__context') ?? '');
+			if (context === 'studio-web-execution-*') {
+				// a new context, named here so that Stop can abort it
+				context = `studio-web-execution-${randomId()}`;
+				fd.set('__context', context);
+			}
+			// Stop aborts the run in its context: the new one of a sequence or the one of the connector of a transaction
+			runningContexts[key] = context;
+			/** @type {Promise<boolean> | undefined} */
+			let nativeSequence;
+			if (native) {
+				// the engine keeps the JSON of the native steps of this run for this token
+				const nativeToken = randomId();
+				fd.set('__native', nativeToken);
+				lastNativeRuns.set(key, { token: nativeToken, rows: [] });
+				void followNative(key, nativeToken, () => nativeRunning);
+				nativeSequence = loadNativeInfo(dbo, false).catch(() => false);
+			}
+			if (debugs) {
+				token = randomId();
+				await call('studio.debug.Steps', { action: 'start' });
+				fd.append('__debug', token);
+				debugSessions[key] = { token, state: null };
+				void followDebug(run, token, format === 'JSON');
+			}
+			const data = await callRequestable(requester, project, fd).finally(() => {
+				if (token) {
+					delete debugSessions[key];
 				}
-				if (context && runningContext === context) {
-					runningContext = '';
-				}
+				delete runningContexts[key];
 				nativeRunning = false;
 			});
 			const language = data.headers.get('Content-Type')?.includes('json') ? 'json' : 'xml';
 			let content = await data.text();
-			if (nativeTracked && nativeInfo?.native && language === 'xml') {
+			if (language === 'xml' && (await nativeSequence)) {
 				// the native outputs of a JSON native sequence are only in its JSON answer, said after the declaration
 				const note =
 					'<!-- JSON native sequence: the native JSON outputs are only in its JSON answer (JSON view), not in this XML -->';
@@ -876,24 +940,22 @@ console.log(await response.text());`;
 					? `${declaration[0]}\n${note}${content.slice(declaration[0].length)}`
 					: `${note}\n${content}`;
 			}
-			updateResponse({ content, language });
-			if (stubbable && autoValidate && xmlResponse && responseView.language === 'xml') {
-				await validateResponse();
+			updateResponse(run, { content, language });
+			if (stubbable && autoValidate && detail.xml && language === 'xml') {
+				await validateResponse(run);
 			}
-			if (watchesConnector) {
-				const result = await call('studio.dbo.ConnectorData', {
-					project: projectName,
-					connector: connectorName
-				});
-				rawData = result?.kind && result.kind !== 'none' ? result : null;
+			if (watches) {
+				const result = await call('studio.dbo.ConnectorData', { project, connector });
+				detail.rawData = result?.kind && result.kind !== 'none' ? result : null;
 			}
 		} catch (err) {
-			updateResponse({
+			updateResponse(run, {
 				content: String(err instanceof Error ? err.message : err),
 				language: 'text'
 			});
 		} finally {
-			updateResponse({ loading: false });
+			nativeRunning = false;
+			updateResponse(run, { loading: false });
 		}
 	}
 </script>
@@ -945,7 +1007,7 @@ console.log(await response.text());`;
 {/snippet}
 
 {#if requestable}
-	<form class={['requestable-execution', cls]} onsubmit={run} bind:this={form}>
+	<form class={['requestable-execution', cls]} onsubmit={submit} bind:this={form}>
 		<iframe hidden name={downloadTarget} title="Binary download target"></iframe>
 		{#if kind === 'transaction'}
 			<input type="hidden" name="__connector" value={connectorName} />
@@ -1052,14 +1114,14 @@ console.log(await response.text());`;
 						{disabled}
 					/>
 				{/if}
-				{#if stubbable && xmlResponse && responseKey === requestableKey && responseView.language === 'xml' && !responseView.loading}
+				{#if stubbable && xmlResponse && responseView.language === 'xml' && !responseView.loading}
 					<Button
 						label="Validate"
 						full={false}
 						class="button-secondary"
 						icon="mdi:check"
 						title="Validate this response against the schema of the project"
-						onclick={validateResponse}
+						onclick={() => validateResponse()}
 						{disabled}
 					/>
 				{/if}
@@ -1076,7 +1138,7 @@ console.log(await response.text());`;
 						onclick={toggleAutoValidate}
 					/>
 				{/if}
-				{#if onChanged && kind === 'transaction' && xmlResponse && responseKey === requestableKey && responseView.language === 'xml' && !responseView.loading}
+				{#if onChanged && kind === 'transaction' && xmlResponse && responseView.language === 'xml' && !responseView.loading}
 					<Button
 						label="Update schema"
 						full={false}
@@ -1190,7 +1252,7 @@ console.log(await response.text());`;
 			</div>
 		{/if}
 
-		{#if validation && responseKey === requestableKey && !responseView.loading}
+		{#if validation && !responseView.loading}
 			<p
 				class={[
 					'requestable-execution__validation',
@@ -1224,7 +1286,7 @@ console.log(await response.text());`;
 				onSelectStep={onDebugStep}
 			/>
 		{/if}
-		{#if rawData && responseKey === requestableKey && !responseView.loading}
+		{#if rawData && !responseView.loading}
 			<details class="requestable-execution__raw">
 				<summary>
 					Connector data

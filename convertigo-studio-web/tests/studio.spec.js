@@ -2048,7 +2048,7 @@ for (const excludeShared of [false, true]) {
 		);
 		await page.route('**/admin/services/projects.PreviewBundle*', (route) => {
 			const params = new URLSearchParams(route.request().postData() ?? '');
-			expect(JSON.parse(params.get('projects') ?? '[]')).toEqual(['App']);
+			expect(JSON.parse(params.get('projects') ?? 'null')).toEqual(['App']);
 			expect(params.get('includeDependencies')).toBe('true');
 			return route.fulfill({
 				status: 200,
@@ -2070,10 +2070,10 @@ for (const excludeShared of [false, true]) {
 		await page.route('**/admin/services/projects.ExportBundle*', async (route) => {
 			const params = new URLSearchParams(route.request().postData() ?? '');
 			exports.push({
-				names: JSON.parse(params.get('projects') ?? '[]'),
+				names: JSON.parse(params.get('projects') ?? 'null'),
 				dependencies: params.get('includeDependencies'),
-				included: JSON.parse(params.get('includeProjects') ?? '[]'),
-				excluded: JSON.parse(params.get('excludeProjects') ?? '[]')
+				included: JSON.parse(params.get('includeProjects') ?? 'null'),
+				excluded: JSON.parse(params.get('excludeProjects') ?? 'null')
 			});
 			await route.fulfill({
 				status: 200,
@@ -2639,7 +2639,42 @@ test('dashboard runs a transaction in the context of its connector, kept between
 	}
 });
 
-test('dashboard retains an uploaded file when Variables is collapsed and reopened', async ({ page }) => {
+test('dashboard runs a requestable with the values of its variables folded', async ({ page }) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [
+			{ name: 'text', value: 'default' },
+			{ name: 'unsent', value: 'default' },
+			{ name: 'list', value: '["a","b"]', isMultivalued: 'true' }
+		]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /^Variables/);
+	const input = page.locator('input[name="text"]');
+	await input.fill('typed');
+	await page.locator('input[name="list"]').first().fill('c');
+	const execute = page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' });
+	await execute.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	await page.getByRole('button', { name: /^Variables/ }).click();
+	await expect(input).toHaveCount(0);
+	await execute.click();
+	await expect.poll(() => executionRequests.length).toBe(2);
+	for (const request of executionRequests) {
+		const params = new URLSearchParams(request);
+		expect(params.getAll('text')).toEqual(['typed']);
+		expect(params.getAll('list')).toEqual(['c', 'b']);
+		expect(params.has('unsent')).toBe(false);
+	}
+});
+
+test('dashboard retains an uploaded file when Variables is collapsed and reopened', async ({
+	page
+}) => {
 	const executionRequests = [];
 	const state = createStudioState({
 		variables: [{ name: 'upload', value: '', isFileUpload: 'true' }]
@@ -2657,17 +2692,294 @@ test('dashboard retains an uploaded file when Variables is collapsed and reopene
 	});
 	await variables.click();
 	await expect(input).toBeHidden();
-	await page.locator('.requestable-execution__actions button').filter({ hasText: 'Execute' }).click();
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
 	await expect.poll(() => executionRequests.length).toBe(1);
 	expect(executionRequests[0]).toContain('name="upload"; filename="upload.txt"');
 	expect(executionRequests[0]).toContain('retained upload');
 	await variables.click();
 	await expect(input).toBeVisible();
-	expect(await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.[0]?.name))
-		.toBe('upload.txt');
+	expect(
+		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.[0]?.name)
+	).toBe('upload.txt');
+
+	const restore = page.getByRole('button', { name: 'Restore default value', exact: true });
+	await restore.click();
+	expect(
+		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.length)
+	).toBe(0);
+	await expect(restore).toBeDisabled();
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(2);
+	expect(executionRequests[1]).not.toContain('upload');
 });
 
-test('dashboard tells where the answer of a binary run goes, also without a file', async ({ page }) => {
+test('dashboard keeps the values of the variables when their sequence is folded', async ({
+	page
+}) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [
+			{ name: 'text', value: 'default' },
+			{ name: 'list', value: '["a","b"]', isMultivalued: 'true' }
+		],
+		testcases: [{ name: 'Preset', variable: [{ name: 'text', value: 'preset' }] }]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	const sequence = page.getByRole('button', { name: new RegExp(sequenceName) }).first();
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /^Variables/);
+	const text = page.locator('input[name="text"]');
+	await text.fill('typed');
+	await page.locator('input[name="list"]').first().fill('c');
+	const fold = async () => {
+		await sequence.click();
+		await expect(text).toHaveCount(0);
+		await sequence.click();
+		await ensureButtonExpanded(page, /^Variables/);
+	};
+	await fold();
+	await expect(text).toHaveValue('typed');
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	const params = new URLSearchParams(executionRequests[0]);
+	expect(params.getAll('text')).toEqual(['typed']);
+	expect(params.getAll('list')).toEqual(['c', 'b']);
+
+	// the values of a test case are applied, then kept in the same way
+	await ensureButtonExpanded(page, /^Test cases/);
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(text).toHaveValue('preset');
+	await fold();
+	await expect(text).toHaveValue('preset');
+});
+
+test('studio keeps the response of a sequence on it when another one is selected', async ({
+	page
+}) => {
+	const otherName = 'OtherSequence';
+	await mockStudioServices(page, { state: createStudioState({ otherSequences: [otherName] }) });
+	/** @type {Record<string, () => void>} */
+	const answer = {};
+	await page.route(`**/projects/${projectName}/.json`, async (route) => {
+		const name = new URLSearchParams(route.request().postData() ?? '').get('__sequence') ?? '';
+		await new Promise((resolve) => (answer[name] = () => resolve(undefined)));
+		await route.fulfill({ json: { answerOf: name } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	const shown = page.locator('.requestable-execution .monaco-editor');
+	const execute = page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' });
+	const otherId = `${projectName}.sq:${otherName}`;
+	const finish = async (/** @type {string} */ name) => {
+		const response = page.waitForResponse(`**/projects/${projectName}/.json`);
+		answer[name]();
+		await (await response).finished();
+	};
+
+	await selectTreeNode(page, sequenceId);
+	await execute.click();
+	await expect(shown).toContainText('Loading');
+	await selectTreeNode(page, otherId);
+	await expect(shown).toHaveCount(0);
+	await execute.click();
+	await expect(shown).toContainText('Loading');
+	await expect.poll(() => Object.keys(answer).sort()).toEqual([otherName, sequenceName].sort());
+
+	// the last one started is the first one to end
+	await finish(otherName);
+	await expect(shown).toContainText(otherName);
+	await selectTreeNode(page, sequenceId);
+	await expect(shown).toContainText('Loading');
+	await selectTreeNode(page, otherId);
+	await finish(sequenceName);
+	await expect(shown).toContainText(otherName);
+	await selectTreeNode(page, sequenceId);
+	await expect(shown).toContainText(`"${sequenceName}"`);
+	await selectTreeNode(page, otherId);
+	await expect(shown).toContainText(`"${otherName}"`);
+});
+
+test('admin changes only the state of a scheduler job from its switch', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {URLSearchParams[]} */
+	const saved = [];
+	await page.route('**/admin/services/scheduler.*', (route) => {
+		const service = serviceName(route.request().url());
+		if (service === 'scheduler.CreateScheduledElements') {
+			saved.push(new URLSearchParams(route.request().postData() ?? ''));
+		}
+		return route.fulfill({
+			status: 200,
+			contentType: 'text/xml',
+			body:
+				service === 'scheduler.List'
+					? `<admin>
+						<element category="jobs" type="SequenceConvertigoJob" name="nightly" description="" enabled="true" writeOutput="false" project="${projectName}" context="" sequence="${sequenceName}" info="">
+							<parameter name="list"><value>a</value><value>b</value></parameter>
+						</element>
+						<element category="jobs" type="JobGroupJob" name="group" description="" enabled="true" parallelJob="1" info="">
+							<job_group_member>first</job_group_member><job_group_member>second</job_group_member>
+						</element>
+					</admin>`
+					: '<admin/>'
+		});
+	});
+	await page.goto('/admin/scheduler/');
+	const row = (/** @type {string} */ name) => page.locator('tr').filter({ hasText: name });
+	for (const name of ['nightly', 'group']) {
+		await row(name).locator('[data-part="control"]').click();
+	}
+	await expect.poll(() => saved.length).toBe(2);
+	expect(saved.map((params) => Object.fromEntries(params))).toEqual([
+		{
+			edit: 'true',
+			stateOnly: 'true',
+			exname: 'nightly',
+			type: 'schedulerNewSequenceConvertigoJob',
+			enabled: 'false'
+		},
+		{
+			edit: 'true',
+			stateOnly: 'true',
+			exname: 'group',
+			type: 'schedulerNewJobGroupJob',
+			enabled: 'false'
+		}
+	]);
+
+	// the edit dialog sends the whole job
+	await row('group').getByRole('button', { name: 'Edit schedule' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('select[name="jobsname"]').selectOption([]);
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect.poll(() => saved.length).toBe(3);
+	expect(saved[2].has('stateOnly')).toBe(false);
+	expect(saved[2].get('parallelJob')).toBe('1');
+	expect(saved[2].has('jobsname')).toBe(false);
+});
+
+for (const [action, view] of [
+	['creates', 'new-view'],
+	['renames', 'by_name']
+]) {
+	test(`admin ${action} a FullSync view without replacing another one`, async ({ page }) => {
+		await mockStudioServices(page);
+		const saved = [];
+		const designDoc = await mockFullSyncViews(page, saved);
+		await page.goto(`/admin/fullsync/db/_design/app/_view/${view}/edit/`);
+		const name = page.locator('input[name="viewEditorName"]');
+		await expect(name).toHaveValue(view === 'new-view' ? '' : view);
+		const save = page.locator('.view-editor-form button[type="submit"]');
+		const refused = page.getByText('That view name is already used').first();
+		// 'new-view' is also the marker of the creation in the address of the page
+		for (const used of ['by_date', 'new-view']) {
+			await name.fill(used);
+			await name.press('Enter');
+			await expect(refused).toBeVisible();
+			await expect(save).toBeEnabled();
+			expect(saved).toEqual([]);
+		}
+		// the messages of the refusals can cover the button for a while
+		await name.fill('by_place');
+		await name.press('Enter');
+		await expect(page).toHaveURL(/_design\/app\/_view\/by_place/);
+		expect(saved).toHaveLength(1);
+		const { by_place: added, ...others } = saved[0].views;
+		expect(added.map).toContain('emit');
+		const { by_name: source, ...kept } = designDoc.views;
+		expect(others).toEqual(view === 'new-view' ? { ...kept, by_name: source } : kept);
+	});
+}
+
+test('admin creates a FullSync view in another design document without changing the first one', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const saved = [];
+	await mockFullSyncViews(page, saved);
+	await page.goto('/admin/fullsync/db/_design/app/_view/new-view/edit/');
+	await page.locator('select[name="viewEditorDesignDoc"]').selectOption('_design/other');
+	await page.locator('input[name="viewEditorName"]').fill('by_place');
+	await page.locator('.view-editor-form button[type="submit"]').click();
+	await expect(page).toHaveURL(/_design\/other\/_view\/by_place/);
+	expect(saved.map(({ _id, views }) => [_id, Object.keys(views)])).toEqual([
+		['_design/other', ['by_place']]
+	]);
+});
+
+/**
+ * Mocks a FullSync database with two design documents, and collects the ones that are saved.
+ * @param {import('@playwright/test').Page} page
+ * @param {any[]} saved
+ */
+async function mockFullSyncViews(page, saved) {
+	const designDoc = {
+		_id: '_design/app',
+		_rev: '1-a',
+		language: 'javascript',
+		views: {
+			by_date: { map: 'function (doc) { emit(doc.date); }' },
+			by_name: { map: 'function (doc) { emit(doc.name); }' },
+			'new-view': { map: 'function (doc) { emit(doc.created); }' }
+		}
+	};
+	const otherDoc = { _id: '_design/other', _rev: '1-c', language: 'javascript', views: {} };
+	// a document that is read again is the one that was saved
+	const stored = new Map([designDoc, otherDoc].map((doc) => [doc._id, doc]));
+	await page.route('**/fullsync/**', async (route) => {
+		const request = route.request();
+		if (!['fetch', 'xhr'].includes(request.resourceType())) {
+			return route.fallback();
+		}
+		const { pathname } = new URL(request.url());
+		if (request.method() === 'PUT') {
+			const doc = request.postDataJSON();
+			saved.push(doc);
+			stored.set(doc._id, { ...doc, _rev: '2-b' });
+			return route.fulfill({ json: { ok: true, id: doc._id, rev: '2-b' } });
+		}
+		for (const doc of stored.values()) {
+			if (pathname.endsWith(`/${doc._id}`)) {
+				return route.fulfill({ json: doc });
+			}
+		}
+		return route.fulfill({
+			json: {
+				total_rows: 2,
+				rows: [...stored.values()].map((doc) => ({ id: doc._id, key: doc._id, doc }))
+			}
+		});
+	});
+	// the preview server only has the prerendered page of the editor
+	await page.route(`**/admin/fullsync/db/**`, (route) =>
+		route.request().resourceType() === 'document'
+			? route.continue({
+					url: new URL(
+						'/admin/fullsync/_/_design/_/_view/_/edit/',
+						route.request().url()
+					).toString()
+				})
+			: route.fallback()
+	);
+	return designDoc;
+}
+
+test('dashboard tells where the answer of a binary run goes, also without a file', async ({
+	page
+}) => {
 	await mockStudioServices(page, { state: createStudioState() });
 	await page.route(`**/projects/${projectName}/.bin`, (route) => route.fulfill({ status: 204 }));
 	await openDashboardBackend(page);
@@ -2738,9 +3050,27 @@ async function openNotificationConfiguration(page) {
 						name: 'Notifications',
 						displayName: 'Notifications',
 						property: [
-							{ name: 'NOTIFICATIONS_TARGET_EMAIL', value: '', originalValue: '${missing.email}', type: 'Text', description: 'Target email' },
-							{ name: 'NOTIFICATIONS_SMTP_HOST', value: 'old-host', originalValue: 'old-host', type: 'Text', description: 'SMTP host' },
-							{ name: 'NOTIFICATIONS_SMTP_PASSWORD', value: '••••••••••••••••', originalValue: '••••••••••••••••', type: 'PasswordPlain', description: 'SMTP password' }
+							{
+								name: 'NOTIFICATIONS_TARGET_EMAIL',
+								value: '',
+								originalValue: '${missing.email}',
+								type: 'Text',
+								description: 'Target email'
+							},
+							{
+								name: 'NOTIFICATIONS_SMTP_HOST',
+								value: 'old-host',
+								originalValue: 'old-host',
+								type: 'Text',
+								description: 'SMTP host'
+							},
+							{
+								name: 'NOTIFICATIONS_SMTP_PASSWORD',
+								value: '••••••••••••••••',
+								originalValue: '••••••••••••••••',
+								type: 'PasswordPlain',
+								description: 'SMTP password'
+							}
 						]
 					}
 				}
@@ -2761,7 +3091,9 @@ async function saveConfiguration(page, posts) {
 	await expect.poll(() => posts.length).toBe(1);
 }
 
-test('configuration preserves an unresolved symbol when another property is saved', async ({ page }) => {
+test('configuration preserves an unresolved symbol when another property is saved', async ({
+	page
+}) => {
 	const posts = await openNotificationConfiguration(page);
 	await expect(page.locator('[name="NOTIFICATIONS_TARGET_EMAIL"]')).toHaveValue('${missing.email}');
 	await page.locator('[name="NOTIFICATIONS_SMTP_HOST"]').fill('new-host');
@@ -2785,7 +3117,9 @@ test('a confirmation without a message does not show the one of the previous que
 	await expect(message).toBeHidden();
 });
 
-test('configuration replaces a stored password using only the typed characters', async ({ page }) => {
+test('configuration replaces a stored password using only the typed characters', async ({
+	page
+}) => {
 	const posts = await openNotificationConfiguration(page);
 	const password = page.locator('[name="NOTIFICATIONS_SMTP_PASSWORD"]');
 	await password.press('End');
@@ -5906,7 +6240,9 @@ test('studio moves a tree step and keeps flow and url synchronized', async ({ pa
 		}
 	});
 
-	expect(state.steps.map((step) => step.name)).toEqual(['Second', 'return', 'Init']);
+	await expect
+		.poll(() => state.steps.map((step) => step.name))
+		.toEqual(['Second', 'return', 'Init']);
 	await expectTreeStepOrder(page, ['Second', 'return', 'Init']);
 	await expect(flowNodeName(page, 'Init')).toBeVisible();
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('Init');
@@ -8030,6 +8366,7 @@ function createStudioState(overrides = {}) {
 			{ id: 'firstText', label: 'First text' },
 			{ id: 'secondText', label: 'Second text' }
 		],
+		otherSequences: /** @type {string[]} */ ([]),
 		steps: [
 			{ name: 'Init', classname: 'com.twinsoft.convertigo.beans.steps.SimpleStep' },
 			{ name: 'return', classname: 'com.twinsoft.convertigo.beans.steps.ReturnStep' }
@@ -8073,7 +8410,11 @@ function testPlatformResponse(state) {
 								variable: []
 							}
 						]
-					}
+					},
+					...state.otherSequences.map((name) => ({
+						name,
+						accessibility: 'Public'
+					}))
 				]
 			}
 		}
@@ -8249,6 +8590,14 @@ function treeviewChildren(id, flow, state) {
 						children: true,
 						isSourceContainer: true
 					}
+				),
+				...state.otherSequences.map((name) =>
+					treeNode(
+						`${projectName}.sq:${name}`,
+						name,
+						'com.twinsoft.convertigo.beans.sequences.GenericSequence',
+						{ children: false }
+					)
 				)
 			];
 		case sequenceId:

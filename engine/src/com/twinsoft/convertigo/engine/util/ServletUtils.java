@@ -220,6 +220,11 @@ public class ServletUtils {
 				response.setHeader(header.getKey(), header.getValue());
 			}
 		}
+		exposeCustomHeaders(request, response);
+	}
+
+	/** Lets a page of another origin read the X- headers of the response. */
+	public static void exposeCustomHeaders(HttpServletRequest request, HttpServletResponse response) {
 		if (HeaderName.Origin.has(request)) {
 			StringBuilder sb = new StringBuilder();
 			for (String header: response.getHeaderNames()) {
