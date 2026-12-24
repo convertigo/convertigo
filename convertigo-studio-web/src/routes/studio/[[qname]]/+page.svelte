@@ -3394,6 +3394,10 @@
 			for (const id of selection) {
 				await setTreeObjectEnabled(id, action === 'state.enable');
 			}
+		} else if (action === 'object.references') {
+			// what uses the object and what it requires, in the view at the bottom
+			selectedId = nodeId;
+			dock?.show('references');
 		} else if (action === 'edit.paste') {
 			await pasteIntoTree(nodeId, options.text);
 		} else if (action === 'object.rename') {

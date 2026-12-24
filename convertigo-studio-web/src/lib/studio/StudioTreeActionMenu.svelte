@@ -262,7 +262,7 @@
 			await onDelete?.();
 			return;
 		}
-		if (/^(edit|project|state|file|palette)\./.test(details.value)) {
+		if (/^(edit|project|state|file|palette|object)\./.test(details.value)) {
 			await onTreeAction?.(details.value);
 			return;
 		}
@@ -470,6 +470,7 @@
 						{/if}
 						{#if onEditComment}
 							{@render treeItem('object.comment', 'mdi:comment-text-outline', 'Edit comment')}
+							{@render treeItem('object.references', 'mdi:link-variant', 'Show references')}
 						{/if}
 						{#if enabledState !== undefined}
 							{@render treeItem(

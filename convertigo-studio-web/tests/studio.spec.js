@@ -6118,6 +6118,23 @@ test('studio reads the references again after an answer in error', async ({ page
 	}).toPass({ timeout: 15000 });
 });
 
+test('the menu of an object shows what uses it', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {(string | null)[]} */
+	const asked = [];
+	await page.route('**/admin/services/studio.treeview.References', (route) => {
+		asked.push(new URLSearchParams(route.request().postData() ?? '').get('id'));
+		return route.fulfill({ json: { requires: [], usedBy: [] } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await openTreeMenu(page, sequenceId);
+	await page.getByRole('menuitem', { name: 'Show references' }).click();
+	await expect(page.locator('.studio-references')).toBeVisible();
+	await expect.poll(() => asked).toEqual([sequenceId]);
+});
+
 test('studio keeps the proxy typed only once the engine took it', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.route('**/configuration.List', (route) =>

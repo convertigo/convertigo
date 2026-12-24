@@ -1424,6 +1424,7 @@
 						language={activeTab.language}
 						{theme}
 						readOnly={activeTab.readOnly === true}
+						wordWrap={activeTab.propertyName.endsWith('.flow.svelte')}
 						breakpoints={debuggable && debuggerAttached ? (activeTab.breakpoints ?? []) : null}
 						{debugValues}
 						onBreakpointToggle={toggleBreakpoint}
