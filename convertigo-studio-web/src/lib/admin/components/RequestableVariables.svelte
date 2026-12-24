@@ -1,3 +1,12 @@
+<script module>
+	/**
+	 * The initial values already applied to a requestable: they are not applied again over the typed ones when its
+	 * variables are shown again.
+	 * @type {WeakMap<object, string>}
+	 */
+	const appliedInitializationKeys = new WeakMap();
+</script>
+
 <script>
 	import AccordionGroup from '$lib/common/components/AccordionGroup.svelte';
 	import AccordionSection from '$lib/common/components/AccordionSection.svelte';
@@ -31,7 +40,6 @@
 				]) ?? []
 		})
 	);
-	let appliedInitializationKey = '';
 	let selectedCount = $derived.by(
 		() => requestable.variable?.filter((variable) => isVariableSelected(variable)).length ?? 0
 	);
@@ -74,6 +82,15 @@
 		enableVariable(variable);
 	}
 
+	/**
+	 * @param {{ send?: any }} variable
+	 * @param {{ val?: any, files?: FileList }} obj
+	 */
+	function clearFile(variable, obj) {
+		obj.files = new DataTransfer().files;
+		setVariableValue(variable, obj, '');
+	}
+
 	function parse(row, key = 'value') {
 		try {
 			row.multipleValues = JSON.parse(row[key]).map((val) => ({ val }));
@@ -92,10 +109,10 @@
 		if (requestable.variablesOpened == null) {
 			requestable.variablesOpened = (requestable.variable?.length ?? 0) <= 6;
 		}
-		if (initializationKey == appliedInitializationKey) {
+		if (initializationKey == appliedInitializationKeys.get(requestable)) {
 			return;
 		}
-		appliedInitializationKey = initializationKey;
+		appliedInitializationKeys.set(requestable, initializationKey);
 		for (const variable of requestable.variable ?? []) {
 			if (variable.send != 'true' && variable.send != 'false') {
 				variable.send = variable.send === true || variable.send == 'true' ? 'true' : 'false';
@@ -105,6 +122,9 @@
 				variable.send = 'true';
 			} else {
 				variable.val = variable.value;
+			}
+			if (variable.isFileUpload == 'true' && variable.files) {
+				variable.files = new DataTransfer().files;
 			}
 			if (variable.isMultivalued == 'true') {
 				try {
@@ -119,13 +139,37 @@
 
 {#snippet property({ row, obj, defaultValue = undefined })}
 	<div class="min-w-0 flex-1" onfocusin={() => enableVariable(row)}>
-		<PropertyType
-			type={row.isFileUpload == 'true' ? 'file' : row.isMasked == 'true' ? 'password' : 'text'}
-			bind:value={() => obj.val ?? '', (value) => setVariableValue(row, obj, value)}
-			{defaultValue}
-			name={row.name}
-			actionsHorizontal={true}
-		/>
+		{#if row.isFileUpload == 'true'}
+			<div class="layout-x-low">
+				<input
+					type="file"
+					name={row.name}
+					aria-label={row.name}
+					class="h-9 input-common px-3 text-sm"
+					bind:files={obj.files}
+					onchange={(event) => setVariableValue(row, obj, event.currentTarget.files?.[0] ?? '')}
+				/>
+				{#if row.isMultivalued != 'true'}
+					<Button
+						full={false}
+						type="button"
+						icon="mdi:backup-restore"
+						title="Restore default value"
+						class="button-ico-primary h-7 w-7 min-w-7 justify-center p-0!"
+						disabled={!obj.files?.length}
+						onclick={() => clearFile(row, obj)}
+					/>
+				{/if}
+			</div>
+		{:else}
+			<PropertyType
+				type={row.isMasked == 'true' ? 'password' : 'text'}
+				bind:value={() => obj.val ?? '', (value) => setVariableValue(row, obj, value)}
+				{defaultValue}
+				name={row.name}
+				actionsHorizontal={true}
+			/>
+		{/if}
 	</div>
 {/snippet}
 

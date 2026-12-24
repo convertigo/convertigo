@@ -716,6 +716,129 @@ test('dashboard runs a transaction in the context of its connector, kept between
 	}
 });
 
+test('dashboard runs a requestable with the values of its variables folded', async ({ page }) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [
+			{ name: 'text', value: 'default' },
+			{ name: 'unsent', value: 'default' },
+			{ name: 'list', value: '["a","b"]', isMultivalued: 'true' }
+		]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /^Variables/);
+	const input = page.locator('input[name="text"]');
+	await input.fill('typed');
+	await page.locator('input[name="list"]').first().fill('c');
+	const execute = page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' });
+	await execute.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	await page.getByRole('button', { name: /^Variables/ }).click();
+	await expect(input).toHaveCount(0);
+	await execute.click();
+	await expect.poll(() => executionRequests.length).toBe(2);
+	for (const request of executionRequests) {
+		const params = new URLSearchParams(request);
+		expect(params.getAll('text')).toEqual(['typed']);
+		expect(params.getAll('list')).toEqual(['c', 'b']);
+		expect(params.has('unsent')).toBe(false);
+	}
+});
+
+test('dashboard retains an uploaded file when Variables is collapsed and reopened', async ({
+	page
+}) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [{ name: 'upload', value: '', isFileUpload: 'true' }]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	const variables = page.getByRole('button', { name: /^Variables/ });
+	await ensureButtonExpanded(page, /^Variables/);
+	const input = page.locator('input[type="file"][name="upload"]');
+	await input.setInputFiles({
+		name: 'upload.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('retained upload')
+	});
+	await variables.click();
+	await expect(input).toHaveCount(0);
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	expect(executionRequests[0]).toContain('name="upload"; filename="upload.txt"');
+	expect(executionRequests[0]).toContain('retained upload');
+	await variables.click();
+	expect(
+		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.[0]?.name)
+	).toBe('upload.txt');
+
+	const restore = page.getByRole('button', { name: 'Restore default value', exact: true });
+	await restore.click();
+	expect(
+		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.length)
+	).toBe(0);
+	await expect(restore).toBeDisabled();
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(2);
+	expect(executionRequests[1]).not.toContain('upload');
+});
+
+test('dashboard keeps the values of the variables when their sequence is folded', async ({
+	page
+}) => {
+	const executionRequests = [];
+	const state = createStudioState({
+		variables: [
+			{ name: 'text', value: 'default' },
+			{ name: 'list', value: '["a","b"]', isMultivalued: 'true' }
+		],
+		testcases: [{ name: 'Preset', variable: [{ name: 'text', value: 'preset' }] }]
+	});
+	await mockStudioServices(page, { state, executionRequests });
+	await openDashboardBackend(page);
+	const sequence = page.getByRole('button', { name: new RegExp(sequenceName) }).first();
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /^Variables/);
+	const text = page.locator('input[name="text"]');
+	await text.fill('typed');
+	await page.locator('input[name="list"]').first().fill('c');
+	const fold = async () => {
+		await sequence.click();
+		await expect(text).toHaveCount(0);
+		await sequence.click();
+		await ensureButtonExpanded(page, /^Variables/);
+	};
+	await fold();
+	await expect(text).toHaveValue('typed');
+	await page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' })
+		.click();
+	await expect.poll(() => executionRequests.length).toBe(1);
+	const params = new URLSearchParams(executionRequests[0]);
+	expect(params.getAll('text')).toEqual(['typed']);
+	expect(params.getAll('list')).toEqual(['c', 'b']);
+
+	// the values of a test case are applied, then kept in the same way
+	await ensureButtonExpanded(page, /^Test cases/);
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(text).toHaveValue('preset');
+	await fold();
+	await expect(text).toHaveValue('preset');
+});
+
 test('studio keeps the response of a sequence on it when another one is selected', async ({
 	page
 }) => {
@@ -1760,7 +1883,7 @@ async function mockStudioServices(page, options = {}) {
 		});
 	});
 
-	await page.route(`**/projects/${projectName}/.json`, async (route) => {
+	await page.route(`**/projects/${projectName}/.json*`, async (route) => {
 		options.executionRequests?.push(route.request().postData() ?? '');
 		await route.fulfill({
 			status: 200,

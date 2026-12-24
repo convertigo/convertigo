@@ -453,9 +453,22 @@ console.log(await response.text());`;
 				}
 			}
 		} else {
+			// the fields of the folded variables are not in the form: their values are
 			for (const variable of requestable.variable ?? []) {
+				fd.delete(variable.name);
 				if (!shouldSendVariable(variable)) {
-					fd.delete(variable.name);
+					continue;
+				}
+				if (variable.isFileUpload == 'true') {
+					const values =
+						variable.isMultivalued == 'true' ? (variable.multipleValues ?? []) : [variable];
+					for (const { val } of values) {
+						if (val instanceof File) fd.append(variable.name, val);
+					}
+				} else {
+					for (const value of variableValues(variable)) {
+						fd.append(variable.name, value);
+					}
 				}
 			}
 		}
