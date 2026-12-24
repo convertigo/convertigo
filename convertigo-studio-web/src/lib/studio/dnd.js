@@ -450,6 +450,7 @@ function shouldStartInlineRename(mutation) {
 	return Boolean(
 		mutation?.payload?.type === 'paletteData' &&
 		mutation.source !== 'flow' &&
+		mutation.payload.data?.type !== 'FrontendBlock' &&
 		(mutation.selectedId || mutation.id) &&
 		!mutation.selectionSourcePath &&
 		!mutation.projectedSourcePath

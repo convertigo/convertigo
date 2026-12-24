@@ -99,6 +99,11 @@ public class RequiredProjectsTest {
 			}
 
 			@Override
+			public java.util.List<String> getAllProjectNamesList(boolean checkOpenable) {
+				return java.util.List.copyOf(loaded.keySet());
+			}
+
+			@Override
 			public Project getOriginalProjectByName(String name, boolean checkOpenable) {
 				return loaded.get(name);
 			}
@@ -215,6 +220,7 @@ public class RequiredProjectsTest {
 			for (String className : LIBRARY_BEANS) {
 				assertEquals(className, load, entries.contains("\"classname\":\"" + className + "\""));
 			}
+			assertEquals("the frontend this library runs", load, entries.contains("\"Svelte frontend\""));
 			assertTrue(entries, entries.contains("\"classname\":\"" + GenericSequence.class.getName() + "\""));
 		}
 		ExperimentalFeatures.setShown(true);

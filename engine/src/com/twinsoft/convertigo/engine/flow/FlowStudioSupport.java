@@ -46,6 +46,7 @@ import com.twinsoft.convertigo.beans.variables.RequestableVariable;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.helpers.WalkHelper;
+import com.twinsoft.convertigo.engine.util.RequiredProjects;
 
 public class FlowStudioSupport {
 
@@ -1376,6 +1377,9 @@ public class FlowStudioSupport {
 			return kindAccepted && normalizedPalettePosition(data, position) != null;
 		}
 		var type = data == null ? "" : data.optString("type", "");
+		if (targetDbo instanceof Project project) {
+			return FRONTEND_BLOCK_TYPE.equals(type) && "inside".equals(position) && canAddFrontend(project);
+		}
 		if (FLOW_BLOCK_TYPE.equals(type)) {
 			return canAddBlock(targetDbo, position, data.optString("block", data.optString("classname", "")));
 		}
@@ -1554,6 +1558,49 @@ public class FlowStudioSupport {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The palette of a project without frontend: the frontend itself, which brings the engine object that
+	 * holds it. Null when the project already has one, or while the library that runs it is not loaded.
+	 */
+	public static JSONObject projectFrontendCategory(Project project) throws Exception {
+		if (!canAddFrontend(project)) {
+			return null;
+		}
+		var category = frontendBuilderBootstrapCategory(project).put("name", "Frontend");
+		category.getJSONArray("items").getJSONObject(0)
+				.put("name", "Svelte frontend")
+				.put("description", "Adds a Svelte frontend to this project, ready for its first page.")
+				.put("shortDescriptionHtml", "Adds a Svelte frontend to this project, ready for its first page.")
+				.put("shortDescriptionText", "Adds a Svelte frontend to this project, ready for its first page.")
+				.put("targetKinds", new JSONArray().put("project"));
+		return category;
+	}
+
+	private static boolean canAddFrontend(Project project) {
+		var flowEngine = project.getFlowEngine();
+		return flowEngine == null ? RequiredProjects.isLoaded("lib_flow_engine") : !hasConfiguredFrontendBuilder(flowEngine);
+	}
+
+	private static JSONObject addFrontend(Project project, JSONObject data) throws Exception {
+		var flowEngine = project.getFlowEngine();
+		if (flowEngine != null) {
+			return addFrontendBlock(flowEngine, "inside", data);
+		}
+		flowEngine = new FlowEngine();
+		flowEngine.bNew = true;
+		project.add(flowEngine);
+		var done = false;
+		try {
+			var result = addFrontendBlock(flowEngine, "inside", data);
+			done = result.optBoolean("done");
+			return result.put("parentId", project.getFullQName());
+		} finally {
+			if (!done) {
+				project.remove(flowEngine);
+			}
+		}
 	}
 
 	private static JSONObject frontendBuilderBootstrapCategory(DatabaseObject targetDbo) throws Exception {
@@ -2045,6 +2092,9 @@ public class FlowStudioSupport {
 	static JSONObject addFromPalette(DatabaseObject targetDbo, String position, JSONObject transfer, FlowEngineBridge bridge) throws Exception {
 		var root = flowAuthoringRoot(targetDbo);
 		var data = transfer == null ? null : transfer.optJSONObject("data");
+		if (targetDbo instanceof Project project && canAddFromPalette(project, position, transfer)) {
+			return addFrontend(project, data);
+		}
 		if (root == null || data == null) {
 			return new JSONObject().put("done", false);
 		}
@@ -2259,7 +2309,13 @@ public class FlowStudioSupport {
 					.put("done", done)
 					.put("id", done ? flowEngine.getFullQName() : "")
 					.put("error", done ? JSONObject.NULL : response.opt("error"));
-			return done ? refreshEngineProjection(flowEngine, projectionRoot, result, "frontends", "") : result;
+			if (!done) {
+				return result;
+			}
+			refreshEngineProjection(flowEngine, projectionRoot, result, "frontends", "");
+			// its palette offers the first page
+			var builder = engineProjectionRoot(flowEngine, "frontends.svelte");
+			return builder == null ? result : result.put("id", builder.getFullQName());
 		}
 		var mutation = frontendDropMutation(targetDbo, position, data);
 		if (mutation == null) {

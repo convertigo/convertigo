@@ -34,6 +34,7 @@ import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.MySimpleBeanInfo;
+import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.Sequence;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
@@ -100,6 +101,13 @@ public class Get extends JSonService {
 		JSONArray categories = new JSONArray();
 		if (folderType == null && FlowStudioSupport.isFlowPaletteTarget(parentDbo)) {
 			return FlowStudioSupport.paletteCategories(parentDbo);
+		}
+
+		if (folderType == null && parentDbo instanceof Project project) {
+			var frontend = FlowStudioSupport.projectFrontendCategory(project);
+			if (frontend != null) {
+				categories.put(frontend);
+			}
 		}
 
 		for (DboGroup g : Engine.theApp.getDboExplorerManager().getGroups()) {

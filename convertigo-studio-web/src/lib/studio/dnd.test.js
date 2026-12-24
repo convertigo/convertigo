@@ -111,6 +111,14 @@ describe('Studio DBO drag and drop qnames', () => {
 				payload: { type: 'paletteData', data: {} }
 			})
 		).toBe(true);
+		// a frontend keeps the name its library gives it
+		expect(
+			shouldStartInlineRename({
+				done: true,
+				selectedId: 'Project.FlowEngine.frontends.builder_svelte',
+				payload: { type: 'paletteData', data: { type: 'FrontendBlock' } }
+			})
+		).toBe(false);
 	});
 
 	it('rebuilds renamed qnames without leaking the parent path into the new name', () => {
