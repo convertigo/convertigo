@@ -2395,6 +2395,8 @@ test('the code of a step is the source of its Flow, at the line of the step', as
 	});
 	const lines = Array.from({ length: 90 }, (_, index) => `  // line ${index + 1}`);
 	const read = [];
+	/** @type {any} */
+	let stored = { content: lines.join('\n'), revision: '1' };
 	await mockStudioServices(page);
 	await page.route('**/admin/services/studio.treeview.Get*', (route) => {
 		const id = new URLSearchParams(route.request().postData() ?? '').get('id');
@@ -2414,12 +2416,11 @@ test('the code of a step is the source of its Flow, at the line of the step', as
 		read.push(body.get('id'));
 		return route.fulfill({
 			json: {
-				content: lines.join('\n'),
 				fileName: 'Orders.flow.js',
 				relativePath: '_flow/flows/Orders.flow.js',
 				language: 'javascript',
 				readOnly: false,
-				revision: '1'
+				...stored
 			}
 		});
 	});
@@ -2436,6 +2437,22 @@ test('the code of a step is the source of its Flow, at the line of the step', as
 	await expect(editor.locator('.line-numbers.active-line-number')).toHaveText('3');
 	await expect(editor.getByRole('tab')).toHaveCount(1);
 	expect(new Set(read)).toEqual(new Set([flowId]));
+
+	// applied with an error, the code shows it at its line, and no message says more
+	await page.route('**/admin/services/studio.source.Set*', (route) => {
+		const content = new URLSearchParams(route.request().postData() ?? '').get('content');
+		const diagnostics = [{ line: 3, severity: 'error', message: 'No nope' }];
+		stored = { content, revision: '2', check: { valid: false, diagnostics } };
+		return route.fulfill({
+			json: { ...stored, dirty: true, message: 'Read the errors and call the tool again.' }
+		});
+	});
+	await editor.locator('.monaco-editor').first().click();
+	await page.keyboard.type('nope();');
+	await editor.getByRole('button', { name: 'Apply code' }).click();
+	await expect(editor.getByRole('button', { name: 'line 3: No nope' })).toBeVisible();
+	await page.waitForTimeout(300);
+	expect(await page.getByText('Read the errors').count()).toBe(0);
 });
 
 test('studio opens a selected backend object with tree, execution and flow synchronized', async ({
