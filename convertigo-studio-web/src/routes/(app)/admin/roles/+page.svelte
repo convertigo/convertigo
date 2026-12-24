@@ -47,7 +47,11 @@
 			name: row?.name ?? '',
 			oldUsername: row?.name ?? '',
 			password: row?.password ?? '',
-			roles: [...(row?.roles ?? [])]
+			roles: [...(row?.roles ?? [])],
+			// the roles without a view or a configuration, given out of this page: shown and kept
+			otherRoles: (row?.roles ?? []).filter(
+				(role) => !roles.includes(role) && !role.startsWith('TEST_PLATFORM')
+			)
 		};
 		modal.open({ event, row });
 	}
@@ -86,7 +90,7 @@
 	{@const n = role.replace('_VIEW', '').replace('_CONFIG', '')}
 	{@const hasView = roles.includes(`${n}_VIEW`)}
 	{@const hasConfig = roles.includes(`${n}_CONFIG`)}
-	{@const draw = isView || (isConfig && !hasView)}
+	{@const draw = isView || !isConfig || !hasView}
 	{@const part = PagesRail.parts[0].find(
 		({ title }) => title.substring(0, 3).toUpperCase() == n.substring(0, 3)
 	)}
@@ -229,6 +233,26 @@
 						}}
 					/>
 				</div>
+
+				{#if rowSelected.otherRoles.length}
+					<div class="layout-x-wrap">
+						<strong>Other roles</strong>
+						{#each rowSelected.otherRoles as value (value)}
+							<PropertyType
+								name="roles"
+								type="check"
+								size="sm"
+								label={formatRoleName(value)}
+								{value}
+								checked={rowSelected.roles.includes(value)}
+								onCheckedChange={(e) => {
+									if (e.checked) addInArray(rowSelected.roles, value);
+									else removeInArray(rowSelected.roles, value);
+								}}
+							/>
+						{/each}
+					</div>
+				{/if}
 
 				<ActionBar disabled={waiting}>
 					<Button
