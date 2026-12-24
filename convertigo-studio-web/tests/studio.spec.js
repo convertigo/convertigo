@@ -3861,6 +3861,67 @@ test('logs search from the time as it is typed or pasted', async ({ page }) => {
 	await expect.poll(() => starts[0]).toMatch(/ 01:02:03,004$/);
 });
 
+test('admin scrolls again once its dialogs are closed, in any order', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/global_symbols.Add', (route) =>
+		route.fulfill({
+			status: 500,
+			json: { error: { message: 'Refused for the test', exception: 'java.lang.Exception' } }
+		})
+	);
+	await page.goto('/admin/symbols/');
+	const overflow = () => page.evaluate(() => document.body.style.overflow);
+	const dialog = page.locator('[role="dialog"]', { hasText: 'Add Symbol' });
+	const error = page.locator('[role="dialog"]', { hasText: 'Refused for the test' });
+	const open = async () => {
+		await page.getByRole('button', { name: 'Add a new global symbol' }).click();
+		await expect(dialog).toBeVisible();
+	};
+	await open();
+	expect(await overflow()).toBe('hidden');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect.poll(overflow).toBe('');
+	for (const order of [
+		[error, dialog],
+		[dialog, error]
+	]) {
+		await open();
+		await dialog.locator('input[name="symbolName"]').fill('typed.name');
+		await dialog.locator('button', { hasText: 'Add' }).click();
+		await expect(error).toBeVisible();
+		for (const [index, closed] of order.entries()) {
+			await closed.locator('button', { hasText: /Close|Cancel/ }).dispatchEvent('click');
+			await expect(closed).toHaveCount(0);
+			await page.waitForTimeout(300);
+			expect(await overflow()).toBe(index ? '' : 'hidden');
+		}
+	}
+});
+
+test('admin shows an error over a dialog and keeps what is typed in it', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/global_symbols.Add', (route) =>
+		route.fulfill({
+			status: 500,
+			json: { error: { message: 'Refused for the test', exception: 'java.lang.Exception' } }
+		})
+	);
+	await page.goto('/admin/symbols/');
+	await page.getByRole('button', { name: 'Add a new global symbol' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add Symbol' });
+	await dialog.locator('input[name="symbolName"]').fill('typed.name');
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	const error = page.getByRole('dialog', { name: 'Error' });
+	await expect(error).toContainText('Refused for the test');
+	await page.waitForTimeout(400);
+	await error.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(error).toHaveCount(0);
+	await expect(dialog.locator('input[name="symbolName"]')).toHaveValue('typed.name');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
