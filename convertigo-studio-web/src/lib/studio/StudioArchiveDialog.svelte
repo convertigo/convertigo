@@ -24,11 +24,16 @@
 	let version = $state('');
 	let unbuiltMessage = $state('');
 	let loaded = $state(false);
+	let error = $state('');
 	let busy = $state(false);
 
 	$effect(() => {
 		void call('studio.project.ArchiveOptions', { projectName }).then((result) => {
-			options = Array.isArray(result?.options) ? result.options : [];
+			if (!Array.isArray(result?.options)) {
+				error = serviceErrorMessage(result?.error, 'The server did not answer.');
+				return;
+			}
+			options = result.options;
 			version = String(result?.version ?? '');
 			unbuiltMessage = String(result?.unbuiltMessage ?? '');
 			loaded = true;
@@ -83,6 +88,11 @@
 		</header>
 		<form class="studio-dialog__form" onsubmit={submit}>
 			<fieldset class="studio-dialog__body" disabled={busy || !loaded}>
+				{#if error}
+					<p class="studio-dialog__warning" role="alert">
+						The version and the options of {projectName} could not be read: {error}
+					</p>
+				{/if}
 				{#if unbuiltMessage}
 					<div class="studio-dialog__warning" role="alert">
 						<p>{unbuiltMessage.split('\n')[0]}</p>

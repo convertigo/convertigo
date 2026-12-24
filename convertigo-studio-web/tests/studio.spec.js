@@ -5402,6 +5402,21 @@ test('studio asks in its own dialog the name of a project converted to NGX', asy
 	await expect.poll(() => converted).toEqual(['Converted']);
 });
 
+test('studio exports nothing while the options of the archive could not be read', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.project.ArchiveOptions', (route) =>
+		route.fulfill({ status: 503 })
+	);
+	await page.goto('/studio/');
+	await openTreeMenu(page, projectName);
+	await page.getByRole('menuitem', { name: 'Export as .car' }).click();
+	const dialog = page.getByRole('dialog', { name: `Export ${projectName}` });
+	await expect(dialog.getByRole('alert')).toContainText('could not be read: Server unreachable');
+	await expect(dialog.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
+});
+
 test('studio reads the references again after an answer in error', async ({ page }) => {
 	await mockStudioServices(page);
 	let failing = true;
