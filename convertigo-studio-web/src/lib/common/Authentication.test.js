@@ -81,7 +81,10 @@ describe('Authentication and instance recovery', () => {
 	});
 
 	it('does not let an obsolete check reset a later successful login', async () => {
-		let finishCheck;
+		/** @type {(value: any) => void} */
+		let finishCheck = () => {
+			throw new Error('Pending response was not initialized');
+		};
 		vi.mocked(call).mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {

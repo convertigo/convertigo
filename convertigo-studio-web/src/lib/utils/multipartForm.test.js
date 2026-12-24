@@ -10,7 +10,7 @@ describe('multipart form files and fields', () => {
 		source.append('option', 'first');
 		source.append('option', 'second');
 		const { files, fields } = splitMultipartForm(source);
-		expect([...files.values()].map((file) => file.name)).toEqual([
+		expect([...files.values()].map((file) => (file instanceof File ? file.name : null))).toEqual([
 			'One.car',
 			'Two.zip',
 			'Three.car'
@@ -26,7 +26,8 @@ describe('multipart form files and fields', () => {
 		expect([...splitMultipartForm(source).files]).toEqual([]);
 		source.append('file', new File(['car'], 'One.car'));
 		const { files, fields } = splitMultipartForm(source);
-		expect(files.get('file').name).toBe('One.car');
+		const file = files.get('file');
+		expect(file instanceof File ? file.name : null).toBe('One.car');
 		expect(fields.get('bAssembleXsl')).toBe('true');
 	});
 });

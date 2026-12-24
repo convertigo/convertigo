@@ -37,13 +37,13 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 			});
 			return;
 		}
-		const form = await new Response(request.postDataBuffer(), {
+		const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
 			headers: { 'Content-Type': request.headers()['content-type'] }
 		}).formData();
 		uploads.push([
 			new URL(request.url()).pathname.split('/').at(-1),
 			new URL(request.url()).searchParams.get('async'),
-			...form.getAll('file').map((file) => file.name)
+			...form.getAll('file').map((file) => (file instanceof File ? file.name : null))
 		]);
 		await route.fulfill({
 			status: 200,
@@ -70,16 +70,24 @@ test('admin bundle deploy preserves the complete selection after cancelling and 
 	await input.dispatchEvent('cancel');
 	await expect(items).toHaveText(['App.car', 'Shared.zip']);
 	await expect
-		.poll(() => input.evaluate((element) => Array.from(element.files, (file) => file.name)))
+		.poll(() =>
+			input.evaluate((element) =>
+				Array.from(/** @type {HTMLInputElement} */ (element).files ?? [], (file) => file.name)
+			)
+		)
 		.toEqual(['App.car', 'Shared.zip']);
 	await (await openChooser()).setFiles(archive('App.car'));
 	await expect(items).toHaveText(['App.car', 'Shared.zip']);
 	await expect(dialog.getByText('Unsupported file type.', { exact: false })).toHaveCount(0);
 	await expect
 		.poll(() =>
-			input.evaluate((element) =>
-				Array.from(new FormData(element.form).getAll(element.name), (file) => file.name)
-			)
+			input.evaluate((element) => {
+				const field = /** @type {HTMLInputElement} */ (element);
+				if (!field.form) throw new Error('Expected an upload form');
+				return Array.from(new FormData(field.form).getAll(field.name), (file) =>
+					file instanceof File ? file.name : null
+				);
+			})
 		)
 		.toEqual(['App.car', 'Shared.zip']);
 	await (await openChooser()).setFiles(archive('Other.car'));
@@ -225,8 +233,8 @@ for (const excludeShared of [false, true]) {
 			})
 		);
 		await page.route('**/admin/services/projects.PreviewBundle*', (route) => {
-			const params = new URLSearchParams(route.request().postData());
-			expect(JSON.parse(params.get('projects'))).toEqual(['App']);
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			expect(JSON.parse(params.get('projects') ?? 'null')).toEqual(['App']);
 			expect(params.get('includeDependencies')).toBe('true');
 			return route.fulfill({
 				status: 200,
@@ -246,12 +254,12 @@ for (const excludeShared of [false, true]) {
 		});
 		const exports = [];
 		await page.route('**/admin/services/projects.ExportBundle*', async (route) => {
-			const params = new URLSearchParams(route.request().postData());
+			const params = new URLSearchParams(route.request().postData() ?? '');
 			exports.push({
-				names: JSON.parse(params.get('projects')),
+				names: JSON.parse(params.get('projects') ?? 'null'),
 				dependencies: params.get('includeDependencies'),
-				included: JSON.parse(params.get('includeProjects')),
-				excluded: JSON.parse(params.get('excludeProjects'))
+				included: JSON.parse(params.get('includeProjects') ?? 'null'),
+				excluded: JSON.parse(params.get('excludeProjects') ?? 'null')
 			});
 			await route.fulfill({
 				status: 200,
@@ -330,10 +338,11 @@ test('admin deploy keeps the chosen archive after cancelling and deploys a singl
 			});
 			return;
 		}
-		const form = await new Response(request.postDataBuffer(), {
+		const form = await new Response(new Uint8Array(request.postDataBuffer() ?? []), {
 			headers: { 'Content-Type': request.headers()['content-type'] }
 		}).formData();
 		const file = form.get('file');
+		if (!(file instanceof File)) throw new Error('Expected an uploaded archive');
 		uploads.push({ name: file.name, size: file.size });
 		await route.fulfill({
 			status: 200,
@@ -358,7 +367,9 @@ test('admin deploy keeps the chosen archive after cancelling and deploys a singl
 	};
 	await (await openChooser()).setFiles(archive);
 	await expect(items).toHaveText(['Example.car']);
-	expect(await input.evaluate((element) => element.files.length)).toBe(1);
+	expect(
+		await input.evaluate((element) => /** @type {HTMLInputElement} */ (element).files?.length)
+	).toBe(1);
 
 	// Playwright dismisses the intercepted chooser with no files; also exercise the DOM cancel event.
 	await (await openChooser()).setFiles([]);
@@ -366,7 +377,10 @@ test('admin deploy keeps the chosen archive after cancelling and deploys a singl
 	await expect(items).toHaveText(['Example.car']);
 	expect(
 		await input.evaluate((element) => {
-			const file = new FormData(element.form).get(element.name);
+			const field = /** @type {HTMLInputElement} */ (element);
+			if (!field.form) throw new Error('Expected an upload form');
+			const file = new FormData(field.form).get(field.name);
+			if (!(file instanceof File)) throw new Error('Expected a chosen archive');
 			return { name: file.name, size: file.size };
 		})
 	).toEqual({ name: 'Example.car', size: 41 * 1024 * 1024 });
@@ -472,8 +486,8 @@ async function mockAdminInstances(page) {
 	const state = {
 		removed: false,
 		authenticated: true,
-		discoveryHeaders: [],
-		authenticationHeaders: []
+		discoveryHeaders: /** @type {(string | undefined)[]} */ ([]),
+		authenticationHeaders: /** @type {(string | undefined)[]} */ ([])
 	};
 	await page.route('**/admin/services/**', async (route) => {
 		const request = route.request();

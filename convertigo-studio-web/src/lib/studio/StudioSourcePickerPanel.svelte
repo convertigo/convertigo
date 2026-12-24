@@ -84,8 +84,8 @@
 	 *  available?: boolean,
 	 *  message?: string,
 	 *  filters?: { value: string, label: string, supported?: boolean }[],
-	 *  sources?: NgxNode,
-	 *  modelTree?: NgxNode,
+	 *  sources?: NgxNode | null,
+	 *  modelTree?: NgxNode | null,
 	 *  sourceData?: any,
 	 *  sourceValue?: any
 	 * }} NgxSourceModel
@@ -298,7 +298,7 @@
 	 */
 	function applyNgxModel(response, options = {}) {
 		const preserveSources = options.preserveSources === true;
-		ngxModel = {
+		const nextModel = {
 			...response,
 			available: Boolean(response?.available),
 			filters: response?.filters ?? [],
@@ -307,13 +307,14 @@
 				: (response?.sources ?? null),
 			modelTree: response?.modelTree ?? null
 		};
-		ngxFilter = ngxModel.filter || 'Sequence';
-		ngxSourceData = ngxModel.sourceData ?? null;
-		ngxPath = ngxModel.path ?? '';
-		ngxPrefix = ngxModel.prefix ?? '';
-		ngxSuffix = ngxModel.suffix ?? '';
-		ngxCustom = ngxModel.custom ?? '';
-		ngxUseCustom = Boolean(ngxModel.useCustom);
+		ngxModel = nextModel;
+		ngxFilter = nextModel.filter || 'Sequence';
+		ngxSourceData = nextModel.sourceData ?? null;
+		ngxPath = nextModel.path ?? '';
+		ngxPrefix = nextModel.prefix ?? '';
+		ngxSuffix = nextModel.suffix ?? '';
+		ngxCustom = nextModel.custom ?? '';
+		ngxUseCustom = Boolean(nextModel.useCustom);
 		if (!preserveSources) {
 			ngxCollapsedNodes = new SvelteSet();
 		}

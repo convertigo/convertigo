@@ -277,7 +277,7 @@
 		if (sourcePayload) {
 			const hostNode = findFlowNodeAtEvent(event);
 			const targetId = hostNode ? flowObjectId(hostNode) : '';
-			if (!targetId) {
+			if (!hostNode || !targetId) {
 				resetFlowDrop();
 				return;
 			}
