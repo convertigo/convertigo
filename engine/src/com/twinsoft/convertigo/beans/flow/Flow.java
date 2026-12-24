@@ -608,6 +608,8 @@ public class Flow extends Sequence {
 			return;
 		}
 		flowInputSyncing = true;
+		var marked = hasChanged;
+		var draft = flowSourceDraft;
 		try {
 			var response = new FlowEngineBridge().syncInputs(this);
 			if (response.optBoolean("ok", false)) {
@@ -636,6 +638,12 @@ public class Flow extends Sequence {
 			Engine.logBeans.warn("(Flow) Unable to synchronize Flow inputs for \"" + getQName() + "\".", e);
 			inputSync = new InputSync(source, false, state == null ? null : state.accessibility());
 		} finally {
+			if (hasChanged && !marked && draft == flowSourceDraft) {
+				// the variables only repeat the source: read from it, they are no change to save; the mark
+				// also renews their list
+				getVariables(true);
+				hasChanged = false;
+			}
 			flowInputSyncing = false;
 		}
 	}

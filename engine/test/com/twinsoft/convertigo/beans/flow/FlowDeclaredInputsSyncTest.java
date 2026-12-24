@@ -152,7 +152,7 @@ public class FlowDeclaredInputsSyncTest {
 			assertEquals("Rows to read", limit.getDescription());
 			assertEquals("eu", String.valueOf(flow.getVariable("zone").getValueOrNull()));
 
-			flow.setFlowSource(source("{ sourceVersion: 3, inputs: { limit: { type: \"integer\" }, zone: { type: \"string\" } } }"));
+			flow.setFlowSource(source("{ sourceVersion: 3, inputs: { limit: { type: \"string\" }, zone: { type: \"string\" } } }"));
 			assertEquals(List.of("limit", "zone"), names(flow));
 			assertTrue(synchronizedWithSuccess(flow));
 			assertSame("the variable is updated where it stands", limit, flow.getVariable("limit"));
@@ -188,7 +188,7 @@ public class FlowDeclaredInputsSyncTest {
 	public void aHeaderWithoutInputsLeavesTheVariablesAsTheyAre() throws Exception {
 		inBothModes(mode -> {
 			// the synchronization is live here: a declared input becomes a variable
-			assertEquals(List.of("limit"), names(loaded("Live" + mode, "{ sourceVersion: 3, inputs: { limit: { type: \"integer\" } } }")));
+			assertEquals(List.of("limit"), names(loaded("Live" + mode, "{ sourceVersion: 3, inputs: { limit: { type: \"string\" } } }")));
 			for (var header : List.of(
 					// the header a Flow is born with, and headers that say other things than inputs
 					"{ sourceVersion: 3 }",
@@ -253,6 +253,27 @@ public class FlowDeclaredInputsSyncTest {
 		});
 	}
 
+	@Test
+	public void theInputsReadFromTheSourceAreNoChangeToSave() throws Exception {
+		inBothModes(mode -> {
+			// its stored variables are not those of its source: one is gone, one differs, one is new
+			var flow = loaded("Reading" + mode, "{ sourceVersion: 3 }");
+			stored(flow, "gone", "x", false, "Gone");
+			stored(flow, "customer", "Ada", true, "Customer to bill");
+			flow.setFlowSource(source("{ sourceVersion: 3, inputs: { customer: { type: \"string\" }, limit: { type: \"string\" } } }"));
+			justLoaded(flow);
+			assertEquals(List.of("customer", "limit"), names(flow));
+			assertTrue(synchronizedWithSuccess(flow));
+			assertFalse("nobody changed the Flow", flow.hasChanged);
+			// a change not saved stays one
+			justLoaded(flow);
+			flow.hasChanged = true;
+			stored(flow, "gone", "x", false, "Gone");
+			assertEquals(List.of("customer", "limit"), names(flow));
+			assertTrue(flow.hasChanged);
+		});
+	}
+
 	/** As a Flow just loaded: its header is read at the first use of its variables, and nothing has changed it yet. */
 	private static void justLoaded(Flow flow) throws Exception {
 		var field = Flow.class.getDeclaredField("inputSync");
@@ -278,7 +299,7 @@ public class FlowDeclaredInputsSyncTest {
 	public void theGenericViewShowsWhatASynchronizationWouldLeave() throws Exception {
 		var cleared = new Flow();
 		cleared.setName("Cleared");
-		cleared.setFlowSource(source("{ sourceVersion: 3, inputs: { limit: { type: \"integer\" }, customer: { type: \"string\", default: \"Ada\" } } }"));
+		cleared.setFlowSource(source("{ sourceVersion: 3, inputs: { limit: { type: \"string\" }, customer: { type: \"string\", default: \"Ada\" } } }"));
 		var limit = stored(cleared, "limit", "10", true, "Rows to read");
 		var emptied = new Flow();
 		emptied.setName("Emptied");
