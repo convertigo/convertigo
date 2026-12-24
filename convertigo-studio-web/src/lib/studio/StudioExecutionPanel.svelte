@@ -25,7 +25,8 @@
 	 *  runTestcase?: string,
 	 *  onRunTestcaseTaken?: () => void,
 	 *  onChanged?: (id: string) => void,
-	 *  onDebugStep?: (id: string) => void
+	 *  onDebugStep?: (id: string) => void,
+	 *  onOpenLine?: (id: string, line: number) => void
 	 * }}
 	 */
 	let {
@@ -36,7 +37,8 @@
 		runTestcase = '',
 		onRunTestcaseTaken,
 		onChanged,
-		onDebugStep
+		onDebugStep,
+		onOpenLine
 	} = $props();
 
 	const modes = ['JSON', 'XML', 'BIN', 'CXML'];
@@ -167,6 +169,7 @@
 			{onRunTestcaseTaken}
 			{onChanged}
 			{onDebugStep}
+			{onOpenLine}
 			connectorData={executionKind === 'transaction'}
 			testcaseValue={`${requestableKey}.testcases`}
 		/>

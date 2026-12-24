@@ -3275,7 +3275,7 @@
 	}
 
 	/**
-	 * A line of a file a search or the references found, shown in the code editor
+	 * A line of a file or of the code of an object, which a search, the references or a failed run name
 	 * @param {string} id
 	 * @param {number} line
 	 */
@@ -4455,6 +4455,7 @@
 			executionSelectedId = id;
 			selectedId = id;
 		}}
+		onOpenLine={openFileLine}
 	/>
 {/snippet}
 

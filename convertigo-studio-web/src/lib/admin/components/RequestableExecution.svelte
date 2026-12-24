@@ -23,6 +23,7 @@
 	import LightSvelte from '#lib/common/Light.svelte.js';
 	import RequestableResponseEditor from '#lib/dashboard/RequestableResponseEditor.svelte';
 	import { settlePropertyApply } from '#lib/studio/propertyApply.svelte.js';
+	import { runError } from '#lib/studio/runError.js';
 	import StudioNativeJsonPanel from '#lib/studio/StudioNativeJsonPanel.svelte';
 	import { copyText } from '#lib/utils/copyText.js';
 	import Ico from '#lib/utils/Ico.svelte';
@@ -63,6 +64,7 @@
 	 *  onRunTestcaseTaken?: () => void,
 	 *  onChanged?: (id: string) => void,
 	 *  onDebugStep?: (id: string) => void,
+	 *  onOpenLine?: (id: string, line: number) => void,
 	 *  connectorData?: boolean,
 	 *  disabled?: boolean,
 	 *  class?: string
@@ -87,6 +89,7 @@
 		onRunTestcaseTaken,
 		onChanged,
 		onDebugStep,
+		onOpenLine,
 		connectorData = false,
 		disabled = false,
 		class: cls = ''
@@ -130,6 +133,7 @@
 	let responseView = $derived(
 		responses[requestableKey] ?? savedResponse(requestableKey, requestable)
 	);
+	let failure = $derived(responseView.loading || !onOpenLine ? null : runError(responseView));
 	let hasResponse = $derived(responseView.content.length > 0 || responseView.loading);
 	/**
 	 * What goes with the response of each requestable: whether it was run in the XML mode, without the sheet of the
@@ -1266,6 +1270,22 @@ console.log(await response.text());`;
 				{validation.message}
 			</p>
 		{/if}
+		{#if failure}
+			<p
+				class="requestable-execution__validation requestable-execution__validation--invalid"
+				role="alert"
+			>
+				{failure.message}
+				<button
+					type="button"
+					class="requestable-execution__line"
+					title="Show this line in the code"
+					onclick={() => onOpenLine?.(requestableId, failure.line)}
+				>
+					{failure.step ? `Step ${failure.step}, line ${failure.line}` : `Line ${failure.line}`}
+				</button>
+			</p>
+		{/if}
 		{#if hasResponse}
 			<div transition:fly={{ duration: 180, y: -24 }}>
 				{#key responseEditorKey}
@@ -1342,6 +1362,12 @@ console.log(await response.text());`;
 
 	.requestable-execution__validation--invalid {
 		color: var(--color-error-600-400);
+	}
+
+	.requestable-execution__line {
+		color: inherit;
+		font-weight: 600;
+		text-decoration: underline;
 	}
 
 	.requestable-execution__raw {
