@@ -185,6 +185,10 @@
 	 * production build asked.
 	 */
 	function serveWhenReady() {
+		if (connection === 'closed' && projectName) {
+			// lost while this view was hidden
+			connect(projectName);
+		}
 		if (connection !== 'open' || !attached) {
 			return;
 		}
@@ -292,7 +296,7 @@
 				// the builder connects again once the engine is back, as after a restart
 				clearTimeout(reconnectTimer);
 				reconnectTimer = setTimeout(() => {
-					if (socket === current && active && projectName) {
+					if (socket === current && (active || pendingServe || pendingBuild) && projectName) {
 						connect(projectName);
 					}
 				}, 3000);

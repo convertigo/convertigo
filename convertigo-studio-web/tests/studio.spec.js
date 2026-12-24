@@ -5402,6 +5402,56 @@ test('studio asks in its own dialog the name of a project converted to NGX', asy
 	await expect.poll(() => converted).toEqual(['Converted']);
 });
 
+test.describe('studio builder after a cut of the server', () => {
+	test('serves the application asked while its view is hidden', async ({ page }) => {
+		await mockStudioServices(page);
+		await page.route('**/admin/services/studio.treeview.ContextMenu', async (route) => {
+			const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+			if (id !== projectName) return route.fallback();
+			await route.fulfill({
+				json: { menu: { items: [{ id: 'frontend.execute', label: 'Execute' }] } }
+			});
+		});
+		const pageId = `${projectName}.App.Page`;
+		await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+			const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+			if (id !== projectName) return route.fallback();
+			// a double click shows it in the preview
+			const shown = { ...treeNode(pageId, 'Page', 'PageComponent'), open: 'frontend.show' };
+			await route.fulfill({ json: { children: [shown] } });
+		});
+		/** @type {import('@playwright/test').WebSocketRoute[]} */
+		const sockets = [];
+		/** @type {string[]} */
+		const actions = [];
+		await page.routeWebSocket(/studio\.ngxbuilder\.WsBuilder/, (ws) => {
+			sockets.push(ws);
+			ws.onMessage((message) => {
+				const { action } = JSON.parse(String(message));
+				actions.push(action);
+				if (action !== 'attach') return;
+				for (const [type, value] of [
+					['production', 'built'],
+					['state', 'dev:idle'],
+					['state', 'local:idle']
+				]) {
+					ws.send(JSON.stringify({ type, value }));
+				}
+			});
+		});
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('radio', { name: 'Frontend' }).click();
+		await expect.poll(() => actions).toEqual(['attach']);
+		await sockets[0].close();
+		// longer than the delay before a view shown connects again
+		await page.waitForTimeout(3300);
+		await expandTreeNode(page, projectName);
+		await page.locator(`button.studio-tree-node__content[data-node-id="${pageId}"]`).dblclick();
+		await expect.poll(() => actions).toEqual(['attach', 'attach', 'build_dev']);
+	});
+});
+
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {
 	const state = createStudioState();
 	await mockStudioServices(page, { state });
