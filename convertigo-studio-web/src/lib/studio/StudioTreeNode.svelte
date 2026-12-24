@@ -418,9 +418,10 @@
 
 	$effect(() => {
 		if (selected && rowElement) {
-			// a row already shown does not move, which a double click would miss; its name is what has to be seen,
-			// also when the tree was scrolled to a deeper object
-			(rowElement.querySelector('.studio-tree-node__content') ?? rowElement).scrollIntoView({
+			// a row already shown does not move, which a double click would miss; the start of its name is what has
+			// to be seen, also when the tree was scrolled to a deeper object: the end of a long one would hide
+			// the start of the other rows
+			(rowElement.querySelector('.studio-tree-node__icon') ?? rowElement).scrollIntoView({
 				block: 'nearest',
 				inline: 'nearest'
 			});
@@ -2114,6 +2115,8 @@
 	.studio-tree-node__toggle,
 	.studio-tree-node__icon {
 		position: relative;
+		/* what of its row comes into view with it */
+		scroll-margin: 0.4rem 7rem 0.4rem 1.5rem;
 		display: grid;
 		min-width: 0;
 		place-items: center;

@@ -904,7 +904,8 @@
 		}
 		if (target && target !== current) {
 			target.click();
-			target.focus();
+			// the selected row comes into view by itself
+			target.focus({ preventScroll: true });
 		}
 	}
 
@@ -1286,7 +1287,7 @@
 		await tick();
 		if (!cancelled())
 			document
-				.querySelector(`[data-row-id="${CSS.escape(id)}"]`)
+				.querySelector(`[data-row-id="${CSS.escape(id)}"] .studio-tree-node__icon`)
 				?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 
@@ -1351,7 +1352,7 @@
 		await tick();
 		if (!cancelled())
 			document
-				.querySelector(`[data-row-id="${CSS.escape(last)}"]`)
+				.querySelector(`[data-row-id="${CSS.escape(last)}"] .studio-tree-node__icon`)
 				?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 

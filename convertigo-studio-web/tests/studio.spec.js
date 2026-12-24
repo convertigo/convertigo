@@ -5511,6 +5511,36 @@ test('studio offers an editor beside a property only when it does more than its 
 	expect(flowPickerRequests).toHaveLength(0);
 });
 
+test('a row longer than the tree is selected without hiding the start of the others', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	await page.addStyleTag({ content: '.studio-tree-node__label { min-width: 40rem !important }' });
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	const scrolled = () =>
+		page
+			.locator('.studio-tree-node__row')
+			.first()
+			.evaluate((row) => {
+				let left = 0;
+				for (let e = row.parentElement; e; e = e.parentElement) left += e.scrollLeft;
+				return left;
+			});
+	const row = page.locator(`button.studio-tree-node__content[data-node-id="${frontendBuilderId}"]`);
+	const box = /** @type {{ x: number, y: number }} */ (await row.boundingBox());
+	await page.mouse.click(box.x + 40, box.y + 5);
+	await expect(page).toHaveURL(new RegExp(frontendBuilderId.split(':').at(-1) ?? ''));
+	expect(await scrolled()).toBe(0);
+	await page.keyboard.press('ArrowUp');
+	await expect(row.locator('xpath=ancestor::*[@role="treeitem"][1]')).toHaveAttribute(
+		'aria-selected',
+		'false'
+	);
+	expect(await scrolled()).toBe(0);
+});
+
 test('the name shown for a button leaves the button it covers to the mouse', async ({ page }) => {
 	await mockStudioServices(page, { flowPicker: true });
 	await page.goto('/studio/');
