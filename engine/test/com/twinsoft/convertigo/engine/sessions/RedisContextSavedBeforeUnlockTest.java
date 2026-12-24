@@ -65,6 +65,7 @@ import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.transactions.SqlTransaction;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
@@ -72,6 +73,7 @@ import com.twinsoft.convertigo.engine.FilePropertyManager;
 import com.twinsoft.convertigo.engine.JdbcConnectionManager;
 import com.twinsoft.convertigo.engine.PluginsManager;
 import com.twinsoft.convertigo.engine.requesters.GenericRequester;
+import com.twinsoft.convertigo.engine.requesters.InternalRequester;
 import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.translators.Translator;
@@ -210,6 +212,8 @@ public class RedisContextSavedBeforeUnlockTest {
 	private static final class TestContextManager extends ContextManager {
 		final Map<String, ReentrantLock> locks;
 		final MemoryContextStore store;
+		/** By context: runs once, before its next copy is put in the cache. */
+		final Map<String, Runnable> beforeNextPut = new ConcurrentHashMap<>();
 
 		TestContextManager(MemoryContextStore store) {
 			this.store = store;
@@ -219,7 +223,22 @@ public class RedisContextSavedBeforeUnlockTest {
 		void store(ContextStore contextStore) throws Exception {
 			var contextsField = ContextManager.class.getDeclaredField("contexts");
 			contextsField.setAccessible(true);
-			contextsField.set(this, new ConcurrentHashMap<String, Context>());
+			contextsField.set(this, new ConcurrentHashMap<String, Context>() {
+				@Override public Context put(String id, Context context) {
+					beforePut(id);
+					return super.put(id, context);
+				}
+				@Override public Context putIfAbsent(String id, Context context) {
+					beforePut(id);
+					return super.putIfAbsent(id, context);
+				}
+				private void beforePut(String id) {
+					var runnable = beforeNextPut.remove(id);
+					if (runnable != null) {
+						runnable.run();
+					}
+				}
+			});
 			var storeField = ContextManager.class.getDeclaredField("contextStore");
 			storeField.setAccessible(true);
 			storeField.set(this, contextStore);
@@ -251,7 +270,7 @@ public class RedisContextSavedBeforeUnlockTest {
 
 		@Override public void ifNotLockedHere(String contextID, Runnable runnable) {
 			var lock = locks.computeIfAbsent(contextID, id -> new ReentrantLock());
-			if (lock.tryLock()) {
+			if (!lock.isLocked() && !lock.hasQueuedThreads() && lock.tryLock()) {
 				try {
 					runnable.run();
 				} finally {
@@ -368,6 +387,40 @@ public class RedisContextSavedBeforeUnlockTest {
 				public String getProjectName(byte[] data) { return PROJECT; }
 			};
 		}
+	}
+
+	/** A transaction step of a sequence, as the engine runs it: the context gets its request once it is locked. */
+	private static class StepRequester extends InternalRequester {
+		final HttpServletRequest request;
+		final String contextName;
+		final WhileStepLocked whileLocked;
+
+		StepRequester(HttpServletRequest request, String contextName, WhileStepLocked whileLocked) throws Exception {
+			super(new HashMap<>(Map.of("__project", PROJECT, "__removeContext", "false")), request);
+			this.request = request;
+			this.contextName = contextName;
+			this.whileLocked = whileLocked;
+		}
+
+		@Override public Context getContext() throws Exception {
+			initInternalVariables();
+			return Engine.theApp.contextManager.get(this, contextName, request.getSession(true).getId(), null, PROJECT, null, "Incr");
+		}
+		@Override public void preGetDocument() {}
+		@Override public void setStyleSheet(Document document) {}
+		@Override protected Object addStatisticsAsText(String stats, Object result) { return result; }
+		@Override protected Object addStatisticsAsData(Object result) { return result; }
+		@Override protected Object coreProcessRequest() throws Exception {
+			whileLocked.run(this);
+			return null;
+		}
+		@Override public Translator getTranslator() {
+			return new IncrRequester(null, null, false, null).getTranslator();
+		}
+	}
+
+	private interface WhileStepLocked {
+		void run(StepRequester requester) throws Exception;
 	}
 
 	private HttpServletRequest request(Map<String, String> parameters) {
@@ -958,6 +1011,9 @@ public class RedisContextSavedBeforeUnlockTest {
 			@Override public ClassLoader getProjectClassLoader() { return RedisContextSavedBeforeUnlockTest.class.getClassLoader(); }
 		};
 		sqlProject.setName(PROJECT);
+		Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+			@Override public Project getOriginalProjectByName(String projectName) { return sqlProject; }
+		};
 		connector.setName("db");
 		connector.setJdbcDriverClassName("org.hsqldb.jdbcDriver");
 		connector.setJdbcURL(url);
@@ -972,6 +1028,7 @@ public class RedisContextSavedBeforeUnlockTest {
 	}
 
 	@After public void closeSqlProject() throws Exception {
+		Engine.theApp.databaseObjectsManager = null;
 		if (observer != null) {
 			Engine.theApp.sqlConnectionManager.removeDatabasePools(sqlProject);
 			try {
@@ -1230,7 +1287,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		transaction(requester, "insert");
 	}
 
-	private void transaction(IncrRequester requester, String name) throws Exception {
+	private void transaction(GenericRequester requester, String name) throws Exception {
 		var context = requester.context;
 		context.project = context.project == null ? sqlProject.clone() : context.project;
 		var transaction = ((SqlConnector) context.loadConnector("db")).getTransactionByName(name);
@@ -1341,8 +1398,124 @@ public class RedisContextSavedBeforeUnlockTest {
 
 	/** One request of a sequence, that runs this transaction in a named context. */
 	private void step(String contextName, String transaction) throws Exception {
-		incr("sequence", false, Map.of(), requester -> new IncrRequester(requester.request, contextName, true,
-				step -> transaction(step, transaction)).processRequest(requester.request), null);
+		step("sequence", contextName, step -> transaction(step, transaction), null);
+	}
+
+	private void step(String sequence, String contextName, WhileStepLocked whileLocked, AfterRequester after) throws Exception {
+		incr(sequence, false, Map.of(), requester -> new StepRequester(requester.request, contextName, whileLocked)
+				.processRequest(), after);
+	}
+
+	/** A sequence ends while the step of another one waits for their named context, then a third one comes. */
+	private void sequencesInOneNamedContext(String second, String third) throws Exception {
+		var name = "named-" + third;
+		var id = contextId(name);
+		var thirdRuns = new CountDownLatch(1);
+		var secondOver = new CountDownLatch(1);
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var held = new AtomicReference<AutoCloseable>();
+		var waiting = new Thread(() -> {
+			try {
+				step("second", name, step -> transaction(step, second), (request, context) -> await(thirdRuns));
+			} catch (Throwable e) {
+				failures.add(e);
+			} finally {
+				secondOver.countDown();
+			}
+		});
+		var last = new Thread(() -> {
+			try {
+				step("third", name, step -> {
+					thirdRuns.countDown();
+					await(secondOver);
+					transaction(step, third);
+				}, null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			step("first", name, step -> transaction(step, "insertEach"), (request, context) -> {
+				held.set(executor.submit(() -> manager.lockContext(id)).get());
+				queue(waiting, id);
+			});
+			queue(last, id);
+			executor.submit(() -> {
+				held.get().close();
+				return null;
+			}).get();
+			waiting.join();
+			last.join();
+		} finally {
+			executor.shutdownNow();
+		}
+		assertEquals(List.of(), failures);
+		assertNoConnectionInUse(true);
+	}
+
+	/** A step reads its named context just before it is evicted; another one reads it again while the first one takes it. */
+	@Test(timeout = 60000) public void theCopyReadByAWaitingSequenceDoesNotReplaceTheRunningOne() throws Exception {
+		manualCommitProject();
+		var name = "named-copy";
+		var id = contextId(name);
+		step(name, "insertEach");
+		var reads = new CountDownLatch(1);
+		var runs = new CountDownLatch(1);
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var second = new Thread(() -> {
+			try {
+				step("second", name, step -> transaction(step, "insertEach"), null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		incr("first", false, Map.of(), requester -> new StepRequester(requester.request, name, step -> {
+			runs.countDown();
+			while (!manager.locks.get(id).hasQueuedThread(second)) {
+				Thread.sleep(1);
+			}
+			transaction(step, "insertEach");
+		}) {
+			@Override public Context getContext() throws Exception {
+				var context = super.getContext();
+				manager.evictFromCache(context, false);
+				manager.beforeNextPut.put(id, () -> {
+					reads.countDown();
+					try {
+						await(runs);
+					} catch (Exception e) {
+						failures.add(e);
+					}
+				});
+				second.start();
+				await(reads);
+				return context;
+			}
+		}.processRequest(), null);
+		second.join();
+		assertEquals(List.of(), failures);
+		assertNoConnectionInUse(true);
+		assertEquals(3, count("T"));
+	}
+
+	private void queue(Thread thread, String contextId) throws Exception {
+		thread.start();
+		while (!manager.locks.get(contextId).hasQueuedThread(thread)) {
+			Thread.sleep(1);
+		}
+	}
+
+	@Test(timeout = 60000) public void theSequencesThatWaitForANamedContextGiveBackItsConnection() throws Exception {
+		manualCommitProject();
+		sequencesInOneNamedContext("insertEach", "insertEach");
+		assertEquals(3, count("T"));
+	}
+
+	@Test(timeout = 60000) public void aTransactionLeftOpenIsEndedByASequenceThatWaitedForItsNamedContext() throws Exception {
+		manualCommitProject();
+		sequencesInOneNamedContext("insert", "commit");
+		assertEquals(2, count("T"));
 	}
 
 	@Test(timeout = 30000) public void theSequencesGiveBackTheConnectionsOfTheirNamedContexts() throws Exception {
