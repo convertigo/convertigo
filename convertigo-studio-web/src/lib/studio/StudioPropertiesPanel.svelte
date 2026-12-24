@@ -15,6 +15,7 @@
 		flowBindingLiteralText,
 		flowBindingLiteralTyped,
 		flowBindingPreview,
+		flowLiteralBinding,
 		getPropertyLanguage,
 		hasOwnEditor,
 		hasPropertyPossibleValues,
@@ -502,9 +503,7 @@
 
 	/** @param {any} row */
 	function isLiteralFlowBinding(row) {
-		return (
-			row?.value === '' || row?.value == null || parseFlowBinding(row?.value)?.mode === 'literal'
-		);
+		return flowLiteralBinding(row?.value) != null;
 	}
 
 	/**

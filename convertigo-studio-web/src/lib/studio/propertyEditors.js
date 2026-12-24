@@ -178,7 +178,22 @@ function literalText(value) {
  * @returns {any}
  */
 export function flowBindingLiteralText(binding) {
-	return literalText(parseFlowBinding(binding)?.value ?? '');
+	return literalText(flowLiteralBinding(binding)?.value ?? '');
+}
+
+/**
+ * The literal a property holds, null for a source or an expression. A property left alone gives its
+ * default as it is (false, a label), which its field shows and changes as any other literal.
+ *
+ * @param {any} value the value of the property
+ * @returns {Record<string, any> | null}
+ */
+export function flowLiteralBinding(value) {
+	const binding = parseFlowBinding(value);
+	if (binding) {
+		return binding.mode === 'literal' ? binding : null;
+	}
+	return /^\s*[@[{]/.test(String(value ?? '')) ? null : { mode: 'literal', value: value ?? '' };
 }
 
 /**
@@ -194,6 +209,9 @@ export function flowBindingLiteralText(binding) {
  */
 export function flowBindingLiteralInput(input, row) {
 	const type = String(row?.flowType ?? '').toLowerCase();
+	if (type === 'boolean' && ['true', 'false'].includes(input)) {
+		return input === 'true';
+	}
 	const kind =
 		structuredKind(parseFlowBinding(row?.value)?.value) ||
 		(type === 'array' || type === 'object' ? type : '') ||

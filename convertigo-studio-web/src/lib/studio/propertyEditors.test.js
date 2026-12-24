@@ -9,6 +9,7 @@ import {
 	flowBindingLiteralText,
 	flowBindingLiteralTyped,
 	flowBindingPreview,
+	flowLiteralBinding,
 	getPropertyLanguage,
 	hasOwnEditor,
 	hasPropertyPossibleValues,
@@ -218,6 +219,15 @@ describe('Studio inline property picker', () => {
 		).toBe('Current route');
 	});
 
+	it('takes the default of a property left alone as a literal, neither a reference nor a list', () => {
+		expect(flowLiteralBinding('Label')).toEqual({ mode: 'literal', value: 'Label' });
+		expect(flowBindingLiteralText('false')).toBe('false');
+		expect(flowLiteralBinding('')).toEqual({ mode: 'literal', value: '' });
+		expect(flowLiteralBinding('@page.item')).toBeNull();
+		expect(flowLiteralBinding('[{"label":"Title"}]')).toBeNull();
+		expect(flowLiteralBinding({ mode: 'expression', expression: 'page.item' })).toBeNull();
+	});
+
 	it('names the row of a table and the item of a loop as the tree does', () => {
 		const path = [{ kind: 'property', name: 'id' }];
 		const read = (/** @type {string} */ scopeId) =>
@@ -399,7 +409,10 @@ describe('Studio literal of a binding', () => {
 		expect(flowBindingLiteralText(literalRow(null).value)).toBe('');
 		expect(flowBindingLiteralText('')).toBe('');
 		expect(flowBindingLiteralText(undefined)).toBe('');
-		expect(flowBindingLiteralText('not a binding')).toBe('');
+		expect(flowBindingLiteralText('Label')).toBe('Label');
+		expect(flowBindingLiteralText('@page.item')).toBe('');
+		// a check box gives its text: the literal of a boolean stays a boolean
+		expect(flowBindingLiteralInput('false', { flowType: 'boolean', value: 'true' })).toBe(false);
 	});
 
 	it('previews an array or an object as compact JSON', () => {
