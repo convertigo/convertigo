@@ -38,3 +38,14 @@ it('reads the parameters of a job as they were typed', async () => {
 		empty: ['']
 	});
 });
+
+it('changes the state of a job without sending what the list read', async () => {
+	await Scheduler.refresh();
+	vi.mocked(fetch).mockClear();
+	await Scheduler.setEnabled(Scheduler.jobs[0], false);
+	const [url, request] = vi.mocked(fetch).mock.calls[0];
+	expect(url).toContain('scheduler.CreateScheduledElements');
+	expect(String(request?.body)).toBe(
+		'edit=true&stateOnly=true&exname=job&type=schedulerNewSequenceConvertigoJob&enabled=false'
+	);
+});

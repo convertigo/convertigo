@@ -716,6 +716,65 @@ test('dashboard runs a transaction in the context of its connector, kept between
 	}
 });
 
+test('admin changes only the state of a scheduler job from its switch', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {URLSearchParams[]} */
+	const saved = [];
+	await page.route('**/admin/services/scheduler.*', (route) => {
+		const service = serviceName(route.request().url());
+		if (service === 'scheduler.CreateScheduledElements') {
+			saved.push(new URLSearchParams(route.request().postData() ?? ''));
+		}
+		return route.fulfill({
+			status: 200,
+			contentType: 'text/xml',
+			body:
+				service === 'scheduler.List'
+					? `<admin>
+						<element category="jobs" type="SequenceConvertigoJob" name="nightly" description="" enabled="true" writeOutput="false" project="${projectName}" context="" sequence="${sequenceName}" info="">
+							<parameter name="list"><value>a</value><value>b</value></parameter>
+						</element>
+						<element category="jobs" type="JobGroupJob" name="group" description="" enabled="true" parallelJob="1" info="">
+							<job_group_member>first</job_group_member><job_group_member>second</job_group_member>
+						</element>
+					</admin>`
+					: '<admin/>'
+		});
+	});
+	await page.goto('/admin/scheduler/');
+	const row = (/** @type {string} */ name) => page.locator('tr').filter({ hasText: name });
+	for (const name of ['nightly', 'group']) {
+		await row(name).locator('[data-part="control"]').click();
+	}
+	await expect.poll(() => saved.length).toBe(2);
+	expect(saved.map((params) => Object.fromEntries(params))).toEqual([
+		{
+			edit: 'true',
+			stateOnly: 'true',
+			exname: 'nightly',
+			type: 'schedulerNewSequenceConvertigoJob',
+			enabled: 'false'
+		},
+		{
+			edit: 'true',
+			stateOnly: 'true',
+			exname: 'group',
+			type: 'schedulerNewJobGroupJob',
+			enabled: 'false'
+		}
+	]);
+
+	// the edit dialog sends the whole job
+	await row('group').getByRole('button', { name: 'Edit schedule' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('select[name="jobsname"]').selectOption([]);
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect.poll(() => saved.length).toBe(3);
+	expect(saved[2].has('stateOnly')).toBe(false);
+	expect(saved[2].get('parallelJob')).toBe('1');
+	expect(saved[2].has('jobsname')).toBe(false);
+});
+
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
 	await mockStudioServices(page, { executionRequests });

@@ -82,6 +82,9 @@ public class CreateScheduledElements extends XmlService {
 		
 		boolean edit = (request.getParameter("edit") != null);
 		boolean del = (request.getParameter("del") != null);
+		// The switch of an element changes its state only. The console up to 8.4.9 sends back the row of the list, told by
+		// its category that no edit form has, without the parameters nor the members in the form this service reads.
+		boolean stateOnly = edit && ("true".equals(request.getParameter("stateOnly")) || request.getParameter("category") != null);
 		
 		Type type = null;
 		try {
@@ -112,7 +115,9 @@ public class CreateScheduledElements extends XmlService {
 				ab = type.c.getConstructor().newInstance();
 			}
 			
-			if (ab != null) {
+			if (ab != null && stateOnly) {
+				ab.setEnable("true".equals(ServiceUtils.getRequiredParameter(request, "enabled")));
+			} else if (ab != null) {
 				String exName = ab.getName();
 				String name = ServiceUtils.getRequiredParameter(request, "name");
 				ab.setName(name);

@@ -92,6 +92,16 @@ let values = {
 		}
 		return !res.isError;
 	},
+	/** Changes the state of an element only: the server keeps the rest as it is saved, not as it was read here. */
+	async setEnabled({ name, type }, enabled) {
+		return values.configure({
+			edit: true,
+			stateOnly: true,
+			exname: name,
+			type: `schedulerNew${type}`,
+			enabled
+		});
+	},
 	async remove(exname, type) {
 		await call('scheduler.CreateScheduledElements', {
 			del: 'true',

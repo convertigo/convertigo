@@ -26,6 +26,7 @@
 		schedules,
 		scheduled,
 		configure,
+		setEnabled,
 		remove,
 		importScheduler,
 		exportScheduler,
@@ -572,17 +573,7 @@
 									aria-label={row.enabled == 'true' || row.enabled === true
 										? 'Disable schedule'
 										: 'Enable schedule'}
-									bind:value={
-										() => row.enabled,
-										(enabled) =>
-											configure({
-												...row,
-												enabled,
-												edit: true,
-												exname: row.name,
-												type: `schedulerNew${row.type}`
-											})
-									}
+									bind:value={() => row.enabled, (enabled) => setEnabled(row, enabled)}
 									disabled={!init}
 								/>
 								<Button
