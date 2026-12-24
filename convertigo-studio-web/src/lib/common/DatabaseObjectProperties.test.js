@@ -97,6 +97,69 @@ describe('createDatabaseObjectProperties', () => {
 		expect(model.properties.map(({ value }) => value)).toEqual(['other', 'other']);
 	});
 
+	it('keeps the code of a step the engine refuses with its reason, and applies the other changes', async () => {
+		const step = (key, output) => ({
+			properties: {
+				Key: { name: 'key', flowKind: 'expression', value: key },
+				Output: { name: 'output', flowKind: 'path', value: output }
+			}
+		});
+		const sent = () =>
+			vi
+				.mocked(call)
+				.mock.calls.filter(([service]) => service === 'studio.properties.Set')
+				.map(([, { id, props }]) => [id, JSON.parse(props).map(({ value }) => value)]);
+		/** answers as the service does, the option told of an error included */
+		const answers = (/** @type {any[]} */ ...contents) =>
+			vi.mocked(call).mockImplementation(async (_service, _data, /** @type {any} */ options) => {
+				const content = contents.shift();
+				return content.error && options?.silentError?.(content.error.message, content)
+					? { ...content, silentError: true }
+					: content;
+			});
+		const refused = {
+			error: {
+				exception: 'com.twinsoft.convertigo.engine.EngineException',
+				message: 'Flow virtual mutation failed: Unexpected x'
+			}
+		};
+		vi.mocked(call).mockClear();
+		answers(step('{}', 'local.a'), refused, { done: true, id: 'Project.b' });
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.a'] });
+		const [key, output] = model.properties;
+		key.value = '{}x';
+		output.value = 'local.b';
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		expect(sent()).toEqual([
+			['Project.a', ['{}x']],
+			['Project.a', ['local.b']]
+		]);
+		expect(model.properties.map(({ value }) => value)).toEqual(['{}x', 'local.b']);
+		expect(model.properties[0].validation).toMatchObject({ valid: false, error: 'Unexpected x' });
+		expect(model.getChanges().map(({ name }) => name)).toEqual(['key']);
+
+		// its cause corrected elsewhere, the same text is applied again
+		expect(model.valid).toBe(true);
+		answers({ done: true, id: 'Project.a' });
+		expect(await model.save({ keepRefused: true })).toBe(true);
+		expect(model.hasChanges).toBe(false);
+
+		// an error of the engine itself, or a caller that shows no reason, is told as before
+		for (const [message, keepRefused] of /** @type {[string, boolean][]} */ ([
+			['Unable to apply Flow virtual mutation.', true],
+			['Flow virtual mutation failed: Unexpected x', false]
+		])) {
+			model.properties[0].value = 'other';
+			const failure = { error: { ...refused.error, message }, isError: true };
+			answers(failure, step('{}x', 'local.b'));
+			expect(await model.save({ keepRefused })).toBe(false);
+			await vi.waitFor(() => expect(model.loading).toBe(false));
+			expect(model.properties[0].value).toBe('{}x');
+		}
+		vi.mocked(call).mockReset();
+	});
+
 	it('clears validation on cancel, selection and replacement of the validated value', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
 		const model = createDatabaseObjectProperties();

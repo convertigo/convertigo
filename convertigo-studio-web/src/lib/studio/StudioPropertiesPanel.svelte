@@ -355,14 +355,12 @@
 			}
 		}
 		if (id !== nextId) {
-			for (const { displayName, value, validation } of getChanges()) {
-				if (validation?.valid === false && validation.value === value) {
-					// left with the object: what was typed is told, to be written again
-					toaster.error({
-						description: `${displayName} is not changed: ${validation.error || 'this value is not valid.'}\n${value}`,
-						duration: 10000
-					});
-				}
+			for (const { displayName, value, validation, maskedString } of getChanges()) {
+				// left with the object: what was typed is told, to be written again
+				toaster.error({
+					description: `${displayName} is not changed: ${validation?.error || 'another value is not valid.'}${maskedString ? '' : `\n${value}`}`,
+					duration: 10000
+				});
 			}
 		}
 		await onSelectionChange({ selectedValue: [nextId] }).finally(() => {
@@ -902,6 +900,7 @@
 		try {
 			await save({
 				persist: false,
+				keepRefused: true,
 				alsoIds: id === selectedId ? otherSelected : shownOthers,
 				onSaved: async (savedId, result) => {
 					if (selectedId === savedId) closeCurrentPicker();

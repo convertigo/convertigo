@@ -18,12 +18,13 @@ function normalizeCategory(category) {
 /**
  * Why the engine refuses a value, without the name of the layer that tells it.
  * @param {any} content the answer
- * @returns {string} empty for another failure, as a lost session
+ * @returns {string} empty for another failure, as a lost session or an error of the engine itself
  */
 function refusal(content) {
-	const { exception, message } = content?.error ?? {};
-	return /\.EngineException$/.test(String(exception ?? ''))
-		? String(message ?? '').replace(/^Flow virtual mutation failed: /, '')
+	const message = String(content?.error?.message ?? '');
+	return String(content?.error?.exception ?? '').endsWith('.EngineException') &&
+		!message.startsWith('Unable to ')
+		? message.replace(/^Flow \w+ mutation failed: /, '')
 		: '';
 }
 
@@ -59,7 +60,10 @@ export function createDatabaseObjectProperties() {
 	let valid = $derived(
 		properties.every(
 			(property) =>
-				property.validation?.value !== property.value || property.validation?.valid !== false
+				property.validation?.value !== property.value ||
+				property.validation?.valid !== false ||
+				// refused by the engine: it can be applied again, as once its cause is corrected elsewhere
+				property.validation.refused
 		)
 	);
 
@@ -156,20 +160,42 @@ export function createDatabaseObjectProperties() {
 	}
 
 	/**
-	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void> }} options
-	 */
-	/**
-	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[] }} options
+	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[], keepRefused?: boolean }} options
 	 *  alsoIds: the other selected objects, which get the same properties when they are of the same type,
 	 *  as the properties of the Eclipse Studio for several selected objects, their name apart
+	 *  keepRefused: the caller shows the validation of the properties; the code of a step the engine
+	 *  refuses stays in its field with the reason, and the other changes are applied without it
 	 */
-	async function save({ persist = true, onSaved, alsoIds = [] } = {}) {
+	async function save({ keepRefused = false, ...options } = {}) {
 		if (!valid) return false;
 		const changes = getChanges();
 		if (changes.length === 0) {
 			return true;
 		}
-		const saveId = id;
+		if (!keepRefused || !changes.every((property) => property.flowKind)) {
+			return saveChanges(changes, options);
+		}
+		// the object may be left meanwhile: its changes still go to it, also once one of them renamed it
+		let saveId = id;
+		const onSaved = async (savedId, result) => {
+			if (savedId === saveId) saveId = result.selectedId || result.id || saveId;
+			await options.onSaved?.(savedId, result);
+		};
+		let done = true;
+		for (const property of changes) {
+			done = (await saveChanges([property], { ...options, onSaved, saveId, keepRefused })) && done;
+		}
+		return done;
+	}
+
+	/**
+	 * @param {any[]} changes
+	 * @param {any} options those of save, and the object the changes are for
+	 */
+	async function saveChanges(
+		changes,
+		{ persist = true, onSaved, alsoIds = [], keepRefused = false, saveId = id }
+	) {
 		const submitted = changes.map((property) => {
 			if (property.maskedString) {
 				const { name, value, mode, isNull } = property;
@@ -186,10 +212,7 @@ export function createDatabaseObjectProperties() {
 				props: JSON.stringify(submitted),
 				save: persist
 			},
-			// the code of a step the engine refuses is told under its field, where it stays to be corrected
-			...(changes.every((property) => property.flowKind)
-				? [{ silentError: (_text, content) => refusal(content) }]
-				: [])
+			...(keepRefused ? [{ silentError: (_text, content) => !!refusal(content) }] : [])
 		);
 		if (res?.done) {
 			changes.forEach((p, index) => {
@@ -231,10 +254,13 @@ export function createDatabaseObjectProperties() {
 			return true;
 		}
 		if (res?.silentError) {
-			changes.forEach((property, index) => {
-				const { value } = submitted[index];
-				property.validation = { value, valid: false, error: refusal(res) };
-			});
+			for (const { name, value } of submitted) {
+				// the properties can have been read again since
+				const property = id === saveId && properties.find((shown) => shown.name === name);
+				if (property) {
+					property.validation = { value, valid: false, refused: true, error: refusal(res) };
+				}
+			}
 			return false;
 		}
 		if (id === saveId) {
