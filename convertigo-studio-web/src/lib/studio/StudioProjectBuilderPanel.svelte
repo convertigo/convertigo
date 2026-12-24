@@ -1,19 +1,47 @@
 <script>
 	import Authentication from '#lib/common/Authentication.svelte.js';
 	import { readProjectTreeChildren } from '#lib/common/ProjectsTree.svelte.js';
+	import ServerConnection from '#lib/common/ServerConnection.svelte.js';
 	import { call, getStudioContextMenu } from '#lib/utils/service.js';
+	import { untrack } from 'svelte';
 	import StudioActionBuilderPanel from './StudioActionBuilderPanel.svelte';
 	import { resolveStudioBuilder } from './studioBuilder';
 	import StudioBuilderPanel from './StudioBuilderPanel.svelte';
 
 	/** @type {Record<string, any>} */
 	let { projectName = '', ...props } = $props();
-	let result = $derived(
-		resolveStudioBuilder(projectName, {
+	/** the last request, and whether it failed */
+	let asked = 0;
+	let failed = false;
+	let attempt = $state(0);
+	let result = $derived.by(() => {
+		void attempt;
+		const request = ++asked;
+		failed = false;
+		return resolveStudioBuilder(projectName, {
 			menu: getStudioContextMenu,
 			children
-		})
-	);
+		}).catch((error) => {
+			failed ||= request === asked;
+			throw error;
+		});
+	});
+
+	function askAgain() {
+		if (failed) {
+			attempt += 1;
+		}
+	}
+
+	// a builder which could not be asked is asked again until the server answers
+	$effect(() => {
+		if (!ServerConnection.unavailable) {
+			untrack(askAgain);
+			return;
+		}
+		const timer = setInterval(askAgain, 3000);
+		return () => clearInterval(timer);
+	});
 
 	/**
 	 * The objects of the project the tree read, as it does once the project is selected, else asked.

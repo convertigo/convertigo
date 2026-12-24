@@ -1,24 +1,34 @@
+import { serviceErrorMessage } from '#lib/utils/serviceError.js';
+
 /** Discover declared builders on the project's immediate objects, never by guessed Flow QNames. */
 export async function resolveStudioBuilder(projectName, { menu, children }) {
 	if (!projectName) return { transport: 'none', builders: [] };
-	const project = await menu(projectName);
+	const project = answered(await menu(projectName));
 	const definition = project?.menu ?? project;
 	if (definition?.items?.some((item) => item.id === 'frontend.execute')) {
 		return { transport: 'ngx', builders: [] };
 	}
 	let builders = definition?.builders ?? [];
 	if (!builders.length) {
-		const response = await children(projectName);
+		const response = answered(await children(projectName));
 		// Folder and file ids are not DatabaseObjects and cannot have context actions.
 		// The pages and the entities shown under the project are parts of one of these objects.
 		const nodes = response?.children ?? [];
 		const objects = nodes.filter(
 			(node) => node.id && !node.id.includes(':') && !node.id.includes('/') && !node.display
 		);
-		const menus = await Promise.all(objects.map((node) => menu(node.id)));
+		const menus = await Promise.all(objects.map(async (node) => answered(await menu(node.id))));
 		builders = menus.flatMap((response) => (response?.menu ?? response)?.builders ?? []);
 	}
 	return { transport: builders.length ? 'actions' : 'none', builders };
+}
+
+/** A project whose server does not answer is not one without a builder. */
+function answered(response) {
+	if (response?.isError && response.error) {
+		throw new Error(serviceErrorMessage(response.error, 'The server did not answer.'));
+	}
+	return response;
 }
 
 /** Refresh permissions/state through the same descriptor, without inventing fallback commands. */

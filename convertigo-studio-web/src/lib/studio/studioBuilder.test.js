@@ -27,6 +27,21 @@ describe('Studio builder discovery', () => {
 		expect(result.transport).toBe('ngx');
 		expect(children).not.toHaveBeenCalled();
 	});
+	it('does not take a server which does not answer for a project without builder', async () => {
+		const unreachable = { error: 'Server unreachable', offline: true, isError: true };
+		const none = { menu: { items: [] } };
+		const objects = { children: [{ id: 'Project.Owner' }] };
+		for (const [project, children, object] of [
+			[unreachable, objects, none],
+			[none, unreachable, none],
+			[none, objects, unreachable]
+		]) {
+			const menu = async (id) => (id === 'Project' ? project : object);
+			await expect(
+				resolveStudioBuilder('Project', { menu, children: async () => children })
+			).rejects.toThrow('Server unreachable');
+		}
+	});
 	it('discovers custom names on immediate objects, not folders or files, without guessing an engine QName', async () => {
 		const menu = vi.fn(async (id) => ({
 			menu: { builders: id === 'Project.Owner' ? [builder] : [] }

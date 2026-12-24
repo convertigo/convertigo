@@ -5450,6 +5450,53 @@ test.describe('studio builder after a cut of the server', () => {
 		await page.locator(`button.studio-tree-node__content[data-node-id="${pageId}"]`).dblclick();
 		await expect.poll(() => actions).toEqual(['attach', 'attach', 'build_dev']);
 	});
+
+	/**
+	 * A project whose frontend is built by the actions of its builder.
+	 * @param {import('@playwright/test').Page} page
+	 * @param {(action: string) => Promise<any>} answer what an action of the builder answers
+	 */
+	async function openActionBuilder(page, answer) {
+		await mockStudioServices(page);
+		const command = (id) => ({ id: `builder.${id}`, label: id, enabled: true });
+		const builder = {
+			id: 'svelte',
+			label: 'Svelte',
+			target: projectName,
+			available: true,
+			state: {},
+			commands: { serve: command('serve'), build: command('build'), stop: command('stop') }
+		};
+		const probe = { failing: false };
+		await page.route('**/admin/services/studio.treeview.ContextMenu', async (route) => {
+			const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+			if (id !== projectName) return route.fallback();
+			await route.fulfill(
+				probe.failing ? { status: 503 } : { json: { menu: { items: [], builders: [builder] } } }
+			);
+		});
+		await page.route('**/admin/services/studio.treeview.ContextAction', async (route) => {
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			const { id } = JSON.parse(params.get('action') ?? '{}');
+			await route.fulfill(await answer(id));
+		});
+		return probe;
+	}
+
+	test('is asked again once the server answers', async ({ page }) => {
+		const probe = await openActionBuilder(page, async () => ({ json: { result: { ok: true } } }));
+		probe.failing = true;
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('button', { name: 'Show the logs, references and schema' }).click();
+		await page.getByRole('tab', { name: 'Build', exact: true }).click();
+		await expect(page.getByText('Unable to connect to the builder')).toBeVisible();
+		probe.failing = false;
+		await expect(page.getByRole('button', { name: 'Production build' })).toBeVisible({
+			timeout: 20000
+		});
+	});
+
 });
 
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {
