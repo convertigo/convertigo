@@ -1860,6 +1860,17 @@ public class RedisContextSavedBeforeUnlockTest {
 		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
 	}
 
+	/** The steps of a scheduled sequence: internal requests, whose HTTP request never went through the filter. */
+	@Test(timeout = 30000) public void theScheduledSequencesGiveBackTheConnectionsOfTheirNamedContexts() throws Exception {
+		manualCommitProject();
+		for (int i = 0; i < 5; i++) {
+			var internal = new com.twinsoft.convertigo.engine.requesters.InternalHttpServletRequest();
+			new IncrRequester(internal, "scheduled", true, step -> transaction(step, "insertEach")).processRequest(new HashMap<String, Object>());
+		}
+		assertEquals(5, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
 	private TestContextManager tomcatStore() throws Exception {
 		HttpSession session = new RequestScopedHttpSession(null, sessionId);
 		use(SessionStoreMode.tomcat, new SessionProvider() {

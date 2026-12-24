@@ -419,7 +419,7 @@ public abstract class GenericRequester extends Requester {
 									shouldEvictFromCache || shouldSaveBeforeUnlock);
 						}
 						if (shouldEvictFromCache) {
-							if (!connectionOpened && !context.isAsync && inputData instanceof HttpServletRequest
+							if (!connectionOpened && !context.isAsync && !(inputData instanceof Context)
 									&& context.getConnector() instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
 								// the next request of the context reads it from the store, without this connector: its
 								// connection would stay open until a garbage collection
