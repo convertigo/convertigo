@@ -5620,6 +5620,63 @@ test('the name shown for a button leaves the button it covers to the mouse', asy
 	).toBe(false);
 });
 
+test('a property that proposes values lists them all, a boolean of a step is chosen', async ({
+	page
+}) => {
+	const propertyUpdates = [];
+	await mockStudioServices(page, { propertyUpdates });
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: initStepId,
+				properties: {
+					Entity: {
+						name: 'entity',
+						displayName: 'Entity',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						flowKind: 'template',
+						flowType: 'string',
+						freeText: true,
+						value: 'Order',
+						values: ['', 'Customer', 'Order']
+					},
+					Checked: {
+						name: 'checked',
+						displayName: 'Checked',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						flowKind: 'expression',
+						flowType: 'boolean',
+						value: 'true'
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await expandTreeNode(page, sequenceId);
+	await expandTreeNode(page, `${sequenceId}:st`);
+	await selectTreeNode(page, initStepId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+
+	const proposed = page.getByRole('combobox', { name: 'Values proposed' });
+	await expect(proposed.locator('option')).toHaveText(['', 'Customer', 'Order']);
+	await expect(proposed).toHaveValue('Order');
+	// a choice is applied at once, as in the other lists of the properties
+	await proposed.selectOption('Customer');
+	await expect.poll(() => propertyUpdates.length).toBe(1);
+	await page.getByRole('radiogroup').getByText('false', { exact: true }).click();
+	await expect.poll(() => propertyUpdates.length).toBe(2);
+	const applied = propertyUpdates.map((update) => JSON.parse(update.get('props') ?? '[]'));
+	expect(applied).toEqual([
+		[expect.objectContaining({ name: 'entity', value: 'Customer' })],
+		[expect.objectContaining({ name: 'checked', value: 'false' })]
+	]);
+});
+
 test('the object of a step opens in the code editor without a false error', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.route('**/admin/services/studio.properties.Get', (route) =>

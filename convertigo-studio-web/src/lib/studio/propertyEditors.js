@@ -277,6 +277,24 @@ export function proposesValues(row) {
 	return Boolean(row?.freeText) && Array.isArray(row?.values) && row.values.length > 0;
 }
 
+const BOOLEANS = ['false', 'true'];
+
+/**
+ * The values of a boolean of a step written as true or false, which it is chosen among. Another
+ * expression, or one being typed, keeps its text; the editor of the property writes one.
+ *
+ * @param {any} row
+ * @returns {string[] | null}
+ */
+export function writtenBooleanValues(row) {
+	return row?.flowType === 'boolean' &&
+		['expression', 'value'].includes(row.flowKind) &&
+		BOOLEANS.includes(String(row.value)) &&
+		BOOLEANS.includes(String(row.originalValue ?? row.value))
+		? BOOLEANS
+		: null;
+}
+
 /** the characters the choices side by side can take, each as wide as the longest */
 const SEGMENT_MAX_TEXT = 20;
 

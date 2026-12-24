@@ -23,7 +23,8 @@
 		isSemanticColorProperty,
 		isSmartSourceProperty,
 		proposesValues,
-		SMART_TYPE_MODES
+		SMART_TYPE_MODES,
+		writtenBooleanValues
 	} from '#lib/studio/propertyEditors.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call } from '#lib/utils/service.js';
@@ -432,6 +433,9 @@
 		}
 		if (hasPropertyPossibleValues(row)) {
 			return choiceControl(values);
+		}
+		if (writtenBooleanValues(row)) {
+			return 'segment';
 		}
 		if (row?.flowKind === 'color') {
 			return 'color';
@@ -1550,7 +1554,7 @@
 												<PropertyType
 													{type}
 													bind:value={() => value, (nextValue) => (row.value = nextValue)}
-													item={values}
+													item={values ?? writtenBooleanValues(row)}
 													{originalValue}
 													rows={type === 'textarea' ? textareaRows(row) : undefined}
 													adaptiveTextarea={type === 'textarea'}

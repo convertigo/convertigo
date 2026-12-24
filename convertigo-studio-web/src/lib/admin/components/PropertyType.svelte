@@ -5,6 +5,7 @@
 <script>
 	import { Portal, SegmentedControl, Switch, Tooltip } from '@skeletonlabs/skeleton-svelte';
 	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
+	import Ico from '#lib/utils/Ico.svelte';
 	import { checkArray } from '#lib/utils/service.js';
 	import Button from './Button.svelte';
 	import CheckState from './CheckState.svelte';
@@ -241,7 +242,12 @@
 							{id}
 							{name}
 							emptyValue={null}
-							row={{ value: value ?? undefined, displayName: label, hasMaskedValue, isDisabled: loading }}
+							row={{
+								value: value ?? undefined,
+								displayName: label,
+								hasMaskedValue,
+								isDisabled: loading
+							}}
 							onChange={(replacement) => (value = replacement)}
 						/>
 					{:else if type == 'smarttype'}
@@ -403,16 +409,35 @@
 							</select>
 						</div>
 					{:else if type == 'combo-text'}
-						<input
-							{...rest}
-							{id}
-							{name}
-							type="text"
-							list={`${id}-choices`}
-							disabled={loading}
-							class="h-9 input-common px-3 text-sm {rest?.class ?? ''}"
-							bind:value
-						/>
+						<div class="proposals">
+							<input
+								{...rest}
+								{id}
+								{name}
+								type="text"
+								list={`${id}-choices`}
+								disabled={loading}
+								class="h-9 input-common px-3 pr-8 text-sm {rest?.class ?? ''}"
+								bind:value
+							/>
+							<!-- the list of the field only offers what completes its text: this one offers them all -->
+							<select
+								class="proposals__all"
+								aria-label={label ? `Values proposed for ${label}` : 'Values proposed'}
+								disabled={loading}
+								{value}
+								onchange={(event) => (value = event.currentTarget.value)}
+							>
+								{#each item as option (option.value ?? option)}
+									{@const val = option.value ?? option}
+									{@const txt = option.text ?? option['#text']}
+									<option class="c8o-select-option" value={val}>
+										{txt && txt !== val ? `${val} · ${txt}` : val}
+									</option>
+								{/each}
+							</select>
+							<span class="proposals__arrow"><Ico icon="mdi:chevron-down" size={4} /></span>
+						</div>
 						<datalist id={`${id}-choices`}>
 							{#each item as option (option.value ?? option)}
 								<option value={option.value ?? option}>
@@ -574,3 +599,36 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	.proposals {
+		position: relative;
+		width: 100%;
+	}
+
+	/* the arrow of the browser, which shows on hover and opens the shortened list */
+	.proposals input::-webkit-calendar-picker-indicator {
+		display: none !important;
+	}
+
+	.proposals__all {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: 2rem;
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.proposals__arrow {
+		position: absolute;
+		top: 50%;
+		right: 0.5rem;
+		transform: translateY(-50%);
+		pointer-events: none;
+	}
+
+	.proposals__all:focus-visible + .proposals__arrow {
+		border-radius: 0.25rem;
+		outline: 1px solid var(--color-primary-500);
+	}
+</style>

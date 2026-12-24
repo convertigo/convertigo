@@ -20,7 +20,6 @@ describe('PropertyType', () => {
 		const input = body.match(/<input\b[^>]*>/)?.[0] ?? '';
 		expect(input).toContain('type="text"');
 		expect(input).toContain('value="country"');
-		expect(body).not.toContain('<select');
 		// its proposals, each with its label
 		const list = input.match(/\blist="([^"]+)"/)?.[1];
 		expect(list).toBeTruthy();
@@ -28,5 +27,12 @@ describe('PropertyType', () => {
 		expect(body).toMatch(/<option value="minTotal">\s*number, default 0\s*<\/option>/);
 		expect(body).toMatch(/<option value="limit">\s*integer, default 10\s*<\/option>/);
 		expect(body).toMatch(/<option value="region">\s*<\/option>/);
+		// and a list of them all beside the field, where the typed text is none of them
+		const all = body.match(
+			/<select\b[^>]*aria-label="Values proposed"[^>]*>[\s\S]*?<\/select>/
+		)?.[0];
+		expect(all).toContain('minTotal · number, default 0');
+		expect(all).toContain('region');
+		expect(all).not.toContain('selected');
 	});
 });

@@ -20,7 +20,8 @@ import {
 	isSmartSourceProperty,
 	proposesValues,
 	SMART_TYPE_MODES,
-	togglePropertyPickerTarget
+	togglePropertyPickerTarget,
+	writtenBooleanValues
 } from './propertyEditors';
 
 describe('Studio property editor language detection', () => {
@@ -288,6 +289,25 @@ describe('Studio property choices', () => {
 			])
 		).toBe('segment');
 		expect(choiceControl(['a', 'b', 'c', 'd'])).toBe('combo');
+	});
+
+	it('chooses a boolean of a step written as true or false, and keeps the text of an expression', () => {
+		const row = {
+			flowType: 'boolean',
+			flowKind: 'expression',
+			value: 'true',
+			originalValue: 'true'
+		};
+		expect(writtenBooleanValues(row)).toEqual(['false', 'true']);
+		expect(writtenBooleanValues({ ...row, flowKind: 'value', value: 'false' })).toEqual([
+			'false',
+			'true'
+		]);
+		expect(writtenBooleanValues({ ...row, value: 'input.all' })).toBeNull();
+		// typing over an expression does not lose its field in the middle of a word
+		expect(writtenBooleanValues({ ...row, originalValue: 'input.all' })).toBeNull();
+		expect(writtenBooleanValues({ ...row, value: '' })).toBeNull();
+		expect(writtenBooleanValues({ ...row, flowType: 'string' })).toBeNull();
 	});
 
 	it('takes a typed text beside the values a property proposes', () => {
