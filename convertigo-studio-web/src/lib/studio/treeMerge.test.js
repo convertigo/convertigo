@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/service.js', () => ({ call: vi.fn() }));
 
-const { describeOperation, indexTreeMerge } = await import('./treeMerge.svelte.js');
+const { call } = await import('#lib/utils/service.js');
+const { describeOperation, indexTreeMerge, loadTreeMerge, treeMerge } =
+	await import('./treeMerge.svelte.js');
 
 describe('treeMerge', () => {
 	it('indexes the conflicts and the changes of a merge for the tree', () => {
@@ -50,6 +52,23 @@ describe('treeMerge', () => {
 		expect(merge.ghosts['App.Application.NgxApp:mn'].map((g) => g.name)).toEqual(['Menu']);
 		expect(merge.ancestors['App']).toBe(true);
 		expect(merge.ancestors['App.Application.NgxApp.pg:Page']).toBe(true);
+	});
+
+	it.each([
+		{ error: 'Server unreachable', offline: true, isError: true },
+		{ error: { message: 'Unable to read the repository' }, isError: true },
+		{ aborted: true, timedOut: false }
+	])('keeps the conflicts when a call fails: %j', async (failure) => {
+		const answer = { merging: true, unresolved: 1, conflicts: [{ id: 'file:a', kind: 'file' }] };
+		vi.mocked(call).mockResolvedValueOnce(answer).mockResolvedValueOnce(failure);
+		await loadTreeMerge('App');
+		expect(await loadTreeMerge('App', { action: 'complete' })).toBeNull();
+		expect(treeMerge.projects.App).toMatchObject({ merging: true, unresolved: 1, loading: false });
+		expect(treeMerge.projects.App.error).toBeTruthy();
+		// the abort of the operation is an answer, not an aborted call
+		vi.mocked(call).mockResolvedValueOnce({ merging: false, aborted: true });
+		expect(await loadTreeMerge('App', { action: 'abort' })).toMatchObject({ aborted: true });
+		expect(treeMerge.projects.App).toBeUndefined();
 	});
 
 	it('keeps the operation the conflicts come from', () => {

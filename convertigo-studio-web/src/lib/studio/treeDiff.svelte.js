@@ -1,4 +1,5 @@
 import { call } from '#lib/utils/service.js';
+import { serviceErrorMessage } from '#lib/utils/serviceError.js';
 import { expandableDboAncestorIds } from './dnd';
 
 /**
@@ -107,6 +108,9 @@ export async function loadTreeDiff(projectName) {
 		const result = await call('studio.git.TreeDiff', { projectName, ref: treeDiff.ref });
 		if (serials[projectName] !== serial || !treeDiff.enabled) {
 			return;
+		}
+		if (typeof result?.repository !== 'boolean') {
+			throw new Error(serviceErrorMessage(result?.error, 'The server did not answer.'));
 		}
 		treeDiff.projects[projectName] = indexTreeDiff(result);
 	} catch (error) {

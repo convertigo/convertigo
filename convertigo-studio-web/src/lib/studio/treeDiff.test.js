@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/service.js', () => ({ call: vi.fn() }));
 
-const { indexTreeDiff, projectOfNode } = await import('./treeDiff.svelte.js');
+const { call } = await import('#lib/utils/service.js');
+const { indexTreeDiff, loadTreeDiff, projectOfNode, setTreeDiffEnabled, treeDiff } =
+	await import('./treeDiff.svelte.js');
 
 describe('treeDiff', () => {
 	it('indexes the changes for the nodes of the tree', () => {
@@ -34,6 +36,20 @@ describe('treeDiff', () => {
 		// a node changed is not its own ancestor, its parent changed is one of the next
 		expect(diff.ancestors['App.Application.NgxApp.pg:Page.Header.ToolBar']).toBeUndefined();
 		expect(diff.ancestors['App.Application.NgxApp.pg:Page.Header']).toBe(true);
+	});
+
+	it('tells a comparison that failed, not a project without change', async () => {
+		setTreeDiffEnabled(true);
+		vi.mocked(call).mockResolvedValueOnce({
+			error: { message: 'The commit main~9 does not exist.' },
+			isError: true
+		});
+		await loadTreeDiff('App');
+		expect(treeDiff.projects.App).toMatchObject({
+			loading: false,
+			error: 'The commit main~9 does not exist.'
+		});
+		setTreeDiffEnabled(false);
 	});
 
 	it('names the project of a node', () => {

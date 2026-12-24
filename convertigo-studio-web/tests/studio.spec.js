@@ -1302,6 +1302,46 @@ test.describe('source control of several projects', () => {
 		await expect.poll(staged).toEqual([['notes.txt'], ['c8oProject.yaml']]);
 	});
 
+	test('the lines chosen for a file in conflict stay when the server does not answer', async ({
+		page
+	}) => {
+		await openSourceControl(page, { projects: [{ project: projectName, merging: true }] });
+		await page.route('**/admin/services/studio.git.TreeMerge', (route) => {
+			const resolving = new URLSearchParams(route.request().postData() ?? '').get('action');
+			if (resolving) return route.fulfill({ status: 503 });
+			return route.fulfill({
+				json: {
+					merging: true,
+					kind: 'merge',
+					ours: 'main',
+					theirs: 'feature',
+					unresolved: 1,
+					conflicts: [
+						{
+							id: 'file:notes.txt',
+							kind: 'file',
+							name: 'notes.txt',
+							choices: ['mine', 'theirs'],
+							blocks: [{ kind: 'conflict', index: 0, base: 'a\n', mine: 'b\n', theirs: 'c\n' }]
+						}
+					]
+				}
+			});
+		});
+		await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+		await page.locator('.studio-tree-merge__conflict').click();
+		const dialog = page.getByRole('dialog');
+		const choice = dialog.getByRole('button', { name: 'Both, mine first' });
+		await choice.click();
+		const apply = dialog.locator('button.button-primary');
+		await apply.click();
+		await expect(
+			page.locator('.studio-tree-merge__detail, .studio-tree-diff__counts--error')
+		).toHaveText('Server unreachable');
+		await expect(choice).toHaveAttribute('aria-pressed', 'true');
+		await expect(apply).toBeEnabled();
+	});
+
 	test('an operation continued asks before it loses the changes not saved', async ({ page }) => {
 		/** @type {string[]} */
 		const questions = [];

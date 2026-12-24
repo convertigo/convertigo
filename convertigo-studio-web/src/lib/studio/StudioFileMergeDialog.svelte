@@ -88,13 +88,15 @@
 		}
 		busy = true;
 		try {
-			await resolveConflict(
+			const resolved = await resolveConflict(
 				projectName,
 				conflict.id,
 				choice,
 				choice === 'blocks' ? JSON.stringify(choices) : undefined
 			);
-			onClose();
+			if (resolved) {
+				onClose();
+			}
 		} finally {
 			busy = false;
 		}

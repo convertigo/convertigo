@@ -1,4 +1,5 @@
 import { call, toaster } from '#lib/utils/service.js';
+import { serviceErrorMessage } from '#lib/utils/serviceError.js';
 import { expandableDboAncestorIds } from './dnd';
 
 /**
@@ -210,7 +211,7 @@ export function indexTreeMerge(result) {
 /**
  * @param {string} projectName
  * @param {Record<string, string>} [parameters] an action of the merge
- * @returns {Promise<any>} the response of the service
+ * @returns {Promise<any>} the response of the service, null when it did not answer: the merge stays as it was
  */
 export async function loadTreeMerge(projectName, parameters = {}) {
 	const current = treeMerge.projects[projectName];
@@ -219,6 +220,9 @@ export async function loadTreeMerge(projectName, parameters = {}) {
 	}
 	try {
 		const result = await call('studio.git.TreeMerge', { projectName, ...parameters });
+		if (typeof result?.merging !== 'boolean') {
+			throw new Error(serviceErrorMessage(result?.error, 'The server did not answer.'));
+		}
 		if (result?.reloaded) {
 			// the project loaded again as the version its conflicts are against
 			treeMerge.reloaded[projectName] = (treeMerge.reloaded[projectName] ?? 0) + 1;
