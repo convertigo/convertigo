@@ -3890,10 +3890,14 @@ test('admin scrolls again once its dialogs are closed, in any order', async ({ p
 		await dialog.locator('input[name="symbolName"]').fill('typed.name');
 		await dialog.locator('button', { hasText: 'Add' }).click();
 		await expect(error).toBeVisible();
+		// it takes the focus once it is completely opened, a click before that is faster than any user
+		await expect(error.locator(':focus')).toHaveCount(1);
 		for (const [index, closed] of order.entries()) {
 			await closed.locator('button', { hasText: /Close|Cancel/ }).dispatchEvent('click');
 			await expect(closed).toHaveCount(0);
 			await page.waitForTimeout(300);
+			// the other one is still there to be read
+			if (!index) await expect(order[1]).toBeVisible();
 			expect(await overflow()).toBe(index ? '' : 'hidden');
 		}
 	}
