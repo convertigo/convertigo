@@ -1167,10 +1167,23 @@ test.describe('source control of several projects', () => {
 	/**
 	 * Two projects in their own repositories, each with a stash.
 	 * @param {import('@playwright/test').Page} page
+	 * @param {any} [state] what else their status tells
+	 * @param {boolean} [modified] whether the first one has changes not saved
 	 * @returns {Promise<URLSearchParams[]>} the requests of the source control
 	 */
-	async function openSourceControl(page) {
+	async function openSourceControl(page, state, modified = false) {
 		await mockStudioServices(page, { projects: [projectName, 'Library'] });
+		if (modified) {
+			await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+				const params = new URLSearchParams(route.request().postData() ?? '');
+				if (params.has('id') || params.has('ids')) return route.fallback();
+				await route.fulfill({
+					json: {
+						children: [{ id: projectName, name: projectName, children: true, modified: true }]
+					}
+				});
+			});
+		}
 		/** @type {URLSearchParams[]} */
 		const requests = [];
 		await page.route('**/admin/services/studio.git.SourceControl', (route) => {
@@ -1183,7 +1196,8 @@ test.describe('source control of several projects', () => {
 				head: 'abcdef0',
 				staged: [],
 				changes: [],
-				stashCount: 1
+				stashCount: 1,
+				...state
 			};
 			return route.fulfill({
 				json:
@@ -1255,6 +1269,37 @@ test.describe('source control of several projects', () => {
 			const request = requests.find((params) => params.get('action') === `stash${action}`);
 			expect(request?.get('commit')).toBe('aaaaaaa');
 		}
+	});
+
+	test('a file in conflict is staged only when it is asked for itself', async ({ page }) => {
+		/** @type {string[]} */
+		const questions = [];
+		let answer = false;
+		page.on('dialog', async (dialog) => {
+			questions.push(dialog.message());
+			await (answer ? dialog.accept() : dialog.dismiss());
+		});
+		const requests = await openSourceControl(page, {
+			changes: [
+				{ path: 'c8oProject.yaml', kind: 'conflicting' },
+				{ path: 'notes.txt', kind: 'modified' }
+			]
+		});
+		const staged = () =>
+			requests
+				.filter((params) => params.get('action') === 'stage')
+				.map((params) => JSON.parse(params.get('paths') ?? '[]'));
+		await page.getByRole('button', { name: 'Stage all', exact: true }).click();
+		await expect.poll(staged).toEqual([['notes.txt']]);
+		expect(questions).toEqual([]);
+
+		const conflict = page.getByRole('button', { name: 'Stage c8oProject.yaml' });
+		await conflict.click();
+		await expect.poll(() => questions.length).toBe(1);
+		expect(questions[0]).toContain('in conflict');
+		answer = true;
+		await conflict.click();
+		await expect.poll(staged).toEqual([['notes.txt'], ['c8oProject.yaml']]);
 	});
 });
 

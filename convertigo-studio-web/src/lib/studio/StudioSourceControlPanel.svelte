@@ -177,6 +177,8 @@
 
 	let staged = $derived(status?.staged ?? []);
 	let changes = $derived(status?.changes ?? []);
+	/** the changes staged all at once: a file in conflict is resolved first, or staged by itself */
+	let stageable = $derived(changes.filter((file) => file.kind !== 'conflicting'));
 	let operation = $derived(status?.operation ?? null);
 	let described = $derived(describeOperation(operation));
 
@@ -342,6 +344,15 @@
 	 * @param {'stage' | 'unstage'} action
 	 */
 	async function move(files, action) {
+		const conflicting = files.find((file) => action === 'stage' && file.kind === 'conflicting');
+		if (
+			conflicting &&
+			!window.confirm(
+				`${conflicting.path} is in conflict: once staged, Git takes it as resolved, even with its conflict markers.\n\nStage it?`
+			)
+		) {
+			return;
+		}
 		await run(action, { paths: JSON.stringify(files.map((file) => file.path)) });
 		if (diffPath && files.some((file) => file.path === diffPath)) {
 			await showDiff(diffPath);
@@ -1510,17 +1521,19 @@
 			<div class="studio-git__section">
 				<span>Changes</span>
 				<small>{changes.length}</small>
-				{#if changes.length}
+				{#if stageable.length}
 					<button
 						type="button"
 						class="studio-git__icon"
 						title="Stage all"
 						aria-label="Stage all"
 						disabled={Boolean(busy)}
-						onclick={() => move(changes, 'stage')}
+						onclick={() => move(stageable, 'stage')}
 					>
 						<Ico icon="mdi:plus" size={4} />
 					</button>
+				{/if}
+				{#if changes.length}
 					<button
 						type="button"
 						class="studio-git__icon"
