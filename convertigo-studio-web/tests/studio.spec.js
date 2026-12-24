@@ -5037,6 +5037,33 @@ test('studio treats an empty legacy Flow binding as an editable literal', async 
 	});
 });
 
+test('studio gives a value with dollar signs to the picker as it is', async ({ page }) => {
+	const value = "$$ $& $' $` {x}";
+	await mockStudioServices(page, { flowPicker: true });
+	await page.route('**/admin/services/studio.flowpicker.Get', (route) => {
+		const response = flowPickerResponse();
+		response.state.summary = value;
+		return route.fulfill({
+			json: {
+				...response,
+				html: `<!doctype html><html><body><output></output><script>
+				window.receiveFromJava = (state) => {
+					document.querySelector('output').textContent = state.summary;
+				};
+				</script></body></html>`
+			}
+		});
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose a source or compose Text' }).click();
+	const picker = page.frameLocator('iframe[title="Flow picker for Text"]');
+	await expect(picker.locator('output')).toHaveText(value);
+});
+
 test('studio retries a transient Flow picker failure without closing the editor', async ({
 	page
 }) => {

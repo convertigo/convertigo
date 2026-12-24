@@ -356,7 +356,8 @@
 			if (typeof window.receiveFromJava === 'function') window.receiveFromJava(data.state);
 		}());<\/script>`;
 		return editorPayload.html.includes('</body>')
-			? editorPayload.html.replace('</body>', `${bootstrap}</body>`)
+			? // the values are not a replacement pattern, whose $ would be read
+				editorPayload.html.replace('</body>', () => `${bootstrap}</body>`)
 			: `${editorPayload.html}${bootstrap}`;
 	}
 
