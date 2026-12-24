@@ -185,7 +185,8 @@ tasks.register('designDocumentReduceTest', JavaExec) {
 	dependsOn sessionTestClasses
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.beans.couchdb.DesignDocumentReduceTest'
+	args 'com.twinsoft.convertigo.beans.couchdb.DesignDocumentReduceTest',
+		'com.twinsoft.convertigo.beans.core.JsonDocumentTest'
 	if (project.hasProperty('couchDbReduceTestUrl')) {
 		systemProperty 'couchDbReduceTestUrl', project.property('couchDbReduceTestUrl')
 	}
