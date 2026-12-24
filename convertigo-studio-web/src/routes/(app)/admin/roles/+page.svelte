@@ -278,8 +278,9 @@
 	<Card title="Drop or choose a .json file and Import">
 		<form
 			onsubmit={async (event) => {
-				await importRoles(event);
-				modalImport.close();
+				if (await importRoles(event)) {
+					modalImport.close();
+				}
 			}}
 		>
 			<fieldset class="layout-y-stretch" disabled={waiting}>

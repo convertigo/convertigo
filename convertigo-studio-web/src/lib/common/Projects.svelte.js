@@ -83,7 +83,7 @@ let values = {
 		return await doCall('Export', event);
 	},
 	async importURL(event) {
-		await doCall('ImportURL', event);
+		return await doCall('ImportURL', event);
 	},
 	async remove(projectName) {
 		await doCall('Delete', { projectName });

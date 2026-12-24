@@ -2091,6 +2091,83 @@ test('admin tells that the session has ended before asking the login', async ({ 
 	await expect(page.getByText('Your session has ended. Log in again to go on.')).toHaveCount(1);
 });
 
+for (const { path, open, submit, file, service } of [
+	{
+		path: '/admin/symbols/',
+		open: 'Import global symbols from a .properties file',
+		submit: 'Import',
+		file: 'global.properties',
+		service: 'global_symbols.Import'
+	},
+	{
+		path: '/admin/roles/',
+		open: 'Import users and roles from a .json file',
+		submit: 'Import',
+		file: 'users.json',
+		service: 'roles.Import'
+	},
+	{
+		path: '/admin/certificates/',
+		open: 'Install a new certificate',
+		submit: 'Install',
+		file: 'client.p12',
+		service: 'certificates.Install'
+	},
+	{
+		path: '/admin/projects/',
+		open: 'Import a Remote Project URL',
+		submit: 'Import',
+		file: '',
+		service: 'projects.ImportURL'
+	}
+]) {
+	test(`admin keeps the dialog of a refused ${service}`, async ({ page }) => {
+		await mockStudioServices(page);
+		let refused = true;
+		let answers = false;
+		await page.route(`**/admin/services/${service}*`, (route) =>
+			route.fulfill({
+				status: answers ? 200 : 503,
+				json: refused
+					? { error: { message: 'Refused for the test' } }
+					: { admin: { message: 'done' } }
+			})
+		);
+		await page.goto(path);
+		await page.getByRole('button', { name: open, exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		if (file) {
+			await dialog
+				.locator('input[type="file"]')
+				.setInputFiles({ name: file, mimeType: '', buffer: Buffer.from('test') });
+		} else {
+			await dialog.locator('input[name="url"]').fill('Demo=https://example.test/demo.git');
+		}
+		const send = dialog.getByRole('button', { name: submit, exact: true });
+		// without an answer of the server, then with a refusal
+		const unanswered = page.waitForResponse(`**/admin/services/${service}*`);
+		await send.click();
+		await unanswered;
+		await expect(send).toBeEnabled();
+		answers = true;
+		// the calls are not sent for a while after a silence of the server
+		await expect(async () => {
+			await send.click({ timeout: 3000 });
+			await expect(page.getByText('Refused for the test')).toBeVisible({ timeout: 3000 });
+		}).toPass();
+		await expect(send).toBeEnabled();
+		if (file) {
+			await expect(dialog).toContainText(file);
+		} else {
+			await expect(dialog.locator('input[name="url"]')).toHaveValue(/demo\.git$/);
+		}
+		refused = false;
+		// with the keyboard: the messages can cover the buttons of the dialog
+		await send.press('Enter');
+		await expect(dialog).toHaveCount(0);
+	});
+}
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
