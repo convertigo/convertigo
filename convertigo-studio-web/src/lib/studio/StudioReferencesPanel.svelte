@@ -2,6 +2,7 @@
 	import AutoSvg from '#lib/utils/AutoSvg.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, getUrl } from '#lib/utils/service.js';
+	import { serviceErrorMessage } from '#lib/utils/serviceError.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 
 	/**
@@ -59,7 +60,13 @@
 				references = response;
 			} else {
 				references = null;
-				error = String(response?.error?.message ?? 'No references for this object.');
+				if (response?.isError) {
+					// read again the next time the object shows
+					loadedId = '';
+					error = serviceErrorMessage(response.error, 'The references could not be read.');
+				} else {
+					error = 'No references for this object.';
+				}
 			}
 		} finally {
 			if (current === serial) {

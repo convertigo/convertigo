@@ -5402,6 +5402,28 @@ test('studio asks in its own dialog the name of a project converted to NGX', asy
 	await expect.poll(() => converted).toEqual(['Converted']);
 });
 
+test('studio reads the references again after an answer in error', async ({ page }) => {
+	await mockStudioServices(page);
+	let failing = true;
+	await page.route('**/admin/services/studio.treeview.References', (route) =>
+		route.fulfill(failing ? { status: 503 } : { json: { requires: [], usedBy: [] } })
+	);
+	await page.goto('/studio/');
+	await selectTreeNode(page, projectName);
+	await page.getByRole('button', { name: 'Show the logs, references and schema' }).click();
+	const references = page.getByRole('tab', { name: 'References', exact: true });
+	await references.click();
+	const panel = page.locator('.studio-references');
+	await expect(panel.getByText('Server unreachable')).toBeVisible();
+	failing = false;
+	// the same object, once the server answers
+	await expect(async () => {
+		await page.getByRole('tab', { name: 'Schema', exact: true }).click();
+		await references.click();
+		await expect(panel.getByText('No references for this object.')).toBeVisible({ timeout: 500 });
+	}).toPass({ timeout: 15000 });
+});
+
 test.describe('studio builder after a cut of the server', () => {
 	test('serves the application asked while its view is hidden', async ({ page }) => {
 		await mockStudioServices(page);
