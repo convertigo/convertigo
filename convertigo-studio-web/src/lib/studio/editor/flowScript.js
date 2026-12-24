@@ -416,6 +416,54 @@ export function isFlowParameterHint(code, text) {
 }
 
 /**
+ * The object of a property, `{ note: local.note }`: a value, that the JavaScript checker reads as a block of
+ * statements and underlines.
+ * @param {string} text
+ */
+export function isObjectExpression(text) {
+	if (!text.trimStart().startsWith('{')) return false;
+	try {
+		// parsed only, never called
+		new Function(`return (${text}\n)`);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Drops the markers of the JavaScript checker that do not apply to the model of an editor.
+ * @param {any} Monaco
+ * @param {() => any} getModel the model of the editor while its markers are read again, null otherwise
+ * @param {(marker: any, model: any) => boolean} keeps
+ * @returns {{ dispose: () => void }}
+ */
+function dropMarkers(Monaco, getModel, keeps) {
+	return Monaco.editor.onDidChangeMarkers((/** @type {any[]} */ resources) => {
+		const model = getModel();
+		if (!model || !resources.some((resource) => String(resource) === String(model.uri))) return;
+		// once Monaco has told this change: it tells nothing of the markers set while it tells one, and
+		// what draws the markers would keep the hints dropped here, their parameters faded
+		queueMicrotask(() => {
+			const markers = Monaco.editor.getModelMarkers({ resource: model.uri, owner: 'javascript' });
+			const kept = markers.filter((/** @type {any} */ marker) => keeps(marker, model));
+			if (kept.length < markers.length) {
+				Monaco.editor.setModelMarkers(model, 'javascript', kept);
+			}
+		});
+	});
+}
+
+/**
+ * Leaves the object of a property without the errors of a block of statements.
+ * @param {any} Monaco
+ * @param {() => any} getModel the model of the editor while it shows the value of a property, null otherwise
+ */
+export function objectExpressionSupport(Monaco, getModel) {
+	return dropMarkers(Monaco, getModel, (_marker, model) => !isObjectExpression(model.getValue()));
+}
+
+/**
  * Gives Monaco what the header of the FlowScript of an editor declares: its inputs and the keys of its config
  * are proposed after `input.` and `config.`, and told by the hover of their name. Drops also the hints of the
  * JavaScript checker about the parameters of the Flow function. All of it for the model of that editor only:
@@ -476,21 +524,11 @@ export function flowScriptSupport(Monaco, getModel) {
 				};
 			}
 		}),
-		Monaco.editor.onDidChangeMarkers((/** @type {any[]} */ resources) => {
-			const model = getModel();
-			if (!model || !resources.some((resource) => String(resource) === String(model.uri))) return;
-			// once Monaco has told this change: it tells nothing of the markers set while it tells one, and
-			// what draws the markers would keep the hints dropped here, their parameters faded
-			queueMicrotask(() => {
-				const hints = Monaco.editor.getModelMarkers({ resource: model.uri, owner: 'javascript' });
-				const kept = hints.filter(
-					(/** @type {any} */ hint) => !isFlowParameterHint(hint.code, model.getValueInRange(hint))
-				);
-				if (kept.length < hints.length) {
-					Monaco.editor.setModelMarkers(model, 'javascript', kept);
-				}
-			});
-		})
+		dropMarkers(
+			Monaco,
+			getModel,
+			(marker, model) => !isFlowParameterHint(marker.code, model.getValueInRange(marker))
+		)
 	];
 }
 

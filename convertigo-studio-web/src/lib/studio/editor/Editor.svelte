@@ -6,7 +6,7 @@
 	import { fromAction } from 'svelte/attachments';
 	import { debugHover } from './debugHover.js';
 	import { changesInZones, findZones, generatedRuns, zoneAt } from './editableZones.js';
-	import { flowScriptSupport, scriptLibrary } from './flowScript.js';
+	import { flowScriptSupport, objectExpressionSupport, scriptLibrary } from './flowScript.js';
 	import { loadMonaco } from './monaco.js';
 
 	/**
@@ -20,8 +20,9 @@
 	 * documentKey: the document the content is the one of, which keeps its cursor and its scroll when its
 	 * content is replaced, as a source read again; flowScript: the content is the FlowScript of a Flow, whose
 	 * long lines wrap, whose `input.` and `config.` propose what its header declares, and whose blocks are
-	 * completed and documented from their declaration, generated from the block catalog of its project
-	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null}}
+	 * completed and documented from their declaration, generated from the block catalog of its project;
+	 * expression: the content is the expression of a property, whose object is not a block of statements
+	 * @type {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, contentHeight?: number, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, expression?: boolean}}
 	 */
 	let {
 		content = $bindable('/* Loading... */'),
@@ -45,7 +46,8 @@
 		zonesFocus = false,
 		zoneReveal = { name: '', serial: 0 },
 		markers = [],
-		flowScript = null
+		flowScript = null,
+		expression = false
 	} = $props();
 
 	function onEditorContentChange(nextContent) {
@@ -80,6 +82,7 @@
 		zoneReveal,
 		markers,
 		flowScript,
+		expression,
 		onContentChange: onEditorContentChange,
 		onContentHeightChange: onEditorContentHeightChange
 	}));
@@ -116,6 +119,7 @@
 			flowScript: value?.flowScript
 				? { declaration: String(value.flowScript.declaration ?? '') }
 				: null,
+			expression: value?.expression === true,
 			onContentChange:
 				typeof value?.onContentChange == 'function' ? value.onContentChange : undefined,
 			onContentHeightChange:
@@ -125,7 +129,7 @@
 
 	/**
 	 * @param {HTMLDivElement} node
-	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
+	 * @param {{content?: string, documentKey?: string, language?: string, theme?: string, readOnly?: boolean, scrollBeyondLastLine?: boolean, wordWrap?: boolean, breakpoints?: number[] | null, onBreakpointToggle?: (line: number) => void, debugValues?: Record<string, string> | null, currentLine?: number, revealLine?: number, revealSerial?: number, path?: string, typesProject?: string, onSave?: () => void, editableZones?: boolean, zonesFocus?: boolean, zoneReveal?: { name: string, serial: number }, markers?: EditorMarker[], flowScript?: { declaration?: string } | null, expression?: boolean, onContentChange?: (nextContent: string) => void, onContentHeightChange?: (nextContentHeight: number) => void}} value
 	 */
 	function mountMonaco(node, value) {
 		/** @type {any} */
@@ -674,6 +678,7 @@
 						)
 					),
 					...flowScriptSupport(Monaco, () => (pending.flowScript ? editor.getModel() : null)),
+					objectExpressionSupport(Monaco, () => (pending.expression ? editor.getModel() : null)),
 					editor.onDidFocusEditorText(() => tellScript(true))
 				);
 				breakpointDecorations = editor.createDecorationsCollection();

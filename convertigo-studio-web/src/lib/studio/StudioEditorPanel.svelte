@@ -60,6 +60,7 @@
 	 * @property {number=} revealSerial when the line was asked, the editor shows it once for each
 	 * @property {SourceCheck | null=} check the check of a FlowScript, as it was opened or applied
 	 * @property {boolean=} flowScript the source is the FlowScript of a Flow, which the editor completes
+	 * @property {boolean=} expression the property holds the expression of a step
 	 */
 
 	/**
@@ -678,6 +679,7 @@
 			originalValue,
 			stored,
 			language: getPropertyLanguage({ ...property, value: content }, objectId),
+			expression: property?.flowKind === 'expression',
 			focused: false
 		});
 		showAskedTab(key);
@@ -1457,6 +1459,7 @@
 						{zonesFocus}
 						{zoneReveal}
 						markers={activeTab.check?.diagnostics ?? []}
+						expression={activeTab.expression === true}
 						flowScript={activeTab.flowScript
 							? { declaration: blockDeclarationOf[activeTab.id.split(/[.:/]/)[0]] ?? '' }
 							: null}

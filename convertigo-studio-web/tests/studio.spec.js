@@ -5532,6 +5532,44 @@ test('the name shown for a button leaves the button it covers to the mouse', asy
 	).toBe(false);
 });
 
+test('the object of a step opens in the code editor without a false error', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: frontendBuilderId,
+				properties: {
+					values: {
+						name: 'values',
+						displayName: 'Values',
+						category: 'Base properties',
+						editorClass: 'flow-value-editor',
+						flowKind: 'expression',
+						flowType: 'object',
+						value: '{\n  note: local.note,\n  period: local.period\n}'
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Open code editor' }).first().click();
+	const editor = page.locator('.studio-editor .monaco-editor').first();
+	await expect(editor).toContainText('local.period', { timeout: 20000 });
+	// a real error is still told: it shows that the checker answered
+	await editor.locator('.view-lines').click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' +');
+	await expect(editor.locator('.squiggly-error').first()).toBeVisible({ timeout: 20000 });
+	await page.keyboard.press('Backspace');
+	await page.keyboard.press('Backspace');
+	await expect(editor.locator('.squiggly-error')).toHaveCount(0);
+});
+
 test('studio chooses the schema type of a step among the types of the project', async ({
 	page
 }) => {
