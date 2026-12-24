@@ -1249,6 +1249,15 @@ public class RedisContextSavedBeforeUnlockTest {
 	public static final class LateConnector extends SqlConnector {
 		static volatile CountDownLatch cleaned;
 
+		/** The timeout of a transaction, long until then, is counted once it runs: a loaded machine may start it late. */
+		static void expire(Context context) {
+			var transaction = context.requestedObject;
+			transaction.setResponseTimeout(1);
+			synchronized (transaction.runningThread) {
+				transaction.runningThread.notify();
+			}
+		}
+
 		@Override public void prepareForTransaction(Context context) {
 			// no license in the tests
 		}
@@ -1256,6 +1265,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		@Override public PreparedStatement prepareStatement(String query, SqlTransaction.SqlQueryInfos infos)
 				throws SQLException, ClassNotFoundException, EngineException {
 			if (cleaned != null) {
+				expire(context);
 				await(cleaned);
 			}
 			return super.prepareStatement(query, infos);
@@ -1272,6 +1282,7 @@ public class RedisContextSavedBeforeUnlockTest {
 	/** Called by a handler of the transaction, which opens the connection by itself once its timeout has expired. */
 	public static void lateHandler(Context context) throws Exception {
 		if (LateConnector.cleaned != null) {
+			LateConnector.expire(context);
 			await(LateConnector.cleaned);
 			var connector = (SqlConnector) context.getConnector();
 			connector.open();
@@ -1327,7 +1338,7 @@ public class RedisContextSavedBeforeUnlockTest {
 			boolean async = kind.equals("async");
 			insert.handlers = kind.equals("handler") ? "function onTransactionStarted() { Packages." + getClass().getName()
 					+ ".lateHandler(context); }" : "";
-			insert.setResponseTimeout(async ? 30 : 1);
+			insert.setResponseTimeout(30);
 			BarrierDriver.reached = new CountDownLatch(1);
 			BarrierDriver.lifted = new CountDownLatch(1);
 			LateConnector.cleaned = async ? null : new CountDownLatch(1);
@@ -1357,7 +1368,9 @@ public class RedisContextSavedBeforeUnlockTest {
 				assertFalse(opened.get().isClosed());
 			} finally {
 				BarrierDriver.lifted.countDown();
-				BarrierDriver.thread.join(10000);
+				if (BarrierDriver.thread != null) {
+					BarrierDriver.thread.join(10000);
+				}
 				BarrierDriver.lifted = null;
 				LateConnector.cleaned = null;
 			}
