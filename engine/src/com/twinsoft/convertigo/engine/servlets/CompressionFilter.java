@@ -73,7 +73,8 @@ public class CompressionFilter implements Filter {
 
 			@Override
 			OutputStream wrap(OutputStream output) throws IOException {
-				return new BrotliOutputStream(output, Encoder.Parameters.DEFAULT) {
+				// the default level, 11, is for files compressed once: 5 takes about the time of gzip and sends less
+				return new BrotliOutputStream(output, Encoder.Parameters.create(5)) {
 					// unlike gzip and zstd, it does not flush the stream it writes to
 					@Override
 					public void flush() throws IOException {

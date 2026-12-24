@@ -26,6 +26,8 @@ import java.util.zip.GZIPOutputStream;
 import org.apache.log4j.Logger;
 import org.junit.Test;
 
+import com.aayushatharva.brotli4j.encoder.BrotliOutputStream;
+import com.aayushatharva.brotli4j.encoder.Encoder;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.servlets.CompressionFilter.CompressionEncoding;
@@ -73,6 +75,25 @@ public class CompressionFilterTest {
 				}
 			}
 		}
+	}
+
+	/** The default level of the library, the highest, takes seconds of CPU for a response of a few megabytes. */
+	@Test
+	public void compressesTheResponsesWithAFastBrotliLevel() throws Exception {
+		CompressionEncoding.br.checkAvailability();
+		var body = new StringBuilder();
+		for (var i = 0; i < 500; i++) {
+			body.append("{\"id\":").append(i).append(",\"ref\":\"").append(Integer.toHexString(i * 0x9E3779B1)).append("\"},");
+		}
+		var expected = new ByteArrayOutputStream();
+		try (var stream = new BrotliOutputStream(expected, Encoder.Parameters.create(5))) {
+			stream.write(body.toString().getBytes());
+		}
+		var client = new ByteArrayOutputStream();
+		try (var stream = CompressionEncoding.br.wrap(client)) {
+			stream.write(body.toString().getBytes());
+		}
+		assertArrayEquals(expected.toByteArray(), client.toByteArray());
 	}
 
 	@Test
