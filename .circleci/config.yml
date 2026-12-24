@@ -415,6 +415,45 @@ jobs:
         paths:
         - eclipse-plugin-studio/tomcat/webapps/convertigo
   
+  web_admin_check:
+    <<: *defaults
+
+    steps:
+    - checkout
+
+    - run:
+        name: Generate web admin cache fingerprints
+        command: |
+          mkdir -p .circleci/cache
+          sed -n "s/^ext.studioWebNodeVersion = '\\(.*\\)'$/\\1/p" build.gradle > .circleci/cache/webadmin.nodeversion
+          test -s .circleci/cache/webadmin.nodeversion
+          ./.circleci/cache_fingerprint.sh webadmin .circleci/cache/webadmin.fingerprint
+
+    - restore_cache:
+        keys:
+        - v1-studio-web-nvm-{{ checksum ".circleci/cache/webadmin.nodeversion" }}
+
+    - restore_cache:
+        keys:
+        - v4-studio-web-npm-{{ checksum ".circleci/cache/webadmin.fingerprint" }}
+
+    - run:
+        name: Check the web administration
+        command: |
+          export NVM_DIR="$HOME/.nvm"
+          if [ ! -s "$NVM_DIR/nvm.sh" ] ; then
+            curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.5/install.sh | bash
+          fi
+          [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+          export NODE_VERSION=$(cat .circleci/cache/webadmin.nodeversion)
+          nvm install "$NODE_VERSION"
+          cd convertigo-studio-web
+          nvm exec "$NODE_VERSION" npm ci
+          status=0
+          nvm exec "$NODE_VERSION" npm run check || status=$?
+          nvm exec "$NODE_VERSION" npm run test:unit -- --run || status=$?
+          exit "$status"
+
   build_engine_war:
     <<: *defaults
     
@@ -1185,6 +1224,10 @@ workflows:
           tags:
             only: /^\d+\..*$/
     - engine_check:
+        filters:
+          tags:
+            only: /^\d+\..*$/
+    - web_admin_check:
         filters:
           tags:
             only: /^\d+\..*$/

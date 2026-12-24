@@ -6,7 +6,7 @@
 		"dev": "vite dev",
 		"build": "vite build && node post-build.js",
 		"preview": "vite preview",
-		"check": "svelte-check --tsconfig ./jsconfig.json",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
 		"check:watch": "svelte-check --tsconfig ./jsconfig.json --ignore \"src/lib/studio/**/*\" --watch",
 		"test": "npm run test:integration && npm run test:unit",
 		"lint": "prettier --plugin prettier-plugin-svelte --check . && eslint .",
