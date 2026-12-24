@@ -177,6 +177,8 @@ public final class ProjectLibraries {
 	static void projectReloaded(Project project) {
 		var classpath = classpaths.get(project.getName());
 		if (classpath != null && classpath.current != null) {
+			// a library deployed again can differ with the same size and date, as in an archive with fixed dates
+			classpath.stamp = null;
 			classpath.reloadedProject.set(project);
 		}
 	}

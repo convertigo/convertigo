@@ -247,6 +247,25 @@ public class ProjectLibrariesTest {
 	}
 
 	@Test
+	public void aReloadedProjectUsesALibraryReplacedWithTheSameSizeAndDate() throws Exception {
+		var jar = jar(new File(libs, "hello.jar"), hello("v1"));
+		var date = jar.lastModified();
+		var size = jar.length();
+		var previous = load();
+		jar(jar, hello("v2"));
+		assertTrue(jar.setLastModified(date));
+		assertEquals(size, jar.length());
+		var reloaded = libraryProject();
+		ProjectLibraries.projectReloaded(reloaded);
+		assertEquals("v2", version(ProjectLibraries.classLoader(reloaded)));
+		assertEquals("v1", version(previous));
+
+		var unchanged = libraryProject();
+		ProjectLibraries.projectReloaded(unchanged);
+		assertSame(ProjectLibraries.classLoader(reloaded), ProjectLibraries.classLoader(unchanged));
+	}
+
+	@Test
 	public void aRetainedContextUsesTheLoadedProjectsLibrariesAfterReload() throws Exception {
 		var jar = jar(new File(libs, "hello.jar"), hello("v1"));
 		var retained = libraryProject();
