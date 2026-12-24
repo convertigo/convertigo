@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.servlet.FilterChain;
 import javax.servlet.http.Cookie;
@@ -1734,7 +1736,131 @@ public class RedisContextSavedBeforeUnlockTest {
 		assertEquals(1, count("T"));
 	}
 
-	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {
+	/** The database closes the session of a transaction left open, between two of its queries. */
+	@Test(timeout = 30000) public void theCommitAfterTheLossOfTheConnectionDoesNotKeepAPartOfTheChanges() throws Exception {
+		manualCommitProject();
+		call("cut", false, "insert");
+		assertEquals(0, count("T"));
+		var connection = ((SqlConnector) manager.get(contextId("cut")).getConnector()).connection;
+		// as the drivers do once the database or the network has cut the connection
+		((org.apache.tomcat.dbcp.dbcp2.DelegatingConnection<?>) connection).getInnermostDelegateInternal().close();
+		assertTrue(connection.isClosed());
+		int failed = 0;
+		for (var transaction : List.of("insert", "commit")) {
+			try {
+				call("cut", false, transaction);
+			} catch (RuntimeException e) {
+				failed++;
+			}
+		}
+		assertTrue("rows=" + count("T") + ", requests refused=" + failed, count("T") == 0 && failed > 0);
+	}
+
+	/** Its connections can be cut by the database: the driver knows it at once, or only once it uses them. */
+	public static final class CutDriver extends JDBCDriver {
+		static final Set<Connection> open = ConcurrentHashMap.newKeySet();
+		static final Set<Connection> cut = ConcurrentHashMap.newKeySet();
+		static volatile Supplier<SQLException> errorAtUse;
+
+		static void cut() throws SQLException {
+			for (var connection : open) {
+				cut.add(connection);
+				connection.close();
+			}
+			open.clear();
+		}
+
+		@Override public Connection connect(String url, Properties info) throws SQLException {
+			var connection = super.connect(url, info);
+			open.add(connection);
+			return proxy(Connection.class, (proxy, method, args) -> {
+				if (cut.contains(connection) && errorAtUse != null) {
+					switch (method.getName()) {
+					case "isClosed":
+						return false;
+					case "prepareStatement":
+						// as the drivers that prepare a query with its execution
+						return proxy(PreparedStatement.class, (statement, call, values) -> {
+							if (call.getName().equals("execute")) {
+								cut.remove(connection);
+								throw errorAtUse.get();
+							}
+							return null;
+						});
+					case "setAutoCommit":
+						cut.remove(connection);
+						throw errorAtUse.get();
+					}
+				}
+				try {
+					return method.invoke(connection, args);
+				} catch (java.lang.reflect.InvocationTargetException e) {
+					throw e.getCause();
+				}
+			});
+		}
+
+		private static <T> T proxy(Class<T> type, java.lang.reflect.InvocationHandler handler) {
+			return type.cast(Proxy.newProxyInstance(CutDriver.class.getClassLoader(), new Class<?>[] { type }, handler));
+		}
+	}
+
+	private void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		sqlTransaction("select", "SELECT * FROM T", SqlTransaction.AUTOCOMMIT_OFF);
+		var errors = new ArrayList<Supplier<SQLException>>();
+		errors.add(null);
+		errors.add(() -> new SQLNonTransientConnectionException("cut", "08000"));
+		errors.add(() -> new SQLException("cut", "08006"));
+		int rows = 0;
+		for (var error : errors) {
+			CutDriver.errorAtUse = error;
+			var kind = "cut" + errors.indexOf(error) + "-";
+			// without changes that wait for a COMMIT, the next query goes on with another connection
+			for (var before : List.of(List.of("insertEach"), List.of("insertEnd"), List.of("select"), List.of("insert", "commit"),
+					List.of("insert", "rollback"))) {
+				var name = kind + String.join("-", before);
+				for (var transaction : before) {
+					call("cut", false, transaction);
+				}
+				CutDriver.cut();
+				call("cut", false, "insertEach");
+				rows += before.get(0).equals("select") || before.contains("rollback") ? 1 : 2;
+				assertEquals(name, rows, count("T"));
+			}
+			for (var next : List.of("insert", "insertEach", "insertEnd", "select")) {
+				var name = kind + "open-" + next;
+				call("cut", false, "insert");
+				CutDriver.cut();
+				assertThrows(name, EngineException.class, () -> {
+					try {
+						call("cut", false, next);
+					} catch (RuntimeException e) {
+						throw e.getCause();
+					}
+				});
+				call("cut", false, "commit");
+				assertEquals(name, rows, count("T"));
+				call("cut", false, "insertEach");
+				assertEquals("the context is used again", ++rows, count("T"));
+			}
+		}
+	}
+
+	@Test(timeout = 60000) public void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpenWithRedis() throws Exception {
+		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
+	}
+
+	@Test(timeout = 60000) public void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpenWithoutRedis() throws Exception {
+		tomcatStore();
+		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
+	}
+
+	private TestContextManager tomcatStore() throws Exception {
 		HttpSession session = new RequestScopedHttpSession(null, sessionId);
 		use(SessionStoreMode.tomcat, new SessionProvider() {
 			@Override public HttpSession getSession(HttpServletRequest request, boolean create) {
@@ -1744,6 +1870,11 @@ public class RedisContextSavedBeforeUnlockTest {
 		var tomcat = new TestContextManager(null);
 		tomcat.store(null);
 		Engine.theApp.contextManager = tomcat;
+		return tomcat;
+	}
+
+	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {
+		var tomcat = tomcatStore();
 		var first = incr("tomcat", false);
 		var second = incr("tomcat", false);
 		assertSame("the same context object for the requests of the context", first, second);

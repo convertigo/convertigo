@@ -554,6 +554,10 @@ public class SqlTransaction extends TransactionWithVariables {
 				}
 				boolean inTransaction = autoCommit != AutoCommitMode.autocommit_each.ordinal();
 				boolean connectionLost = isConnectionLost(e);
+				if (connectionLost && connector.transactionOpen
+						&& (e instanceof SQLNonTransientConnectionException || connector.isClosed())) {
+					throw connector.lostTransaction(e);
+				}
 				if (inTransaction && !connectionLost) {
 					// The error ends the database transaction: executing the query again on the same transaction cannot
 					// succeed (PostgreSQL refuses it with "current transaction is aborted") and would hide this error.
