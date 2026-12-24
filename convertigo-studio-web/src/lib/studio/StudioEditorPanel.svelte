@@ -46,6 +46,7 @@
 	 * @property {boolean=} debugSource
 	 * @property {boolean=} sourceDocument
 	 * @property {string=} revision
+	 * @property {string=} stored the value of its property when it was read, to tell a change made elsewhere
 	 * @property {number=} sourceSerial the refresh its source was last read at
 	 * @property {boolean=} changedElsewhere the stored source is no longer the one its changes were made on
 	 * @property {boolean=} focused
@@ -94,6 +95,8 @@
 	let saving = $state(false);
 	let error = $state('');
 	let loadedId = $state('');
+	/** @type {any} the request the loaded properties were read for */
+	let loadedSerial;
 	let loadToken = 0;
 	let fullscreen = $state(false);
 	let lastOpenRequest = '';
@@ -192,10 +195,16 @@
 
 	$effect(() => {
 		const nextId = selectedId;
+		const serial = editorTarget?.serial;
 		if (!active || !nextId || isSourceTarget(editorTarget, nextId)) {
 			return;
 		}
 		untrack(() => {
+			if (serial !== loadedSerial) {
+				// asked again, maybe after a change in the properties: the values are read again
+				loadedSerial = serial;
+				loadedId = '';
+			}
 			void loadProperties(nextId);
 		});
 	});
@@ -486,6 +495,24 @@
 	}
 
 	/**
+	 * @param {EditorTab} tab
+	 * @returns {Promise<any>} the property of the tab as the engine now holds it, none if it cannot be read
+	 */
+	async function readStoredProperty(tab) {
+		const response = await call(
+			'studio.properties.Get',
+			{ id: tab.id },
+			{ silentError: () => true }
+		);
+		return Object.entries(response?.properties ?? {})
+			.map(([displayName, p]) => ({ displayName, ...p }))
+			.find(
+				(p) =>
+					normalizePropertyName(p.name ?? p.displayName) === normalizePropertyName(tab.propertyName)
+			);
+	}
+
+	/**
 	 * Reads again the tabs of the objects of a project, after an undo or a redo: a tab without changes
 	 * shows the value the engine now holds, the tab of an object that no longer exists closes. The files
 	 * of the project, which an undo does not change, stay as they are.
@@ -516,18 +543,7 @@
 					tab.revision = String(response?.revision ?? '');
 				}
 			} else {
-				const response = await call(
-					'studio.properties.Get',
-					{ id: tab.id },
-					{ silentError: () => true }
-				);
-				const property = Object.entries(response?.properties ?? {})
-					.map(([displayName, p]) => ({ displayName, ...p }))
-					.find(
-						(p) =>
-							normalizePropertyName(p.name ?? p.displayName) ===
-							normalizePropertyName(tab.propertyName)
-					);
+				const property = await readStoredProperty(tab);
 				value = property ? asEditorValue(property.value) : undefined;
 			}
 			if (tab.content !== tab.originalValue) {
@@ -545,6 +561,7 @@
 			} else {
 				tab.content = value;
 				tab.originalValue = value;
+				tab.stored = value;
 			}
 		}
 	}
@@ -570,6 +587,7 @@
 			if (persisted !== undefined && existing.content === existing.originalValue) {
 				existing.content = persisted;
 				existing.originalValue = persisted;
+				existing.stored = persisted;
 			}
 			codeTabs.activeKey = existing.key;
 			if (select) selectObject(existing.id);
@@ -578,7 +596,8 @@
 
 		const initialValue = getInitialEditorValue(property, target, objectId);
 		let content = asEditorValue(initialValue);
-		let originalValue = persisted ?? asEditorValue(property?.value);
+		const stored = persisted ?? asEditorValue(property?.value);
+		let originalValue = stored;
 		// a property of a Flow node is parsed again when applied: its JSON opens indented, unchanged
 		if (/\.flow\./.test(objectId) && content === originalValue) {
 			content = originalValue = readableEditorValue(content);
@@ -590,6 +609,7 @@
 			displayName,
 			content,
 			originalValue,
+			stored,
 			language: getPropertyLanguage({ ...property, value: content }, objectId),
 			focused: false
 		});
@@ -938,6 +958,14 @@
 			}
 			// what is typed while it is applied is not applied
 			const applied = tab.content;
+			const stored = asEditorValue((await readStoredProperty(tab))?.value ?? tab.stored);
+			if (stored !== tab.stored && stored !== applied) {
+				tab.stored = tab.originalValue = stored;
+				// the next Apply compares with the value read again
+				loadedId = '';
+				error = `${tab.displayName} was changed elsewhere while you were editing it: nothing is applied. Cancel shows its current value, Apply code again replaces it.`;
+				return;
+			}
 			row.value = applied;
 			if (
 				!(await save({
@@ -956,6 +984,8 @@
 			}
 			tab.originalValue = applied;
 			tab.language = getPropertyLanguage({ ...row, value: applied }, tab.id);
+			// the engine may store it written another way
+			tab.stored = asEditorValue((await readStoredProperty(tab))?.value ?? applied);
 		} finally {
 			saving = false;
 			onMutationBusyChange(false, handled);

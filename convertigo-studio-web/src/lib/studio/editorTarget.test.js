@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { areEquivalentDboObjectIds } from './dnd.js';
 import { COMPONENT_CODE, isEditorTargetOf, lineOfPath } from './editorTarget.js';
+import { asEditorValue } from './propertyEditors.js';
 
 vi.mock('#lib/utils/service.js', () => ({ acceptDbo: vi.fn(), addDbo: vi.fn(), moveDbo: vi.fn() }));
 
@@ -235,7 +236,13 @@ function panelFunction(name, env) {
 
 describe('A tab whose text goes on being typed while it is applied', () => {
 	it.each(['saveSourceDocument', 'saveEditor'])('stays not applied: %s', async (name) => {
-		const tab = { id: script, propertyName: 'comment', content: 'sent', originalValue: 'read' };
+		const tab = {
+			id: script,
+			propertyName: 'comment',
+			content: 'sent',
+			originalValue: 'read',
+			stored: 'read'
+		};
 		const typeMore = async () => {
 			tab.content = 'sent and typed';
 			return { done: true };
@@ -253,11 +260,75 @@ describe('A tab whose text goes on being typed while it is applied', () => {
 			save: vi.fn(typeMore),
 			loadProperties: vi.fn().mockResolvedValue(true),
 			findEditorProperty: () => ({}),
+			readStoredProperty: vi.fn().mockResolvedValue(undefined),
+			asEditorValue,
 			getPropertyLanguage: () => 'text'
 		};
 		await panelFunction(name, env)(tab);
 		expect(tab).toMatchObject({ content: 'sent and typed', originalValue: 'sent' });
 	});
+
+	it('is not applied over a property changed elsewhere, unless it is applied again', async () => {
+		const tab = {
+			id: script,
+			propertyName: 'comment',
+			displayName: 'Comment',
+			content: 'typed here',
+			originalValue: 'read',
+			stored: 'read'
+		};
+		const env = {
+			activeTab: tab,
+			activeTabDirty: true,
+			saving: false,
+			error: '',
+			loadedId: script,
+			properties: {},
+			onMutationBusyChange: vi.fn(),
+			save: vi.fn().mockResolvedValue(true),
+			loadProperties: vi.fn().mockResolvedValue(true),
+			findEditorProperty: () => ({ value: 'read' }),
+			readStoredProperty: vi.fn().mockResolvedValue({ value: 'typed elsewhere' }),
+			asEditorValue,
+			getPropertyLanguage: () => 'text'
+		};
+		await panelFunction('saveEditor', env)();
+		expect(env.save).not.toHaveBeenCalled();
+		expect(env.loadedId).toBe('');
+		expect(env.error).toContain('changed elsewhere');
+		expect(tab).toMatchObject({ content: 'typed here', originalValue: 'typed elsewhere' });
+		await panelFunction('saveEditor', env)();
+		expect(env.save).toHaveBeenCalledOnce();
+	});
+});
+
+it('reads the properties of the selected object again when its code is asked again', () => {
+	const at = panel.indexOf('const serial = editorTarget?.serial;');
+	const effect = between(
+		panel.slice(panel.lastIndexOf('\t$effect(() => {', at)),
+		'\t$effect(() => {',
+		'\n\n'
+	);
+	const env = {
+		$effect: (/** @type {() => void} */ run) => run(),
+		untrack: (/** @type {() => void} */ run) => run(),
+		active: true,
+		selectedId: script,
+		editorTarget: { id: script, propertyName: 'comment', serial: 1 },
+		isSourceTarget: () => false,
+		loadedId: '',
+		loadedSerial: undefined,
+		loadProperties: vi.fn()
+	};
+	const run = () => Function('env', `with (env) { ${effect} }`)(env);
+	run();
+	env.loadedId = script;
+	run();
+	expect(env.loadedId).toBe(script);
+	// the property was changed in the properties, then its code is asked
+	env.editorTarget = { ...env.editorTarget, serial: 2 };
+	run();
+	expect(env.loadedId).toBe('');
 });
 
 describe('A source tab with changes not applied', () => {
