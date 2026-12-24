@@ -74,6 +74,14 @@
 
 <Dialog
 	open={opened}
+	onFocusOutside={(event) => {
+		// an error or a question shown over this dialog takes the focus, it does not close it
+		event.preventDefault();
+	}}
+	onRequestDismiss={(event) => {
+		// the dialog under this one is closed: an error or a question shown over it is still to be read
+		event.preventDefault();
+	}}
 	onOpenChange={(e) => {
 		opened = e.open;
 		if (!opened) {
