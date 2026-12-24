@@ -932,7 +932,7 @@ tasks.register('httpConnectorNetworkErrorTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	maxHeapSize = '128m'
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.beans.connectors.HttpConnectorNetworkErrorTest'
+	args 'com.twinsoft.convertigo.beans.connectors.HttpConnectorNetworkErrorTest', 'com.twinsoft.convertigo.beans.connectors.HttpConnectorFileNameTest'
 }
 tasks.named('check') { dependsOn 'httpConnectorNetworkErrorTest' }
 
