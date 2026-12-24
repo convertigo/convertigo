@@ -790,6 +790,22 @@ public class ContextManager extends AbstractRunnableManager {
 	private static final AutoCloseable NOOP_LOCK = () -> {
 	};
 
+	/** Only the release ends the renewal of the lock: asked too if Redis does not answer, the lock then expires by itself. */
+	private static void releaseRedisLock(RLock redisLock) {
+		if (redisLock == null) {
+			return;
+		}
+		boolean held = true;
+		try {
+			held = redisLock.isHeldByCurrentThread();
+		} catch (Exception e) {
+			Engine.logContextManager.debug("(ContextManager) Redis does not answer at the release of the lock of a context", e);
+		}
+		if (held) {
+			redisLock.unlock();
+		}
+	}
+
 	public AutoCloseable lockContext(Context context) {
 		if (context == null) {
 			return lockContext((String) null);
@@ -846,9 +862,7 @@ public class ContextManager extends AbstractRunnableManager {
 		final RLock finalRedisLock = redisLock;
 		return () -> {
 			try {
-				if (finalRedisLock != null && finalRedisLock.isHeldByCurrentThread()) {
-					finalRedisLock.unlock();
-				}
+				releaseRedisLock(finalRedisLock);
 			} catch (Exception ignore) {
 			} finally {
 				try {
@@ -968,9 +982,7 @@ public class ContextManager extends AbstractRunnableManager {
 		final RLock finalRedisLock = redisLock;
 		return () -> {
 			try {
-				if (finalRedisLock != null && finalRedisLock.isHeldByCurrentThread()) {
-					finalRedisLock.unlock();
-				}
+				releaseRedisLock(finalRedisLock);
 			} catch (Exception ignore) {
 			} finally {
 				try {

@@ -100,6 +100,8 @@ public class RedisUnavailableTest {
 	/** Redis goes silent for the read of one attribute, and answers what follows. */
 	private boolean attributesUnreadable;
 	private final Map<String, Map<Long, Integer>> locks = new ConcurrentHashMap<>();
+	/** The locks whose release was asked, answered or not. */
+	private final Set<String> released = ConcurrentHashMap.newKeySet();
 	private ContextManager manager;
 
 	@BeforeClass public static void configure() throws Exception {
@@ -194,6 +196,9 @@ public class RedisUnavailableTest {
 					holds.merge(thread, 1, Integer::sum);
 				}
 			};
+			if ("unlock".equals(method)) {
+				released.add(name);
+			}
 			answers();
 			return switch (method) {
 				case "lock", "tryLock" -> {
@@ -416,6 +421,15 @@ public class RedisUnavailableTest {
 
 
 
+
+	/** Redis goes silent for the time of the release only: its client renews the lock until the release is asked. */
+	@Test public void theLockOfAContextIsNotRenewedAfterAReleaseThatRedisDidNotAnswer() throws Exception {
+		var lock = manager.lockContext("session_default");
+		down = true;
+		lock.close();
+		down = false;
+		assertTrue("released, whatever Redis answers", released.contains(configuration.getContextKeyPrefix() + "lock:context:session_default"));
+	}
 
 	private void vulture() throws Exception {
 		var pass = ContextManager.class.getDeclaredMethod("removeExpiredContexts");
