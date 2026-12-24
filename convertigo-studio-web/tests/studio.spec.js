@@ -6120,7 +6120,17 @@ test('an application that focuses a field by itself does not take the keyboard f
 		route.fulfill({
 			contentType: 'text/html',
 			body: `<!doctype html><html><body><input aria-label="Login">
-				<script>addEventListener('message', () => document.querySelector('input').focus());</script></body></html>`
+				<script>
+					const login = document.querySelector('input');
+					let losses = 0;
+					addEventListener('message', ({ data }) => {
+						if (data === 'insist') login.onblur = () => {
+							login.title = String(++losses);
+							setTimeout(() => login.focus());
+						};
+						login.focus();
+					});
+				</script></body></html>`
 		})
 	);
 	await page.goto('/studio/');
@@ -6138,14 +6148,33 @@ test('an application that focuses a field by itself does not take the keyboard f
 	await selectTreeNode(page, frontendBuilderId);
 	const before = await focused();
 	expect(before).toContain('studio-tree-node');
-	const takeFocus = async () => {
-		await page.locator(title).evaluate((/** @type {HTMLIFrameElement} */ frame) => {
-			frame.contentWindow?.postMessage('focus', '*');
-		});
+	const takeFocus = async (how = 'focus') => {
+		await page.locator(title).evaluate((/** @type {HTMLIFrameElement} */ frame, message) => {
+			frame.contentWindow?.postMessage(message, '*');
+		}, how);
 		await page.waitForTimeout(300);
 	};
+	await page.evaluate(() => {
+		addEventListener('keydown', ({ key }) => (document.title = `typed ${key}`), true);
+	});
 	await takeFocus();
 	expect(await focused()).toBe(before);
+	// the key goes where the focus is shown
+	await page.keyboard.type('z');
+	await expect(login).toHaveValue('');
+	expect(await page.title()).toBe('typed z');
+
+	// what had the focus may be hidden at the same time
+	await page.locator(title).evaluate((/** @type {HTMLIFrameElement} */ frame) => {
+		const left = /** @type {HTMLElement} */ (document.activeElement);
+		left.style.display = 'none';
+		frame.contentWindow?.postMessage('focus', '*');
+		setTimeout(() => (left.style.display = ''), 200);
+	});
+	await page.waitForTimeout(300);
+	await page.keyboard.type('y');
+	await expect(login).toHaveValue('');
+	await selectTreeNode(page, frontendBuilderId);
 
 	// a field the user left by a click beside it does not get the focus back
 	await page.mouse.click(700, 20);
@@ -6158,6 +6187,15 @@ test('an application that focuses a field by itself does not take the keyboard f
 	await login.click();
 	await page.keyboard.type('ada');
 	await expect(login).toHaveValue('ada');
+
+	// an application that takes the focus again each time it loses it ends up with it
+	await page.waitForTimeout(1000);
+	await selectTreeNode(page, frontendBuilderId);
+	await takeFocus('insist');
+	const losses = await login.getAttribute('title');
+	expect(Number(losses)).toBeLessThan(10);
+	await page.waitForTimeout(300);
+	await expect(login).toHaveAttribute('title', String(losses));
 });
 
 test('the menu of an object shows its actions down to the last one when the window has the room', async ({
