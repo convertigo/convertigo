@@ -93,6 +93,20 @@ describe('Authentication and instance recovery', () => {
 		expect(Instances.unreachable?.instance).toBe('removed-pod');
 	});
 
+	it('keeps an authenticated session while the server does not answer', async () => {
+		await login();
+		Instances.current = 'pod-b';
+		vi.mocked(call).mockResolvedValueOnce({ offline: true, isError: true });
+		await Authentication.checkAuthentication();
+		expect(Authentication.authenticated).toBe(true);
+		expect(Authentication.canAccessAdmin).toBe(true);
+		expect(Instances.current).toBe('pod-b');
+
+		vi.mocked(call).mockResolvedValueOnce({ admin: { authenticated: false } });
+		await Authentication.checkAuthentication();
+		expect(Authentication.authenticated).toBe(false);
+	});
+
 	it('does not let an obsolete check reset a later successful login', async () => {
 		/** @type {(value: any) => void} */
 		let finishCheck = () => {
