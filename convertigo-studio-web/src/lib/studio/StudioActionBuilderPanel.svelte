@@ -47,14 +47,31 @@
 	let logNext = $state(0);
 	let logsSupported = $state(true);
 	let logReading = false;
+	/** the answers of a server, or of its gateway, which does not answer for now, or asks to log in again */
+	const CUT = [401, 502, 503];
 	let disposed = false;
 	onDestroy(() => {
 		disposed = true;
 	});
 
+	/** @type {string[]} what the Studio asked while another action runs, done next */
+	let waiting = [];
+
+	/** @param {string} command */
+	function ask(command) {
+		if (!busy) {
+			void execute(command);
+		} else if (command !== 'attach' && busy !== command && !waiting.includes(command)) {
+			waiting.push(command);
+			lines = [...lines.slice(-1999), `The ${command} asked starts after the ${busy}.`];
+		}
+	}
+
 	async function execute(command, reveal = true) {
-		if (busy || !currentBuilder) return;
-		const selected = currentBuilder;
+		// the builder is not known any more after a cut: asked again
+		const selected =
+			currentBuilder ?? builders.find((item) => item.id === selectedBuilder) ?? builders[0];
+		if (busy || !selected) return;
 		busy = command;
 		failed = false;
 		failure = undefined;
@@ -97,7 +114,11 @@
 				onActivity?.({ phase: '', progress: -1, result: 'failed', serial: ++serial });
 			}
 		} finally {
-			if (!disposed) busy = '';
+			if (!disposed) {
+				busy = '';
+				const next = waiting.shift();
+				if (next) void execute(next);
+			}
 		}
 	}
 
@@ -128,7 +149,9 @@
 				{ id: 'frontbuilder.svelte.logs', authoring: false, payload: { since: logNext } },
 				{ silentError: () => true, silentStatuses: [401, 403, 404, 500, 502, 503] }
 			);
-			if (disposed) return;
+			// a server which does not answer for now is asked again
+			if (disposed || result?.offline || result?.instanceUnreachable || result?.aborted) return;
+			if (CUT.includes(result?.status)) return;
 			if (!result || result.ok === false || !Array.isArray(result.lines)) {
 				logsSupported = false;
 				return;
@@ -176,7 +199,7 @@
 		function take(value) {
 			if (!value) return;
 			onServeRequestTaken?.();
-			void execute(typeof value === 'object' && value.attach ? 'attach' : 'serve');
+			ask(typeof value === 'object' && value.attach ? 'attach' : 'serve');
 		}
 		take(request);
 		return { update: take };
@@ -185,7 +208,7 @@
 		function take(value) {
 			if (!value) return;
 			onBuildRequestTaken?.();
-			void execute('build');
+			ask('build');
 		}
 		take(request);
 		return { update: take };

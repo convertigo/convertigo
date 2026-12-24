@@ -5497,6 +5497,46 @@ test.describe('studio builder after a cut of the server', () => {
 		});
 	});
 
+	test('does the build asked during another action, and follows the log again', async ({
+		page
+	}) => {
+		/** @type {string[]} */
+		const actions = [];
+		/** @type {() => void} */
+		let served = () => {};
+		let logs = 0;
+		await openActionBuilder(page, async (id) => {
+			if (id === 'frontbuilder.svelte.logs') {
+				logs++;
+				// the gateway cut the second reading
+				if (logs === 2) return { status: 502 };
+				return { json: { result: { ok: true, lines: [`line ${logs}`], next: logs } } };
+			}
+			actions.push(id);
+			if (id === 'builder.serve')
+				await new Promise((resolve) => (served = () => resolve(undefined)));
+			return { json: { result: { ok: true, message: `${id} done` } } };
+		});
+		await page.route('**/admin/services/studio.project.ArchiveOptions', (route) =>
+			route.fulfill({ json: { options: [], version: '1.0', unbuiltMessage: 'Not built.' } })
+		);
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('button', { name: 'Show the logs, references and schema' }).click();
+		await page.getByRole('tab', { name: 'Build', exact: true }).click();
+		await page.getByRole('button', { name: 'Build and serve' }).click();
+		await expect.poll(() => actions).toEqual(['builder.serve']);
+		await expect.poll(() => logs, { timeout: 15000 }).toBeGreaterThan(2);
+
+		await openTreeMenu(page, projectName);
+		await page.getByRole('menuitem', { name: 'Export as .car' }).click();
+		await page.getByRole('button', { name: 'Build for production' }).click();
+		await expect(page.getByText('The build asked starts after the serve.')).toBeVisible();
+		expect(actions).toEqual(['builder.serve']);
+		served();
+		await expect.poll(() => actions).toEqual(['builder.serve', 'builder.build']);
+		await expect(page.getByRole('dialog', { name: `Export ${projectName}` })).toBeVisible();
+	});
 });
 
 test('studio creates, renames and deletes the files of a project', async ({ page }) => {
