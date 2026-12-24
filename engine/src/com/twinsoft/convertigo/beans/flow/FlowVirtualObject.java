@@ -1068,7 +1068,20 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	private Object projectedPropertyValue(String key, JSONObject definition) {
 		var value = declaredOrCurrentValue(key);
 		var expression = expressionText(definition, value);
+		if (expression == null && (value instanceof JSONObject || value instanceof JSONArray)) {
+			// an object or a list as its author writes it, when the provider tells it
+			var info = getVirtualInfoObject();
+			var texts = info == null ? null : info.optJSONObject("propertyTexts");
+			expression = texts != null && texts.opt(key) instanceof String text ? text : null;
+		}
 		return expression == null ? invertedValue(definition, value) : expression;
+	}
+
+	/** The edited text of a property as the pickers read it: the stored form of an object or a list written as in the code. */
+	public String storedText(String key, String text) throws EngineException {
+		var stripped = text.strip();
+		var value = stripped.startsWith("{") || stripped.startsWith("[") ? convertEditedValue(key, text) : text;
+		return value instanceof JSONObject || value instanceof JSONArray ? value.toString() : text;
 	}
 
 	/**

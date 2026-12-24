@@ -122,6 +122,8 @@ public class Get extends JSonService {
 		if (value == null) {
 			var current = object.getDefinitionProperty(property);
 			value = current == null ? "" : String.valueOf(current);
+		} else {
+			value = object.storedText(property, value);
 		}
 		// The first screen lists the sources and the paths of those the value reads.
 		var info = pickerInfo(bridge, target, object, property, new JSONObject()

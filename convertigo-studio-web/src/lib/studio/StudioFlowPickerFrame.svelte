@@ -184,7 +184,8 @@
 					...response.state,
 					mode: 'property',
 					embedded: true,
-					value: editorValue(target.value),
+					// an object written as in the code comes back in the form the editors read
+					value: response.state.applied?.value ?? editorValue(target.value),
 					theme: Light.mode,
 					themeContext: frontendThemeContext ?? response.state.themeContext ?? null
 				}

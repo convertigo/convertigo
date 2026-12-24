@@ -570,6 +570,16 @@ export function findPrimaryEditorProperty(properties, selectedId = '') {
 		.sort((a, b) => b.score - a.score)[0].row;
 }
 
+/** @param {string} text */
+function isJson(text) {
+	try {
+		JSON.parse(text);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /**
  * @param {any} row
  * @param {string} selectedId
@@ -595,7 +605,8 @@ export function getPropertyLanguage(row, selectedId = '') {
 		return 'sql';
 	}
 	if (/json/.test(hints) || value.startsWith('{') || value.startsWith('[')) {
-		return 'json';
+		// (an object of a step is written as in the code of its Flow)
+		return row?.flowKind === 'expression' && !isJson(value) ? 'javascript' : 'json';
 	}
 	if (/ya?ml/.test(hints)) {
 		return 'yaml';

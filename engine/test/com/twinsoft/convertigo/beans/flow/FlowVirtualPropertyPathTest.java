@@ -123,4 +123,24 @@ public class FlowVirtualPropertyPathTest {
 		assertEquals("expression", value.getString("mode"));
 		assertEquals("page.rows.filter((r) => r.open).length", value.getString("expression"));
 	}
+
+	@Test public void anObjectIsShownAsItsAuthorWritesItAndGivenToThePickersInItsStoredForm() throws Exception {
+		var object = new FlowVirtualObject() {
+			@Override protected Object convertEditedValue(String name, String text) {
+				try {
+					return "{ id: input.id }".equals(text) ? new JSONObject("{\"id\":\"${input.id}\"}") : text;
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+			}
+		};
+		object.setDefinition("{\"props\":{\"key\":{\"id\":\"${input.id}\"},\"name\":\"Order\"}}");
+		object.setVirtualInfo("{\"propertyTexts\":{\"key\":\"{ id: input.id }\"},\"propertyDefinitions\":{"
+				+ "\"key\":{\"kind\":\"expression\",\"definitionPath\":\"props.key\"},\"name\":{\"kind\":\"template\",\"definitionPath\":\"props.name\"}}}");
+		assertEquals("{ id: input.id }", object.getProjectedPropertyValue("key"));
+		assertEquals("Order", object.getProjectedPropertyValue("name"));
+		assertEquals("{\"id\":\"${input.id}\"}", object.storedText("key", "{ id: input.id }"));
+		assertEquals("{ ...input.row }", object.storedText("key", "{ ...input.row }"));
+		assertEquals("local.row", object.storedText("key", "local.row"));
+	}
 }

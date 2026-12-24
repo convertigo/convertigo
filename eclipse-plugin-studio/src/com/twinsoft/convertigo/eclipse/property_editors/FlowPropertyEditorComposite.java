@@ -194,7 +194,7 @@ public class FlowPropertyEditorComposite extends Composite {
 		var state = new JSONObject()
 				.put("mode", "property")
 				.put("property", propertyName)
-				.put("value", initialValue)
+				.put("value", object.storedText(propertyName, initialValue))
 				.put("propertyDefinition", propertyDefinition)
 				.put("virtualKind", object.getVirtualKind())
 				.put("virtualType", object.getVirtualType())

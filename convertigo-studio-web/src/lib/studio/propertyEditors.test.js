@@ -51,6 +51,12 @@ describe('Studio property editor language detection', () => {
 		).toBe('javascript');
 	});
 
+	it('opens an object of a step as JavaScript, or as the JSON a picker gives', () => {
+		const row = { name: 'values', flowKind: 'expression' };
+		expect(getPropertyLanguage({ ...row, value: '{ id: input.id }' })).toBe('javascript');
+		expect(getPropertyLanguage({ ...row, value: '{"id":"${input.id}"}' })).toBe('json');
+	});
+
 	it('keeps stronger structured language hints before expression defaults', () => {
 		expect(
 			getPropertyLanguage({
