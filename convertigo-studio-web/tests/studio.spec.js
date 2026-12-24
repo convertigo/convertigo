@@ -3704,6 +3704,20 @@ test('admin dialogs have a name and give the focus back once closed', async ({ p
 	}
 });
 
+test('the pages of the console have a title', async ({ page }) => {
+	await mockStudioServices(page);
+	for (const [path, title] of [
+		['/admin/', 'Home - Convertigo Admin Console'],
+		['/admin/symbols/', 'Symbols - Convertigo Admin Console'],
+		['/admin/config/_/', 'Config - Convertigo Admin Console'],
+		['/admin/fullsync/_/', '_ - Full Sync - Convertigo Admin Console'],
+		['/dashboard/', 'Projects - Convertigo Dashboard']
+	]) {
+		await page.goto(path);
+		await expect(page).toHaveTitle(title);
+	}
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
