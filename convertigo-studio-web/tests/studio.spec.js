@@ -3769,6 +3769,31 @@ test('dashboard variables are not selected by moving the focus through them', as
 	await expect(page.getByText('1 selected')).toBeVisible();
 });
 
+test('admin leaves a project before its tree is read without an error', async ({ page }) => {
+	/** @type {string[]} */
+	const errors = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await mockStudioServices(page);
+	/** @type {() => void} */
+	let answer = () => {};
+	const left = new Promise((resolve) => (answer = () => resolve(undefined)));
+	await page.route('**/admin/services/studio.treeview.Get*', async (route) => {
+		await left;
+		await route.fallback();
+	});
+	await page.goto('/admin/projects/');
+	const asked = page.waitForRequest('**/admin/services/studio.treeview.Get*');
+	await page.getByRole('button', { name: 'Edit project configuration' }).first().click();
+	await asked;
+	await page.getByRole('link', { name: 'Symbols', exact: true }).click();
+	await expect(page.getByText('Symbols are defined here')).toBeVisible();
+	const read = page.waitForResponse('**/admin/services/studio.treeview.Get*');
+	answer();
+	await read;
+	await page.waitForTimeout(500);
+	expect(errors).toEqual([]);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

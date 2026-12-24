@@ -63,6 +63,8 @@
 			}
 		}
 		onChange(e);
+		// the page can be left before the project is read
+		if (!root) return;
 		const ry = root.getBoundingClientRect().y - 40;
 		root.querySelector('[data-spacer]').style.marginTop = `${Math.max(0, -1 * ry)}px`;
 	}
