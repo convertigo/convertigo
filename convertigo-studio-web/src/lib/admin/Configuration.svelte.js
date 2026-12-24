@@ -32,14 +32,17 @@ let defValues = {
 };
 
 let values = {
+	/** @returns {Promise<boolean>} whether the engine took the values */
 	updateConfigurations: async (property) => {
 		const result = await call('configuration.Update', {
 			'@_xml': true,
 			configuration: { property }
 		});
-		if (result?.admin?.update?.status === 'ok') {
+		const saved = result?.admin?.update?.status === 'ok';
+		if (saved) {
 			await values.refresh();
 		}
+		return saved;
 	}
 };
 

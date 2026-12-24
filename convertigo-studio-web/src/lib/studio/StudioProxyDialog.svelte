@@ -18,8 +18,13 @@
 			.flatMap((/** @type {any} */ category) => category?.property ?? [])
 			.filter((/** @type {any} */ property) => property?.name?.startsWith('PROXY_SETTINGS'))
 	);
+	/** @type {Record<string, any>} the values typed, which the configuration gets once saved only */
+	let typed = $state({});
 	let changed = $derived(
-		levels.filter((/** @type {any} */ property) => property.value != property.originalValue)
+		levels.filter(
+			(/** @type {any} */ property) =>
+				property.name in typed && typed[property.name] != property.originalValue
+		)
 	);
 
 	async function save() {
@@ -28,13 +33,15 @@
 		}
 		saving = true;
 		try {
-			await Configuration.updateConfigurations(
+			const saved = await Configuration.updateConfigurations(
 				changed.map((/** @type {any} */ property) => ({
 					'@_key': property.name,
-					'@_value': property.value
+					'@_value': typed[property.name]
 				}))
 			);
-			onClose?.();
+			if (saved) {
+				onClose?.();
+			}
 		} finally {
 			saving = false;
 		}
@@ -65,7 +72,13 @@
 		<div class="studio-dialog__body">
 			{#each levels as property (property.name)}
 				<div class="studio-proxy__property">
-					<PropertyType {...property} bind:value={property.value} />
+					<PropertyType
+						{...property}
+						bind:value={
+							() => (property.name in typed ? typed[property.name] : property.value),
+							(value) => (typed[property.name] = value)
+						}
+					/>
 				</div>
 			{:else}
 				<p class="studio-dialog__hint">Loading the proxy settings…</p>

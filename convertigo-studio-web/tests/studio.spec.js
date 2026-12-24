@@ -5439,6 +5439,60 @@ test('studio reads the references again after an answer in error', async ({ page
 	}).toPass({ timeout: 15000 });
 });
 
+test('studio keeps the proxy typed only once the engine took it', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/configuration.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: {
+						name: 'Proxy',
+						displayName: 'Proxy',
+						property: [
+							{
+								name: 'PROXY_SETTINGS_HOST',
+								value: 'old-host',
+								originalValue: 'old-host',
+								type: 'Text',
+								description: 'Proxy host'
+							}
+						]
+					}
+				}
+			}
+		})
+	);
+	let status = 'refused';
+	/** @type {string[]} */
+	const posts = [];
+	await page.route('**/configuration.Update', (route) => {
+		posts.push(route.request().postData() ?? '');
+		return route.fulfill({ json: { admin: { update: { status } } } });
+	});
+	await page.goto('/studio/');
+	await page.getByRole('button', { name: 'Studio preferences', exact: true }).click();
+	const open = page
+		.getByRole('dialog', { name: 'Studio preferences' })
+		.getByRole('button', { name: 'Configure…' });
+	const dialog = page.getByRole('dialog', { name: 'Network proxy' });
+	const host = dialog.getByRole('textbox');
+	await open.click();
+	await host.fill('typed-host');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await open.click();
+	await expect(host).toHaveValue('old-host');
+
+	await host.fill('new-host');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect.poll(() => posts.length).toBe(1);
+	expect(posts[0]).toContain('new-host');
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+	await expect(host).toHaveValue('new-host');
+	status = 'ok';
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toHaveCount(0);
+});
+
 test.describe('studio builder after a cut of the server', () => {
 	test('serves the application asked while its view is hidden', async ({ page }) => {
 		await mockStudioServices(page);
