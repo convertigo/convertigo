@@ -258,7 +258,7 @@ public class Get extends JSonService {
 		obj.put("tagScope", "workspaceProjects");
 		obj.put("tags", new JSONObject(com.twinsoft.convertigo.engine.tags.TagManager.get().projectBadges(projectName).toString()).getJSONArray("tags"));
 		var loaded = Engine.theApp.databaseObjectsManager.getLoadedProjectByName(projectName);
-		if (loaded != null && loaded.hasChanged) obj.put("modified", true);
+		if (loaded != null && loaded.hasUnsavedChanges()) obj.put("modified", true);
 		putDiagnostics(loaded, obj);
 		var yamlFile = Engine.projectYamlFile(projectName);
 		if (loaded != null || yamlFile.isFile()) {

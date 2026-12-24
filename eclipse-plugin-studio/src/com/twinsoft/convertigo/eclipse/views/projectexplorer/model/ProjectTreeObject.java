@@ -142,6 +142,12 @@ public class ProjectTreeObject extends DatabaseObjectTreeObject implements IEdit
 		return (Project) super.getObject();
 	}
 
+	/** Also what the web Studio or a tool changed in this engine: it marks the object, not the project. */
+	@Override
+	public boolean hasChanged() {
+		return getObject().hasUnsavedChanges();
+	}
+
 	public boolean getModified() {
 		return hasChanged();
 	}

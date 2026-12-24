@@ -764,7 +764,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 		try {
 			// the sources of the Flows not saved yet are not in the project itself
 			var sources = FlowWorkingCopies.of(project);
-			if (!project.hasChanged && sources.isEmpty()) {
+			if (!project.hasUnsavedChanges() && sources.isEmpty()) {
 				return;
 			}
 			var dir = new File(project.getDirFile(), folder);
@@ -773,7 +773,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 			YamlConverter.writeYaml(BeansDefaultValues.shrinkProject(CarUtils.exportProjectDocument(project)),
 					new File(dir, "c8oProject.yaml"), new File(dir, "_c8oProject"));
 			// the project shows until it is replaced: no longer as modified
-			project.hasChanged = false;
+			project.unsavedChangesKept();
 		} catch (Exception e) {
 			kept = false;
 			Engine.logDatabaseObjectManager.error("Unable to keep the unsaved changes of the project \"" + projectName + "\"", e);

@@ -52,6 +52,7 @@ import com.twinsoft.convertigo.engine.enums.JsonOutput;
 import com.twinsoft.convertigo.engine.enums.JsonOutput.JsonRoot;
 import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.XPathEngine;
+import com.twinsoft.convertigo.engine.helpers.WalkHelper;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
 import com.twinsoft.convertigo.engine.requesters.InternalHttpServletRequest;
 import com.twinsoft.convertigo.engine.requesters.InternalRequester;
@@ -852,6 +853,40 @@ public class Project extends DatabaseObject implements IInfoProperty {
 	public void changed() {
 		lastChange = System.currentTimeMillis();
 		super.changed();
+	}
+
+	/**
+	 * Whether something of this project is not saved: a change marks its own object only, as a property of a step
+	 * or the source of a sequence, not the project.
+	 */
+	public boolean hasUnsavedChanges() {
+		var changed = new boolean[] { hasChanged };
+		try {
+			new WalkHelper() {
+				@Override
+				protected void walk(DatabaseObject databaseObject) throws Exception {
+					changed[0] |= databaseObject.hasChanged;
+					if (!changed[0]) {
+						super.walk(databaseObject);
+					}
+				}
+			}.init(this);
+		} catch (Exception e) {
+			Engine.logBeans.warn("Unable to look for the unsaved changes of the project \"" + getName() + "\"", e);
+		}
+		return changed[0];
+	}
+
+	/** Everything of this project is saved, or kept. */
+	public void unsavedChangesKept() throws Exception {
+		new WalkHelper() {
+			@Override
+			protected void walk(DatabaseObject databaseObject) throws Exception {
+				super.walk(databaseObject);
+				databaseObject.hasChanged = false;
+				databaseObject.bNew = false;
+			}
+		}.init(this);
 	}
 
 	public long getLastChange() {

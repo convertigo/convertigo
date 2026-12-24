@@ -159,6 +159,31 @@ public class ProjectUnsavedCopiesTest {
 		}
 	}
 
+	@Test public void aDeploymentKeepsAChangeThatOnlyMarksItsObject() throws Exception {
+		EnginePropertiesManager.setProperty(PropertyName.WEB_STUDIO, "enabled");
+		var loaded = Engine.theApp.databaseObjectsManager.getOriginalProjectByName("Demo");
+		var sequence = new com.twinsoft.convertigo.beans.sequences.GenericSequence();
+		sequence.setName("Orders");
+		loaded.add(sequence);
+		loaded.unsavedChangesKept();
+		assertFalse(loaded.hasUnsavedChanges());
+		// as the Properties of the web Studio do
+		sequence.setComment("typed on the sequence");
+		sequence.hasChanged = true;
+		assertFalse("the project itself is not marked", loaded.hasChanged);
+		assertTrue(loaded.hasUnsavedChanges());
+		deploy();
+		try (var copies = Files.walk(project.resolve("_private/unsaved"))) {
+			assertTrue(copies.filter(Files::isRegularFile).anyMatch(file -> {
+				try {
+					return Files.readString(file).contains("typed on the sequence");
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+			}));
+		}
+	}
+
 	@Test public void aProjectClosedByAnotherUserKeepsItsUnsavedChanges() throws Exception {
 		var reasons = new ArrayList<String>();
 		try (var subscription = AdminEventBus.subscribe(List.of(AdminEventBus.PROJECTS_CHANGED), event -> {

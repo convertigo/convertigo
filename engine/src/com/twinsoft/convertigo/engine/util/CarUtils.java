@@ -308,13 +308,7 @@ public class CarUtils {
 			com.twinsoft.convertigo.engine.tags.TagManager.get().save(project,
 					project.getDirFile().toPath().resolve("_c8oProject/tags.json"), writer);
 			try {
-				new WalkHelper() {
-					@Override protected void walk(DatabaseObject dbo) throws Exception {
-						super.walk(dbo);
-						dbo.hasChanged = false;
-						dbo.bNew = false;
-					}
-				}.init(project);
+				project.unsavedChangesKept();
 			} catch (Exception e) {
 				project.hasChanged = true;
 				throw new EngineException("Unable to finish project save", e);

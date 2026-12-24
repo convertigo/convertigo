@@ -29,7 +29,7 @@ public class ProjectCloseTest {
   static int answer;
   static boolean refused;
   static class EngineException extends Exception { EngineException(String m) { super(m); } }
-  static class Project { String getName() { return "AnyProject"; } boolean changed = true; }
+  static class Project { String getName() { return "AnyProject"; } boolean changed = true; boolean hasUnsavedChanges() { return changed; } }
   static class SWT { static final int CURSOR_WAIT = 1, YES = 2, NO = 4, ICON_QUESTION = 8, APPLICATION_MODAL = 16; }
   static class Cursor { Cursor(Display d, int s) {} void dispose() {} }
   static class Shell { Shell(Display d) {} void setCursor(Cursor c) {} void dispose() {} }
@@ -75,7 +75,7 @@ public class ProjectCloseTest {
   private boolean saveFailed = false;
   Project getObject() { return project; }
   String getName() { return project.getName(); }
-  boolean hasChanged() { return project.changed; }
+  ${extract('\tpublic boolean hasChanged() {')}
   IProject getIProject() { return new IProject(); }
   void closeAllEditors() {}
   void clearSourcePickerView() {}
