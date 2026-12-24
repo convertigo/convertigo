@@ -1,10 +1,13 @@
 <script>
 	import Button from '#lib/admin/components/Button.svelte';
 	import Editor from '#lib/studio/editor/Editor.svelte';
+	import { indentJson } from '#lib/utils/indentJson.js';
 	import { tick } from 'svelte';
 	import { fromAction } from 'svelte/attachments';
 
 	let { content, language = 'json', theme = 'vs-dark', loading = false } = $props();
+
+	let shown = $derived(language === 'json' ? indentJson(content) : content);
 
 	const compactMaxHeight = 480;
 	const minEditorHeight = 48;
@@ -66,9 +69,9 @@
 			onclick={toggleFitViewport}
 		/>
 	{/if}
-	<!-- an answer comes on one line: the message of an error is read without scrolling sideways -->
+	<!-- the long message of an error is read without scrolling sideways -->
 	<Editor
-		{content}
+		content={shown}
 		{language}
 		{theme}
 		bind:contentHeight
