@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -42,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
@@ -62,9 +64,11 @@ import com.twinsoft.convertigo.beans.connectors.HttpConnector;
 import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.RequestableObject;
 import com.twinsoft.convertigo.beans.transactions.SqlTransaction;
 import com.twinsoft.convertigo.engine.Context;
 import com.twinsoft.convertigo.engine.ContextManager;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
@@ -72,6 +76,7 @@ import com.twinsoft.convertigo.engine.FilePropertyManager;
 import com.twinsoft.convertigo.engine.JdbcConnectionManager;
 import com.twinsoft.convertigo.engine.PluginsManager;
 import com.twinsoft.convertigo.engine.requesters.GenericRequester;
+import com.twinsoft.convertigo.engine.requesters.InternalRequester;
 import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.translators.Translator;
@@ -210,6 +215,8 @@ public class RedisContextSavedBeforeUnlockTest {
 	private static final class TestContextManager extends ContextManager {
 		final Map<String, ReentrantLock> locks;
 		final MemoryContextStore store;
+		/** By context: runs once, before its next copy is put in the cache. */
+		final Map<String, Runnable> beforeNextPut = new ConcurrentHashMap<>();
 
 		TestContextManager(MemoryContextStore store) {
 			this.store = store;
@@ -219,7 +226,22 @@ public class RedisContextSavedBeforeUnlockTest {
 		void store(ContextStore contextStore) throws Exception {
 			var contextsField = ContextManager.class.getDeclaredField("contexts");
 			contextsField.setAccessible(true);
-			contextsField.set(this, new ConcurrentHashMap<String, Context>());
+			contextsField.set(this, new ConcurrentHashMap<String, Context>() {
+				@Override public Context put(String id, Context context) {
+					beforePut(id);
+					return super.put(id, context);
+				}
+				@Override public Context putIfAbsent(String id, Context context) {
+					beforePut(id);
+					return super.putIfAbsent(id, context);
+				}
+				private void beforePut(String id) {
+					var runnable = beforeNextPut.remove(id);
+					if (runnable != null) {
+						runnable.run();
+					}
+				}
+			});
 			var storeField = ContextManager.class.getDeclaredField("contextStore");
 			storeField.setAccessible(true);
 			storeField.set(this, contextStore);
@@ -251,7 +273,7 @@ public class RedisContextSavedBeforeUnlockTest {
 
 		@Override public void ifNotLockedHere(String contextID, Runnable runnable) {
 			var lock = locks.computeIfAbsent(contextID, id -> new ReentrantLock());
-			if (lock.tryLock()) {
+			if (!lock.isLocked() && !lock.hasQueuedThreads() && lock.tryLock()) {
 				try {
 					runnable.run();
 				} finally {
@@ -368,6 +390,40 @@ public class RedisContextSavedBeforeUnlockTest {
 				public String getProjectName(byte[] data) { return PROJECT; }
 			};
 		}
+	}
+
+	/** A transaction step of a sequence, as the engine runs it: the context gets its request once it is locked. */
+	private static class StepRequester extends InternalRequester {
+		final HttpServletRequest request;
+		final String contextName;
+		final WhileStepLocked whileLocked;
+
+		StepRequester(HttpServletRequest request, String contextName, WhileStepLocked whileLocked) throws Exception {
+			super(new HashMap<>(Map.of("__project", PROJECT, "__removeContext", "false")), request);
+			this.request = request;
+			this.contextName = contextName;
+			this.whileLocked = whileLocked;
+		}
+
+		@Override public Context getContext() throws Exception {
+			initInternalVariables();
+			return Engine.theApp.contextManager.get(this, contextName, request.getSession(true).getId(), null, PROJECT, null, "Incr");
+		}
+		@Override public void preGetDocument() {}
+		@Override public void setStyleSheet(Document document) {}
+		@Override protected Object addStatisticsAsText(String stats, Object result) { return result; }
+		@Override protected Object addStatisticsAsData(Object result) { return result; }
+		@Override protected Object coreProcessRequest() throws Exception {
+			whileLocked.run(this);
+			return null;
+		}
+		@Override public Translator getTranslator() {
+			return new IncrRequester(null, null, false, null).getTranslator();
+		}
+	}
+
+	private interface WhileStepLocked {
+		void run(StepRequester requester) throws Exception;
 	}
 
 	private HttpServletRequest request(Map<String, String> parameters) {
@@ -958,6 +1014,9 @@ public class RedisContextSavedBeforeUnlockTest {
 			@Override public ClassLoader getProjectClassLoader() { return RedisContextSavedBeforeUnlockTest.class.getClassLoader(); }
 		};
 		sqlProject.setName(PROJECT);
+		Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+			@Override public Project getOriginalProjectByName(String projectName) { return sqlProject; }
+		};
 		connector.setName("db");
 		connector.setJdbcDriverClassName("org.hsqldb.jdbcDriver");
 		connector.setJdbcURL(url);
@@ -972,6 +1031,7 @@ public class RedisContextSavedBeforeUnlockTest {
 	}
 
 	@After public void closeSqlProject() throws Exception {
+		Engine.theApp.databaseObjectsManager = null;
 		if (observer != null) {
 			Engine.theApp.sqlConnectionManager.removeDatabasePools(sqlProject);
 			try {
@@ -1190,6 +1250,21 @@ public class RedisContextSavedBeforeUnlockTest {
 	public static final class LateConnector extends SqlConnector {
 		static volatile CountDownLatch cleaned;
 
+		/** The timeout of a transaction, long until then, is counted once it runs: a loaded machine may start it late. */
+		static void expire(Context context) throws EngineException {
+			var thread = context.requestedObject.runningThread;
+			try {
+				var deadline = RequestableObject.RequestableThread.class.getDeclaredField("deadlineNanos");
+				deadline.setAccessible(true);
+				deadline.setLong(thread, System.nanoTime() + TimeUnit.SECONDS.toNanos(1));
+			} catch (ReflectiveOperationException e) {
+				throw new EngineException("No deadline", e);
+			}
+			synchronized (thread) {
+				thread.notify();
+			}
+		}
+
 		@Override public void prepareForTransaction(Context context) {
 			// no license in the tests
 		}
@@ -1197,6 +1272,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		@Override public PreparedStatement prepareStatement(String query, SqlTransaction.SqlQueryInfos infos)
 				throws SQLException, ClassNotFoundException, EngineException {
 			if (cleaned != null) {
+				expire(context);
 				await(cleaned);
 			}
 			return super.prepareStatement(query, infos);
@@ -1213,6 +1289,7 @@ public class RedisContextSavedBeforeUnlockTest {
 	/** Called by a handler of the transaction, which opens the connection by itself once its timeout has expired. */
 	public static void lateHandler(Context context) throws Exception {
 		if (LateConnector.cleaned != null) {
+			LateConnector.expire(context);
 			await(LateConnector.cleaned);
 			var connector = (SqlConnector) context.getConnector();
 			connector.open();
@@ -1230,7 +1307,7 @@ public class RedisContextSavedBeforeUnlockTest {
 		transaction(requester, "insert");
 	}
 
-	private void transaction(IncrRequester requester, String name) throws Exception {
+	private void transaction(GenericRequester requester, String name) throws Exception {
 		var context = requester.context;
 		context.project = context.project == null ? sqlProject.clone() : context.project;
 		var transaction = ((SqlConnector) context.loadConnector("db")).getTransactionByName(name);
@@ -1268,7 +1345,7 @@ public class RedisContextSavedBeforeUnlockTest {
 			boolean async = kind.equals("async");
 			insert.handlers = kind.equals("handler") ? "function onTransactionStarted() { Packages." + getClass().getName()
 					+ ".lateHandler(context); }" : "";
-			insert.setResponseTimeout(async ? 30 : 1);
+			insert.setResponseTimeout(30);
 			BarrierDriver.reached = new CountDownLatch(1);
 			BarrierDriver.lifted = new CountDownLatch(1);
 			LateConnector.cleaned = async ? null : new CountDownLatch(1);
@@ -1298,7 +1375,9 @@ public class RedisContextSavedBeforeUnlockTest {
 				assertFalse(opened.get().isClosed());
 			} finally {
 				BarrierDriver.lifted.countDown();
-				BarrierDriver.thread.join(10000);
+				if (BarrierDriver.thread != null) {
+					BarrierDriver.thread.join(10000);
+				}
 				BarrierDriver.lifted = null;
 				LateConnector.cleaned = null;
 			}
@@ -1341,8 +1420,124 @@ public class RedisContextSavedBeforeUnlockTest {
 
 	/** One request of a sequence, that runs this transaction in a named context. */
 	private void step(String contextName, String transaction) throws Exception {
-		incr("sequence", false, Map.of(), requester -> new IncrRequester(requester.request, contextName, true,
-				step -> transaction(step, transaction)).processRequest(requester.request), null);
+		step("sequence", contextName, step -> transaction(step, transaction), null);
+	}
+
+	private void step(String sequence, String contextName, WhileStepLocked whileLocked, AfterRequester after) throws Exception {
+		incr(sequence, false, Map.of(), requester -> new StepRequester(requester.request, contextName, whileLocked)
+				.processRequest(), after);
+	}
+
+	/** A sequence ends while the step of another one waits for their named context, then a third one comes. */
+	private void sequencesInOneNamedContext(String second, String third) throws Exception {
+		var name = "named-" + third;
+		var id = contextId(name);
+		var thirdRuns = new CountDownLatch(1);
+		var secondOver = new CountDownLatch(1);
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var held = new AtomicReference<AutoCloseable>();
+		var waiting = new Thread(() -> {
+			try {
+				step("second", name, step -> transaction(step, second), (request, context) -> await(thirdRuns));
+			} catch (Throwable e) {
+				failures.add(e);
+			} finally {
+				secondOver.countDown();
+			}
+		});
+		var last = new Thread(() -> {
+			try {
+				step("third", name, step -> {
+					thirdRuns.countDown();
+					await(secondOver);
+					transaction(step, third);
+				}, null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		var executor = Executors.newSingleThreadExecutor();
+		try {
+			step("first", name, step -> transaction(step, "insertEach"), (request, context) -> {
+				held.set(executor.submit(() -> manager.lockContext(id)).get());
+				queue(waiting, id);
+			});
+			queue(last, id);
+			executor.submit(() -> {
+				held.get().close();
+				return null;
+			}).get();
+			waiting.join();
+			last.join();
+		} finally {
+			executor.shutdownNow();
+		}
+		assertEquals(List.of(), failures);
+		assertNoConnectionInUse(true);
+	}
+
+	/** A step reads its named context just before it is evicted; another one reads it again while the first one takes it. */
+	@Test(timeout = 60000) public void theCopyReadByAWaitingSequenceDoesNotReplaceTheRunningOne() throws Exception {
+		manualCommitProject();
+		var name = "named-copy";
+		var id = contextId(name);
+		step(name, "insertEach");
+		var reads = new CountDownLatch(1);
+		var runs = new CountDownLatch(1);
+		var failures = new CopyOnWriteArrayList<Throwable>();
+		var second = new Thread(() -> {
+			try {
+				step("second", name, step -> transaction(step, "insertEach"), null);
+			} catch (Throwable e) {
+				failures.add(e);
+			}
+		});
+		incr("first", false, Map.of(), requester -> new StepRequester(requester.request, name, step -> {
+			runs.countDown();
+			while (!manager.locks.get(id).hasQueuedThread(second)) {
+				Thread.sleep(1);
+			}
+			transaction(step, "insertEach");
+		}) {
+			@Override public Context getContext() throws Exception {
+				var context = super.getContext();
+				manager.evictFromCache(context, false);
+				manager.beforeNextPut.put(id, () -> {
+					reads.countDown();
+					try {
+						await(runs);
+					} catch (Exception e) {
+						failures.add(e);
+					}
+				});
+				second.start();
+				await(reads);
+				return context;
+			}
+		}.processRequest(), null);
+		second.join();
+		assertEquals(List.of(), failures);
+		assertNoConnectionInUse(true);
+		assertEquals(3, count("T"));
+	}
+
+	private void queue(Thread thread, String contextId) throws Exception {
+		thread.start();
+		while (!manager.locks.get(contextId).hasQueuedThread(thread)) {
+			Thread.sleep(1);
+		}
+	}
+
+	@Test(timeout = 60000) public void theSequencesThatWaitForANamedContextGiveBackItsConnection() throws Exception {
+		manualCommitProject();
+		sequencesInOneNamedContext("insertEach", "insertEach");
+		assertEquals(3, count("T"));
+	}
+
+	@Test(timeout = 60000) public void aTransactionLeftOpenIsEndedByASequenceThatWaitedForItsNamedContext() throws Exception {
+		manualCommitProject();
+		sequencesInOneNamedContext("insert", "commit");
+		assertEquals(2, count("T"));
 	}
 
 	@Test(timeout = 30000) public void theSequencesGiveBackTheConnectionsOfTheirNamedContexts() throws Exception {
@@ -1561,7 +1756,142 @@ public class RedisContextSavedBeforeUnlockTest {
 		assertEquals(1, count("T"));
 	}
 
-	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {
+	/** The database closes the session of a transaction left open, between two of its queries. */
+	@Test(timeout = 30000) public void theCommitAfterTheLossOfTheConnectionDoesNotKeepAPartOfTheChanges() throws Exception {
+		manualCommitProject();
+		call("cut", false, "insert");
+		assertEquals(0, count("T"));
+		var connection = ((SqlConnector) manager.get(contextId("cut")).getConnector()).connection;
+		// as the drivers do once the database or the network has cut the connection
+		((org.apache.tomcat.dbcp.dbcp2.DelegatingConnection<?>) connection).getInnermostDelegateInternal().close();
+		assertTrue(connection.isClosed());
+		int failed = 0;
+		for (var transaction : List.of("insert", "commit")) {
+			try {
+				call("cut", false, transaction);
+			} catch (RuntimeException e) {
+				failed++;
+			}
+		}
+		assertTrue("rows=" + count("T") + ", requests refused=" + failed, count("T") == 0 && failed > 0);
+	}
+
+	/** Its connections can be cut by the database: the driver knows it at once, or only once it uses them. */
+	public static final class CutDriver extends JDBCDriver {
+		static final Set<Connection> open = ConcurrentHashMap.newKeySet();
+		static final Set<Connection> cut = ConcurrentHashMap.newKeySet();
+		static volatile Supplier<SQLException> errorAtUse;
+
+		static void cut() throws SQLException {
+			for (var connection : open) {
+				cut.add(connection);
+				connection.close();
+			}
+			open.clear();
+		}
+
+		@Override public Connection connect(String url, Properties info) throws SQLException {
+			var connection = super.connect(url, info);
+			open.add(connection);
+			return proxy(Connection.class, (proxy, method, args) -> {
+				if (cut.contains(connection) && errorAtUse != null) {
+					switch (method.getName()) {
+					case "isClosed":
+						return false;
+					case "prepareStatement":
+						// as the drivers that prepare a query with its execution
+						return proxy(PreparedStatement.class, (statement, call, values) -> {
+							if (call.getName().equals("execute")) {
+								cut.remove(connection);
+								throw errorAtUse.get();
+							}
+							return null;
+						});
+					case "setAutoCommit":
+						cut.remove(connection);
+						throw errorAtUse.get();
+					}
+				}
+				try {
+					return method.invoke(connection, args);
+				} catch (java.lang.reflect.InvocationTargetException e) {
+					throw e.getCause();
+				}
+			});
+		}
+
+		private static <T> T proxy(Class<T> type, java.lang.reflect.InvocationHandler handler) {
+			return type.cast(Proxy.newProxyInstance(CutDriver.class.getClassLoader(), new Class<?>[] { type }, handler));
+		}
+	}
+
+	private void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		sqlTransaction("select", "SELECT * FROM T", SqlTransaction.AUTOCOMMIT_OFF);
+		var errors = new ArrayList<Supplier<SQLException>>();
+		errors.add(null);
+		errors.add(() -> new SQLNonTransientConnectionException("cut", "08000"));
+		errors.add(() -> new SQLException("cut", "08006"));
+		int rows = 0;
+		for (var error : errors) {
+			CutDriver.errorAtUse = error;
+			var kind = "cut" + errors.indexOf(error) + "-";
+			// without changes that wait for a COMMIT, the next query goes on with another connection
+			for (var before : List.of(List.of("insertEach"), List.of("insertEnd"), List.of("select"), List.of("insert", "commit"),
+					List.of("insert", "rollback"))) {
+				var name = kind + String.join("-", before);
+				for (var transaction : before) {
+					call("cut", false, transaction);
+				}
+				CutDriver.cut();
+				call("cut", false, "insertEach");
+				rows += before.get(0).equals("select") || before.contains("rollback") ? 1 : 2;
+				assertEquals(name, rows, count("T"));
+			}
+			for (var next : List.of("insert", "insertEach", "insertEnd", "select")) {
+				var name = kind + "open-" + next;
+				call("cut", false, "insert");
+				CutDriver.cut();
+				assertThrows(name, EngineException.class, () -> {
+					try {
+						call("cut", false, next);
+					} catch (RuntimeException e) {
+						throw e.getCause();
+					}
+				});
+				call("cut", false, "commit");
+				assertEquals(name, rows, count("T"));
+				call("cut", false, "insertEach");
+				assertEquals("the context is used again", ++rows, count("T"));
+			}
+		}
+	}
+
+	@Test(timeout = 60000) public void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpenWithRedis() throws Exception {
+		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
+	}
+
+	@Test(timeout = 60000) public void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpenWithoutRedis() throws Exception {
+		tomcatStore();
+		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
+	}
+
+	/** The steps of a scheduled sequence: internal requests, whose HTTP request never went through the filter. */
+	@Test(timeout = 30000) public void theScheduledSequencesGiveBackTheConnectionsOfTheirNamedContexts() throws Exception {
+		manualCommitProject();
+		for (int i = 0; i < 5; i++) {
+			var internal = new com.twinsoft.convertigo.engine.requesters.InternalHttpServletRequest();
+			new IncrRequester(internal, "scheduled", true, step -> transaction(step, "insertEach")).processRequest(new HashMap<String, Object>());
+		}
+		assertEquals(5, count("T"));
+		assertNoConnectionInUse(true);
+	}
+
+	private TestContextManager tomcatStore() throws Exception {
 		HttpSession session = new RequestScopedHttpSession(null, sessionId);
 		use(SessionStoreMode.tomcat, new SessionProvider() {
 			@Override public HttpSession getSession(HttpServletRequest request, boolean create) {
@@ -1571,6 +1901,11 @@ public class RedisContextSavedBeforeUnlockTest {
 		var tomcat = new TestContextManager(null);
 		tomcat.store(null);
 		Engine.theApp.contextManager = tomcat;
+		return tomcat;
+	}
+
+	@Test public void theTomcatStoreKeepsItsContextsInMemory() throws Exception {
+		var tomcat = tomcatStore();
 		var first = incr("tomcat", false);
 		var second = incr("tomcat", false);
 		assertSame("the same context object for the requests of the context", first, second);

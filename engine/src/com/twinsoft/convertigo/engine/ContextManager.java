@@ -330,8 +330,11 @@ public class ContextManager extends AbstractRunnableManager {
 					// in use by another request of the context, which evicts it: it must keep finding it meanwhile
 					continue;
 				}
-				manager.releaseSqlConnections(ctx);
-				manager.evictFromCache(ctx, false);
+				// another request that holds the context or waits for it takes it over, with its SQL connection
+				manager.ifNotLockedHere(contextId, () -> {
+					manager.releaseSqlConnections(ctx);
+					manager.evictFromCache(ctx, false);
+				});
 			}
 		} finally {
 			try {
@@ -343,23 +346,20 @@ public class ContextManager extends AbstractRunnableManager {
 
 	/**
 	 * Gives back the SQL connections of a context that the end of its request evicts: they would stay open until a garbage
-	 * collection. A transaction that still runs or is left open keeps its connection, and so does another request of this
-	 * instance that has just taken the context.
+	 * collection. A transaction that still runs or is left open keeps its connection.
 	 */
 	private void releaseSqlConnections(Context context) {
-		if (context.isAsync || context.getOpenedConnectors().stream().noneMatch(SqlConnector.class::isInstance)) {
+		if (context.isAsync) {
 			return;
 		}
-		ifNotLockedHere(context.contextID, () -> {
-			for (var connector : context.getOpenedConnectors()) {
-				if (connector instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
-					var closer = sqlConnector.detachConnection();
-					if (closer != null) {
-						Engine.execute(closer::clean);
-					}
+		for (var connector : context.getOpenedConnectors()) {
+			if (connector instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
+				var closer = sqlConnector.detachConnection();
+				if (closer != null) {
+					Engine.execute(closer::clean);
 				}
 			}
-		});
+		}
 	}
 
 	public void init() throws EngineException {
@@ -790,6 +790,22 @@ public class ContextManager extends AbstractRunnableManager {
 	private static final AutoCloseable NOOP_LOCK = () -> {
 	};
 
+	/** Only the release ends the renewal of the lock: asked too if Redis does not answer, the lock then expires by itself. */
+	private static void releaseRedisLock(RLock redisLock) {
+		if (redisLock == null) {
+			return;
+		}
+		boolean held = true;
+		try {
+			held = redisLock.isHeldByCurrentThread();
+		} catch (Exception e) {
+			Engine.logContextManager.debug("(ContextManager) Redis does not answer at the release of the lock of a context", e);
+		}
+		if (held) {
+			redisLock.unlock();
+		}
+	}
+
 	public AutoCloseable lockContext(Context context) {
 		if (context == null) {
 			return lockContext((String) null);
@@ -846,9 +862,7 @@ public class ContextManager extends AbstractRunnableManager {
 		final RLock finalRedisLock = redisLock;
 		return () -> {
 			try {
-				if (finalRedisLock != null && finalRedisLock.isHeldByCurrentThread()) {
-					finalRedisLock.unlock();
-				}
+				releaseRedisLock(finalRedisLock);
 			} catch (Exception ignore) {
 			} finally {
 				try {
@@ -968,9 +982,7 @@ public class ContextManager extends AbstractRunnableManager {
 		final RLock finalRedisLock = redisLock;
 		return () -> {
 			try {
-				if (finalRedisLock != null && finalRedisLock.isHeldByCurrentThread()) {
-					finalRedisLock.unlock();
-				}
+				releaseRedisLock(finalRedisLock);
 			} catch (Exception ignore) {
 			} finally {
 				try {
@@ -1217,9 +1229,12 @@ public class ContextManager extends AbstractRunnableManager {
 			synchronized (contextCreationMutex) {
 				context = get(contextID);
 				if (context == null && stored != null) {
-					context = stored;
-					context.storedAccessTime = context.lastAccessTime;
-					contexts.put(contextID, context);
+					stored.storedAccessTime = stored.lastAccessTime;
+					// a request that runs in this context may put its own copy back meanwhile: that one stays
+					context = contexts.putIfAbsent(contextID, stored);
+					if (context == null) {
+						context = stored;
+					}
 				}
 			}
 		}

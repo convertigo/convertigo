@@ -309,6 +309,14 @@ public abstract class GenericRequester extends Requester {
 					if (cacheRequest == null && this instanceof InternalRequester internalRequester) {
 						cacheRequest = internalRequester.getHttpServletRequest();
 					}
+					if (ConvertigoHttpSessionManager.isRedisMode() && !(inputData instanceof Context) && !isContainerContext) {
+						// while this request waited, another one may have read the same context again: only the copy that the
+						// manager holds is used, it has the SQL connection of the context
+						var held = Engine.theApp.contextManager.get(context.contextID);
+						if (held != null) {
+							context = held;
+						}
+					}
 					boolean requestCacheActive = ContextManager.isRequestContextCacheActive(cacheRequest);
 					boolean cachedAlready = false;
 					if (ConvertigoHttpSessionManager.isRedisMode() && requestCacheActive && !isContainerContext) {
@@ -423,7 +431,7 @@ public abstract class GenericRequester extends Requester {
 									shouldEvictFromCache || shouldSaveBeforeUnlock);
 						}
 						if (shouldEvictFromCache) {
-							if (!connectionOpened && !context.isAsync && inputData instanceof HttpServletRequest
+							if (!connectionOpened && !context.isAsync && !(inputData instanceof Context)
 									&& context.getConnector() instanceof SqlConnector sqlConnector && !sqlConnector.isOriginal()) {
 								// the next request of the context reads it from the store, without this connector: its
 								// connection would stay open until a garbage collection
