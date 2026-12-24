@@ -719,7 +719,7 @@ public class FlowStudioSupport {
 		if (!target.isEmpty()) {
 			var entity = targetEntity(targetDbo);
 			var targetLabel = entity == null ? targetName(targetDbo) + ", the requestable or the Flow this node names."
-					: entity.getVirtualPath().substring("entities.".length()) + ", the entity this component names.";
+					: entity.getVirtualPath().substring("entities.".length()) + ", the entity it names.";
 			var targetItems = menu.optJSONArray("items");
 			if (targetItems == null) {
 				targetItems = new JSONArray();
