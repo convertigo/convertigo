@@ -138,7 +138,7 @@
 </script>
 
 {#snippet property({ row, obj, defaultValue = undefined })}
-	<div class="min-w-0 flex-1" onfocusin={() => enableVariable(row)}>
+	<div class="min-w-0 flex-1">
 		{#if row.isFileUpload == 'true'}
 			<div class="layout-x-low">
 				<input
@@ -147,6 +147,7 @@
 					aria-label={row.name}
 					class="h-9 input-common px-3 text-sm"
 					bind:files={obj.files}
+					onclick={() => enableVariable(row)}
 					onchange={(event) => setVariableValue(row, obj, event.currentTarget.files?.[0] ?? '')}
 				/>
 				{#if row.isMultivalued != 'true'}
@@ -168,6 +169,7 @@
 				{defaultValue}
 				name={row.name}
 				actionsHorizontal={true}
+				onclick={() => enableVariable(row)}
 			/>
 		{/if}
 	</div>

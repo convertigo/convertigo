@@ -2199,6 +2199,27 @@ test('admin saves a scheduled element once when Save is clicked twice', async ({
 	expect(sent).toBe(1);
 });
 
+test('dashboard variables are not selected by moving the focus through them', async ({ page }) => {
+	await mockStudioServices(page);
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /Variables \(1\)/);
+	const input = page.locator('input[name="input"]');
+	const send = page.locator('.requestable-execution').getByText('0 selected');
+	await expect(send).toBeVisible();
+	await page.getByRole('button', { name: /Variables \(1\)/ }).focus();
+	for (let i = 0; i < 5 && !(await input.evaluate((e) => e === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+	}
+	await expect(input).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(send).toBeVisible();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.type('1');
+	await expect(send).toHaveCount(0);
+	await expect(page.getByText('1 selected')).toBeVisible();
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',

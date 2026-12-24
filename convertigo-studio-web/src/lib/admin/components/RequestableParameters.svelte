@@ -135,9 +135,8 @@
 												name={parameterName(variable)}
 												bind:value={() => value.val ?? '', (val) => (value.val = val)}
 												tooltip={variable.description || variable.comment}
-												onfocus={() => {
-													variable.send = true;
-												}}
+												onclick={() => (variable.send = true)}
+												oninput={() => (variable.send = true)}
 											/>
 											<Button
 												full={false}
@@ -156,9 +155,8 @@
 									name={parameterName(variable)}
 									bind:value={() => variable.val ?? '', (value) => (variable.val = value)}
 									tooltip={variable.description || variable.comment}
-									onfocus={() => {
-										variable.send = true;
-									}}
+									onclick={() => (variable.send = true)}
+									oninput={() => (variable.send = true)}
 								/>
 							{/if}
 						</div>
