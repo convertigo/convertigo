@@ -5037,6 +5037,53 @@ test('studio treats an empty legacy Flow binding as an editable literal', async 
 	});
 });
 
+test('studio shows the validation of a response with its requestable only', async ({ page }) => {
+	const other = `${projectName}.sq:OtherSequence`;
+	const state = createStudioState();
+	await mockStudioServices(page, { state });
+	await page.route('**/admin/services/projects.GetTestPlatform', (route) => {
+		const response = testPlatformResponse(state);
+		const sequences = response.admin.project.sequence;
+		sequences.push({ ...sequences[0], name: 'OtherSequence' });
+		return route.fulfill({ json: response });
+	});
+	await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		if (params.get('id') !== `${projectName}:sq`) return route.fallback();
+		const className = 'com.twinsoft.convertigo.beans.sequences.GenericSequence';
+		await route.fulfill({
+			json: {
+				children: [
+					treeNode(sequenceId, sequenceName, className, {}),
+					treeNode(other, 'OtherSequence', className, {})
+				]
+			}
+		});
+	});
+	await page.route('**/admin/services/studio.treeview.Schema', (route) =>
+		route.fulfill({ json: { valid: false, summary: 'Element input is not expected.' } })
+	);
+	await page.route(`**/projects/${projectName}/.*xml*`, (route) =>
+		route.fulfill({ contentType: 'text/xml', body: '<document><input/></document>' })
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Execution', exact: true }).click();
+	await page.locator('.requestable-execution').getByText('XML', { exact: true }).click();
+	await page.getByRole('button', { name: 'Execute' }).click();
+	await page.getByRole('button', { name: /^Validate this response/ }).click();
+	const validation = page.getByText('Element input is not expected.');
+	await expect(validation).toBeVisible();
+
+	await selectTreeNode(page, other);
+	await expect(page.locator('.requestable-execution')).toContainText('OtherSequence');
+	await expect(validation).toHaveCount(0);
+	await selectTreeNode(page, sequenceId);
+	await expect(validation).toBeVisible();
+});
+
 test('studio gives a value with dollar signs to the picker as it is', async ({ page }) => {
 	const value = "$$ $& $' $` {x}";
 	await mockStudioServices(page, { flowPicker: true });

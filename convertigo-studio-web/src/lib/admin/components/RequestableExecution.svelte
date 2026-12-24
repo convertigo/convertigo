@@ -1190,7 +1190,7 @@ console.log(await response.text());`;
 			</div>
 		{/if}
 
-		{#if validation && !responseView.loading}
+		{#if validation && responseKey === requestableKey && !responseView.loading}
 			<p
 				class={[
 					'requestable-execution__validation',
@@ -1224,7 +1224,7 @@ console.log(await response.text());`;
 				onSelectStep={onDebugStep}
 			/>
 		{/if}
-		{#if rawData && !responseView.loading}
+		{#if rawData && responseKey === requestableKey && !responseView.loading}
 			<details class="requestable-execution__raw">
 				<summary>
 					Connector data
