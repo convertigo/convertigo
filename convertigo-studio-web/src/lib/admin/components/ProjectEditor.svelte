@@ -232,10 +232,10 @@
 					if (
 						await modalYesNo.open({
 							title: 'Do you confirm saving?',
-							message: `Are will save ${len} propert${len > 1 ? 'ies' : 'y'}?`
+							message: `Save ${len} propert${len > 1 ? 'ies' : 'y'}?`
 						})
 					) {
-						await save();
+						await save({ keepRefused: true });
 					}
 				}}
 				onCancel={cancel}

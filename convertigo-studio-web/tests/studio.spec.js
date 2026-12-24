@@ -3292,6 +3292,69 @@ test('admin asks before an attachment replaces the unsaved changes of a FullSync
 	expect(saved).toEqual([]);
 });
 
+/**
+ * A button of the row of the project in the administration.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+function projectAction(page, name) {
+	return page
+		.locator(`tr[data-custom="${projectName}"]`)
+		.getByRole('button', { name, exact: true });
+}
+
+/**
+ * Opens the editor of the project in the administration, with two text properties.
+ * @param {import('@playwright/test').Page} page
+ */
+async function openProjectProperties(page) {
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				properties: Object.fromEntries(
+					['comment', 'version'].map((name) => [
+						name,
+						{
+							name,
+							category: 'Base properties',
+							class: 'java.lang.String',
+							value: `saved ${name}`,
+							originalValue: `saved ${name}`
+						}
+					])
+				)
+			}
+		})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Edit project configuration').click();
+	await expect(page).toHaveURL(new RegExp(`/admin/projects/${projectName}/$`));
+	const field = (/** @type {string} */ name) =>
+		page.locator(`tr[data-custom="${name}"]`).locator('input, textarea');
+	await expect(field('comment')).toHaveValue('saved comment');
+	return field;
+}
+
+test('admin keeps the properties typed when the server refuses to save them', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	await page.route('**/admin/services/studio.properties.Set', (route) =>
+		route.fulfill({ status: 500, json: { error: { message: 'The version is not valid' } } })
+	);
+	await field('comment').fill('typed comment');
+	await field('version').fill('typed version');
+	const read = page.waitForResponse('**/admin/services/studio.properties.Get');
+	await page.getByRole('button', { name: 'Save changes' }).first().click();
+	await expect(page.getByText('Save 2 properties?')).toBeVisible();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.getByText('The version is not valid').first()).toBeVisible();
+	await (await read).finished();
+	await page.waitForLoadState('networkidle');
+	await expect(field('comment')).toHaveValue('typed comment');
+	await expect(field('version')).toHaveValue('typed version');
+	await expect(page.getByRole('button', { name: 'Save changes' }).first()).toBeEnabled();
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

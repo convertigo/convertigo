@@ -97,6 +97,19 @@ describe('createDatabaseObjectProperties', () => {
 		expect(model.properties.map(({ value }) => value)).toEqual(['other', 'other']);
 	});
 
+	it('keeps the refused values when asked, to correct them', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties[0].value).toBe('typed');
+		expect(model.hasChanges).toBe(true);
+	});
+
 	it('clears validation on cancel, selection and replacement of the validated value', async () => {
 		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('before'));
 		const model = createDatabaseObjectProperties();

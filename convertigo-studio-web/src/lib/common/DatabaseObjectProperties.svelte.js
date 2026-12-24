@@ -147,11 +147,12 @@ export function createDatabaseObjectProperties() {
 	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void> }} options
 	 */
 	/**
-	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[] }} options
+	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[], keepRefused?: boolean }} options
 	 *  alsoIds: the other selected objects, which get the same properties when they are of the same type,
 	 *  as the properties of the Eclipse Studio for several selected objects, their name apart
+	 *  keepRefused: the values the engine refuses stay typed, to correct them
 	 */
-	async function save({ persist = true, onSaved, alsoIds = [] } = {}) {
+	async function save({ persist = true, onSaved, alsoIds = [], keepRefused = false } = {}) {
 		if (!valid) return false;
 		const changes = getChanges();
 		if (changes.length === 0) {
@@ -212,10 +213,12 @@ export function createDatabaseObjectProperties() {
 			return true;
 		}
 		if (id === saveId) {
-			// refused: its value comes back, unless another one was typed since
-			cancel(
-				changes.filter((property, index) => (property.value ?? '') === submitted[index].value)
-			);
+			if (!keepRefused) {
+				// refused: its value comes back, unless another one was typed since
+				cancel(
+					changes.filter((property, index) => (property.value ?? '') === submitted[index].value)
+				);
+			}
 			onSelectionChange({ selectedValue: [saveId] });
 		}
 		return false;
