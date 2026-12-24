@@ -3533,6 +3533,21 @@ test('admin tells the keys available and an empty list of databases', async ({ p
 	await expect(page.locator('td[data-label="Available"]').first()).toHaveText(/5 +sessions/);
 });
 
+test('the console tells that its scripts could not be loaded and offers to reload', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const scripts = '**/_app/immutable/**/*.js';
+	await page.route(scripts, (route) => route.abort('connectionrefused'));
+	await page.goto('/admin/');
+	const notice = page.getByRole('alert');
+	await expect(notice).toContainText('This page could not be loaded');
+	await page.unroute(scripts);
+	await notice.getByRole('button', { name: 'Reload', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Symbols', exact: true })).toBeVisible();
+	await expect(notice).toHaveCount(0);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

@@ -9,6 +9,8 @@
 	let banner;
 	let leaving = false;
 	let missing = false;
+	// told by the application once it is displayed
+	let started = false;
 
 	function assetUrl(value) {
 		try {
@@ -80,10 +82,11 @@
 		}
 	}
 
-	function offerReload() {
+	/** Offers to reload the page, which is not displayed yet when starting is true. */
+	function offerReload(starting = false) {
 		if (banner) return;
 		if (!document.body) {
-			document.addEventListener('DOMContentLoaded', offerReload, { once: true });
+			document.addEventListener('DOMContentLoaded', () => offerReload(starting), { once: true });
 			return;
 		}
 		banner = document.createElement('aside');
@@ -98,6 +101,17 @@
 		reload.type = 'button';
 		reload.className = 'button-primary';
 		reload.textContent = 'Reload';
+		if (starting) {
+			message.textContent =
+				'This page could not be loaded. Check the connection to the server, then reload.';
+			reload.addEventListener('click', () => {
+				leaving = true;
+				location.reload();
+			});
+			banner.append(message, reload);
+			document.body.prepend(banner);
+			return;
+		}
 		function updateNotice() {
 			reload.disabled = recentlyReloaded();
 			message.textContent = reload.disabled
@@ -139,6 +153,9 @@
 		if (reload.disabled) window.setTimeout(updateNotice, cooldown);
 	}
 
+	const isImportError = (error) =>
+		/dynamically imported|Importing a module|module script/i.test(error?.message ?? '');
+
 	async function probe(url) {
 		if (pending.has(url.href) || pending.size >= 4 || navigator.onLine === false) return false;
 		pending.add(url.href);
@@ -166,6 +183,8 @@
 
 	async function report(error, useResourceTiming = false) {
 		try {
+			// nothing is displayed without the first scripts, whatever kept them from loading
+			if (!started && isImportError(error)) offerReload(true);
 			const results = await Promise.all(candidates(error, useResourceTiming).map(probe));
 			return results.some(Boolean);
 		} catch {
@@ -173,7 +192,12 @@
 		}
 	}
 
-	window.convertigoChunkRecovery = { report };
+	window.convertigoChunkRecovery = {
+		report,
+		started() {
+			started = true;
+		}
+	};
 	window.addEventListener(
 		'error',
 		(event) => {
@@ -182,10 +206,7 @@
 		true
 	);
 	window.addEventListener('unhandledrejection', (event) => {
-		const importError = /dynamically imported|Importing a module|module script/i.test(
-			event.reason?.message ?? ''
-		);
-		void report(event.reason, importError);
+		void report(event.reason, isImportError(event.reason));
 	});
 	window.addEventListener('vite:preloadError', (event) => {
 		void report(event.payload, true);

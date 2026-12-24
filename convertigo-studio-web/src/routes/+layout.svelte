@@ -19,7 +19,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { asset } from '$app/paths';
 	import { page } from '$app/state';
-	import { getContext, setContext } from 'svelte';
+	import { getContext, onMount, setContext } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	/** @type {{children?: import('svelte').Snippet}} */
@@ -121,6 +121,8 @@
 			authBootstrapped = true;
 		}
 	}
+
+	onMount(() => /** @type {any} */ (window).convertigoChunkRecovery?.started());
 
 	afterNavigate(({ shallow, type }) => {
 		if (shallow && type === 'goto') return;
