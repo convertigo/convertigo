@@ -1642,6 +1642,121 @@ test('admin keeps the days of a schedule written with their names when its hour 
 	await expect(cron).toHaveValue('0 0 8-9 ? * 3');
 });
 
+/**
+ * A button of the row of the project in the administration.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+function projectAction(page, name) {
+	return page
+		.locator(`tr[data-custom="${projectName}"]`)
+		.getByRole('button', { name, exact: true });
+}
+
+/**
+ * Opens the editor of the project in the administration, with two text properties.
+ * @param {import('@playwright/test').Page} page
+ */
+async function openProjectProperties(page) {
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				properties: Object.fromEntries(
+					['comment', 'version'].map((name) => [
+						name,
+						{
+							name,
+							category: 'Base properties',
+							class: 'java.lang.String',
+							value: `saved ${name}`,
+							originalValue: `saved ${name}`
+						}
+					])
+				)
+			}
+		})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Edit project configuration').click();
+	await expect(page).toHaveURL(new RegExp(`/admin/projects/${projectName}/$`));
+	const field = (/** @type {string} */ name) =>
+		page.locator(`tr[data-custom="${name}"]`).locator('input, textarea');
+	await expect(field('comment')).toHaveValue('saved comment');
+	return field;
+}
+
+test('admin keeps the properties typed when the server refuses to save them', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	let accepted = false;
+	/** @type {any[]} */
+	const sent = [];
+	await page.route('**/admin/services/studio.properties.Set', (route) => {
+		sent.push(JSON.parse(new URLSearchParams(route.request().postData() ?? '').get('props') ?? '[]'));
+		return route.fulfill(
+			accepted
+				? { json: { done: true } }
+				: { status: 500, json: { error: { message: 'The version is not valid' } } }
+		);
+	});
+	await field('comment').fill('typed comment');
+	await field('version').fill('typed version');
+	await page.getByRole('button', { name: 'Save changes' }).first().click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.getByText('The version is not valid').first()).toBeVisible();
+	accepted = true;
+	await field('version').fill('corrected version');
+	const save = page.getByRole('button', { name: 'Save changes' }).first();
+	await save.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(save).toBeDisabled();
+	expect(sent[1].map((/** @type {any} */ { name, value }) => [name, value])).toEqual([
+		['comment', 'typed comment'],
+		['version', 'corrected version']
+	]);
+});
+
+test('configuration keeps what is typed when the server refuses to save it', async ({ page }) => {
+	await mockStudioServices(page);
+	const property = {
+		name: 'NOTIFICATIONS_SMTP_HOST',
+		description: 'SMTP host',
+		type: 'Text',
+		value: 'old-host',
+		originalValue: 'old-host'
+	};
+	await page.route('**/configuration.List', (route) =>
+		route.fulfill({
+			json: { admin: { category: { name: 'Notifications', displayName: 'Notifications', property } } }
+		})
+	);
+	let accepted = false;
+	/** @type {string[]} */
+	const posts = [];
+	await page.route('**/configuration.Update', (route) => {
+		posts.push(route.request().postData() ?? '');
+		if (!accepted) {
+			return route.fulfill({ status: 500, json: { error: { message: 'Not saved' } } });
+		}
+		property.value = property.originalValue = 'new-host';
+		return route.fulfill({ json: { admin: { update: { status: 'ok' } } } });
+	});
+	await page.goto('/admin/config/_/');
+	const host = page.locator('[name="NOTIFICATIONS_SMTP_HOST"]');
+	const save = page.getByRole('button', { name: 'Save changes' });
+	await host.fill('new-host');
+	await save.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.getByText('Not saved').first()).toBeVisible();
+	accepted = true;
+	await save.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(save).toBeDisabled();
+	expect(posts).toHaveLength(2);
+	expect(posts[1]).toContain('new-host');
+	await expect(host).toHaveValue('new-host');
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',

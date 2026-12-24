@@ -234,7 +234,7 @@
 							message: `Are will save ${len} propert${len > 1 ? 'ies' : 'y'}?`
 						})
 					) {
-						await save();
+						await save({ keepRefused: true });
 					}
 				}}
 				onCancel={cancel}

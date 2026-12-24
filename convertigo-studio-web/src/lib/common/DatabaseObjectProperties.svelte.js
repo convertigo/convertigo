@@ -47,7 +47,8 @@ export function createDatabaseObjectProperties() {
 		);
 	}
 
-	async function onSelectionChange(e) {
+	/** Reads the properties of an object; with keepTyped, the values typed and not saved yet stay. */
+	async function onSelectionChange(e, keepTyped = false) {
 		const nextId = e.selectedValue[0];
 		const serial = ++selectionLoadSerial;
 		id = nextId;
@@ -59,6 +60,10 @@ export function createDatabaseObjectProperties() {
 			if (serial !== selectionLoadSerial || id !== nextId) {
 				return;
 			}
+			if (keepTyped && !res?.properties) {
+				return;
+			}
+			const typed = keepTyped ? getChanges() : [];
 			properties = Object.entries(res?.properties ?? {}).map(([k, p]) => {
 				const maskedString = p.isMasked === true && p.class === 'java.lang.String';
 				const value = maskedString ? undefined : p.value;
@@ -73,6 +78,13 @@ export function createDatabaseObjectProperties() {
 					category: normalizeCategory(p.category)
 				};
 			});
+			for (const { name, value, mode } of typed) {
+				const property = properties.find((candidate) => candidate.name === name);
+				if (property) {
+					property.value = value;
+					if ('mode' in property) property.mode = mode;
+				}
+			}
 		} finally {
 			if (serial === selectionLoadSerial && id === nextId) {
 				loading = false;
@@ -93,7 +105,8 @@ export function createDatabaseObjectProperties() {
 		return properties.filter(propertyChanged);
 	}
 
-	async function save() {
+	/** @param {{ keepRefused?: boolean }} options keepRefused: the values the engine refuses stay typed, to correct them */
+	async function save({ keepRefused = false } = {}) {
 		const changes = getChanges();
 		if (changes.length === 0) {
 			return true;
@@ -123,7 +136,8 @@ export function createDatabaseObjectProperties() {
 			return true;
 		}
 		if (id === saveId) {
-			onSelectionChange({ selectedValue: [saveId] });
+			// some of the values can be applied already
+			onSelectionChange({ selectedValue: [saveId] }, keepRefused);
 		}
 		return false;
 	}
@@ -144,7 +158,7 @@ export function createDatabaseObjectProperties() {
 		get loading() {
 			return loading;
 		},
-		onSelectionChange,
+		onSelectionChange: (e) => onSelectionChange(e),
 		cancel,
 		getChanges,
 		save

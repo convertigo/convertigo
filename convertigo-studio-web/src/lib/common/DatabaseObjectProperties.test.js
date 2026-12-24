@@ -29,6 +29,58 @@ function propertiesResponse(value) {
 }
 
 describe('createDatabaseObjectProperties', () => {
+	it('shows the values applied before a refused one', async () => {
+		const response = (/** @type {any} */ first) => ({
+			properties: {
+				First: { ...propertiesResponse(first).properties.Comment, name: 'first' },
+				Second: { ...propertiesResponse('old').properties.Comment, name: 'second' }
+			}
+		});
+		vi.mocked(call).mockResolvedValueOnce(response('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'applied';
+		model.properties[1].value = 'refused';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce(response('applied'));
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties.map(({ value }) => value)).toEqual(['applied', 'refused']);
+		model.cancel();
+		expect(model.properties.map(({ value }) => value)).toEqual(['applied', 'old']);
+	});
+
+	it('reads the object again after a refusal unless the values are kept', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		expect(await model.save()).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties[0].value).toBe('old');
+	});
+
+	it('keeps the refused values, to correct them', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties[0].value).toBe('typed');
+		expect(model.hasChanges).toBe(true);
+		// the same when the object cannot be read again
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Failed', isError: true });
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties[0].value).toBe('typed');
+	});
+
 	it('ignores property responses from stale selections', async () => {
 		const first = deferred();
 		const second = deferred();
