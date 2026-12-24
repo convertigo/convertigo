@@ -7,6 +7,8 @@ const normalizeLevel = (value) => String(value ?? '').toUpperCase();
  */
 export function toServerFilter(filters) {
 	return Object.entries(filters)
+		// Delta depends on the rows loaded in the browser.
+		.filter(([name]) => name !== 'Delta')
 		.map(([name, array]) => {
 			const field = name.toLowerCase();
 			const terms = array.flatMap(({ mode, value, not, sensitive, levels, disabled }) => {

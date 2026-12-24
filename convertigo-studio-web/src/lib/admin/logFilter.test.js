@@ -38,6 +38,14 @@ describe('toServerFilter', () => {
 		).toBe('message.includes("l\'erreur \\"C:\\\\temp\\"\\nsuite")');
 	});
 
+	it('keeps Delta on the client when copying filters to the server', () => {
+		const Delta = [{ mode: 'equals', value: '0ms' }];
+		expect(toServerFilter({ Delta })).toBe('');
+		expect(toServerFilter({ Delta, Level: [{ mode: 'level', levels: ['INFO'] }] })).toBe(
+			'level == "INFO"'
+		);
+	});
+
 	it('keeps the operators of the server out of the texts', () => {
 		const filter = toServerFilter({ Message: [{ mode: 'equals', value: 'stop and go or wait' }] });
 		expect(filter).toBe('message.toLowerCase() == "stop\\u0020and go\\u0020or wait"');

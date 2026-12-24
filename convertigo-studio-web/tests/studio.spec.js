@@ -2416,6 +2416,21 @@ test('configuration keeps pending edits when the server rejects the save', async
 	await expect(save).toBeEnabled();
 });
 
+test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.addInitScript(() => {
+		localStorage.setItem(
+			'admin.logs.filters',
+			JSON.stringify({ Delta: [{ mode: 'equals', value: '0ms', ts: 1 }] })
+		);
+	});
+	await page.goto('/admin/logs/_/');
+	await page.getByRole('button', { name: 'Server filter', exact: true }).click();
+	await page.getByRole('button', { name: 'Copy client filters' }).click();
+	await expect(page.getByPlaceholder('Server filter…')).toHaveValue('');
+	await expect(page.getByText('Delta filters apply only in the viewer.')).toBeVisible();
+});
+
 test.describe('dashboard rich comments', () => {
 	test.use({ locale: 'fr-FR' });
 	test('renders localized comments with Markdown, HTML, tables and safe links', async ({

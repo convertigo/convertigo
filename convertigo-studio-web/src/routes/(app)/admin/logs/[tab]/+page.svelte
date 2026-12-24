@@ -109,7 +109,9 @@
 	});
 
 	const filtersState = persistedState('admin.logs.filters', {}, { syncTabs: false });
+	/** @type {Record<string, any[]>} */
 	let filters = $derived(filtersState.current);
+	let hasDeltaFilter = $derived(filters.Delta?.some(({ disabled, value }) => !disabled && value));
 	let presetOpened = $state(false);
 
 	const tabs = {
@@ -488,6 +490,9 @@
 										if (e?.key == 'Enter') refreshLogs();
 									}}
 								/>
+								{#if hasDeltaFilter}
+									<p class="text-sm" role="status">Delta filters apply only in the viewer.</p>
+								{/if}
 							{/if}
 						</div>
 					</div>
