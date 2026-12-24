@@ -64,8 +64,8 @@ public class Delete extends XmlService {
 			String certificateName;
 
 			int i = 1;	  	
-			ArrayList<String> mappingsToDelete = new ArrayList<String>();
 			while ( (certificateName = (String)request.getParameter("certificateName_"+i)) != null) {
+				ArrayList<String> mappingsToDelete = new ArrayList<String>();
 				Iterator<Object> it = storesProperties.keySet().iterator();
 				while (it.hasNext()) {
 					String propertyName = (String) it.next();
