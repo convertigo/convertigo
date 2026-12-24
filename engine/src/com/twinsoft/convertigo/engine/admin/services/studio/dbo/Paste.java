@@ -179,7 +179,8 @@ public class Paste extends JSonService {
 									DboUtils.copyResult(result, response);
 									ids.put(result.getString("id"));
 									// next to an object, the next one follows the one just pasted
-									if (!"inside".equals(position) && FlowStudioSupport.positions(targetDbo).length() > 0
+									if (!"inside".equals(position) && (FlowStudioSupport.positions(targetDbo).length() > 0
+											|| targetDbo instanceof FlowVirtualObject target && FlowStudioSupport.isSourceBackedTarget(target))
 											&& DboUtils.findDbo(result.getString("id")) instanceof FlowVirtualObject pasted) {
 										targetDbo = pasted;
 										position = "after";

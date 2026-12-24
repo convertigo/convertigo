@@ -220,7 +220,7 @@ public class FlowStudioSupport {
 		return pasteVirtualClipboard(targetDbo, source, "inside");
 	}
 
-	/** @param position inside the target, else where its provider puts by default an object next to it or in it */
+	/** @param position inside the target, after it, else where its provider puts by default an object next to it or in it */
 	public static JSONObject pasteVirtualClipboard(DatabaseObject targetDbo, String source, String position) throws Exception {
 		return pasteVirtualClipboard(targetDbo, source, position, new FlowEngineBridge());
 	}
@@ -248,7 +248,10 @@ public class FlowStudioSupport {
 					.put("snapshotSourcePath", clipboard.optString("snapshotSourcePath"));
 			if (!"inside".equals(position)) {
 				// its provider puts it in the target, or after it when the target does not hold such an object
-				mutation.put("position", "auto").put("traits", clipboard.optJSONArray("traits"));
+				var itself = clipboard.optString("sourceMutationPath").equals(sourceMutationPath(target))
+						&& clipboard.optString("snapshotSourcePath").equals(sourcePath(target))
+						&& clipboard.optString("name").equals(target.getName());
+				mutation.put("position", itself || "after".equals(position) ? "after" : "auto").put("traits", clipboard.optJSONArray("traits"));
 			}
 			var projectionRoot = frontendProjectionRoot(target, sourcePath(target));
 			var response = applyProjectedSourceMutation(engine, target, sourcePath(target), mutation, bridge);
@@ -4470,7 +4473,8 @@ public class FlowStudioSupport {
 		return message.isBlank() ? error.optString("code", "Unknown error") : message;
 	}
 
-	private static boolean isSourceBackedTarget(FlowVirtualObject fvo) {
+	/** Whether an object is written in the source of a page or of a component. */
+	public static boolean isSourceBackedTarget(FlowVirtualObject fvo) {
 		var sourcePath = sourcePath(fvo);
 		var sourceMutationPath = sourceMutationPath(fvo);
 		return !sourcePath.isBlank() && !sourceMutationPath.isBlank() && sourceFlag(fvo, "sourceWritable");

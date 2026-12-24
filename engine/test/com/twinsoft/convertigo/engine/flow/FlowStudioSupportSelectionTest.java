@@ -328,8 +328,8 @@ public class FlowStudioSupportSelectionTest {
 				assertEquals("paste", mutation.optString("op"));
 				assertEquals("frontAst.children[0]", mutation.optString("from"));
 				assertEquals("effective source at copy time", mutation.optString("sourceSnapshot"));
-				// the place is only left to the provider when the user chose none
-				assertEquals(calls[0] == 1 ? "" : "auto", mutation.optString("position", ""));
+				// its own copy goes next to an object, not in the one that took its place
+				assertEquals(new String[] { "", "after", "auto", "after" }[calls[0] - 1], mutation.optString("position", ""));
 				try { return new JSONObject().put("ok", false).put("message", "Test rejection"); }
 				catch (Exception e) { throw new AssertionError(e); }
 			}
@@ -341,9 +341,13 @@ public class FlowStudioSupportSelectionTest {
 		assertEquals(1, calls[0]);
 		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), "auto", bridge).getBoolean("done"));
 		assertEquals(2, calls[0]);
+		clipboard.put("name", "previous");
+		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), "auto", bridge).getBoolean("done"));
+		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), "after", bridge).getBoolean("done"));
+		assertEquals(4, calls[0]);
 		clipboard.remove("sourceSnapshot");
 		assertFalse(FlowStudioSupport.pasteVirtualClipboard(target, clipboard.toString(), bridge).getBoolean("done"));
-		assertEquals(2, calls[0]);
+		assertEquals(4, calls[0]);
 	}
 
 	@Test
