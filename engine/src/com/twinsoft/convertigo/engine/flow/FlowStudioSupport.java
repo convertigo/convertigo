@@ -2105,7 +2105,8 @@ public class FlowStudioSupport {
 			var result = new JSONObject().put("done", done)
 					.put("id", done ? flowEngine.getFullQName() : "")
 					.put("selectionMutationPath", done ? response.optString("selectionMutationPath", "") : "")
-					.put("selectionVirtualPath", done ? response.optString("selectionVirtualPath", "") : "")
+					// a source just created is named by its node: its file alone may name its builder too
+					.put("selectionVirtualPath", done ? response.optString("selectionVirtualPath", response.optString("selectionPath", "")) : "")
 					.put("selectionSourcePath", done ? response.optString("selectionSourcePath", "") : "")
 					.put("error", done ? JSONObject.NULL : response.opt("error"));
 			return done ? withProjectedSelection(refreshEngineProjection(flowEngine, projectionRoot, result, topPath, "", bridge), projectionRoot) : result;

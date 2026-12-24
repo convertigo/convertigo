@@ -262,15 +262,20 @@ public class FlowStudioSupportSelectionTest {
 					assertTrue(parts[0], options.optBoolean("applyFallback", false));
 					assertEquals(parts[0], parts[1], options.optJSONObject("action").optString("targetPath"));
 					assertEquals(parts[0], parts[2], options.optJSONObject("action").optString("targetSlotId"));
-					try { return new JSONObject().put("ok", true).put("selectionSourcePath", "/fixture/routes/+page.flow.svelte"); }
+					try { return new JSONObject().put("ok", true).put("selectionSourcePath", "/fixture/routes/+page.flow.svelte")
+							.put("selectionPath", "frontends.svelte.routes.page"); }
 					catch (Exception e) { throw new AssertionError(e); }
 				}
 				@Override public JSONObject describeTree(FlowEngine owner) {
 					try {
 						var created = new JSONObject().put("name", "page").put("path", "frontends.svelte.routes.page")
 								.put("info", new JSONObject().put("sourcePath", "/fixture/routes/+page.flow.svelte").toString());
-						var tree = new JSONObject().put("name", "frontends").put("path", "frontends")
+						// the builder names the file of its first page too
+						var builder = new JSONObject().put("name", "svelte").put("path", "frontends.svelte")
+								.put("info", created.getString("info"))
 								.put("children", new org.codehaus.jettison.json.JSONArray().put(created));
+						var tree = new JSONObject().put("name", "frontends").put("path", "frontends")
+								.put("children", new org.codehaus.jettison.json.JSONArray().put(builder));
 						return new JSONObject().put("children", new org.codehaus.jettison.json.JSONArray().put(tree));
 					} catch (Exception e) { throw new AssertionError(e); }
 				}
