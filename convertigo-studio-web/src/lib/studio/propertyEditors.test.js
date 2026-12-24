@@ -234,11 +234,12 @@ describe('Studio inline property picker', () => {
 			'@page.reason',
 			' @row.key.id ',
 			'@.orders_list.rows[0].total',
-			'@.a#b.c'
+			'@.a#b.c',
+			'@value'
 		]) {
 			expect(isTypedReference(text), text).toBe(true);
 		}
-		for (const text of ['@', '@anna', 'anna@page.org', '@page.', '@page.reason now', '', 12]) {
+		for (const text of ['@', 'anna@page.org', '@page.', '@page.reason now', '', 12]) {
 			expect(isTypedReference(text), String(text)).toBe(false);
 		}
 	});

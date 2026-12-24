@@ -224,6 +224,8 @@ export function createDatabaseObjectProperties() {
 					}
 				} else {
 					p.originalValue = value;
+					// the text of the reference it held before
+					delete p.valueText;
 				}
 				if ('mode' in p) {
 					p.originalMode = mode;

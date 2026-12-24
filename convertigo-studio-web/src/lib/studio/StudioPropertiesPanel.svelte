@@ -494,7 +494,8 @@
 		const typed = typedLiterals.get(row);
 		return (
 			flowLiteralBinding(row?.value) != null ||
-			(isShownReference(row) && flowBindingLiteralType(row) === 'text') ||
+			((isShownReference(row) || isTypedReference(row?.value)) &&
+				flowBindingLiteralType(row) === 'text') ||
 			// a reference being typed stays in its field until it is applied
 			(typed?.original === row?.originalValue && String(typed?.text ?? '').trim() === row?.value)
 		);

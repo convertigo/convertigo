@@ -6063,6 +6063,8 @@ test('a bound property shows its reference in its field, which changes it as the
 	const flowPickerRequests = [];
 	await mockStudioServices(page, { propertyUpdates, flowPickerRequests, flowPicker: true });
 	await page.route('**/admin/services/studio.properties.Get', (route) => {
+		// the properties are not read again yet
+		if (propertyUpdates.length) return;
 		const response = flowPropertiesResponse();
 		Object.assign(response.properties.text, {
 			value: JSON.stringify({
@@ -6095,6 +6097,12 @@ test('a bound property shows its reference in its field, which changes it as the
 	await expect.poll(() => propertyUpdates.length).toBe(1);
 	expect(flowPickerRequests).toHaveLength(0);
 	expect(JSON.parse(propertyUpdates[0].get('props') ?? '[]')[0]?.value).toBe('@page.reason');
+	await expect(apply).toBeDisabled();
+	await expect(field).toBeEnabled();
+	// the reference it held before is a change again
+	await field.fill('@page.note');
+	await expect(apply).toBeEnabled();
+	await expect(field).toHaveValue('@page.note');
 });
 
 test('studio shows the validation of a response with its requestable only', async ({ page }) => {

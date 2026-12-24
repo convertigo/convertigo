@@ -152,8 +152,9 @@ export function flowBindingRowPreview(row) {
 }
 
 /**
- * Whether a typed text is a reference, as the source of a page writes one: @page.reason, @row.key.id,
- * @.orders_list.total. Stored as a literal, the page would show this text.
+ * Whether a typed text is a reference, as the source of a page writes one: `@page.reason`, `@row.key.id`,
+ * `@.orders_list.total`. Stored as a literal, the page would show this text. The provider of the page keeps as a
+ * text a single name (`@anna`) that is no value of the page.
  *
  * @param {any} text
  * @returns {boolean}
@@ -161,7 +162,9 @@ export function flowBindingRowPreview(row) {
 export function isTypedReference(text) {
 	return (
 		typeof text === 'string' &&
-		/^@(?:[A-Za-z_$][\w$]*)?(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])+$/.test(text.trim())
+		/^@(?:[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])*|(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])+)$/.test(
+			text.trim()
+		)
 	);
 }
 
