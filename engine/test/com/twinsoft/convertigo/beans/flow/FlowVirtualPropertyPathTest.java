@@ -140,12 +140,14 @@ public class FlowVirtualPropertyPathTest {
 		};
 		object.setDefinition("{\"props\":{\"key\":{\"id\":\"${input.id}\"},\"name\":\"Order\"}}");
 		object.setVirtualInfo("{\"propertyTexts\":{\"key\":\"{ id: input.id }\"},\"propertyDefinitions\":{"
-				+ "\"key\":{\"kind\":\"expression\",\"definitionPath\":\"props.key\"},\"name\":{\"kind\":\"template\",\"definitionPath\":\"props.name\"}}}");
+				+ "\"key\":{\"kind\":\"expression\",\"definitionPath\":\"props.key\"},"
+				+ "\"values\":{\"kind\":\"template\",\"definitionPath\":\"props.values\"},\"name\":{\"kind\":\"template\",\"definitionPath\":\"props.name\"}}}");
 		assertEquals("{ id: input.id }", object.getProjectedPropertyValue("key"));
 		assertEquals("Order", object.getProjectedPropertyValue("name"));
-		assertEquals("{\"id\":\"${input.id}\"}", object.storedText("key", "{ id: input.id }"));
-		assertEquals("{ ...input.row }", object.storedText("key", "{ ...input.row }"));
-		assertEquals("local.row", object.storedText("key", "local.row"));
-		assertEquals("the picker opens on a value being typed", "[1, 2", object.storedText("key", "[1, 2"));
+		assertEquals("{\"id\":\"${input.id}\"}", object.storedText("values", "{ id: input.id }"));
+		assertEquals("{ ...input.row }", object.storedText("values", "{ ...input.row }"));
+		assertEquals("local.row", object.storedText("values", "local.row"));
+		assertEquals("the picker opens on a value being typed", "[1, 2", object.storedText("values", "[1, 2"));
+		assertEquals("the picker of an expression edits the code", "{ id: input.id }", object.storedText("key", "{ id: input.id }"));
 	}
 }

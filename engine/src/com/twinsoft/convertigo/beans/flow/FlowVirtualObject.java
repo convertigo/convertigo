@@ -1077,8 +1077,15 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 		return expression == null ? invertedValue(definition, value) : expression;
 	}
 
-	/** The edited text of a property as the pickers read it: the stored form of an object or a list written as in the code. */
+	/**
+	 * The edited text of a property as the pickers read it: the stored form of an object or a list written as in the
+	 * code. The picker of an expression edits this code itself.
+	 */
 	public String storedText(String key, String text) {
+		var definition = propertyDefinition(key);
+		if (definition != null && "expression".equals(definition.optString("kind"))) {
+			return text;
+		}
 		var stripped = text.strip();
 		if (stripped.startsWith("{") || stripped.startsWith("[")) {
 			try {
