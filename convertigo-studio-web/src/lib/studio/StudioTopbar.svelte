@@ -29,6 +29,20 @@
 		onTogglePanel,
 		onShowFlow
 	} = $props();
+
+	// a deep object keeps the names around it readable: the ones between are told on hover, and lead to the last of them
+	let shownBreadcrumbs = $derived.by(() => {
+		if (breadcrumbs.length < 8) {
+			return breadcrumbs;
+		}
+		const between = breadcrumbs.slice(1, -5);
+		const title = between.map(({ label }) => label).join(' > ');
+		return [
+			breadcrumbs[0],
+			{ id: between[between.length - 1].id, label: '…', title },
+			...breadcrumbs.slice(-5)
+		];
+	});
 </script>
 
 <header class="studio-topbar gap-low">
@@ -65,7 +79,7 @@
 
 	<nav class="studio-topbar__breadcrumb layout-x-low" aria-label="Selection path">
 		{#if breadcrumbs.length}
-			{#each breadcrumbs as item, index (item.id)}
+			{#each shownBreadcrumbs as item, index (item.id)}
 				{#if index > 0}
 					<Ico icon="mdi:chevron-right" size={3} />
 				{/if}

@@ -3885,7 +3885,12 @@
 	 * @param {string} id
 	 */
 	async function deleteTreeObject(id) {
-		const name = id.slice(Math.max(id.lastIndexOf('.'), id.lastIndexOf(':')) + 1);
+		const selected = selectedTrail.at(-1);
+		// as the tree shows it: a step by what it does, not by its name in the ids
+		const name =
+			selected && areEquivalentDboObjectIds(selected.id, id)
+				? selected.label
+				: id.slice(Math.max(id.lastIndexOf('.'), id.lastIndexOf(':')) + 1);
 		if (!window.confirm(`Delete "${name}"?`)) {
 			return;
 		}

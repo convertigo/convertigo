@@ -21,7 +21,6 @@
 		isNoopSiblingMove,
 		mutationDboContextIds,
 		objectCanRename,
-		objectNameFromId,
 		objectRenameValue,
 		parentObjectId,
 		performDboDrop,
@@ -704,8 +703,7 @@
 			return;
 		}
 		const previousId = node.id;
-		const name = objectNameFromId(previousId);
-		if (typeof window !== 'undefined' && !window.confirm(`Delete "${name}"?`)) {
+		if (typeof window !== 'undefined' && !window.confirm(`Delete "${label}"?`)) {
 			return;
 		}
 		deletingBusy = true;
