@@ -800,6 +800,10 @@ public class FlowStudioSupport {
 	 * or the Flow of its project that a flow.call runs or a component calls. Empty when it names none, or with a computed value.
 	 */
 	public static String targetName(DatabaseObject targetDbo) {
+		return targetName(targetDbo, false);
+	}
+
+	private static String targetName(DatabaseObject targetDbo, boolean implicitOnly) {
 		if (!(targetDbo instanceof FlowVirtualObject fvo) || fvo.getProject() == null) {
 			return "";
 		}
@@ -812,6 +816,7 @@ public class FlowStudioSupport {
 			var project = fvo.getProject().getName();
 			var requestable = props.opt(requestableProperty(fvo, props)) instanceof String value ? value.strip() : "";
 			if (!requestable.isEmpty()) {
+				if (implicitOnly) return "";
 				var qname = requestable.startsWith(".") ? project + requestable : requestable;
 				if (!qname.contains(".")) {
 					qname = project + "." + qname;
@@ -820,6 +825,7 @@ public class FlowStudioSupport {
 			}
 			var flow = "flow.call".equals(definition.optString("block", fvo.getVirtualType())) && props.opt("flow") instanceof String value
 					? value.strip() : "";
+			if (implicitOnly && !flow.isEmpty()) return "";
 			if (flow.isEmpty() && fvo.getVirtualInfoObject() instanceof JSONObject info && info.optString("calls").startsWith(".")) {
 				// a component says the Flow it calls when its properties name none
 				flow = info.optString("calls").substring(1);
@@ -876,6 +882,19 @@ public class FlowStudioSupport {
 				consumer.accept(node, name);
 			}
 		});
+	}
+
+	public static FlowVirtualObject implicitCaller(Project project, String target) throws Exception {
+		var callers = new ArrayList<FlowVirtualObject>();
+		var engine = project.getFlowEngine();
+		if (engine != null) {
+			walkNodes(engine, node -> {
+				if (callers.isEmpty() && target.equals(targetName(node, true))) {
+					callers.add(node);
+				}
+			});
+		}
+		return callers.isEmpty() ? null : callers.get(0);
 	}
 
 	private static void walkNodes(DatabaseObject root, java.util.function.Consumer<FlowVirtualObject> consumer) throws Exception {

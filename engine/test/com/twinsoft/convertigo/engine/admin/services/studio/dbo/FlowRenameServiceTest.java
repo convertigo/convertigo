@@ -7,21 +7,29 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 import jakarta.servlet.http.HttpServletRequest;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.flow.Flow;
+import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
+import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 
 public class FlowRenameServiceTest {
+	private static HttpServletRequest renameRequest(String id, String name, String update) {
+		var parameters = Map.of("id", id, "name", name, "update", update);
+		return (HttpServletRequest) Proxy.newProxyInstance(FlowRenameServiceTest.class.getClassLoader(),
+				new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> {
+			if (method.getName().equals("getParameter")) return parameters.get(args[0]);
+			throw new AssertionError(method.getName());
+		});
+	}
+
 	@Test public void webRenameUsesProviderCapabilityWithoutKnowingTheKind() throws Exception {
 		var target = new FlowVirtualObject() {
 			@Override public boolean isDefinitionWritable() { return true; }
 		};
 		target.setVirtualKind("provider.future-kind");
 		target.setVirtualInfo("{\"renameMutation\":{\"op\":\"provider.rename\"}}");
-		var parameters = Map.of("id", "project.old", "name", "after", "update", "UPDATE_NONE");
-		var request = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> {
-			if (method.getName().equals("getParameter")) return parameters.get(args[0]);
-			throw new AssertionError(method.getName());
-		});
+		var request = renameRequest("project.old", "after", "UPDATE_NONE");
 		var response = new JSONObject();
 		var service = new Rename() {
 			@Override protected DatabaseObject resolveTarget(String id) { return target; }
@@ -44,6 +52,49 @@ public class FlowRenameServiceTest {
 		target.setVirtualInfo("{}");
 		assertThrows(com.twinsoft.convertigo.engine.EngineException.class,
 				() -> service.getServiceResult(request, new JSONObject()));
+	}
+
+	@Test public void refusesToRenameAFlowThatAComponentCallsImplicitly() throws Exception {
+		var component = new FlowVirtualObject();
+		component.setName("orders");
+		component.setVirtualKind("node");
+		component.setVirtualType("EntityTable");
+		component.setDefinition("{\"props\":{\"entity\":\"Order\"}}");
+		component.setVirtualInfo("{\"calls\":\".EntityGateway\"}");
+		var engine = new FlowEngine() {
+			@Override public java.util.List<DatabaseObject> getFlowVirtualChildren() {
+				return java.util.List.of(component);
+			}
+		};
+		var project = new Project() {
+			@Override public String getName() { return "Shop"; }
+			@Override public FlowEngine getFlowEngine() { return engine; }
+		};
+		engine.setParent(project);
+		component.setParent(engine);
+		var flow = new Flow() {
+			@Override public Project getProject() { return project; }
+			@Override public String getQName() { return "Shop." + getName(); }
+			@Override public String getFlowSource() {
+				return "function EntityGateway() {}";
+			}
+			@Override public void setName(String name) throws com.twinsoft.convertigo.engine.EngineException {
+				assertEquals("The implicit call must be checked before changing the Flow.", "EntityGateway", name);
+				super.setName(name);
+			}
+		};
+		flow.setName("EntityGateway");
+		var service = new Rename() {
+			@Override protected DatabaseObject resolveTarget(String id) { return flow; }
+		};
+		for (var update : java.util.List.of("UPDATE_NONE", "UPDATE_LOCAL")) {
+			var request = renameRequest("Shop.sq:EntityGateway", "OrdersGateway", update);
+			var error = assertThrows(ServiceException.class, () -> service.getServiceResult(request, new JSONObject()));
+			assertTrue(error.getMessage().contains("EntityTable"));
+			assertTrue(error.getMessage().contains("orders"));
+			assertTrue(error.getMessage().contains("Keep this name"));
+		}
+		assertEquals("EntityGateway", flow.getName());
 	}
 
 	@Test public void aProjectThatDoesNotLoadDoesNotFailARenameAlreadyDone() throws Exception {

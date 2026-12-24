@@ -31,6 +31,7 @@ import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.RequestableObject;
+import com.twinsoft.convertigo.beans.core.Sequence;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.variables.RequestableVariable;
@@ -42,6 +43,7 @@ import com.twinsoft.convertigo.engine.admin.services.at.ServiceDefinition;
 import com.twinsoft.convertigo.engine.admin.services.at.ServiceParameterDefinition;
 import com.twinsoft.convertigo.engine.admin.services.studio.ngxbuilder.BuilderUtils;
 import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
+import com.twinsoft.convertigo.engine.util.StringUtils;
 
 @ServiceDefinition(
 		name = "Rename",
@@ -168,6 +170,9 @@ public class Rename extends JSonService {
 				String oldName = dbo.getName();
 				
 				var target = (dbo instanceof RequestableVariable ? dbo.getParent() : dbo).getQName();
+				if (dbo instanceof Sequence && !oldName.equals(StringUtils.normalize(newName))) {
+					checkImplicitCalls(dbo.getProject(), target, update);
+				}
 				var input = dbo instanceof RequestableVariable && dbo.getParent() instanceof Flow flow
 						? FlowStudioSupport.inputNode(flow, oldName) : null;
 				
@@ -209,6 +214,25 @@ public class Rename extends JSonService {
 		response.put("ids", ids);
 	}
 
+	private static void checkImplicitCalls(Project own, String target, String update) throws Exception {
+		checkImplicitCalls(own, target);
+		if ("UPDATE_ALL".equals(update)) {
+			for (var name : Engine.theApp.databaseObjectsManager.getAllProjectNamesList(true)) {
+				if (!own.getName().equals(name)) {
+					checkImplicitCalls(projectForRename(name, target), target);
+				}
+			}
+		}
+	}
+
+	private static void checkImplicitCalls(Project project, String target) throws Exception {
+		var caller = project == null ? null : FlowStudioSupport.implicitCaller(project, target);
+		if (caller != null) {
+			throw new ServiceException(caller.getVirtualType() + " (" + caller.getFullQName() + ") implicitly calls "
+					+ target + ". Keep this name or change the component to use explicit calls before renaming.");
+		}
+	}
+
 	/**
 	 * Updates the nodes of the Flows and of the pages that name the renamed object, or that send it as an input.
 	 * @param target the former qualified name of the object, or the one of the requestable of a variable
@@ -224,13 +248,7 @@ public class Rename extends JSonService {
 		var end = dbo instanceof Connector ? "." : "";
 		var projects = Engine.theApp.databaseObjectsManager;
 		for (var name : "UPDATE_ALL".equals(update) ? projects.getAllProjectNamesList(true) : List.of(dbo.getProject().getName())) {
-			Project project = null;
-			try {
-				project = projects.getOriginalProjectByName(name);
-			} catch (Exception e) {
-				// as the references of the other objects: a project that does not load does not fail a rename already done
-				Engine.logEngine.warn("The project " + name + " does not load: its Flows were not read for the rename of " + dbo.getQName() + ".", e);
-			}
+			var project = projectForRename(name, target);
 			if (project != null && (dbo instanceof RequestableVariable
 					? FlowStudioSupport.renameSentInput(project, target, oldName, dbo.getName())
 					: FlowStudioSupport.renameTarget(project, target + end, dbo.getQName() + end))) {
@@ -238,6 +256,15 @@ public class Rename extends JSonService {
 			}
 		}
 		return changed;
+	}
+
+	private static Project projectForRename(String name, String target) {
+		try {
+			return Engine.theApp.databaseObjectsManager.getOriginalProjectByName(name);
+		} catch (Exception e) {
+			Engine.logEngine.warn("The project " + name + " does not load: its Flows were not read for the rename of " + target + ".", e);
+			return null;
+		}
 	}
 
 	protected DatabaseObject resolveTarget(String id) throws Exception {
