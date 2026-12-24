@@ -1141,6 +1141,16 @@ tasks.register('sqlAbortedTransactionTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'sqlAbortedTransactionTest' }
 
+tasks.register('sqlTransactionPoolTimeoutTest', JavaExec) {
+	group = 'verification'
+	description = 'A SQL transaction that waits for a free connection ends at its timeout, and every connection goes back to its pool.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.transactions.SqlTransactionPoolTimeoutTest'
+}
+tasks.named('check') { dependsOn 'sqlTransactionPoolTimeoutTest' }
+
 tasks.register('sqlCrudUiTest', JavaExec) {
 	group = 'verification'
 	description = 'SQL CRUD user interface generator: table metadata, type mapping and generated NGX objects.'

@@ -1122,6 +1122,10 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
         protected Thread callingThread;
         // Written by the calling thread (timeout, abort), read by this thread before each step.
         public volatile boolean bContinue = true;
+        /** The SQL connector whose connection was closed by the timeout of this thread. */
+        public volatile Connector timedOutConnector = null;
+        /** The last SQL connection opened by this thread. */
+        public java.sql.Connection openedConnection = null;
 		private RequestableThread inlineParent;
 		private volatile long deadlineNanos = Long.MAX_VALUE;
         private volatile long debuggerPauseStarted;

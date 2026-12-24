@@ -28,8 +28,10 @@ import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -43,6 +45,7 @@ import javax.naming.NamingException;
 import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.RequestableObject.RequestableThread;
 
 /**
  * The JDBC connections of the SQL connectors. A driver provided by the libraries of a project belongs to the generation
@@ -99,6 +102,8 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 		return jdbcUrl + separator + parameter + "=" + value;
 	}
 
+	private static final String POOL_PACKAGE = "org.apache.tomcat.dbcp.";
+
 	private static Class<?> dataSourceCls = null;
 	private static Method dataSourceClose = null;
 	private static Method dataSourceSetDriverClassLoader = null;
@@ -131,6 +136,9 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 	/** Registered in DriverManager for the code of the projects that uses it, by generation. */
 	private final Map<String, List<Driver>> projectShims = new ConcurrentHashMap<>();
 	
+	/** By connector, that takes one connection at a time. */
+	private final Map<SqlConnector, Borrowing> borrowings = Collections.synchronizedMap(new IdentityHashMap<>());
+
 	public JdbcConnectionManager() {
 	}
 
@@ -433,6 +441,82 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 		return connector.getQName() + "\n" + (classLoader instanceof ProjectClassLoader generation ? generation.getId() : "");
 	}
 	
+	/** A thread that takes a connection from a pool, and waits for it when all of them are in use. */
+	private static class Borrowing {
+		private final Thread thread = Thread.currentThread();
+		private boolean interrupted = false;
+		private boolean over = false;
+
+		/** The pool itself waits, not a driver: an interrupted driver could close its connection or its database. */
+		private boolean isWaiting() {
+			if (thread.getState() != Thread.State.WAITING) {
+				return false;
+			}
+			for (var frame : thread.getStackTrace()) {
+				var name = frame.getClassName();
+				if (!name.startsWith("java.") && !name.startsWith("jdk.")) {
+					return name.startsWith(POOL_PACKAGE);
+				}
+			}
+			return false;
+		}
+
+		/** Ends the wait of the thread, now or if it is about to start. */
+		private synchronized void endWait() {
+			try {
+				while (!over) {
+					if (isWaiting()) {
+						interrupted = true;
+						thread.interrupt();
+					}
+					wait(20);
+				}
+			} catch (InterruptedException e) {
+				// nobody interrupts this thread
+			}
+		}
+
+		void startEndWait() {
+			var ender = new Thread(this::endWait, "End of the wait of " + thread.getName());
+			ender.setDaemon(true);
+			ender.start();
+		}
+
+		/** The interruption goes no further than the wait. */
+		synchronized void end() {
+			over = true;
+			notifyAll();
+			if (interrupted) {
+				Thread.interrupted();
+			}
+		}
+	}
+
+	/** A transaction that is over does not wait for a connection. It can still take a free one, for its late handlers. */
+	private Connection borrowConnection(SqlConnector connector, Object pool) throws Exception {
+		var borrowing = new Borrowing();
+		// known before the check: the end of the transaction either finds it, or is seen here
+		borrowings.put(connector, borrowing);
+		try {
+			if (Thread.currentThread() instanceof RequestableThread thread
+					&& (thread.timedOutConnector == connector || !thread.bContinue)) {
+				borrowing.startEndWait();
+			}
+			return (Connection) dataSourceGetConnection.invoke(pool);
+		} finally {
+			borrowings.remove(connector);
+			borrowing.end();
+		}
+	}
+
+	/** Ends the wait of a connector for a free connection of its pool. */
+	public void endWait(SqlConnector connector) {
+		var borrowing = borrowings.get(connector);
+		if (borrowing != null) {
+			borrowing.startEndWait();
+		}
+	}
+
 	public Connection getConnection(SqlConnector connector) throws Exception {
 		Connection connection;
 		Engine.logEngine.debug("(JdbcConnectionManager) Trying to get a SQL connection...");
@@ -467,7 +551,7 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 				Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
 				Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
 
-				connection = (Connection) dataSourceGetConnection.invoke(pool);
+				connection = borrowConnection(connector, pool);
 				Engine.logEngine.debug("(JdbcConnectionManager) pooled connection = " + connection);
 				Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
 				Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
