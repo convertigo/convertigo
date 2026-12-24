@@ -3785,13 +3785,15 @@
 		}
 		// an object pasted on itself goes next to it, or inside when the user chooses so, as the Eclipse
 		// Studio asks; another one goes inside the target, or next to it when the target cannot hold it.
-		// A step of a Flow always goes after the target step, without a question
+		// A step of a Flow always goes after the target step, without a question, as does an object that
+		// never holds one of its own kind: a connector, a sequence, a transaction, a variable…
 		/** @type {'sibling' | 'auto'} */
 		let position = 'auto';
 		if (
 			content.kind === 'copy' &&
 			content.ids.length === 1 &&
 			content.ids[0] === target &&
+			!/\.(?:cn|pg|rf|sq|tc|tr|vr)[:~][^.:~]*$/.test(target) &&
 			!content.xml.includes('<flow-virtual-clipboard>')
 		) {
 			position = window.confirm(

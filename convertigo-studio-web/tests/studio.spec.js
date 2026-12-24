@@ -7456,10 +7456,18 @@ test('studio copies objects to the system clipboard and pastes the ones of anoth
 	await page.evaluate(() => {
 		/** @type {any} */ (window).testClipboard.text = 'some text';
 	});
+	/** @type {string[]} */
+	const questions = [];
+	page.on('dialog', (dialog) => {
+		questions.push(dialog.message());
+		void dialog.dismiss();
+	});
 	await page.getByRole('button', { name: `Actions for ${sequenceName}` }).click();
 	await page.getByRole('menuitem', { name: 'Paste' }).click();
 	await expect.poll(() => pasteRequests.length).toBe(2);
 	expect(pasteRequests[1].get('xml')).toContain('<convertigo clipboard="copy">');
+	// a sequence never holds another one: its copy goes next to it, without a question
+	expect(questions).toEqual([]);
 });
 
 async function expandTreeNode(page, nodeId) {
