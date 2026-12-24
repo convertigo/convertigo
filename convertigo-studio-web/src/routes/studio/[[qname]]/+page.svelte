@@ -2457,7 +2457,9 @@
 			actionId === 'frontbuilder.svelte.build' ||
 			actionId === 'frontbuilder.svelte.openBuilt'
 		) {
-			frontendPreview = { projectName: '', url: '', mode: 'production' };
+			if (frontendPreview.projectName === projectName) {
+				frontendPreview = { projectName: '', url: '', mode: 'production' };
+			}
 			dismissFrontendLaunchFailure(projectName);
 		}
 		if (result?.projects) {

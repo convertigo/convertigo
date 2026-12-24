@@ -4225,6 +4225,59 @@ test('studio exposes Flow actions through a touch menu and switches the iframe t
 	await expect(page.getByRole('menuitem', { name: /Stop dev mode/ })).toBeDisabled();
 });
 
+test('studio keeps Dev preview when another project stops its server', async ({ page }) => {
+	const otherProject = 'OtherProject';
+	const otherEngine = `${otherProject}.Engine`;
+	const otherBuilder = `${otherEngine}.frontends.svelte`;
+	const otherState = createStudioState({ contextMenuDevRunning: true });
+	await mockStudioServices(page, {
+		state: createStudioState({ closedProjects: [] }),
+		projects: [projectName, otherProject]
+	});
+	await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		const id = params.get('id');
+		if (id === otherProject) {
+			return route.fulfill({
+				json: { children: [treeNode(otherEngine, 'Engine', 'FlowEngine', { children: true })] }
+			});
+		}
+		if (id === otherEngine) {
+			return route.fulfill({
+				json: { children: [treeNode(otherBuilder, 'Other frontend', 'FlowVirtualObject')] }
+			});
+		}
+		return route.fallback();
+	});
+	await page.route('**/admin/services/studio.treeview.ContextMenu', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		if (params.get('id') !== otherBuilder) return route.fallback();
+		const menu = contextMenuResponse(new URLSearchParams({ id: frontendBuilderId }), otherState);
+		await route.fulfill({ json: { ...menu, id: otherBuilder } });
+	});
+	await page.route('**/admin/services/studio.treeview.ContextAction', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		if (params.get('id') !== otherBuilder) return route.fallback();
+		otherState.contextMenuDevRunning = false;
+		await route.fulfill({ json: contextActionResponse(params, otherState) });
+	});
+	await page.goto('/studio/');
+	await selectTreeNode(page, projectName);
+	await page.getByRole('radio', { name: 'Frontend' }).click();
+	await page.getByRole('radio', { name: 'Dev', exact: true }).click();
+	const preview = page.locator('iframe[title="StudioProject frontend"]');
+	const devUrl = /\/convertigo\/gw\/studio-test-ticket\/$/;
+	await expect(preview).toHaveAttribute('src', devUrl);
+
+	await expandTreeNode(page, otherProject);
+	await expandTreeNode(page, otherEngine);
+	await openTreeMenu(page, otherBuilder);
+	await page.getByRole('menuitem', { name: /Stop dev mode/ }).click();
+	await openTreeMenu(page, otherBuilder);
+	await expect(page.getByRole('menuitem', { name: /Stop dev mode/ })).toBeDisabled();
+	await expect(preview).toHaveAttribute('src', devUrl);
+});
+
 test('studio switches Prod and Dev directly from the frontend viewer toolbar', async ({ page }) => {
 	const state = createStudioState();
 	const contextActions = [];
