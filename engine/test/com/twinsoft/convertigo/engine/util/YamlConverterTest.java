@@ -1,6 +1,7 @@
 package com.twinsoft.convertigo.engine.util;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -11,6 +12,7 @@ import org.apache.log4j.Logger;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.w3c.dom.Element;
 
 import com.twinsoft.convertigo.engine.Engine;
 
@@ -41,5 +43,26 @@ public class YamlConverterTest {
 		assertTrue(Files.readString(sources.resolve("sequences/Main.yaml")).contains("main"));
 		assertFalse("an obsolete YAML source must be removed", Files.exists(obsolete));
 		assertArrayEquals("another project document must be kept unchanged", tagsContent, Files.readAllBytes(tags));
+	}
+
+	@Test
+	public void attributesOfSeveralLinesAreReadBack() throws Exception {
+		var project = folder.newFolder("Attributes").toPath();
+		var yaml = project.resolve("c8oProject.yaml").toFile();
+		var sources = Files.createDirectories(project.resolve("_c8oProject")).toFile();
+		for (String file : new String[] {"", " yaml_file=\"sequences/Main.yaml\""}) {
+			var document = XMLUtils.parseDOMFromString("<convertigo><bean yaml_key=\"Main [sequences.GenericSequence]\"" + file
+					+ " note=\"a&#10;b\"><first hint=\"c&#10; d\" other=\"e\">f&#10;g</first><second hint=\"&#10;h\"/></bean></convertigo>");
+
+			YamlConverter.writeYaml(document, yaml, sources);
+
+			var bean = (Element) YamlConverter.readYaml(yaml).getDocumentElement().getFirstChild();
+			assertEquals("a\nb", bean.getAttribute("note"));
+			var first = (Element) bean.getFirstChild();
+			assertEquals("c\n d", first.getAttribute("hint"));
+			assertEquals("e", first.getAttribute("other"));
+			assertEquals("f\ng", first.getTextContent());
+			assertEquals("\nh", ((Element) first.getNextSibling()).getAttribute("hint"));
+		}
 	}
 }

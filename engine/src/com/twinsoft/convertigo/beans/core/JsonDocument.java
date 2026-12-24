@@ -19,6 +19,8 @@
 
 package com.twinsoft.convertigo.beans.core;
 
+import java.util.regex.Pattern;
+
 import org.codehaus.jettison.json.JSONException;
 import org.codehaus.jettison.json.JSONObject;
 import org.w3c.dom.Element;
@@ -28,6 +30,9 @@ import com.twinsoft.convertigo.engine.EngineException;
 public class JsonDocument extends Document {
 
 	private static final long serialVersionUID = -158097183400259342L;
+
+	/** An escaped tab of the JSON text; an escaped backslash followed by t is source code and is kept */
+	private static final Pattern escapedTab = Pattern.compile("(?<!\\\\)((?:\\\\\\\\)*+)\\\\t");
 
 	transient protected JSONObject jsonDocument = new JSONObject();
 	
@@ -56,7 +61,8 @@ public class JsonDocument extends Document {
     	// store document
 		if (jsonDocument != null) {
     		try {
-				docdata = jsonDocument.toString(2).replace("\\n", "\\n\n").replace("\\t", "    ");
+				docdata = jsonDocument.toString(2).replace("\\n", "\\n\n");
+				docdata = escapedTab.matcher(docdata).replaceAll("$1    ");
 			} catch (JSONException e) {
 				docdata = jsonDocument.toString();
 			}

@@ -27,6 +27,10 @@ import com.twinsoft.convertigo.engine.enums.Visibility;
 
 public class VariableYamlTest {
 	@Rule public TemporaryFolder folder = new TemporaryFolder();
+	private static final List<String> SEVERAL_LINES = List.of("line 1\nline 2", "line 1\n\nline 3\n", "\n\nline 3", "\n",
+			"  line 1\n    line 2\n line 3", "    line 1\n    line 2", "it's: 1\n- →→: |\n'", "'\n''", "a\\nb\n\\t\tc",
+			"one line \u2028 with \u0085 separators", "🗏 not a file");
+
 	private Engine previousApp;
 	private Logger previousBeans, previousEngine;
 	private Path yaml;
@@ -110,6 +114,45 @@ public class VariableYamlTest {
 			assertEquals(value, loaded.getValueOrNull());
 			assertFalse(loaded.isTraceableProperty("value"));
 		}
+	}
+
+	@Test public void valuesOfSeveralLinesSurviveWithTheirMaskingMetadata() throws Exception {
+		for (Variable variable : variables()) {
+			for (int mask : List.of(0, Visibility.Logs.getMask())) {
+				variable.setName("ordinary");
+				variable.setVisibility(mask);
+				for (String value : SEVERAL_LINES) {
+					Object expected = variable.isMultiValued() ? List.of(value, "", "last") : value;
+					variable.setValueOrNull(expected);
+					write(variable);
+					var loaded = read();
+					assertEquals(variable.getClass().getSimpleName() + ", visibility " + mask, expected, loaded.getValueOrNull());
+					assertEquals(mask, loaded.getVisibility());
+				}
+			}
+		}
+	}
+
+	@Test public void maskedValuesOfSeveralLinesFromOlderExportsAreRead() throws Exception {
+		var variable = new RequestableVariable();
+		for (String value : List.of("line 1\nline 2", "  line 1\n line 2\n    line 3", "\nline 1\n\nline 2\n", "it's: 1\n- ↑traceable: true\n  '")) {
+			// the older engines wrote the text at the indentation of its attributes
+			boolean quoted = value.contains(": ");
+			String text = quoted ? "'" + value.replace("'", "''") + "'" : value;
+			Files.writeString(yaml, header(variable) + "  value: \n    - ↑traceable: false\n    - →→: |\n    "
+					+ text.replace("\n", "\n    ") + "\n  visibility: 1\n");
+			var loaded = read();
+			assertEquals(value, loaded.getValueOrNull());
+			assertEquals(Visibility.Logs.getMask(), loaded.getVisibility());
+			write(loaded);
+			assertEquals(value, read().getValueOrNull());
+		}
+	}
+
+	@Test public void anotherTextWithAWrongIndentationIsStillRefused() throws Exception {
+		Files.writeString(yaml, header(new RequestableVariable()) + "  value: \n    - item: \n      - ↑hint: x\n"
+				+ "      - →→: |\n        line 1\n      line 2\n    - item: z\n");
+		assertThrows(Exception.class, () -> YamlConverter.readYaml(yaml.toFile()));
 	}
 
 	@Test public void populatedVectorsKeepAllTheirValues() throws Exception {
