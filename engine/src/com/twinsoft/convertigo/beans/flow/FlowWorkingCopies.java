@@ -49,6 +49,26 @@ public final class FlowWorkingCopies {
 	private FlowWorkingCopies() {
 	}
 
+	/** Checks the working copies that a direct write to this file would bypass. */
+	public static boolean hasWorkingCopy(Project project, File file) throws EngineException, IOException {
+		var path = file.getCanonicalFile();
+		var engine = project.getFlowEngine();
+		var engineSource = engine != null && engine.isEngineSourceDirty() ? engine.getEngineSourceFile() : null;
+		if (engine != null && (engine.isSourceDirty(path.getPath())
+				|| engineSource != null && path.equals(engineSource.getCanonicalFile()))) {
+			return true;
+		}
+		for (var sequence : project.getSequencesList()) {
+			if (sequence instanceof Flow flow && flow.isFlowSourceDirty()) {
+				var source = flow.getFlowSourceFile();
+				if (source != null && path.equals(source.getCanonicalFile())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** The effective file view, including the sources still carried by their owner beans. */
 	public static FlowEngine.SourceChanges sourceChanges(FlowEngine owner) throws EngineException {
 		var writes = new LinkedHashMap<String, String>();

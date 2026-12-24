@@ -19,6 +19,7 @@ import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
+import com.twinsoft.convertigo.beans.flow.FlowWorkingCopies;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
 import com.twinsoft.convertigo.engine.admin.services.JSonService;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
@@ -113,6 +114,10 @@ public class Set extends JSonService {
 			}
 			// found before the write: another session that closes it meanwhile, or its load, cannot fail a file saved
 			var project = com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager.getOriginalProjectByName(id.split("/", 2)[0]);
+			if (project != null && FlowWorkingCopies.hasWorkingCopy(project, file)) {
+				throw new ServiceException("The file " + file.getName() + " has unsaved changes and must be saved in its own editor first."
+						+ " Use Save project, then reopen the file in Files.");
+			}
 			Files.writeString(file.toPath(), content, StandardCharsets.UTF_8);
 			// a source of the project written: its caches here and on the other instances of a shared workspace
 			FlowEngineBridge.sourceFilesWritten(project, java.util.List.of(file));

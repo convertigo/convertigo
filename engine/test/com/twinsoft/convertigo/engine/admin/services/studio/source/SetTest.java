@@ -17,6 +17,9 @@ import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 import org.codehaus.jettison.json.JSONArray;
 import org.codehaus.jettison.json.JSONObject;
@@ -27,9 +30,13 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import com.twinsoft.convertigo.beans.core.Project;
+import com.twinsoft.convertigo.beans.core.Sequence;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
+import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
+import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 
 public class SetTest {
@@ -43,6 +50,7 @@ public class SetTest {
 
 	private Project project;
 	private FlowEngine owner;
+	private Flow flow;
 	private FlowVirtualObject page;
 	private Path file;
 	private String path;
@@ -58,9 +66,12 @@ public class SetTest {
 		project = new Project() {
 			@Override public java.io.File getDirFile() { return directory; }
 			@Override public FlowEngine getFlowEngine() { return holder[0]; }
+			@Override public List<Sequence> getSequencesList() { return List.of(flow); }
 		};
 		owner = new FlowEngine() { @Override public Project getProject() { return project; } };
 		holder[0] = owner;
+		flow = new Flow() { @Override public Project getProject() { return project; } };
+		flow.setName("example");
 		page = new FlowVirtualObject() { @Override public Project getProject() { return project; } };
 		page.setVirtualKind("frontendPage");
 		page.setVirtualInfo(new JSONObject().put("sourcePath", path).put("sourceWritable", true)
@@ -152,34 +163,64 @@ public class SetTest {
 
 	@Test
 	public void aFileWrittenWhileItsProjectClosesIsSaved() throws Exception {
-		com.twinsoft.convertigo.engine.Engine.logEngine = com.twinsoft.convertigo.engine.Engine.logBeans = org.apache.log4j.Logger.getLogger("set-test");
-		var previous = com.twinsoft.convertigo.engine.Engine.theApp;
-		com.twinsoft.convertigo.engine.EnginePropertiesManager.initProperties();
-		com.twinsoft.convertigo.engine.Engine.theApp = new com.twinsoft.convertigo.engine.Engine();
 		var notes = file.resolveSibling("notes.txt");
 		Files.writeString(notes, "before");
-		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
-			@Override public Object getCompiledValue(Object value) { return value; }
-			// another session closes it once the file is written
-			@Override public Project getOriginalProjectByName(String name) {
-				try {
-					if ("after".equals(Files.readString(notes))) throw new IllegalStateException("closed");
-				} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-				return project;
-			}
-		};
-		var parameters = java.util.Map.of("id", "App/notes.txt", "content", "after", "revision", Get.sha256("before"));
-		var request = (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class },
-				(proxy, method, args) -> "getParameter".equals(method.getName()) ? parameters.get(args[0]) : null);
+		var response = writeFile(notes, name -> {
+			try {
+				if ("after".equals(Files.readString(notes))) throw new IllegalStateException("closed");
+			} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+			return project;
+		});
+		assertTrue(response.getBoolean("done"));
+		assertEquals(Get.sha256("after"), response.getString("revision"));
+		assertEquals("after", Files.readString(notes));
+	}
+
+	@Test
+	public void directWritesRefuseWorkingCopiesAndLeaveTheSavedFilesIntact() throws Exception {
+		var script = flow.getFlowSourceFile().toPath();
+		Files.createDirectories(script.getParent());
+		Files.writeString(script, "saved script");
+		var engine = script.getParent().resolveSibling("engine.yaml");
+		Files.writeString(engine, "saved engine");
+		flow.setFlowSource("draft script");
+		owner.setEngineSource("draft engine");
+		owner.setSource(path, EDITED);
+
+		for (var entry : Map.of(script, "saved script", engine, "saved engine", file, SAVED).entrySet()) {
+			var refused = assertThrows(ServiceException.class, () -> writeFile(entry.getKey(), name -> project));
+			assertTrue(refused.getMessage().contains("must be saved in its own editor"));
+			assertEquals(entry.getValue(), Files.readString(entry.getKey()));
+		}
+		assertEquals("draft script", flow.getFlowSource());
+		assertEquals("draft engine", owner.getEngineSource());
+		assertEquals(EDITED, owner.getSource(path));
+
+		owner.applySourceChanges(Map.of(), List.of(path));
+		assertThrows(ServiceException.class, () -> writeFile(file, name -> project));
+		assertEquals(SAVED, Files.readString(file));
+	}
+
+	private JSONObject writeFile(Path path, Function<String, Project> findProject) throws Exception {
+		var relative = project.getDirFile().toPath().relativize(path).toString().replace('\\', '/');
+		var parameters = Map.of("id", "App/" + relative, "content", "after", "revision", Get.sha256(Files.readString(path)));
+		var previous = Engine.theApp;
+		Engine.logEngine = Engine.logBeans = org.apache.log4j.Logger.getLogger("set-test");
+		EnginePropertiesManager.initProperties();
+		Engine.theApp = new Engine();
 		try {
+			Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+				@Override public Object getCompiledValue(Object value) { return value; }
+				@Override public Project getOriginalProjectByName(String name) { return findProject.apply(name); }
+			};
+			var request = (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class },
+					(proxy, method, args) -> "getParameter".equals(method.getName()) ? parameters.get(args[0]) : null);
 			var response = new JSONObject();
 			new Set().getServiceResult(request, response);
-			assertTrue(response.getBoolean("done"));
-			assertEquals(Get.sha256("after"), response.getString("revision"));
-			assertEquals("after", Files.readString(notes));
+			return response;
 		} finally {
-			com.twinsoft.convertigo.engine.Engine.theApp = previous;
+			Engine.theApp = previous;
 		}
 	}
 }
