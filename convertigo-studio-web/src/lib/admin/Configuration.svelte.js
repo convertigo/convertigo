@@ -33,8 +33,13 @@ let defValues = {
 
 let values = {
 	updateConfigurations: async (property) => {
-		await call('configuration.Update', { '@_xml': true, configuration: { property } });
-		await values.refresh();
+		const result = await call('configuration.Update', {
+			'@_xml': true,
+			configuration: { property }
+		});
+		if (result?.admin?.update?.status === 'ok') {
+			await values.refresh();
+		}
 	}
 };
 

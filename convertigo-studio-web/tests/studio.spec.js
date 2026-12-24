@@ -2395,6 +2395,27 @@ test('configuration only clears a stored password through Clear', async ({ page 
 	expect(posts[0]).toContain('key="NOTIFICATIONS_SMTP_PASSWORD" value=""');
 });
 
+test('configuration keeps pending edits when the server rejects the save', async ({ page }) => {
+	await openNotificationConfiguration(page);
+	const rejection = 'The configuration could not be saved.';
+	await page.route('**/configuration.Update', (route) =>
+		route.fulfill({
+			status: 500,
+			contentType: 'text/xml',
+			body: `<error><message>${rejection}</message></error>`
+		})
+	);
+	const host = page.locator('[name="NOTIFICATIONS_SMTP_HOST"]');
+	const save = page.getByRole('button', { name: 'Save changes' });
+	await host.fill('new-host');
+	await save.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.getByText(rejection, { exact: true })).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await expect(host).toHaveValue('new-host');
+	await expect(save).toBeEnabled();
+});
+
 test.describe('dashboard rich comments', () => {
 	test.use({ locale: 'fr-FR' });
 	test('renders localized comments with Markdown, HTML, tables and safe links', async ({
