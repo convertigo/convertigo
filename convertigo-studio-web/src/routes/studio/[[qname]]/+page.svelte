@@ -3275,6 +3275,21 @@
 	}
 
 	/**
+	 * A line of a file a search or the references found, shown in the code editor
+	 * @param {string} id
+	 * @param {number} line
+	 */
+	function openFileLine(id, line) {
+		selectedId = id;
+		editorTarget = { id, sourceDocument: true, serial: Date.now(), line };
+		if (profile === 'frontend') {
+			setFrontendResult('code');
+		} else {
+			setWorkPanel('code');
+		}
+	}
+
+	/**
 	 * @param {string} nextProfile
 	 */
 	function setProfile(nextProfile) {
@@ -4392,16 +4407,7 @@
 	<StudioSearchPanel
 		projectName={selectedProjectName}
 		onSelect={selectObject}
-		onSelectFile={(id, line) => {
-			// a line of a file a search found, shown in the code editor
-			selectedId = id;
-			editorTarget = { id, sourceDocument: true, serial: Date.now(), line };
-			if (profile === 'frontend') {
-				setFrontendResult('code');
-			} else {
-				setWorkPanel('code');
-			}
-		}}
+		onSelectFile={openFileLine}
 	/>
 {/snippet}
 
@@ -4586,6 +4592,7 @@
 		selectedId={viewSelectedId}
 		active={Boolean(dockVisible.references)}
 		onSelect={selectObject}
+		onSelectFile={openFileLine}
 	/>
 {/snippet}
 

@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.engine.admin.services.studio.treeview;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,8 +32,11 @@ import org.codehaus.jettison.json.JSONObject;
 
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.core.MobileApplication;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.core.ScreenClass;
+import com.twinsoft.convertigo.beans.core.Sequence;
+import com.twinsoft.convertigo.beans.core.Transaction;
 import com.twinsoft.convertigo.beans.core.UrlMappingOperation;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
 import com.twinsoft.convertigo.beans.ngx.components.ApplicationComponent;
@@ -96,7 +100,32 @@ public class References extends JSonService {
 		// the objects the selection requires are referenced from inside it
 		walk(selection, (source, target) -> requires.add(target.getProject(), target, source));
 
-		// the objects that use the selection are in any project
+		if (selection instanceof FlowVirtualObject object) {
+			// no reference resolves to such an object: its library tells what uses it, when it knows
+			var usages = FlowStudioSupport.objectUsages(object);
+			if (usages != null) {
+				response.put("usages", lines(object.getProject(), usages.optJSONArray("usages")));
+				response.put("others", lines(object.getProject(), usages.optJSONArray("others")));
+				var required = usages.optJSONArray("requires");
+				for (var i = 0; required != null && i < required.length(); i++) {
+					requires.add(object.getProject(), virtualObject(object.getProject(), required.getJSONObject(i)), object);
+				}
+			}
+			response.put("searched", usages != null);
+		} else {
+			addUsers(selection, usedBy);
+			response.put("searched", isReferable(selection));
+		}
+
+		response.put("object", node(selection));
+		response.put("requires", requires.toJson());
+		response.put("usedBy", usedBy.toJson());
+	}
+
+	/**
+	 * Adds the objects that use the selection, in any project.
+	 */
+	private static void addUsers(DatabaseObject selection, Section usedBy) throws Exception {
 		var dbom = Engine.theApp.databaseObjectsManager;
 		for (var projectName : dbom.getAllProjectNamesList()) {
 			Project project;
@@ -118,10 +147,44 @@ public class References extends JSonService {
 				addJavelinHandlers(project, screenClass, usedBy);
 			}
 		}
+	}
 
-		response.put("object", node(selection));
-		response.put("requires", requires.toJson());
-		response.put("usedBy", usedBy.toJson());
+	/**
+	 * @return whether the references searched here can name the object, or one it holds
+	 */
+	private static boolean isReferable(DatabaseObject dbo) {
+		return dbo instanceof Project || dbo instanceof Connector || dbo instanceof Transaction || dbo instanceof Sequence
+				|| dbo instanceof MobileApplication || dbo instanceof ApplicationComponent || dbo instanceof UISharedComponent
+				|| dbo instanceof UIActionStack || dbo instanceof ScreenClass;
+	}
+
+	/**
+	 * @return the usages a library found, each with the object that holds it, when it is known, and the id
+	 *         whose source has its line: the sequence or the page, with its working copy, else the file
+	 */
+	private static JSONArray lines(Project project, JSONArray usages) throws Exception {
+		var holders = new HashMap<String, DatabaseObject>();
+		for (var i = 0; usages != null && i < usages.length(); i++) {
+			var usage = usages.getJSONObject(i);
+			var file = usage.getString("file");
+			var key = usage.optString("path", file);
+			if (!holders.containsKey(key)) {
+				var flow = file.matches(".*/flows/[^/]+\\.flow\\.js") ? file.replaceAll(".*/|\\.flow\\.js$", "") : "";
+				holders.put(key, usage.has("path") ? virtualObject(project, usage)
+						: !flow.isEmpty() ? requestable(project.getName() + "." + flow)
+						: file.endsWith(".svelte") ? FlowStudioSupport.resolveFrontendSource(project.getName(), file) : null);
+			}
+			var holder = holders.get(key);
+			if (holder != null) {
+				usage.put("object", node(holder));
+			}
+			usage.put("id", holder == null ? project.getName() + "//" + file : holder.getQName(true));
+		}
+		return usages == null ? new JSONArray() : usages;
+	}
+
+	private static DatabaseObject virtualObject(Project project, JSONObject item) throws Exception {
+		return FlowStudioSupport.virtualObject(project.getFlowEngine(), item.optString("path"));
 	}
 
 	private interface ReferenceConsumer {

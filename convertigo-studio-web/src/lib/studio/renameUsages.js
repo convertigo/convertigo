@@ -36,3 +36,32 @@ export function usagesBySource(usages) {
 		lines: [...lines].map(([line, text]) => ({ line, text }))
 	}));
 }
+
+/**
+ * @typedef {{ id: string, name: string, type: string, icon: string }} UsageHolder
+ * @typedef {{ id: string, file: string, line?: number, text: string, path?: string, sure?: boolean, object?: UsageHolder }} ObjectUsage
+ */
+
+/**
+ * The usages of an object by what holds them: an object of the data model, or a source with its lines.
+ * @param {ObjectUsage[]} usages
+ * @returns {{ key: string, id: string, label: string, object?: UsageHolder, lines: ObjectUsage[] }[]}
+ */
+export function usagesByHolder(usages) {
+	/** @type {Map<string, { key: string, id: string, label: string, object?: UsageHolder, lines: ObjectUsage[] }>} */
+	const holders = new Map();
+	for (const usage of usages ?? []) {
+		const key = usage.path ?? usage.file;
+		const label = usage.path ? usage.text : sourceLabel(usage.file);
+		const holder = holders.get(key) ?? {
+			key,
+			id: usage.id,
+			label,
+			object: usage.object,
+			lines: []
+		};
+		if (usage.line) holder.lines.push(usage);
+		holders.set(key, holder);
+	}
+	return [...holders.values()];
+}

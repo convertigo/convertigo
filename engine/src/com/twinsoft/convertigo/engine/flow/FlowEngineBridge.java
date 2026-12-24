@@ -1199,6 +1199,19 @@ public class FlowEngineBridge {
 		}
 	}
 
+	/** What uses an object of the tree in the sources of its project, computed by the engine library. */
+	public JSONObject objectUsages(FlowEngine flowEngine, JSONObject options) throws EngineException {
+		try {
+			var engineQName = effectiveEngineQName(flowEngine);
+			var request = sourceRequest(baseRequest(engineQName, "", flowEngine.getQName(), null), flowEngine)
+					.put("projectDir", flowEngine.getProject() == null ? "" : flowEngine.getProject().getDirPath());
+			merge(request, options);
+			return invoke(engineQName, "objectUsages", request, null, null, null);
+		} catch (JSONException e) {
+			throw new EngineException("Unable to build FlowEngine usages request.", e);
+		}
+	}
+
 	public JSONObject contextAction(FlowEngine flowEngine, JSONObject options) throws EngineException {
 		try {
 			var engineQName = effectiveEngineQName(flowEngine);
@@ -3842,7 +3855,7 @@ public class FlowEngineBridge {
 		return switch (method) {
 		case "preload", "run", "analyze", "search", "resourceSearch", "resourceList", "resourceGet", "flowSourceGet", "flowSourceValidate",
 				"flowCodeGet", "flowCodeStatus", "flowCodeCheck", "flowCodeRg", "flowCodeRun", "flowCodeAnalyze", "blockCodeGet",
-				"blockCodeRg", "requestableList", "requestableSchema", "types" -> true;
+				"blockCodeRg", "requestableList", "requestableSchema", "types", "objectUsages" -> true;
 		// a menu tells what may be done and does none of it: the one of a frontend node, asked again each time as its
 		// state changes without a source (isCacheableMethod), leaves the kept responses and the walk of its project
 		case "contextMenu" -> true;

@@ -874,6 +874,36 @@ public class FlowStudioSupport {
 		}
 	}
 
+	/** What uses an object of a FlowEngine, as the engine library answers it; null when it does not know. */
+	public static JSONObject objectUsages(FlowVirtualObject object) {
+		try {
+			if (flowAuthoringRoot(object) instanceof FlowEngine flowEngine) {
+				var usages = new FlowEngineBridge().objectUsages(flowEngine, contextRequest(flowEngine, object));
+				return usages.optBoolean("ok") && usages.optBoolean("searched") ? usages : null;
+			}
+		} catch (Exception e) {
+			// an earlier library has no such operation
+			Engine.logEngine.debug("(FlowStudioSupport) Unable to read the usages of " + object.getVirtualPath(), e);
+		}
+		return null;
+	}
+
+	/** The object of a FlowEngine at a virtual path, reached by the objects that hold it only; null when there is none. */
+	public static FlowVirtualObject virtualObject(DatabaseObject holder, String path) throws Exception {
+		if (holder != null && !path.isEmpty()) {
+			for (var child : holder.getDatabaseObjectChildren()) {
+				if (child instanceof FlowVirtualObject object) {
+					var own = object.getVirtualPath();
+					var found = path.equals(own) ? object : !own.isEmpty() && path.startsWith(own + ".") ? virtualObject(object, path) : null;
+					if (found != null) {
+						return found;
+					}
+				}
+			}
+		}
+		return null;
+	}
+
 	/** The nodes of the Flows and of the FlowEngine of a project, with the object each one names. */
 	public static void walkTargets(DatabaseObject root, BiConsumer<FlowVirtualObject, String> consumer) throws Exception {
 		walkNodes(root, node -> {

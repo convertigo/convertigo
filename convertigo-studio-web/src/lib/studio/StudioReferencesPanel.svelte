@@ -4,6 +4,7 @@
 	import { call, getUrl } from '#lib/utils/service.js';
 	import { serviceErrorMessage } from '#lib/utils/serviceError.js';
 	import StudioEmptyState from './StudioEmptyState.svelte';
+	import StudioUsageList from './StudioUsageList.svelte';
 
 	/**
 	 * The references of the selected object, as the References view of the Eclipse Studio: what it requires
@@ -16,12 +17,13 @@
 	/** @type {{
 	 *  selectedId?: string,
 	 *  active?: boolean,
-	 *  onSelect?: (id: string) => void
+	 *  onSelect?: (id: string) => void,
+	 *  onSelectFile?: (id: string, line: number) => void
 	 * }}
 	 */
-	let { selectedId = '', active = false, onSelect } = $props();
+	let { selectedId = '', active = false, onSelect, onSelectFile } = $props();
 
-	/** @type {{ object: ReferenceNode, requires: ReferenceGroup[], usedBy: ReferenceGroup[] } | null} */
+	/** @type {{ object: ReferenceNode, requires: ReferenceGroup[], usedBy: ReferenceGroup[], searched?: boolean, usages?: import('./renameUsages.js').ObjectUsage[], others?: import('./renameUsages.js').ObjectUsage[] } | null} */
 	let references = $state.raw(null);
 	let loading = $state(false);
 	let error = $state('');
@@ -37,16 +39,25 @@
 	});
 
 	/**
+	 * Opens a line of the list, which stays: its lines are read one after the other.
+	 * @param {string} id
+	 * @param {number} line
+	 */
+	function openLine(id, line) {
+		loadedId = id;
+		onSelectFile?.(id, line);
+	}
+
+	/**
 	 * @param {string} id
 	 */
 	async function load(id) {
 		const current = ++serial;
 		loadedId = id;
 		if (id.includes('/')) {
-			// a file of a project is no object: nothing refers to it by name
-			references = null;
 			loading = false;
-			error = 'A file of a project has no references.';
+			references = null;
+			error = 'The Studio does not search what uses a file.';
 			return;
 		}
 		loading = true;
@@ -135,12 +146,24 @@
 				)}
 			</div>
 			<div>
-				{@render section(
-					`${references.object.name} is used by`,
-					references.usedBy,
-					'source',
-					'Nothing depends on this object.'
-				)}
+				{#if references.usages || (references.searched === false && !references.usedBy.length)}
+					<h3 class="studio-references__section">{references.object.name} is used by</h3>
+					<StudioUsageList
+						name={references.object.name}
+						usages={references.usages}
+						others={references.others}
+						searched={references.searched}
+						{onSelect}
+						onSelectFile={openLine}
+					/>
+				{:else}
+					{@render section(
+						`${references.object.name} is used by`,
+						references.usedBy,
+						'source',
+						'No use of it was found.'
+					)}
+				{/if}
 			</div>
 		</div>
 	{/if}

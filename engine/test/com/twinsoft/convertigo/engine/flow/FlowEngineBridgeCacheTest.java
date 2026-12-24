@@ -290,6 +290,13 @@ public class FlowEngineBridgeCacheTest {
 	}
 
 	@Test
+	public void theUsagesOfAnObjectAreReadAtEachSelectionWithoutLosingTheKeptResponses() throws Exception {
+		var invalidates = FlowEngineBridge.class.getDeclaredMethod("invalidatesMethodResponseCache", String.class, JSONObject.class);
+		invalidates.setAccessible(true);
+		assertFalse((boolean) invalidates.invoke(null, "objectUsages", new JSONObject()));
+	}
+
+	@Test
 	public void aChangeWrittenInAnotherFileProjectsTheTreeAgain() throws Exception {
 		var answer = new JSONObject().put("ok", true);
 		var bridge = new FlowEngineBridge() {
