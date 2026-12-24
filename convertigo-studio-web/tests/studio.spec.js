@@ -2168,6 +2168,37 @@ for (const { path, open, submit, file, service } of [
 	});
 }
 
+test('admin saves a scheduled element once when Save is clicked twice', async ({ page }) => {
+	await mockStudioServices(page);
+	let sent = 0;
+	let answers = false;
+	await page.route('**/admin/services/scheduler.*', async (route) => {
+		if (serviceName(route.request().url()) === 'scheduler.CreateScheduledElements') {
+			if (!answers) return route.fulfill({ status: 503 });
+			sent++;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		await route.fulfill({ json: { admin: {} } });
+	});
+	await page.goto('/admin/scheduler/');
+	await page.getByRole('button', { name: 'New Cron' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('input[name="name"]').fill('nightly');
+	// without an answer of the server, nothing typed is lost
+	const unanswered = page.waitForResponse('**/scheduler.CreateScheduledElements');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await unanswered;
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+	await expect(dialog.locator('input[name="name"]')).toHaveValue('nightly');
+	answers = true;
+	// the calls are not sent for a while after a silence of the server
+	await expect(async () => {
+		await dialog.getByRole('button', { name: 'Save' }).dblclick({ timeout: 3000 });
+		await expect(dialog).toHaveCount(0, { timeout: 3000 });
+	}).toPass();
+	expect(sent).toBe(1);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',
