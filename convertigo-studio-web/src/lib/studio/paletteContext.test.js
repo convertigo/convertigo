@@ -52,6 +52,18 @@ describe('Studio palette add target', () => {
 			resolvePaletteAdd(item, { id, fallbackFrom: explicitId }, undefined, explicitId, trail)
 		).toMatchObject({ item, parentId: id, label: 'to Commandes' });
 	});
+
+	it('adds to the advertised parent when the palette is revealed from a child', () => {
+		const outerCard = `${id}.structure.authoring_outerCard`;
+		const innerCard = `${outerCard}.authoring_innerCard`;
+		const text = { id: 'text' };
+		expect(
+			resolvePaletteAdd(text, { id: outerCard }, undefined, innerCard, [
+				{ id: outerCard, label: 'Outer card' },
+				{ id: innerCard, label: 'Inner card' }
+			])
+		).toEqual({ item: text, parentId: outerCard, position: 'inside', label: 'to Outer card' });
+	});
 });
 
 describe('Studio palette icon assets', () => {

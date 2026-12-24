@@ -228,9 +228,10 @@ function resolvePaletteAdd(item, context, place, selectedId, trail) {
 			label: `to ${addTarget.label}`
 		};
 	}
+	const targetId = place?.position ? context.fallbackFrom || context.id : context.id;
 	return {
 		item,
-		parentId: !place?.position && context.fallbackFrom ? context.id : '',
+		parentId: targetId === selectedId ? '' : targetId,
 		position: place?.position ?? 'inside',
 		label: palettePlaceLabel(context, place, trail)
 	};
