@@ -355,9 +355,10 @@ describe('A source tab with changes not applied', () => {
 			editorTabs: tabs(),
 			codeTabs: { activeKey: `${sequence}:comment` },
 			error: 'An older message',
-			call: vi.fn()
+			call: vi.fn(),
+			showAskedTab: (/** @type {string} */ key) => (env.codeTabs.activeKey = key)
 		};
-		await panelFunction('loadSourceDocument', env)(script, 0);
+		await panelFunction('loadSourceDocument', env)(script);
 		expect(env.call).not.toHaveBeenCalled();
 		expect(env).toMatchObject({ codeTabs: { activeKey: `${script}:source` }, error: '' });
 		expect(env.editorTabs[0]).toMatchObject({ content: 'typed', originalValue: 'read' });
@@ -383,7 +384,8 @@ describe('A source tab without changes, asked again', () => {
 			refreshSerial: 3,
 			selectedId: script,
 			call: vi.fn(() => new Promise((resolve) => (answer = resolve))),
-			selectObject: vi.fn()
+			selectObject: vi.fn(),
+			showAskedTab: (/** @type {string} */ key) => (env.codeTabs.activeKey = key)
 		};
 		for (const name of [
 			'normalizePropertyName',
@@ -404,7 +406,7 @@ describe('A source tab without changes, asked again', () => {
 		};
 		env.editorTabs.push(tab);
 		env.codeTabs.activeKey = tab.key;
-		const reading = panelFunction('loadSourceDocument', env)(script, 0);
+		const reading = panelFunction('loadSourceDocument', env)(script);
 		typing(tab);
 		answer({
 			content: 'stored',
@@ -469,6 +471,15 @@ describe('A source read slowly', () => {
 		expect(env.editorTabs).toHaveLength(1);
 	});
 
+	it('shows the line of the object selected last', async () => {
+		const { env, open, answer } = slowSource();
+		const first = open(script, 4, false);
+		const last = open(script, 9, false);
+		answer();
+		await Promise.all([first, last]);
+		expect(env.editorTabs[0].revealLine).toBe(9);
+	});
+
 	/** The panel with a source whose answer waits. */
 	function slowSource() {
 		/** @type {(value: any) => void} */
@@ -482,7 +493,8 @@ describe('A source read slowly', () => {
 			sourceLoads: {},
 			selectedId: script,
 			call: () => new Promise((resolve) => (resolveCall = resolve)),
-			selectObject: vi.fn()
+			selectObject: vi.fn(),
+			showAskedTab: (/** @type {string} */ key) => (env.codeTabs.activeKey = key)
 		};
 		for (const name of [
 			'normalizePropertyName',

@@ -7,7 +7,9 @@ import { browser } from '$app/env';
 export const codeTabs = $state({
 	/** @type {any[]} */
 	tabs: [],
-	activeKey: ''
+	activeKey: '',
+	/** the comparison shown last, and what the code editor was asked to show then */
+	compared: { serial: 0, over: '' }
 });
 let user = '';
 

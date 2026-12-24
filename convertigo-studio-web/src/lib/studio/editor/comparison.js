@@ -13,6 +13,10 @@ export function comparedTexts(diff) {
 	const before = [];
 	/** @type {string[]} */
 	const after = [];
+	// Git tells which side has no newline after its last line
+	let side = ' ';
+	let endsBefore = true;
+	let endsAfter = true;
 	for (const line of lines.slice(start)) {
 		const text = line.slice(1);
 		if (line.startsWith(' ')) {
@@ -22,7 +26,14 @@ export function comparedTexts(diff) {
 			before.push(text);
 		} else if (line.startsWith('+')) {
 			after.push(text);
+		} else if (line.startsWith('\\')) {
+			endsBefore &&= side === '+';
+			endsAfter &&= side === '-';
+			continue;
 		}
+		side = line[0];
 	}
+	if (before.length && endsBefore) before.push('');
+	if (after.length && endsAfter) after.push('');
 	return { before: before.join('\n'), after: after.join('\n') };
 }

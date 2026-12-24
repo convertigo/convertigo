@@ -76,6 +76,7 @@
 	 *  onMutationBusyChange?: (busy: boolean, handled?: boolean) => void,
 	 *  onSelectObject?: (id: string) => void,
 	 *  debugTarget?: { source: any, frame: any, serial: number } | null,
+	 *  comparison?: { key: string, name: string, path: string, label: string, diff: string, serial: number } | null,
 	 *  reloadProject?: { projectName: string, serial: number } | null,
 	 *  refreshSerial?: number
 	 * }}
@@ -312,14 +313,32 @@
 		});
 	});
 
-	let lastComparison = 0;
 	$effect(() => {
 		const asked = comparison;
-		if (asked && asked.serial !== lastComparison) {
-			lastComparison = asked.serial;
-			untrack(() => showComparison(asked));
+		if (asked) {
+			untrack(() => {
+				if (asked.serial !== codeTabs.compared.serial) {
+					codeTabs.compared = { serial: asked.serial, over: shownRequest() };
+					showComparison(asked);
+				}
+			});
 		}
 	});
+
+	/** @returns {string} what the selection asks the code editor to show */
+	function shownRequest() {
+		return `${selectedId}:${editorTarget?.serial ?? ''}`;
+	}
+
+	/**
+	 * Shows the tab the selection asks for, behind a comparison asked since this selection.
+	 * @param {string} key
+	 */
+	function showAskedTab(key) {
+		if (!activeTab?.key.startsWith('compare:') || codeTabs.compared.over !== shownRequest()) {
+			codeTabs.activeKey = key;
+		}
+	}
 
 	/**
 	 * Shows two versions of a file in their own tab, to read only.
@@ -574,6 +593,7 @@
 			if (
 				tab.id.split(/[.:/]/)[0] !== projectName ||
 				tab.content !== tab.originalValue ||
+				tab.key.startsWith('compare:') ||
 				(tab.sourceDocument && !COMPONENT_CODE.test(tab.id))
 			) {
 				continue;
@@ -636,7 +656,7 @@
 				existing.originalValue = persisted;
 				existing.stored = persisted;
 			}
-			codeTabs.activeKey = existing.key;
+			showAskedTab(existing.key);
 			if (select) selectObject(existing.id);
 			return;
 		}
@@ -660,7 +680,7 @@
 			language: getPropertyLanguage({ ...property, value: content }, objectId),
 			focused: false
 		});
-		codeTabs.activeKey = key;
+		showAskedTab(key);
 		if (select) selectObject(objectId);
 	}
 
@@ -688,38 +708,37 @@
 		const pending = sourceLoads[objectId];
 		if (pending) {
 			// another entry of the file selected while it loads: the last one is shown
-			pending.path = path || pending.path;
+			if (path || line) Object.assign(pending, { path, line });
 			pending.shownFor &&= shownFor;
 			return pending.load;
 		}
-		const request = { path, shownFor, load: Promise.resolve() };
+		const request = { path, line, shownFor, load: Promise.resolve() };
 		sourceLoads[objectId] = request;
-		request.load = loadSourceDocument(objectId, line, select, request);
+		request.load = loadSourceDocument(objectId, select, request);
 		try {
 			return await request.load;
 		} finally {
 			delete sourceLoads[objectId];
 		}
 	}
-	/** @param {string} objectId @param {number} line @param {boolean} select @param {{ path: string, shownFor: string }} entry the one to show */
+	/** @param {string} objectId @param {boolean} select @param {{ path: string, line: number, shownFor: string }} entry the one to show */
 	async function loadSourceDocument(
 		objectId,
-		line = 0,
 		select = true,
-		entry = { path: '', shownFor: '' }
+		entry = { path: '', line: 0, shownFor: '' }
 	) {
 		// a tab with changes not applied shows as it is: reading the source again would lose them
 		const changed = editorTabs.find(
 			(tab) => tab.sourceDocument && tab.id === objectId && tab.content !== tab.originalValue
 		);
 		if (changed) {
-			line ||= entry.path ? lineOfPath(changed.content, entry.path) : 0;
+			const line = entry.line || (entry.path ? lineOfPath(changed.content, entry.path) : 0);
 			if (line) {
 				changed.revealLine = line;
 				changed.revealSerial = Date.now();
 			}
 			error = '';
-			codeTabs.activeKey = changed.key;
+			showAskedTab(changed.key);
 			return;
 		}
 		// a source asked later replaces this one, which a slow answer must not bring back
@@ -743,12 +762,12 @@
 					response?.error?.message ?? response?.message ?? 'This source cannot be opened.'
 				);
 				// the reason shows in place of the editor, the open tabs stay in the strip
-				codeTabs.activeKey = '';
+				showAskedTab('');
 				return;
 			}
 			const displayName = String(response?.fileName ?? 'Flow source');
 			const relativePath = String(response?.relativePath ?? displayName);
-			line ||= entry.path ? lineOfPath(response.content, entry.path) : 0;
+			const line = entry.line || (entry.path ? lineOfPath(response.content, entry.path) : 0);
 			const key = createTabKey(objectId, `source:${relativePath}`);
 			closeUnfocusedEditorTabs(key);
 			const existing = editorTabs.find((tab) => tab.key === key);
@@ -761,7 +780,7 @@
 					existing.revealLine = line;
 					existing.revealSerial = Date.now();
 				}
-				codeTabs.activeKey = existing.key;
+				showAskedTab(existing.key);
 				return;
 			}
 			const content = String(response?.content ?? '');
@@ -782,7 +801,7 @@
 				focused: false,
 				...(line ? { revealLine: line, revealSerial: Date.now() } : {})
 			});
-			codeTabs.activeKey = key;
+			showAskedTab(key);
 			if (select) selectObject(objectId);
 		} catch (err) {
 			error = String(err instanceof Error ? err.message : err);

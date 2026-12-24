@@ -28,6 +28,8 @@
 				readOnly: true,
 				automaticLayout: true,
 				hideUnchangedRegions: { enabled: true },
+				// a change of indentation is a change, as in YAML
+				ignoreTrimWhitespace: false,
 				minimap: { enabled: false },
 				scrollBeyondLastLine: false,
 				wordWrap: 'on'

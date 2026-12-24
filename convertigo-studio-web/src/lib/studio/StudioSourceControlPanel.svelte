@@ -479,7 +479,6 @@
 	 */
 	async function toggleCommit(id) {
 		menu = '';
-		commitDiffPath = '';
 		if (commitOpen === id) {
 			commitOpen = '';
 			return;

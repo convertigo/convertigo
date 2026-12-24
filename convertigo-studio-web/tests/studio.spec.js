@@ -1297,6 +1297,68 @@ test.describe('source control of several projects', () => {
 		await expect(comparison).toHaveCount(0);
 	});
 
+	test('a commit of the history shows its files, and the changes of one of them', async ({
+		page
+	}) => {
+		await openSourceControl(page, {
+			commits: [
+				{ id: 'abcdef0', subject: 'Raise the limit', author: 'Ada', time: 1, parents: ['1234567'] }
+			],
+			commit: { body: 'Raise the limit', author: 'Ada', time: 1, parents: ['1234567'] },
+			files: [{ path: 'notes.txt', kind: 'modified' }],
+			diff: '@@ -1 +1 @@\n-  limit: 500\n+    limit: 500\n'
+		});
+		await page.getByRole('button', { name: 'History' }).click();
+		await page.getByRole('button', { name: 'Raise the limit' }).first().click();
+		await page.locator('.studio-git__commit-details .studio-git__file-name').click();
+		await expect(page.locator('.studio-comparison .editor.modified')).toContainText('limit: 500');
+		// a change of indentation is shown
+		await expect(page.locator('.studio-comparison .line-insert').first()).toBeVisible();
+	});
+
+	test('the changes asked for stay in front of the source of the selected object, until another is selected', async ({
+		page
+	}) => {
+		const flowId = `${projectName}.sq:Orders`;
+		await openSourceControl(page, {
+			changes: [{ path: 'notes.txt', kind: 'modified' }],
+			diff: '@@ -1 +1 @@\n-limit = 500\n+limit = 1000\n'
+		});
+		await page.route('**/admin/services/studio.treeview.Get*', (route) => {
+			const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+			const flows = ['Orders', 'Others'].map((name) => ({
+				...treeNode(`${projectName}.sq:${name}`, name, 'Flow'),
+				source: true
+			}));
+			return id === projectName ? route.fulfill({ json: { children: flows } }) : route.fallback();
+		});
+		let read = 0;
+		await page.route('**/admin/services/studio.source.Get*', async (route) => {
+			const name = new URLSearchParams(route.request().postData() ?? '').get('id')?.split(':')[1];
+			await route.fulfill({
+				json: {
+					content: `// source of ${name}`,
+					fileName: `${name}.flow.js`,
+					relativePath: `_flow/flows/${name}.flow.js`,
+					language: 'javascript'
+				}
+			});
+			read++;
+		});
+		await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+		await ensureTreeNodeExpanded(page, projectName);
+		await selectTreeNode(page, flowId);
+		await page.getByRole('tab', { name: 'Source control', exact: true }).click();
+		await page.getByRole('button', { name: 'notes.txt', exact: true }).click();
+		const comparison = page.locator('.studio-comparison');
+		await expect(comparison.locator('.editor.modified')).toContainText('limit = 1000');
+		await expect.poll(() => read).toBe(1);
+		await expect(page.locator('.studio-editor').getByRole('tab')).toHaveCount(2);
+		expect(await comparison.count()).toBe(1);
+		await selectProject(page, `${projectName}.sq:Others`);
+		await expect(page.getByText('// source of Others')).toBeVisible();
+	});
+
 	test('a file in conflict is staged only when it is asked for itself', async ({ page }) => {
 		/** @type {string[]} */
 		const questions = [];
