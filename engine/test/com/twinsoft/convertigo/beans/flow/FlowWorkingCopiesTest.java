@@ -128,6 +128,17 @@ public class FlowWorkingCopiesTest {
 	}
 
 	@Test
+	public void aFlowThatComesBackTakesTheSourceOfItsRemovedFile() throws Exception {
+		var directory = saved();
+		Files.delete(flowFile);
+		var restored = new Loaded(directory);
+		FlowWorkingCopies.restore(restored.project, Map.of("file:_flow/flows/probe.flow.js", "former flow"), Map.of());
+		assertEquals("former flow", restored.flow.getFlowSource());
+		assertEquals(Map.of("flow:probe", "former flow"), FlowWorkingCopies.of(restored.project));
+		Flow.projectUnloaded(restored.project);
+	}
+
+	@Test
 	public void aReplacedProjectStillGivesItsSourcesNotSavedToTheStudioWhichKeepsThem() throws Exception {
 		var directory = saved();
 		var removed = directory.toPath().resolve("_flow/frontbuilder/removed.flow.svelte");

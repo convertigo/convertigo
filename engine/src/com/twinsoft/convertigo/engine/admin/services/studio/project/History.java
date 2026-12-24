@@ -27,9 +27,13 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -40,6 +44,7 @@ import javax.xml.transform.stream.StreamResult;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.apache.commons.codec.digest.DigestUtils;
 import org.codehaus.jettison.json.JSONObject;
 import org.w3c.dom.Document;
 
@@ -86,13 +91,18 @@ public class History extends JSonService {
 	/**
 	 * @param xmlHash the hash of the XML alone: two states with the same one differ only by their Flow sources
 	 * @param flowSources the Flow sources changed and not saved, which are not in the XML of the project
+	 * @param savedSources the saved texts of the sources changed in this state or in one undone since: once
+	 *  they are saved again, the states before find their text here
 	 * @param model the last change of the entity model the state follows, which the Studio writes at once to its files
 	 */
-	private record State(String hash, String xmlHash, byte[] xml, Map<String, String> flowSources, int model) {
+	private record State(String hash, String xmlHash, byte[] xml, Map<String, String> flowSources,
+			Map<String, String> savedSources, int model) {
 		private long size() {
 			long size = xml.length;
-			for (var entry : flowSources.entrySet()) {
-				size += 2L * (entry.getKey().length() + entry.getValue().length());
+			for (var sources : List.of(flowSources, savedSources)) {
+				for (var entry : sources.entrySet()) {
+					size += 2L * (entry.getKey().length() + (entry.getValue() == null ? 0 : entry.getValue().length()));
+				}
 			}
 			return size;
 		}
@@ -101,6 +111,7 @@ public class History extends JSonService {
 	private static class ProjectHistory {
 		private final Deque<State> undo = new ArrayDeque<>();
 		private final Deque<State> redo = new ArrayDeque<>();
+		private final Set<String> known = new HashSet<>();
 		private WeakReference<Project> project = new WeakReference<>(null);
 
 		private boolean follows(Project project) {
@@ -110,6 +121,7 @@ public class History extends JSonService {
 		private void reset(Project project) {
 			undo.clear();
 			redo.clear();
+			known.clear();
 			this.project = new WeakReference<>(project);
 		}
 
@@ -118,13 +130,34 @@ public class History extends JSonService {
 		 * changes are compared to: a loaded project and a restored one write some values differently, as
 		 * the data of the NGX components.
 		 */
-		private void restored(Project project) throws Exception {
+		private void restored(Project project, Map<String, String> savedSources) throws Exception {
 			this.project = new WeakReference<>(project);
 			undo.pop();
-			undo.push(export(project));
+			var state = export(project);
+			know(state);
+			var saved = new TreeMap<>(state.savedSources);
+			saved.putAll(savedSources);
+			undo.push(new State(state.hash, state.xmlHash, state.xml, state.flowSources, saved, state.model));
+		}
+
+		/** Remembers the texts of a state, also once the state is undone or forgotten. */
+		private void know(State state) {
+			for (var texts : List.of(state.savedSources, FlowWorkingCopies.texts(state.flowSources))) {
+				texts.forEach((key, text) -> known.add(textId(key, text)));
+			}
+		}
+
+		/** Whether a source ever had this text here: another one was written outside the Studio. */
+		private boolean knows(String key, String text) {
+			return known.contains(textId(key, text));
+		}
+
+		private static String textId(String key, String text) {
+			return key + '\n' + (text == null ? "" : DigestUtils.sha256Hex(text));
 		}
 
 		private boolean push(State state) {
+			know(state);
 			var top = undo.peek();
 			if (top != null && top.model == state.model && top.hash.equals(state.hash)) {
 				return false;
@@ -180,27 +213,41 @@ public class History extends JSonService {
 				if (history.push(export(project))) {
 					history.redo.clear();
 				}
-				if (history.undo.size() > 1) {
+				var current = history.undo.peek();
+				var saved = new TreeMap<>(current.savedSources);
+				while (!done && history.undo.size() > 1) {
 					var previous = history.undo.stream().skip(1).findFirst().get();
-					// first, as it can be refused: the history then stays as it was
+					// the text of the oldest state is the one the states before had
+					saved.putAll(previous.savedSources);
+					if (previous.model == current.model && previous.xmlHash.equals(current.xmlHash)
+							&& FlowWorkingCopies.unsaved(project, previous.flowSources, saved, history::knows).equals(current.flowSources)) {
+						// the state just saved: nothing to undo in it
+						history.undo.pop();
+						continue;
+					}
+					// first, as it can be refused
 					FlowModelChanges.restore(project, new FlowEngineBridge(), previous.model);
-					var current = history.undo.pop();
+					history.undo.pop();
 					history.redo.push(current);
-					project = restore(project, current, history.undo.peek());
-					history.restored(project);
+					project = restore(project, current, previous, FlowWorkingCopies.unsaved(project, previous.flowSources, saved, history::knows));
+					history.restored(project, saved);
 					done = true;
+				}
+				if (!done) {
+					history.undo.clear();
+					history.undo.push(current);
 				}
 				break;
 			case "redo":
 				if (history.push(export(project))) {
 					history.redo.clear();
 				} else if (!history.redo.isEmpty()) {
-					var current = history.undo.peek();
+					var from = history.undo.peek();
 					FlowModelChanges.restore(project, new FlowEngineBridge(), history.redo.peek().model);
 					var state = history.redo.pop();
 					history.undo.push(state);
-					project = restore(project, current, state);
-					history.restored(project);
+					project = restore(project, from, state, state.flowSources);
+					history.restored(project, state.savedSources);
 					done = true;
 				}
 				break;
@@ -238,6 +285,7 @@ public class History extends JSonService {
 			digest.update((byte) 0);
 		}
 		return new State(HexFormat.of().formatHex(digest.digest()), xmlHash, bytes.toByteArray(), flowSources,
+				FlowWorkingCopies.savedTexts(project, flowSources.keySet()),
 				FlowModelChanges.current(project));
 	}
 
@@ -247,9 +295,9 @@ public class History extends JSonService {
 	 * of the state; otherwise it is loaded again in the state, with the Flow sources the state had not saved:
 	 * the project loaded again drops those of its previous objects.
 	 */
-	private static Project restore(Project current, State from, State state) throws Exception {
+	private static Project restore(Project current, State from, State state, Map<String, String> flowSources) throws Exception {
 		if (from != null && from.xmlHash.equals(state.xmlHash)) {
-			FlowWorkingCopies.replace(current, state.flowSources);
+			FlowWorkingCopies.replace(current, flowSources);
 			return current;
 		}
 		Document document;
@@ -258,7 +306,7 @@ public class History extends JSonService {
 		}
 		var previous = FlowWorkingCopies.of(current);
 		var project = Engine.theApp.databaseObjectsManager.restoreProject(current.getName(), document);
-		FlowWorkingCopies.restore(project, state.flowSources, previous);
+		FlowWorkingCopies.restore(project, flowSources, previous);
 		return project;
 	}
 }

@@ -165,6 +165,83 @@ public final class FlowWorkingCopies {
 		return copies;
 	}
 
+	/** @return the texts the saved files of some working copies have now, null for one without a file */
+	public static Map<String, String> savedTexts(Project project, Set<String> keys) throws EngineException {
+		var texts = new TreeMap<String, String>();
+		var flowEngine = project.getFlowEngine();
+		try {
+			for (var key : keys) {
+				if (key.startsWith(FLOW)) {
+					for (var sequence : project.getSequencesList()) {
+						if (sequence instanceof Flow flow && flow.getName().equals(key.substring(FLOW.length()))) {
+							texts.put(key, flow.getSavedFlowSource());
+						}
+					}
+				} else if (!key.equals(ENGINE) || flowEngine != null) {
+					var file = key.equals(ENGINE) ? flowEngine.getEngineSourceFile() : file(project, key);
+					texts.put(key.startsWith(REMOVED_FILE) ? FILE + key.substring(REMOVED_FILE.length()) : key,
+							file != null && file.isFile() ? Files.readString(file.toPath()) : null);
+				}
+			}
+		} catch (IOException e) { throw new EngineException("Unable to read a saved Flow source.", e); }
+		return texts;
+	}
+
+	/**
+	 * @param copies the working copies of a former state of the project
+	 * @param saved the saved texts it had of the sources that were changed since
+	 * @param known whether a source had a text in the states of the project: a file saved with another one was
+	 *  written outside them, and stays as it is
+	 * @return the working copies that give this state back over the files as they are now saved
+	 */
+	public static Map<String, String> unsaved(Project project, Map<String, String> copies, Map<String, String> saved,
+			java.util.function.BiPredicate<String, String> known) throws EngineException {
+		var kept = texts(copies);
+		var texts = new TreeMap<>(saved);
+		texts.putAll(kept);
+		var now = savedTexts(project, texts.keySet());
+		var current = texts(of(project));
+		var unsaved = new TreeMap<String, String>();
+		texts.forEach((key, text) -> {
+			if (Objects.equals(text, now.get(key)) || !known.test(key, now.get(key))
+					&& !(kept.containsKey(key) && current.containsKey(key))) {
+				return;
+			}
+			if (text != null) {
+				unsaved.put(key, text);
+			} else if (key.startsWith(FILE)) {
+				unsaved.put(REMOVED_FILE + key.substring(FILE.length()), now.get(key));
+			}
+		});
+		return ofFlows(project, unsaved);
+	}
+
+	/** @return the texts some working copies give to their sources, null for a removed file */
+	public static Map<String, String> texts(Map<String, String> copies) {
+		var texts = new TreeMap<String, String>();
+		copies.forEach((key, text) -> {
+			var removed = key.startsWith(REMOVED_FILE);
+			texts.put(removed ? FILE + key.substring(REMOVED_FILE.length()) : key, removed ? null : text);
+		});
+		return texts;
+	}
+
+	/** A Flow of the project, as one that was deleted, takes back the source of its file itself. */
+	private static Map<String, String> ofFlows(Project project, Map<String, String> copies) throws EngineException {
+		var result = new TreeMap<>(copies);
+		for (var sequence : project.getSequencesList()) {
+			var source = sequence instanceof Flow flow ? flow.getFlowSourceFile() : null;
+			if (source != null) {
+				var path = project.getDirFile().toPath().relativize(source.toPath()).toString().replace(File.separatorChar, '/');
+				var text = result.remove(FILE + path);
+				if (text != null) {
+					result.putIfAbsent(FLOW + sequence.getName(), text);
+				}
+			}
+		}
+		return result;
+	}
+
 	/** Writes in a folder the texts of the working copies of a project about to be lost, by kind as a Flow can have the name of a file. */
 	public static void write(Map<String, String> copies, File folder) throws IOException {
 		for (var copy : copies.entrySet()) {
@@ -181,8 +258,9 @@ public final class FlowWorkingCopies {
 	 * those of one of its states; the development viewer follows each frontend source that changes.
 	 * @param previous the working copies of the project before it was loaded again
 	 */
-	public static void restore(Project project, Map<String, String> copies, Map<String, String> previous)
+	public static void restore(Project project, Map<String, String> state, Map<String, String> previous)
 			throws EngineException {
+		var copies = ofFlows(project, state);
 		var flowEngine = project.getFlowEngine();
 		var files = new LinkedHashMap<String, String>();
 		var removals = new TreeMap<String, String>();
