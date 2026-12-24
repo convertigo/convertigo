@@ -126,10 +126,8 @@
 		toCalendarDate(today(getLocalTimeZone()))
 	]);
 	let times = $state([
-		toTime(now(getLocalTimeZone()).subtract({ minutes: 10 }))
-			.toString()
-			.replace('.', ','),
-		toTime(now(getLocalTimeZone())).toString().replace('.', ',')
+		timeText(now(getLocalTimeZone()).subtract({ minutes: 10 })),
+		timeText(now(getLocalTimeZone()))
 	]);
 
 	let startDate = $derived(dates[0].toString() + ' ' + times[0]);
@@ -170,16 +168,19 @@
 	function setDatesTimes(start, end) {
 		const range = [start, end];
 		dates = range.map(toCalendarDate);
-		times = range.map((date) => {
-			let time = toTime(date).toString().replace('.', ',');
-			return time.includes(',') ? time : time + ',000';
-		});
+		times = range.map(timeText);
 		presetOpened = false;
 	}
 
 	function normalizeTime(value) {
 		if (!value) return '';
-		return value.includes(',') ? value : value + ',000';
+		const [time, milliseconds = ''] = value.split(',');
+		return `${time},${milliseconds.padEnd(3, '0')}`;
+	}
+
+	/** The time of a date with its three digits of milliseconds: toString tells 270 as .27 */
+	function timeText(date) {
+		return normalizeTime(toTime(date).toString().replace('.', ','));
 	}
 
 	let timezone = $derived(Time.serverTimezone ? Time.serverTimezone : getLocalTimeZone());
