@@ -3505,6 +3505,34 @@ test('dashboard copies a request when its page is served over HTTP', async ({ pa
 	);
 });
 
+test('admin tells the keys available and an empty list of databases', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/fullsync/**', (route) =>
+		['fetch', 'xhr'].includes(route.request().resourceType())
+			? route.fulfill({ json: [] })
+			: route.fallback()
+	);
+	await page.route('**/admin/services/keys.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: [
+						{
+							name: 'Standard Edition',
+							keys: { key: [{ text: 'synthetic', value: '5', expiration: '0', expired: 'false' }] }
+						}
+					]
+				}
+			}
+		})
+	);
+	await page.goto('/admin/fullsync/');
+	await expect(page.getByText('Showing 0–0 of 0 databases')).toBeVisible();
+	await page.goto('/admin/keys/');
+	// the name of the cell on a narrow screen
+	await expect(page.locator('td[data-label="Available"]').first()).toHaveText(/5 +sessions/);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
@@ -5702,6 +5730,7 @@ test('studio edits a project reference by its parts', async ({ page }) => {
 
 	const dialog = page.getByRole('dialog', { name: 'Project name and remote URL' });
 	await expect(dialog.getByRole('combobox', { name: 'Project name' })).toHaveValue('lib_OAuth');
+	await expect(dialog).toContainText('<project name>=<git or http URL>[:path=…][:branch=…]');
 	await expect(dialog.getByRole('textbox', { name: 'Git branch' })).toBeDisabled();
 	await dialog
 		.getByRole('textbox', { name: 'Git or http URL' })
