@@ -119,8 +119,10 @@
 			kind,
 			connector,
 			name: source.name ?? '',
+			comment: source.comment,
 			variable: checkArray(source.variable).map((variable) => [
 				variable?.name,
+				variable?.comment,
 				variable?.value,
 				variable?.isMultivalued,
 				variable?.isMasked,
@@ -128,6 +130,7 @@
 			]),
 			testcase: checkArray(source.testcase).map((testcase) => [
 				testcase?.name,
+				testcase?.comment,
 				checkArray(testcase?.variable).map((variable) => [variable?.name, variable?.value])
 			])
 		});

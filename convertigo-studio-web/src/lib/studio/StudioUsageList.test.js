@@ -38,6 +38,6 @@ it('tells a doubtful line as such, and only this one', () => {
 it('does not tell an object unused when its usages are not searched', () => {
 	expect(show({ usages: [] })).toContain('No use of it was found');
 	const unknown = show({ searched: false });
-	expect(unknown).toContain('does not search');
+	expect(unknown).toContain('were not searched');
 	expect(unknown).not.toContain('No use of it');
 });

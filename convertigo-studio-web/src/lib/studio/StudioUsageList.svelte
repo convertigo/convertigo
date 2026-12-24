@@ -54,7 +54,7 @@
 {/snippet}
 
 {#if !searched}
-	<p>The Studio does not search what uses this kind of object.</p>
+	<p>The uses of this object were not searched.</p>
 {:else if !usages.length}
 	<p>No use of it was found in this project.</p>
 {/if}
