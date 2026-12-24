@@ -3267,6 +3267,31 @@ test('admin keeps the days of a schedule written with their names when its hour 
 	await expect(cron).toHaveValue('0 0 8-9 ? * 3');
 });
 
+test('admin asks before an attachment replaces the unsaved changes of a FullSync document', async ({
+	page
+}) => {
+	const saved = [];
+	await mockStudioServices(page);
+	await mockFullSync(page, { saved, document: { _id: 'doc', _rev: '1-a', title: 'saved' } });
+	await page.goto('/admin/fullsync/db/doc/');
+	const editor = page.locator('.doc-editor-shell .monaco-editor').first();
+	await expect(editor).toContainText('saved');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.type(' ');
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	const upload = page.getByRole('button', { name: 'Upload Attachment', exact: true });
+	await upload.click();
+	await expect(page.getByText('You have unsaved changes!')).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	await upload.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(1);
+	expect(saved).toEqual([]);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

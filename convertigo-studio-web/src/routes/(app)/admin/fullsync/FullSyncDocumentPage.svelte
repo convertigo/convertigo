@@ -220,6 +220,17 @@
 
 	async function openUploadModal(event) {
 		if (!database || isNewDocument || working || loadingDocument || uploadingAttachment) return;
+		if (
+			hasUnsavedChanges &&
+			!(await openFullSyncConfirmation(
+				modalYesNo,
+				event,
+				'You have unsaved changes!',
+				'Uploading an attachment reads the document again and discards them. Do you want to continue?'
+			))
+		) {
+			return;
+		}
 		uploadError = '';
 		uploadHasFile = false;
 		await uploadModal?.open({ event });
