@@ -5498,6 +5498,14 @@ test('studio edits a literal Flow binding directly without loading the picker', 
 		mode: 'literal',
 		value: 'Edited directly'
 	});
+
+	// a reference typed as in a source is one, not a text; its field stays while it is typed
+	await textProperty.getByRole('textbox').fill('');
+	await textProperty.getByRole('textbox').pressSequentially('@page.reason');
+	await expect(textProperty.getByRole('textbox')).toHaveValue('@page.reason');
+	await page.getByRole('button', { name: 'Apply', exact: true }).click();
+	await expect.poll(() => propertyUpdates.length).toBe(2);
+	expect(JSON.parse(propertyUpdates[1].get('props') ?? '[]')[0]?.value).toBe('@page.reason');
 });
 
 test('studio offers an editor beside a property only when it does more than its field', async ({

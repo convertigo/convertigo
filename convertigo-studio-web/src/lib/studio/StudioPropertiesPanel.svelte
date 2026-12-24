@@ -23,6 +23,7 @@
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
+		isTypedReference,
 		proposesValues,
 		SMART_TYPE_MODES,
 		writtenBooleanValues
@@ -503,7 +504,12 @@
 
 	/** @param {any} row */
 	function isLiteralFlowBinding(row) {
-		return flowLiteralBinding(row?.value) != null;
+		const typed = typedLiterals.get(row);
+		return (
+			flowLiteralBinding(row?.value) != null ||
+			// a reference being typed stays in its field until it is applied
+			(typed?.original === row?.originalValue && String(typed?.text ?? '').trim() === row?.value)
+		);
 	}
 
 	/**
@@ -528,11 +534,9 @@
 	 */
 	function setFlowBindingLiteralValue(row, value) {
 		const binding = parseFlowBinding(row?.value) ?? { mode: 'literal' };
-		row.value = JSON.stringify({
-			...binding,
-			mode: 'literal',
-			value: flowBindingLiteralInput(value, row)
-		});
+		row.value = isTypedReference(value)
+			? value.trim()
+			: JSON.stringify({ ...binding, mode: 'literal', value: flowBindingLiteralInput(value, row) });
 		typedLiterals.set(row, flowBindingLiteralTyped(value, row));
 	}
 

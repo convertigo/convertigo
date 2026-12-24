@@ -151,6 +151,20 @@ export function flowBindingRowPreview(row) {
 		: flowBindingPreview(row?.value);
 }
 
+/**
+ * Whether a typed text is a reference, as the source of a page writes one: @page.reason, @row.key.id,
+ * @.orders_list.total. Stored as a literal, the page would show this text.
+ *
+ * @param {any} text
+ * @returns {boolean}
+ */
+export function isTypedReference(text) {
+	return (
+		typeof text === 'string' &&
+		/^@(?:[A-Za-z_$][\w$]*)?(?:\.[A-Za-z_$][\w$]*(?:#[\w$-]+)?|\[\d+\])+$/.test(text.trim())
+	);
+}
+
 /** @param {any} value */
 function parseFlowBinding(value) {
 	try {

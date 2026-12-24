@@ -20,6 +20,7 @@ import {
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
 	isSmartSourceProperty,
+	isTypedReference,
 	proposesValues,
 	SMART_TYPE_MODES,
 	togglePropertyPickerTarget,
@@ -226,6 +227,20 @@ describe('Studio inline property picker', () => {
 		expect(flowBindingRowPreview(row)).toBe('@page.reason');
 		const other = JSON.stringify({ mode: 'source', source: { category: 'local', name: 'note' } });
 		expect(flowBindingRowPreview({ ...row, value: other })).toBe('local.note');
+	});
+
+	it('knows a typed reference from a text', () => {
+		for (const text of [
+			'@page.reason',
+			' @row.key.id ',
+			'@.orders_list.rows[0].total',
+			'@.a#b.c'
+		]) {
+			expect(isTypedReference(text), text).toBe(true);
+		}
+		for (const text of ['@', '@anna', 'anna@page.org', '@page.', '@page.reason now', '', 12]) {
+			expect(isTypedReference(text), String(text)).toBe(false);
+		}
 	});
 
 	it('takes the default of a property left alone as a literal, neither a reference nor a list', () => {
