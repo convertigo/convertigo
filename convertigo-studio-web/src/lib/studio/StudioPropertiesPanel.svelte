@@ -489,24 +489,12 @@
 		return row?.editorClass === 'flow-binding-editor';
 	}
 
-	/**
-	 * @param {any} value
-	 * @returns {Record<string, any> | null}
-	 */
-	function parseFlowBinding(value) {
-		try {
-			const binding = typeof value === 'string' ? JSON.parse(value) : value;
-			return binding && typeof binding === 'object' && !Array.isArray(binding) ? binding : null;
-		} catch {
-			return null;
-		}
-	}
-
 	/** @param {any} row */
 	function isLiteralFlowBinding(row) {
 		const typed = typedLiterals.get(row);
 		return (
 			flowLiteralBinding(row?.value) != null ||
+			(isShownReference(row) && flowBindingLiteralType(row) === 'text') ||
 			// a reference being typed stays in its field until it is applied
 			(typed?.original === row?.originalValue && String(typed?.text ?? '').trim() === row?.value)
 		);
@@ -518,14 +506,24 @@
 	 */
 	const typedLiterals = new WeakMap();
 
+	/**
+	 * a reference is a text as well, which its field shows and changes as the source writes it
+	 * @param {any} row
+	 */
+	function isShownReference(row) {
+		return !!row?.valueText && row.value === row.originalValue;
+	}
+
 	/** @param {any} row */
 	function flowBindingLiteralValue(row) {
-		return flowBindingLiteralFieldText(row, typedLiterals.get(row));
+		return isShownReference(row)
+			? row.valueText
+			: flowBindingLiteralFieldText(row, typedLiterals.get(row));
 	}
 
 	/** @param {any} row */
 	function flowBindingOriginalLiteralValue(row) {
-		return flowBindingLiteralText(row?.originalValue);
+		return row?.valueText || flowBindingLiteralText(row?.originalValue);
 	}
 
 	/**
@@ -533,7 +531,11 @@
 	 * @param {any} value
 	 */
 	function setFlowBindingLiteralValue(row, value) {
-		const binding = parseFlowBinding(row?.value) ?? { mode: 'literal' };
+		const binding = flowLiteralBinding(row?.value) ?? {};
+		if (row.valueText && value === row.valueText) {
+			row.value = row.originalValue;
+			return;
+		}
 		row.value = isTypedReference(value)
 			? value.trim()
 			: JSON.stringify({ ...binding, mode: 'literal', value: flowBindingLiteralInput(value, row) });

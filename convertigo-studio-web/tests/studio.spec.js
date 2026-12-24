@@ -6056,6 +6056,47 @@ test('studio treats an empty legacy Flow binding as an editable literal', async 
 	});
 });
 
+test('a bound property shows its reference in its field, which changes it as the source writes it', async ({
+	page
+}) => {
+	const propertyUpdates = [];
+	const flowPickerRequests = [];
+	await mockStudioServices(page, { propertyUpdates, flowPickerRequests, flowPicker: true });
+	await page.route('**/admin/services/studio.properties.Get', (route) => {
+		const response = flowPropertiesResponse();
+		Object.assign(response.properties.text, {
+			value: JSON.stringify({
+				mode: 'source',
+				source: { category: 'local', name: 'note', scopeId: 'home' },
+				path: []
+			}),
+			valueText: '@page.note'
+		});
+		return route.fulfill({ json: response });
+	});
+	await page.goto('/studio/');
+
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const field = page
+		.locator('.studio-properties__field')
+		.filter({ hasText: 'TEXT' })
+		.getByRole('textbox');
+	const apply = page.getByRole('button', { name: 'Apply', exact: true });
+	await expect(field).toHaveValue('@page.note');
+	await field.pressSequentially('s');
+	await field.press('Backspace');
+	await expect(field).toHaveValue('@page.note');
+	await expect(apply).toBeDisabled();
+	await field.fill('@page.reason');
+	await apply.click();
+	await expect.poll(() => propertyUpdates.length).toBe(1);
+	expect(flowPickerRequests).toHaveLength(0);
+	expect(JSON.parse(propertyUpdates[0].get('props') ?? '[]')[0]?.value).toBe('@page.reason');
+});
+
 test('studio shows the validation of a response with its requestable only', async ({ page }) => {
 	const other = `${projectName}.sq:OtherSequence`;
 	const state = createStudioState();
