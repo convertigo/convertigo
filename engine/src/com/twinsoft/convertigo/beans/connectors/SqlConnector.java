@@ -56,6 +56,7 @@ import org.w3c.dom.Element;
 import com.twinsoft.api.Session;
 import com.twinsoft.convertigo.beans.core.Connector;
 import com.twinsoft.convertigo.beans.core.ConnectorEvent;
+import com.twinsoft.convertigo.beans.core.RequestableObject.RequestableThread;
 import com.twinsoft.convertigo.beans.core.Transaction;
 import com.twinsoft.convertigo.beans.transactions.SqlTransaction;
 import com.twinsoft.convertigo.beans.transactions.SqlTransaction.SqlQueryInfos;
@@ -219,6 +220,25 @@ public class SqlConnector extends Connector {
 		return drivers;
 	}
 
+	/** The timeout of the current thread has closed the connection of this connector: its query must not be sent again. */
+	public boolean isTimedOut() {
+		return Thread.currentThread() instanceof RequestableThread thread && thread.timedOutConnector == this;
+	}
+
+	/**
+	 * A transaction may go on after its timeout, which closed its connection. The one found here then belongs to the next
+	 * transaction of the context, unless the late one opened it.
+	 */
+	private synchronized boolean isOfNextTransaction() {
+		return connection != null && isTimedOut() && ((RequestableThread) Thread.currentThread()).openedConnection != connection;
+	}
+
+	private void checkNotOfNextTransaction() throws EngineException {
+		if (isOfNextTransaction()) {
+			throw new EngineException("The transaction is over: its connector is used by the next one");
+		}
+	}
+
 	/**
 	 * Opens or reopens the connection to database.
 	 * 
@@ -227,6 +247,7 @@ public class SqlConnector extends Connector {
 	 * @throws EngineException if unable to retrieve a valid connection.
 	 */
 	public synchronized void open() throws ClassNotFoundException, SQLException, EngineException {
+		checkNotOfNextTransaction();
 		String text = "";
 
 		if (connection != null) {
@@ -273,6 +294,9 @@ public class SqlConnector extends Connector {
 		}
 
 		registerConnectionCleanup(connection);
+		if (Thread.currentThread() instanceof RequestableThread thread) {
+			thread.openedConnection = connection;
+		}
 
 		Engine.logBeans.debug("[SqlConnector] Open connection ("+connection.hashCode()+") on database " + logUrl(context, realJdbcURL));
 
@@ -298,6 +322,9 @@ public class SqlConnector extends Connector {
 	}
 
 	public synchronized void close() {
+		if (isOfNextTransaction()) {
+			return;
+		}
 		try {
 			if (connection != null) {
 				// A pooled HSQLDB file database stays open between transactions: shutting it down here closed it under
@@ -358,6 +385,7 @@ public class SqlConnector extends Connector {
 
 	public PreparedStatement prepareStatement(String sqlQuery, SqlQueryInfos sqlQueryInfos) throws SQLException, ClassNotFoundException, EngineException {
 		PreparedStatement preparedStatement = null;
+		checkNotOfNextTransaction();
 		if (transactionOpen && isClosed()) {
 			throw lostTransaction(null);
 		}
@@ -380,7 +408,7 @@ public class SqlConnector extends Connector {
 				throw lostTransaction(e);
 			}
 			//Retry once (the connector's connection may have been closed)
-			if (context.requestedObject.runningThread.bContinue) {
+			if (context.requestedObject.runningThread.bContinue && !isTimedOut()) {
 				Engine.logBeans.trace("[SqlConnector] An exception occured :" + e.getMessage());
 				Engine.logBeans.debug("[SqlConnector] Failure! Try again to prepare statement...");
 				try {

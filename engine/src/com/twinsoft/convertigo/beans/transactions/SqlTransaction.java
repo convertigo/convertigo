@@ -548,7 +548,7 @@ public class SqlTransaction extends TransactionWithVariables {
 		}
 		catch(Exception e) {
 			inError = true;
-			if (runningThread.bContinue) {
+			if (goesOn()) {
 				if (Engine.logBeans.isTraceEnabled()) {
 					Engine.logBeans.trace("(SqlTransaction) An exception occured :" + e.getMessage());
 				}
@@ -1138,7 +1138,7 @@ public class SqlTransaction extends TransactionWithVariables {
 			connector = ((SqlConnector) parent);
 			rollbackDone = false;
 
-			if (!runningThread.bContinue)
+			if (!goesOn())
 				return;
 
 			// We check variables and initialize queries if we have a change
@@ -1162,7 +1162,7 @@ public class SqlTransaction extends TransactionWithVariables {
 				// Prepare the query and retrieve its type
 				String query = prepareQuery(logHiddenValues, sqlQueryInfos);
 
-				if (!runningThread.bContinue)
+				if (!goesOn())
 					return;
 
 				// Execute the SELECT query
@@ -1210,7 +1210,7 @@ public class SqlTransaction extends TransactionWithVariables {
 
 							// append query results (resulset or update count)
 							do {
-								if (!runningThread.bContinue)
+								if (!goesOn())
 									return;
 
 								rs = preparedStatement.getResultSet();
@@ -1261,7 +1261,7 @@ public class SqlTransaction extends TransactionWithVariables {
 				if (preparedStatement != null)
 					preparedStatement.close();
 
-				if (!runningThread.bContinue)
+				if (!goesOn())
 					return;
 
 				if (inError)
@@ -1441,7 +1441,28 @@ public class SqlTransaction extends TransactionWithVariables {
 	protected void cleanup() {
 		if (connector == null)
 			connector = ((SqlConnector) parent);
+		runningThread.timedOutConnector = connector;
+		endWait();
 		connector.close();
+	}
+
+	@Override
+	public void abort() {
+		super.abort();
+		endWait();
+	}
+
+	/** The running thread may already be the one of the next request: the current one knows its own timeout. */
+	private boolean goesOn() {
+		return runningThread.bContinue && !((SqlConnector) parent).isTimedOut();
+	}
+
+	/** The thread holds the connector while it waits for a connection. */
+	private void endWait() {
+		var manager = Engine.theApp.sqlConnectionManager;
+		if (manager != null) {
+			manager.endWait((SqlConnector) parent);
+		}
 	}
 
 	private transient String xsdType = null;

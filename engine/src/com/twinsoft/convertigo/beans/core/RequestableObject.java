@@ -969,6 +969,10 @@ public abstract class RequestableObject extends DatabaseObject implements ISheet
         protected Throwable exception = null;
         protected Thread callingThread;
         public boolean bContinue = true;
+        /** The SQL connector whose connection was closed by the timeout of this thread. */
+        public volatile Connector timedOutConnector = null;
+        /** The last SQL connection opened by this thread. */
+        public java.sql.Connection openedConnection = null;
         
         private long engineId;
         
