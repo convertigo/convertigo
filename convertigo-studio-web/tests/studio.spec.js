@@ -3599,6 +3599,73 @@ test('admin tells that the session has ended before asking the login', async ({ 
 	await expect(page.getByText('Your session has ended. Log in again to go on.')).toHaveCount(1);
 });
 
+for (const { path, open, submit, file, service } of [
+	{
+		path: '/admin/symbols/',
+		open: 'Import global symbols from a .properties file',
+		submit: 'Import',
+		file: 'global.properties',
+		service: 'global_symbols.Import'
+	},
+	{
+		path: '/admin/roles/',
+		open: 'Import users and roles from a .json file',
+		submit: 'Import',
+		file: 'users.json',
+		service: 'roles.Import'
+	},
+	{
+		path: '/admin/certificates/',
+		open: 'Install a new certificate',
+		submit: 'Install',
+		file: 'client.p12',
+		service: 'certificates.Install'
+	},
+	{
+		path: '/admin/projects/',
+		open: 'Import a Remote Project URL',
+		submit: 'Import',
+		file: '',
+		service: 'projects.ImportURL'
+	}
+]) {
+	test(`admin keeps the dialog of a refused ${service}`, async ({ page }) => {
+		await mockStudioServices(page);
+		let refused = true;
+		await page.route(`**/admin/services/${service}*`, (route) =>
+			route.fulfill({
+				json: refused
+					? { error: { message: 'Refused for the test' } }
+					: { admin: { message: 'done' } }
+			})
+		);
+		await page.goto(path);
+		await page.getByRole('button', { name: open, exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		if (file) {
+			await dialog
+				.locator('input[type="file"]')
+				.setInputFiles({ name: file, mimeType: '', buffer: Buffer.from('test') });
+		} else {
+			await dialog.locator('input[name="url"]').fill('Demo=https://example.test/demo.git');
+		}
+		const send = dialog.getByRole('button', { name: submit, exact: true });
+		await send.click();
+		await expect(page.getByText('Refused for the test')).toBeVisible();
+		await expect(send).toBeEnabled();
+		if (file) {
+			await expect(dialog).toContainText(file);
+		} else {
+			await expect(dialog.locator('input[name="url"]')).toHaveValue(/demo\.git$/);
+		}
+		refused = false;
+		// the message can cover the buttons of the dialog
+		await page.locator('[data-scope="toast"][data-part="close-trigger"]').click();
+		await send.click();
+		await expect(dialog).toHaveCount(0);
+	});
+}
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

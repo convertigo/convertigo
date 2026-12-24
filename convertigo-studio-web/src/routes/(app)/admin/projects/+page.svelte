@@ -508,8 +508,9 @@
 	<Card title="Import from a Remote Project URL">
 		<form
 			onsubmit={async (event) => {
-				await importURL(event);
-				modalDeployURL?.close();
+				if (await importURL(event)) {
+					modalDeployURL?.close();
+				}
 			}}
 		>
 			<fieldset disabled={waiting} class="layout-y-stretch">

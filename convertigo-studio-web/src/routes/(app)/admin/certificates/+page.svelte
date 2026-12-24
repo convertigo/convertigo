@@ -89,8 +89,9 @@
 	<Card title="Install a new certificate">
 		<form
 			onsubmit={async (event) => {
-				await install(event);
-				modalCertInstall.close();
+				if (!(await install(event)).isError) {
+					modalCertInstall.close();
+				}
 			}}
 		>
 			<p>
@@ -209,8 +210,9 @@
 	<Card title="Remove a certificate">
 		<form
 			onsubmit={async (event) => {
-				await remove(event);
-				modalCertRemove.close();
+				if (!(await remove(event)).isError) {
+					modalCertRemove.close();
+				}
 			}}
 		>
 			<fieldset disabled={calling} class="layout-y">

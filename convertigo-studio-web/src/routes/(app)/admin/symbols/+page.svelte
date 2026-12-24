@@ -122,8 +122,9 @@
 	<Card title="Drop or choose a .properties file and Import">
 		<form
 			onsubmit={async (event) => {
-				await importSymbols(event);
-				modalImport.close();
+				if (await importSymbols(event)) {
+					modalImport.close();
+				}
 			}}
 		>
 			<fieldset class="layout-y-stretch" disabled={waiting}>
