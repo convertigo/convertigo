@@ -375,9 +375,15 @@ function sourceBindingPreview(binding) {
 		source.operation == null &&
 		source.value != null &&
 		name === category;
+	// what a place gives its content is read by its name, as the row of a table; a loop by the name of the loop
+	const scope = category === 'iteration' && source.value ? String(source.scopeId ?? '') : '';
 	const origin = source.label
 		? String(source.label)
-		: [category, rootSelector ? '' : name].filter(Boolean).join('.');
+		: scope
+			? scope.includes(':')
+				? scope.slice(scope.lastIndexOf(':') + 1)
+				: `${scope}.${name}`
+			: [category, rootSelector ? '' : name].filter(Boolean).join('.');
 	const path = Array.isArray(binding?.path)
 		? binding.path
 				.map((part) =>

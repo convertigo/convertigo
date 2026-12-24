@@ -218,6 +218,18 @@ describe('Studio inline property picker', () => {
 		).toBe('Current route');
 	});
 
+	it('names the row of a table and the item of a loop as the tree does', () => {
+		const path = [{ kind: 'property', name: 'id' }];
+		const read = (/** @type {string} */ scopeId) =>
+			flowBindingPreview({
+				mode: 'source',
+				source: { category: 'iteration', scopeId, value: 'item' },
+				path
+			});
+		expect(read('frontAst.slots.structure.children[0].slots.actions.children:row')).toBe('row.id');
+		expect(read('books')).toBe('books.item.id');
+	});
+
 	it('renders source and composed bindings as human-readable expressions', () => {
 		expect(
 			flowBindingPreview({
