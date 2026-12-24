@@ -481,6 +481,23 @@ test('admin logs out and logs back in without routing to the removed instance', 
 	expect(state.authenticated).toBe(true);
 });
 
+test('admin asks the instances once when the server does not tell them', async ({ page }) => {
+	await mockStudioServices(page);
+	let asked = 0;
+	await page.route('**/admin/services/engine.ListInstances', async (route) => {
+		asked++;
+		await route.fulfill({ status: 503 });
+	});
+	await page.goto('/admin/projects/');
+	await expect(projectAction(page, 'Export project')).toBeVisible();
+	await expect.poll(() => asked).toBe(1);
+	// asked again and again, the page did not answer any more between two calls
+	await page.waitForTimeout(3000);
+	expect(asked).toBe(1);
+	await projectAction(page, 'Export project').click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 async function mockAdminInstances(page) {
 	await mockStudioServices(page);
 	const state = {
@@ -2152,7 +2169,8 @@ for (const { path, open, submit, file, service } of [
 		answers = true;
 		// the calls are not sent for a while after a silence of the server
 		await expect(async () => {
-			await send.click({ timeout: 3000 });
+			// with the keyboard: the messages can cover the buttons of the dialog
+			await send.press('Enter', { timeout: 3000 });
 			await expect(page.getByText('Refused for the test')).toBeVisible({ timeout: 3000 });
 		}).toPass();
 		await expect(send).toBeEnabled();
@@ -2162,7 +2180,6 @@ for (const { path, open, submit, file, service } of [
 			await expect(dialog.locator('input[name="url"]')).toHaveValue(/demo\.git$/);
 		}
 		refused = false;
-		// with the keyboard: the messages can cover the buttons of the dialog
 		await send.press('Enter');
 		await expect(dialog).toHaveCount(0);
 	});

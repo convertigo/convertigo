@@ -9,7 +9,7 @@
 	import { refreshPage } from '$lib/common/ServiceHelper.svelte';
 	import Time from '$lib/common/Time.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import PagesRailToggle from './PagesRailToggle.svelte';
 
 	let {
@@ -51,7 +51,7 @@
 		if (variant === 'studio' || !Authentication.authenticated) {
 			return;
 		}
-		Instances.refresh();
+		untrack(Instances.refresh);
 	});
 
 	/** Reloads the instances and the data of the displayed page, keeping its values meanwhile. */
