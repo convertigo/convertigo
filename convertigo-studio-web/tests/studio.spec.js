@@ -963,14 +963,16 @@ for (const [action, view] of [
 		// 'new-view' is also the marker of the creation in the address of the page
 		for (const used of ['by_date', 'new-view']) {
 			await name.fill(used);
-			await save.click();
+			await name.press('Enter');
 			await expect(refused).toBeVisible();
 			await expect(save).toBeEnabled();
 			expect(saved).toEqual([]);
 		}
+		// the messages of the refusals can cover the button for a while
 		await name.fill('by_place');
-		await save.click();
-		await expect.poll(() => saved.length).toBe(1);
+		await name.press('Enter');
+		await expect(page).toHaveURL(/_design\/app\/_view\/by_place/);
+		expect(saved).toHaveLength(1);
 		const { by_place: added, ...others } = saved[0].views;
 		expect(added.map).toContain('emit');
 		const { by_name: source, ...kept } = designDoc.views;
@@ -1011,6 +1013,8 @@ async function mockFullSyncViews(page, saved) {
 		}
 	};
 	const otherDoc = { _id: '_design/other', _rev: '1-c', language: 'javascript', views: {} };
+	// a document that is read again is the one that was saved
+	const stored = new Map([designDoc, otherDoc].map((doc) => [doc._id, doc]));
 	await page.route('**/fullsync/**', async (route) => {
 		const request = route.request();
 		if (!['fetch', 'xhr'].includes(request.resourceType())) {
@@ -1018,19 +1022,20 @@ async function mockFullSyncViews(page, saved) {
 		}
 		const { pathname } = new URL(request.url());
 		if (request.method() === 'PUT') {
-			saved.push(request.postDataJSON());
-			return route.fulfill({ json: { ok: true, id: designDoc._id, rev: '2-b' } });
+			const doc = request.postDataJSON();
+			saved.push(doc);
+			stored.set(doc._id, { ...doc, _rev: '2-b' });
+			return route.fulfill({ json: { ok: true, id: doc._id, rev: '2-b' } });
 		}
-		if (pathname.endsWith('/_design/app')) {
-			return route.fulfill({ json: designDoc });
-		}
-		if (pathname.endsWith('/_design/other')) {
-			return route.fulfill({ json: otherDoc });
+		for (const doc of stored.values()) {
+			if (pathname.endsWith(`/${doc._id}`)) {
+				return route.fulfill({ json: doc });
+			}
 		}
 		return route.fulfill({
 			json: {
 				total_rows: 2,
-				rows: [designDoc, otherDoc].map((doc) => ({ id: doc._id, key: doc._id, doc }))
+				rows: [...stored.values()].map((doc) => ({ id: doc._id, key: doc._id, doc }))
 			}
 		});
 	});
