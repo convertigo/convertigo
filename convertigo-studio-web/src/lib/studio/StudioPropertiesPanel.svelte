@@ -1768,7 +1768,7 @@
 				<Editor
 					bind:content={monacoValue}
 					language={monacoLanguage}
-					expression={monacoRow.flowKind === 'expression'}
+					expression={Boolean(monacoRow.flowKind)}
 					theme={monacoTheme}
 					readOnly={false}
 				/>

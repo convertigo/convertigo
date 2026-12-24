@@ -1078,10 +1078,17 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 	}
 
 	/** The edited text of a property as the pickers read it: the stored form of an object or a list written as in the code. */
-	public String storedText(String key, String text) throws EngineException {
+	public String storedText(String key, String text) {
 		var stripped = text.strip();
-		var value = stripped.startsWith("{") || stripped.startsWith("[") ? convertEditedValue(key, text) : text;
-		return value instanceof JSONObject || value instanceof JSONArray ? value.toString() : text;
+		if (stripped.startsWith("{") || stripped.startsWith("[")) {
+			try {
+				var value = convertEditedValue(key, text);
+				return value instanceof JSONObject || value instanceof JSONArray ? value.toString() : text;
+			} catch (EngineException e) {
+				// a value being typed: the picker opens on its text
+			}
+		}
+		return text;
 	}
 
 	/**

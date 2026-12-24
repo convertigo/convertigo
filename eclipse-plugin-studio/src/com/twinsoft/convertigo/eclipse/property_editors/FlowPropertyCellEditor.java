@@ -248,7 +248,8 @@ public class FlowPropertyCellEditor extends TextCellEditor {
 			case "literal" -> summaryValue(object.opt("value"));
 			case "expression" -> expressionSummary(object);
 			case "source" -> sourceSummary(object);
-			default -> object.toString();
+			// as it is written, { id: input.id }, on the line of the cell
+			default -> trimmed.replaceAll("\\s*\\n\\s*", " ");
 			};
 		} catch (Exception e) {
 			return raw;

@@ -14,6 +14,7 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject.ExportOption;
+import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 public class FlowVirtualPropertyPathTest {
@@ -126,7 +127,10 @@ public class FlowVirtualPropertyPathTest {
 
 	@Test public void anObjectIsShownAsItsAuthorWritesItAndGivenToThePickersInItsStoredForm() throws Exception {
 		var object = new FlowVirtualObject() {
-			@Override protected Object convertEditedValue(String name, String text) {
+			@Override protected Object convertEditedValue(String name, String text) throws EngineException {
+				if (text.equals("[1, 2")) {
+					throw new EngineException("Enter a valid array value.");
+				}
 				try {
 					return "{ id: input.id }".equals(text) ? new JSONObject("{\"id\":\"${input.id}\"}") : text;
 				} catch (Exception e) {
@@ -142,5 +146,6 @@ public class FlowVirtualPropertyPathTest {
 		assertEquals("{\"id\":\"${input.id}\"}", object.storedText("key", "{ id: input.id }"));
 		assertEquals("{ ...input.row }", object.storedText("key", "{ ...input.row }"));
 		assertEquals("local.row", object.storedText("key", "local.row"));
+		assertEquals("the picker opens on a value being typed", "[1, 2", object.storedText("key", "[1, 2"));
 	}
 }

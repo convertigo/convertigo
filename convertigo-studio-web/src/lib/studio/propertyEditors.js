@@ -581,6 +581,15 @@ function isJson(text) {
 }
 
 /**
+ * An object or a list of a step or of a component is written as in the code: `{ id: input.id }`.
+ * @param {any} row
+ */
+export function isWrittenAsCode(row) {
+	const value = asEditorValue(row?.value).trim();
+	return Boolean(row?.flowKind) && /^[{[]/.test(value) && !isJson(value);
+}
+
+/**
  * @param {any} row
  * @param {string} selectedId
  * @returns {string}
@@ -605,8 +614,7 @@ export function getPropertyLanguage(row, selectedId = '') {
 		return 'sql';
 	}
 	if (/json/.test(hints) || value.startsWith('{') || value.startsWith('[')) {
-		// (an object of a step is written as in the code of its Flow)
-		return row?.flowKind === 'expression' && !isJson(value) ? 'javascript' : 'json';
+		return isWrittenAsCode({ ...row, value }) ? 'javascript' : 'json';
 	}
 	if (/ya?ml/.test(hints)) {
 		return 'yaml';

@@ -5616,7 +5616,7 @@ test('the object of a step opens in the code editor without a false error', asyn
 						displayName: 'Values',
 						category: 'Base properties',
 						editorClass: 'flow-value-editor',
-						flowKind: 'expression',
+						flowKind: 'template',
 						flowType: 'object',
 						value: '{\n  note: local.note,\n  period: local.period\n}'
 					}
