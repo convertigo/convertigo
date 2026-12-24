@@ -147,6 +147,7 @@
 		treeSelection,
 		treeSelectionOf
 	} from '#lib/studio/treeSelection.svelte.js';
+	import { copyText } from '#lib/utils/copyText.js';
 	import { draggedData } from '#lib/utils/dndStore.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { resolve } from '#lib/utils/route.js';
@@ -3720,7 +3721,7 @@
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(result.url);
+			await copyText(result.url);
 			toaster.success({ description: `Copied ${result.url}` });
 		} catch {
 			toaster.error({ description: `The remote URL cannot be copied: ${result.url}` });

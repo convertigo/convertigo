@@ -3169,7 +3169,12 @@ test('configuration keeps pending edits when the server rejects the save', async
 	await expect(save).toBeEnabled();
 });
 
-test('dashboard copies a request when its page is served over HTTP', async ({ page }) => {
+/**
+ * Serves the page as over plain HTTP outside of localhost: the browser gives it no clipboard. The text copied
+ * stays in window.copied.
+ * @param {import('@playwright/test').Page} page
+ */
+async function withoutClipboard(page) {
 	await page.addInitScript(() => {
 		// as a browser does outside of HTTPS and localhost
 		Object.defineProperty(navigator, 'clipboard', { value: undefined });
@@ -3181,6 +3186,10 @@ test('dashboard copies a request when its page is served over HTTP', async ({ pa
 					: String(getSelection());
 		});
 	});
+}
+
+test('dashboard copies a request when its page is served over HTTP', async ({ page }) => {
+	await withoutClipboard(page);
 	await mockStudioServices(page);
 	await openDashboardBackend(page);
 	await ensureButtonExpanded(page, new RegExp(sequenceName));
@@ -3190,6 +3199,29 @@ test('dashboard copies a request when its page is served over HTTP', async ({ pa
 	expect(await page.evaluate(() => /** @type {any} */ (window).copied)).toMatch(
 		/^curl .*__sequence/s
 	);
+});
+
+test('studio copies an address when its page is served over HTTP', async ({ page }) => {
+	await withoutClipboard(page);
+	await mockStudioServices(page);
+	const remoteUrl = 'https://git.example/a.git';
+	await page.route('**/admin/services/studio.project.RemoteUrl*', (route) =>
+		route.fulfill({ json: { url: remoteUrl } })
+	);
+	const copied = () => page.evaluate(() => /** @type {any} */ (window).copied);
+	await page.goto('/studio/');
+	await openTreeMenu(page, projectName);
+	await page.getByRole('menuitem', { name: 'Copy the remote URL' }).click();
+	await expect(page.getByText(`Copied ${remoteUrl}`)).toBeVisible();
+	expect(await copied()).toBe(remoteUrl);
+
+	await page.setViewportSize({ width: 1900, height: 900 });
+	await page.getByRole('radio', { name: 'Frontend' }).click();
+	await page.getByRole('button', { name: 'QR code' }).click();
+	const popup = page.getByRole('dialog', { name: 'QR code of the application' });
+	await popup.getByRole('button', { name: 'Copy the address' }).click();
+	await expect(popup.getByRole('button', { name: 'Copied' })).toBeVisible();
+	expect(await copied()).toBe(await popup.getByRole('link').getAttribute('href'));
 });
 
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {

@@ -1,5 +1,6 @@
 <script>
 	import QrCode from '#lib/common/components/QrCode.svelte';
+	import { copyText } from '#lib/utils/copyText.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { isLocalAddress, publicFrontendUrl } from './frontendShare.js';
 
@@ -29,7 +30,7 @@
 
 	async function copy() {
 		try {
-			await navigator.clipboard.writeText(url);
+			await copyText(url);
 			copied = true;
 		} catch {
 			copied = false;

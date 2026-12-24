@@ -1,10 +1,6 @@
 import { render } from 'svelte/server';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import ReadableError from './ReadableError.svelte';
-
-afterEach(() => {
-	vi.unstubAllGlobals();
-});
 
 const payload = {
 	code: 'ENGINE_ERROR',
@@ -14,7 +10,6 @@ const payload = {
 };
 
 it('shows the sentence and the hint, the code and the rest behind a closed disclosure with a copy', () => {
-	vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } });
 	const html = render(ReadableError, {
 		props: { error: `Unable to compute the palette: ${JSON.stringify(payload)}` }
 	}).body;
@@ -51,15 +46,4 @@ it('opens the details when asked, as for the stack trace of a build', () => {
 	}).body;
 	expect(html).toMatch(/<details[^>]* open/);
 	expect(html).toContain('stacktrace:\nline 1\nline 2');
-});
-
-it('offers no copy where the browser gives no clipboard, as on a page served over plain HTTP', () => {
-	for (const navigator of [{}, { clipboard: {} }, undefined]) {
-		vi.stubGlobal('navigator', navigator);
-		const html = render(ReadableError, { props: { error: JSON.stringify(payload) } }).body;
-		expect(html).toContain('>Details</summary>');
-		expect(html).toContain('ENGINE_ERROR</code>');
-		expect(html).not.toContain('readable-error__copy');
-		expect(html).not.toContain('<button');
-	}
 });

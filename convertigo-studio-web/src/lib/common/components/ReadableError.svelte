@@ -1,5 +1,6 @@
 <script>
 	import Button from '#lib/admin/components/Button.svelte';
+	import { copyText } from '#lib/utils/copyText.js';
 	import { readableError, readableErrorText } from '#lib/utils/readableError.js';
 	import { toaster } from '#lib/utils/service.js';
 
@@ -15,14 +16,10 @@
 	let copiedError = $state.raw();
 	let copied = $derived(copiedError === readable);
 
-	/** a page served over plain HTTP gets no clipboard from its browser: no copy is offered there */
-	const clipboard = globalThis.navigator?.clipboard;
-	const canCopy = typeof clipboard?.writeText === 'function';
-
 	async function copy() {
 		const current = readable;
 		try {
-			await clipboard.writeText(readableErrorText(current));
+			await copyText(readableErrorText(current));
 			copiedError = current;
 		} catch {
 			copiedError = undefined;
@@ -48,16 +45,14 @@
 			{#if readable.details}
 				<pre class="readable-error__rest">{readable.details}</pre>
 			{/if}
-			{#if canCopy}
-				<Button
-					label={copied ? 'Copied' : 'Copy'}
-					icon={copied ? 'mdi:check' : 'mdi:content-copy'}
-					size={4}
-					class="readable-error__copy button"
-					full={false}
-					onclick={copy}
-				/>
-			{/if}
+			<Button
+				label={copied ? 'Copied' : 'Copy'}
+				icon={copied ? 'mdi:check' : 'mdi:content-copy'}
+				size={4}
+				class="readable-error__copy button"
+				full={false}
+				onclick={copy}
+			/>
 		</details>
 	{/if}
 </div>

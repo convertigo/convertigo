@@ -1,5 +1,6 @@
 <script>
 	import AutoSvg from '#lib/utils/AutoSvg.svelte';
+	import { copyText } from '#lib/utils/copyText.js';
 	import { call, getUrl, toaster } from '#lib/utils/service.js';
 	import { dialogBackdrop } from './dialogBackdrop.js';
 	import {
@@ -145,7 +146,7 @@
 
 	async function copy() {
 		try {
-			await navigator.clipboard.writeText(text);
+			await copyText(text);
 			toaster.info({ description: 'Expression copied.' });
 		} catch {
 			toaster.error({ description: 'The expression cannot be copied.' });
