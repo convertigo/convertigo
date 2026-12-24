@@ -1806,6 +1806,63 @@ test('admin closes the export of a project once its archive is received', async 
 	expect((await download).suggestedFilename()).toBe(`${projectName}.car`);
 });
 
+test('admin asks before an attachment replaces the unsaved changes of a FullSync document', async ({
+	page
+}) => {
+	const saved = [];
+	await mockStudioServices(page);
+	await mockFullSync(page, { saved, document: { _id: 'doc', _rev: '1-a', title: 'saved' } });
+	await page.goto('/admin/fullsync/db/doc/');
+	const editor = page.locator('.doc-editor-shell .monaco-editor').first();
+	await expect(editor).toContainText('saved');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.type(' ');
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	const upload = page.getByRole('button', { name: 'Upload Attachment', exact: true });
+	await upload.click();
+	await expect(page.getByText('You have unsaved changes!')).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	await upload.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(1);
+	expect(saved).toEqual([]);
+});
+
+test('admin asks before leaving or closing a project with unsaved properties', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	await field('comment').fill('typed comment');
+	const question = page.getByText('You have unsaved changes!');
+	const close = projectAction(page, 'Edit project configuration');
+	// a refresh discards nothing
+	const refreshed = page.waitForResponse('**/admin/services/projects.List');
+	await page.getByRole('button', { name: 'Refresh this page', exact: true }).click();
+	await refreshed;
+	await expect(question).toHaveCount(0);
+	await expect(field('comment')).toHaveValue('typed comment');
+	const symbols = page.getByRole('link', { name: 'Symbols', exact: true });
+	for (const leave of [close, symbols]) {
+		await leave.click();
+		await expect(question).toBeVisible();
+		await page.getByRole('button', { name: 'No', exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(field('comment')).toHaveValue('typed comment');
+	}
+	await close.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(field('comment')).toHaveCount(0);
+	await close.click();
+	await expect(field('comment')).toHaveValue('saved comment');
+	await field('comment').fill('typed again');
+	await symbols.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/symbols\/$/);
+	await expect(question).toHaveCount(0);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',

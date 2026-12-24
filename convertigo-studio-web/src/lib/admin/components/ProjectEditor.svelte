@@ -1,9 +1,11 @@
 <script>
+	import { beforeNavigate, goto } from '$app/navigation';
 	import AccordionGroup from '$lib/common/components/AccordionGroup.svelte';
 	import AccordionSection from '$lib/common/components/AccordionSection.svelte';
 	import TreeView from '$lib/common/components/TreeView.svelte';
 	import { createDatabaseObjectProperties } from '$lib/common/DatabaseObjectProperties.svelte.js';
 	import { createProjectTree } from '$lib/common/ProjectsTree.svelte.js';
+	import { guardUnsavedChanges } from '$lib/common/ServiceHelper.svelte';
 	import AutoSvg from '$lib/utils/AutoSvg.svelte';
 	import Ico from '$lib/utils/Ico.svelte';
 	import { getUrl } from '$lib/utils/service';
@@ -63,6 +65,24 @@
 		const ry = root.getBoundingClientRect().y - 40;
 		root.querySelector('[data-spacer]').style.marginTop = `${Math.max(0, -1 * ry)}px`;
 	}
+
+	// a refresh of the page does not read the properties again
+	onMount(() => guardUnsavedChanges((refreshing) => hasChanges && !refreshing, modalYesNo));
+
+	beforeNavigate(async (nav) => {
+		if (nav.type == 'goto' || !hasChanges) return;
+		nav.cancel();
+		// the browser asks by itself before it leaves the application
+		if (nav.willUnload || !nav.to?.url) return;
+		if (
+			await modalYesNo.open({
+				title: 'You have unsaved changes!',
+				message: 'Are you sure you want to continue?'
+			})
+		) {
+			goto(nav.to.url);
+		}
+	});
 
 	onMount(() => {
 		addProject(project).then(async () => {
@@ -231,7 +251,7 @@
 					if (
 						await modalYesNo.open({
 							title: 'Do you confirm saving?',
-							message: `Are will save ${len} propert${len > 1 ? 'ies' : 'y'}?`
+							message: `Save ${len} propert${len > 1 ? 'ies' : 'y'}?`
 						})
 					) {
 						await save({ keepRefused: true });

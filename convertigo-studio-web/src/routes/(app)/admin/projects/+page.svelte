@@ -18,6 +18,7 @@
 	import InputGroup from '$lib/common/components/InputGroup.svelte';
 	import ModalDynamic from '$lib/common/components/ModalDynamic.svelte';
 	import Projects from '$lib/common/Projects.svelte';
+	import { askGuards } from '$lib/common/ServiceHelper.svelte';
 	import { resolve } from '$lib/utils/route';
 	import { checkArray } from '$lib/utils/service';
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
@@ -331,6 +332,7 @@
 	};
 
 	const setEditedProject = async (project) => {
+		if (!(await askGuards())) return;
 		const next = editedProject == project ? '' : project;
 		editedProject = next;
 		const nextUrl = next
