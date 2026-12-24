@@ -5511,6 +5511,27 @@ test('studio offers an editor beside a property only when it does more than its 
 	expect(flowPickerRequests).toHaveLength(0);
 });
 
+test('the name shown for a button leaves the button it covers to the mouse', async ({ page }) => {
+	await mockStudioServices(page, { flowPicker: true });
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Open Loading options' }).hover();
+	const name = page.locator('[data-scope="tooltip"][data-part="content"][data-state="open"]');
+	await expect(name).toHaveText('Open Loading options');
+	const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+		await name.boundingBox()
+	);
+	expect(
+		await page.evaluate(
+			({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-scope="tooltip"]')),
+			{ x: box.x + box.width / 2, y: box.y + box.height / 2 }
+		)
+	).toBe(false);
+});
+
 test('studio chooses the schema type of a step among the types of the project', async ({
 	page
 }) => {

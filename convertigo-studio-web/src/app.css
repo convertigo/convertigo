@@ -437,6 +437,10 @@
 		outline-offset: -1px;
 		border-radius: var(--radius-base);
 	}
+	/* a tooltip covers its neighbours without taking their clicks */
+	[data-scope='tooltip'][data-part='positioner'] {
+		pointer-events: none;
+	}
 	:where(.c8o-select-option) {
 		padding-inline: 0.5rem;
 	}
