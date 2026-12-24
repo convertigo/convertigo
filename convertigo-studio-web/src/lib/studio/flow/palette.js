@@ -34,6 +34,8 @@ function loadPaletteModel(parentId) {
 			cacheKey,
 			call('studio.palette.Get', { id: parentId }).then((response) => {
 				if (response?.isError) {
+					// asked again next time, as once the server answers
+					palettePromises.delete(cacheKey);
 					throw new Error(
 						serviceErrorMessage(response.error, 'Unable to load Convertigo step palette')
 					);

@@ -104,6 +104,7 @@ export async function call(service, data = {}, options = {}) {
 		return {
 			error: 'Server unreachable',
 			offline: true,
+			isError: true,
 			retryAfterMs: offlineUntil - Date.now()
 		};
 	}
@@ -175,6 +176,7 @@ export async function call(service, data = {}, options = {}) {
 			return {
 				error: 'Instance unreachable',
 				instanceUnreachable: true,
+				isError: true,
 				status: res.status,
 				statusText: res.statusText,
 				elapsed: Date.now() - startedAt
@@ -196,6 +198,7 @@ export async function call(service, data = {}, options = {}) {
 			return {
 				error: 'Server unreachable',
 				offline: true,
+				isError: true,
 				status: res.status,
 				statusText: res.statusText,
 				elapsed: Date.now() - startedAt,
@@ -266,6 +269,7 @@ export async function call(service, data = {}, options = {}) {
 			dataContent = {
 				error: 'Server unreachable',
 				offline: true,
+				isError: true,
 				status: responseStatus,
 				statusText: responseStatusText
 			};

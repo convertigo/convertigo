@@ -3048,11 +3048,13 @@
 		}
 		projectActionBusy = 'reload';
 		try {
-			await call('projects.Reload', { projectName, discard });
+			const reloaded = await call('projects.Reload', { projectName, discard });
 			await Projects.refresh();
 			// History follows the new project instance, so refresh its toolbar state.
 			await callProjectHistory(projectName, 'state');
-			clearProjectDirty(projectName);
+			if (!reloaded?.isError) {
+				clearProjectDirty(projectName);
+			}
 			await refreshRestoredProject(projectName);
 		} finally {
 			projectActionBusy = '';

@@ -1022,6 +1022,40 @@ test.describe('work not applied or not saved', () => {
 		expect(questions[0]).toContain('has unsaved changes');
 	});
 
+	for (const [action, service, button] of [
+		['save', 'studio.dbo.Save', 'Save project - unsaved changes'],
+		['reload', 'projects.Reload', 'Reload project']
+	]) {
+		test(`a project keeps its unsaved mark when the server does not answer its ${action}`, async ({
+			page
+		}) => {
+			dialogs(page);
+			await mockStudioServices(page);
+			await page.route('**/admin/services/studio.treeview.Get', async (route) => {
+				const params = new URLSearchParams(route.request().postData() ?? '');
+				if (params.has('id') || params.has('ids')) return route.fallback();
+				await route.fulfill({
+					json: {
+						children: [{ id: projectName, name: projectName, children: true, modified: true }]
+					}
+				});
+			});
+			let calls = 0;
+			await page.route(`**/admin/services/${service}`, (route) => {
+				calls++;
+				return route.fulfill({ status: 503 });
+			});
+			await page.goto('/studio/');
+			await selectTreeNode(page, projectName);
+			await page.getByRole('button', { name: button, exact: true }).click();
+			await expect.poll(() => calls).toBe(1);
+			await expect(page.getByRole('button', { name: 'Reload project', exact: true })).toBeEnabled();
+			await expect(
+				page.getByRole('button', { name: 'Save project - unsaved changes', exact: true })
+			).toBeEnabled();
+		});
+	}
+
 	test('a project replaced elsewhere tells where its unsaved changes are kept', async ({
 		page
 	}) => {
