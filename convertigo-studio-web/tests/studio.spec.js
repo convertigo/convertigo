@@ -3235,6 +3235,38 @@ test('admin does not edit a FullSync view it could not read', async ({ page }) =
 	await expect(page.getByText('The database does not answer')).toHaveCount(0);
 });
 
+test('admin keeps the days of a schedule written with their names when its hour changes', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/scheduler.List', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'text/xml',
+			body: `<admin><element category="schedules" type="ScheduleCron" name="working-days" description="" enabled="true" cron="0 0 8 ? * MON-FRI" info=""/></admin>`
+		})
+	);
+	await page.goto('/admin/scheduler/');
+	await page
+		.locator('tr')
+		.filter({ hasText: 'working-days' })
+		.getByRole('button', { name: 'Edit schedule' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	const cron = dialog.locator('input[name="cron"]');
+	await expect(cron).toHaveValue('0 0 8 ? * MON-FRI');
+	const hours = dialog.locator('select').filter({ hasText: 'every' }).filter({ hasNotText: '59' });
+	await hours.locator('option[value="9"]').click();
+	await expect(cron).toHaveValue('0 0 8-9 ? * MON-FRI');
+	// a day chosen in the list replaces them
+	await dialog
+		.locator('select')
+		.filter({ hasText: 'Tuesday' })
+		.locator('option[value="3"]')
+		.click({ modifiers: ['Control'] });
+	await expect(cron).toHaveValue('0 0 8-9 ? * 3');
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
