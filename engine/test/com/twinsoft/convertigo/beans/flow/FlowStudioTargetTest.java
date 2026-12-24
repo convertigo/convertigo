@@ -109,6 +109,61 @@ public class FlowStudioTargetTest {
 		assertEquals("", FlowStudioSupport.targetName(computed));
 	}
 
+	private static FlowVirtualObject virtual(String path, DatabaseObject... children) {
+		return new FlowVirtualObject(null, "object", "entity", "entity", path, "", "{}") {
+			@Override
+			public List<DatabaseObject> getDatabaseObjectChildren() {
+				return List.of(children);
+			}
+		};
+	}
+
+	@Test public void aComponentGoesToTheEntityItNamesUnlessItNamesItsRequestable() throws Exception {
+		var field = virtual("entities.Order.fields.date");
+		var order = virtual("entities.Order", field);
+		var engine = new FlowEngine() {
+			@Override
+			public List<DatabaseObject> getDatabaseObjectChildren() {
+				return List.of(virtual("frontends"), virtual("entities", virtual("entities.Orders"), order));
+			}
+		};
+		assertSame(field, FlowStudioSupport.virtualObject(engine, "entities.Order.fields.date"));
+		assertNull(FlowStudioSupport.virtualObject(engine, "entities.Removed"));
+		var project = new Project() {
+			@Override
+			public String getName() {
+				return "Shop";
+			}
+
+			@Override
+			public FlowEngine getFlowEngine() {
+				return engine;
+			}
+
+			@Override
+			public Sequence getSequenceByName(String name) {
+				return CUSTOMERS;
+			}
+		};
+		var info = "{\"calls\":\".Customers\",\"targetPath\":\"entities.Order\"}";
+		assertSame(order, FlowStudioSupport.targetObject(inProject(project, "{\"props\":{\"entity\":\"Order\"}}", info)));
+		assertSame(CUSTOMERS, FlowStudioSupport.targetObject(
+				inProject(project, "{\"props\":{\"entity\":\"Order\",\"requestable\":\".Customers\"}}", info)));
+		assertSame("an entity that does not exist: the Flow the component calls", CUSTOMERS, FlowStudioSupport.targetObject(
+				inProject(project, "{\"props\":{\"entity\":\"Removed\"}}", info.replace("Order", "Removed"))));
+	}
+
+	private static FlowVirtualObject inProject(Project project, String definition, String info) throws Exception {
+		var node = new FlowVirtualObject(project, "node", "node", "EntityTable", "nodes[0]", "", definition) {
+			@Override
+			public Project getProject() {
+				return project;
+			}
+		};
+		node.setVirtualInfo(info);
+		return node;
+	}
+
 	@Test public void aComputedOrMissingNameLeadsNowhere() {
 		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"flow.call\",\"props\":{\"flow\":\"${input.name}\"}}")));
 		assertEquals("", FlowStudioSupport.targetName(node("{\"block\":\"set\",\"props\":{\"flow\":\"Customers\"}}")));

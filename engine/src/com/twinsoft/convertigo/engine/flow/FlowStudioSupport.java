@@ -717,14 +717,16 @@ public class FlowStudioSupport {
 		}
 		var target = targetObjectId(targetDbo);
 		if (!target.isEmpty()) {
-			var targetLabel = targetName(targetDbo);
+			var entity = targetEntity(targetDbo);
+			var targetLabel = entity == null ? targetName(targetDbo) + ", the requestable or the Flow this node names."
+					: entity.getVirtualPath().substring("entities.".length()) + ", the entity this component names.";
 			var targetItems = menu.optJSONArray("items");
 			if (targetItems == null) {
 				targetItems = new JSONArray();
 				menu.put("items", targetItems);
 			}
 			appendStudioClientAction(targetItems, "studio.target.reveal", "Go to target",
-					"Select " + targetLabel + ", the requestable or the Flow this node names.", "Flow", "target.reveal",
+					"Select " + targetLabel, "Flow", "target.reveal",
 					"mdi:arrow-right-bold-outline", "", new JSONObject().put("targetId", target));
 		}
 		if (authoringReference(targetDbo) == null) {
@@ -851,6 +853,10 @@ public class FlowStudioSupport {
 	 * or in a project already loaded; null when it does not exist: there is nothing to go to.
 	 */
 	public static DatabaseObject targetObject(DatabaseObject targetDbo) {
+		var entity = targetEntity(targetDbo);
+		if (entity != null) {
+			return entity;
+		}
 		var name = targetName(targetDbo);
 		if (name.isEmpty()) {
 			return null;
@@ -869,6 +875,29 @@ public class FlowStudioSupport {
 			}
 			var connector = project.getConnectorByName(parts[1]);
 			return connector == null ? null : connector.getTransactionByName(parts[2]);
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/**
+	 * The entity a component names, in its project or in the loaded one its targetProject names; null when it names none,
+	 * when the entity does not exist or when the component names its requestable itself.
+	 */
+	public static FlowVirtualObject targetEntity(DatabaseObject targetDbo) {
+		if (!(targetDbo instanceof FlowVirtualObject node) || node.getProject() == null
+				|| !(node.getVirtualInfoObject() instanceof JSONObject info) || info.optString("targetPath").isEmpty()
+				|| !targetName(node).equals(targetName(node, true))) {
+			return null;
+		}
+		try {
+			var project = node.getProject();
+			var props = node.getDefinitionObject().optJSONObject("props");
+			var other = props == null ? null : props.opt("targetProject");
+			if (other != null && other != JSONObject.NULL && !"".equals(other)) {
+				project = other instanceof String name ? Engine.theApp.databaseObjectsManager.getLoadedProjectByName(name) : null;
+			}
+			return project == null ? null : virtualObject(project.getFlowEngine(), info.optString("targetPath"));
 		} catch (Exception e) {
 			return null;
 		}

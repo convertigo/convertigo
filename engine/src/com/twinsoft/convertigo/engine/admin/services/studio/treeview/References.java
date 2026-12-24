@@ -206,6 +206,10 @@ public class References extends JSonService {
 				if (target != null) {
 					consumer.accept(databaseObject, target);
 				}
+				var entity = FlowStudioSupport.targetEntity(databaseObject);
+				if (entity != null) {
+					consumer.accept(databaseObject, entity);
+				}
 				super.walk(databaseObject);
 			}
 		}.init(root);
