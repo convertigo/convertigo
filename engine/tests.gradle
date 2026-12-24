@@ -978,7 +978,7 @@ tasks.register('adminInstanceForwardTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	maxHeapSize = '256m'
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.engine.servlets.AdminInstanceForwardFilterTest'
+	args 'com.twinsoft.convertigo.engine.servlets.AdminInstanceForwardFilterTest', 'com.twinsoft.convertigo.engine.sessions.AdminInstanceAddressTest'
 }
 
 tasks.named('check') { dependsOn 'adminInstanceForwardTest' }

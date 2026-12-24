@@ -158,14 +158,24 @@ public class AdminInstanceForwardFilter implements Filter {
 
 		var forwardedBy = trimToNull(request.getHeader(HEADER_FORWARDED_BY));
 		if (forwardedBy != null && containsForwardedId(forwardedBy, localInstance)) {
-			chain.doFilter(request, response);
+			// the address of the other instance leads here: never answer in its place
+			respondUnreachable(response, requestedInstance, localInstance, null,
+					new IOException("The address of the target instance leads to another instance"));
 			return;
 		}
 
-		var baseUrl = RedisInstanceDiscovery.resolveBaseUrl(requestedInstance);
+		var target = RedisInstanceDiscovery.resolveInstance(requestedInstance);
+		var baseUrl = target != null ? target.baseUrl : null;
 		if (baseUrl == null || baseUrl.isBlank()) {
 			respondUnreachable(response, requestedInstance, localInstance, baseUrl,
 					new IOException("Target instance is not registered in Redis (discovery entry expired or unavailable)"));
+			return;
+		}
+
+		if (target.onlyCommonUrl) {
+			// it could lead to an instance that answers in the place of the target
+			respondUnreachable(response, requestedInstance, localInstance, baseUrl,
+					new IOException("The target instance only announces the common address of the instances (older version)"));
 			return;
 		}
 
@@ -402,6 +412,11 @@ public class AdminInstanceForwardFilter implements Filter {
 			}
 
 			var status = conn.getResponseCode();
+			var instanceError = trimToNull(conn.getHeaderField(HEADER_INSTANCE_ERROR));
+			if (status == 502 && !gatewayStatus && instanceError != null) {
+				// told by the instance that was reached instead of the target
+				throw new IOException(instanceError.replaceFirst("^IOException: ", ""));
+			}
 			if (status == 407 || (!gatewayStatus && (status == 502 || status == 503 || status == 504))) {
 				throw new IOException("Proxy target responded with HTTP " + status);
 			}
