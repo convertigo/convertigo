@@ -141,7 +141,11 @@
 	/** @type {{ name: string, commit: string, annotation?: string }[]} */
 	let tags = $state([]);
 	let amend = $state(false);
+	/** whether the Studio shows another project: this panel only tells how its last operation ends */
+	let left = false;
 	onDestroy(() => {
+		left = true;
+		credentialsAnswer?.(null);
 		typedMessages[openedProject] = amend ? '' : message;
 	});
 	let stashesOpen = $state(false);
@@ -257,7 +261,7 @@
 	 * @param {Record<string, string>} [parameters]
 	 */
 	async function run(action, parameters = {}) {
-		const name = projectName;
+		const name = openedProject;
 		busy = action;
 		error = '';
 		try {
@@ -267,19 +271,25 @@
 				action,
 				...parameters
 			});
-			if (name !== projectName) {
+			if (left && !CHANGING.has(action) && !STARTING.has(action)) {
 				return null;
 			}
 			if (result?.authRequired && result.remoteUrl) {
 				// the remote refused the operation without credentials: asked, the operation is done again
 				status = result;
-				const credentials = await askCredentials(result.remoteUrl);
+				const credentials = left ? null : await askCredentials(result.remoteUrl);
 				if (credentials) {
 					busy = '';
 					return await run(action, {
 						...parameters,
 						authRemote: result.authRemote,
 						...credentials
+					});
+				}
+				if (left) {
+					toaster.error({
+						title: `The ${action} of ${name} is not done`,
+						description: 'Its remote asks for credentials: do it again from its source control.'
 					});
 				}
 				return null;
@@ -423,7 +433,7 @@
 			action === 'continue' && message.trim() ? { message: message.trim() } : {}
 		);
 		if (result && 'repository' in result && !result.operation) {
-			message = '';
+			clearMessage();
 			toaster[result.result === 'EMPTY' ? 'info' : 'success']({
 				title:
 					action === 'abort'
@@ -775,8 +785,18 @@
 		if (!base || !confirmUnsaved('rebase')) {
 			return;
 		}
-		rebaseFrom = null;
-		await run('rebaseInteractive', { upstream: base.id, steps: JSON.stringify(steps) });
+		const result = await run('rebaseInteractive', {
+			upstream: base.id,
+			steps: JSON.stringify(steps)
+		});
+		const done = result?.result === 'STASH_APPLY_CONFLICTS';
+		if (!result || !('repository' in result) || (result.error && !done)) {
+			// refused: the order and the messages prepared stay
+			return;
+		}
+		if (rebaseFrom === base) {
+			rebaseFrom = null;
+		}
 		if (historyOpen) {
 			await loadHistory();
 		}
@@ -864,6 +884,14 @@
 		}
 	}
 
+	/** The message committed is not proposed again, even when another project shows since. */
+	function clearMessage() {
+		message = '';
+		if (left) {
+			typedMessages[openedProject] = '';
+		}
+	}
+
 	async function commit() {
 		if (!message.trim() || (!staged.length && !amend)) {
 			return;
@@ -873,7 +901,7 @@
 			...(amend ? { amend: 'true' } : {})
 		});
 		if (result?.commit) {
-			message = '';
+			clearMessage();
 			diffPath = '';
 			amend = false;
 			if (historyOpen) {
@@ -1069,6 +1097,7 @@
 	{projectName}
 	branch={status?.branch}
 	upstream={rebaseFrom}
+	busy={Boolean(busy)}
 	onStart={rebaseInteractively}
 	onClose={() => (rebaseFrom = null)}
 />
@@ -1275,7 +1304,7 @@
 						class="studio-git__action studio-git__action--primary"
 						title={operation.kind === 'rebase'
 							? 'Commit the commit replayed and go on with the next ones'
-							: 'Commit with the message above'}
+							: 'Commit with the message below'}
 						disabled={Boolean(busy) || !operation.canContinue}
 						onclick={() => endOperation('continue')}
 					>

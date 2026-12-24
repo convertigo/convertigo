@@ -1342,6 +1342,34 @@ test.describe('source control of several projects', () => {
 		await expect(apply).toBeEnabled();
 	});
 
+	test('a pull tells its conflicts also once another project is selected', async ({ page }) => {
+		await openSourceControl(page, { remote: true, upstream: 'origin/main' });
+		/** @type {() => void} */
+		let answer = () => {};
+		await page.route('**/admin/services/studio.git.SourceControl', async (route) => {
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			if (params.get('action') !== 'pull') return route.fallback();
+			await new Promise((resolve) => (answer = () => resolve(undefined)));
+			await route.fulfill({
+				json: {
+					repository: true,
+					branch: 'main',
+					head: 'abcdef0',
+					staged: [],
+					changes: [],
+					merging: true,
+					operation: { kind: 'merge', ours: 'main', theirs: 'origin/main', conflicts: 1 }
+				}
+			});
+		});
+		const pulled = page.waitForRequest((request) => /action=pull/.test(request.postData() ?? ''));
+		await page.getByRole('button', { name: 'Pull', exact: true }).click();
+		await pulled;
+		await selectProject(page, 'Library');
+		answer();
+		await expect(page.getByText(`Resolve the conflicts of ${projectName}`)).toBeVisible();
+	});
+
 	test('the credentials a remote asks are typed at once', async ({ page }) => {
 		await openSourceControl(page, { remote: true, upstream: 'origin/main' });
 		await page.route('**/admin/services/studio.git.SourceControl', async (route) => {
@@ -1353,6 +1381,47 @@ test.describe('source control of several projects', () => {
 		});
 		await page.getByRole('button', { name: 'Fetch', exact: true }).click();
 		await expect(page.getByRole('dialog').getByLabel('User')).toBeFocused();
+	});
+
+	test('a rebase the server refuses keeps the order and the messages prepared', async ({
+		page
+	}) => {
+		const commit = (id, subject) => ({ id, subject, body: subject, inHead: true, time: 1 });
+		const log = [
+			commit('ccccccc', 'Third'),
+			commit('bbbbbbb', 'Second'),
+			commit('aaaaaaa', 'First')
+		];
+		await openSourceControl(page);
+		let refused = 0;
+		await page.route('**/admin/services/studio.git.SourceControl', (route) => {
+			const action = new URLSearchParams(route.request().postData() ?? '').get('action');
+			if (action === 'log') {
+				return route.fulfill({ json: { commits: log } });
+			} else if (action === 'rebaseTodo') {
+				return route.fulfill({ json: { todo: [log[1], log[0]] } });
+			} else if (action === 'rebaseInteractive') {
+				refused++;
+				// the engine tells the state of the repository too
+				return route.fulfill({
+					json: { repository: true, branch: 'main', error: { message: 'The files have changes' } }
+				});
+			}
+			return route.fallback();
+		});
+		await page.getByRole('button', { name: 'History', exact: true }).click();
+		await page
+			.getByRole('button', { name: /aaaaaaa/ })
+			.last()
+			.click();
+		await page.getByRole('menuitem', { name: /Rebase the commits after this one/ }).click();
+		const dialog = page.getByRole('dialog', { name: /interactively/ });
+		await dialog.getByLabel('Action of bbbbbbb').selectOption('reword');
+		await dialog.getByLabel('New message of bbbbbbb').fill('A better message');
+		await dialog.getByRole('button', { name: 'Start the rebase' }).click();
+		await expect.poll(() => refused).toBe(1);
+		await expect(dialog.getByRole('button', { name: 'Start the rebase' })).toBeEnabled();
+		await expect(dialog.getByLabel('New message of bbbbbbb')).toHaveValue('A better message');
 	});
 
 	test('an operation continued asks before it loses the changes not saved', async ({ page }) => {

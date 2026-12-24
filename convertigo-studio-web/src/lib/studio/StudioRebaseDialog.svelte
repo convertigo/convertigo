@@ -19,11 +19,12 @@
 	 *  projectName: string,
 	 *  branch?: string,
 	 *  upstream: { id: string, subject: string } | null,
+	 *  busy?: boolean,
 	 *  onStart: (steps: ReturnType<typeof stepsParameter>) => void | Promise<void>,
 	 *  onClose: () => void
 	 * }}
 	 */
-	let { projectName, branch = '', upstream, onStart, onClose } = $props();
+	let { projectName, branch = '', upstream, busy = false, onStart, onClose } = $props();
 
 	/** @type {import('./rebaseSteps.js').RebaseStep[]} */
 	let steps = $state([]);
@@ -154,7 +155,7 @@
 				<button
 					type="button"
 					class="button-primary"
-					disabled={loading || !steps.length || Boolean(error)}
+					disabled={busy || loading || !steps.length || Boolean(error)}
 					onclick={() => onStart(stepsParameter(steps))}
 				>
 					Start the rebase
