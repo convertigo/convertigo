@@ -415,7 +415,7 @@
 		) {
 			return;
 		}
-		if (action !== 'continue' && !confirmUnsaved(action)) {
+		if (!confirmUnsaved(action === 'continue' ? 'next step' : action)) {
 			return;
 		}
 		const result = await run(

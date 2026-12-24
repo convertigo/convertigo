@@ -1301,6 +1301,33 @@ test.describe('source control of several projects', () => {
 		await conflict.click();
 		await expect.poll(staged).toEqual([['notes.txt'], ['c8oProject.yaml']]);
 	});
+
+	test('an operation continued asks before it loses the changes not saved', async ({ page }) => {
+		/** @type {string[]} */
+		const questions = [];
+		page.on('dialog', async (dialog) => {
+			questions.push(dialog.message());
+			await dialog.dismiss();
+		});
+		const operation = {
+			kind: 'merge',
+			ours: 'main',
+			theirs: 'feature',
+			conflicts: 0,
+			projectConflicts: [],
+			canContinue: true,
+			canSkip: false,
+			canAbort: true
+		};
+		const requests = await openSourceControl(page, { operation }, true);
+		await page
+			.getByRole('status', { name: 'Operation in progress' })
+			.getByRole('button', { name: 'Commit' })
+			.click();
+		await expect.poll(() => questions.length).toBe(1);
+		expect(questions[0]).toContain('changes not saved');
+		expect(requests.map((params) => params.get('action'))).not.toContain('continue');
+	});
 });
 
 async function openTreeMenu(page, nodeId) {

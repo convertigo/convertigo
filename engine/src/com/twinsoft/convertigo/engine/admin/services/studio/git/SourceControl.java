@@ -1137,10 +1137,12 @@ public class SourceControl extends JSonService {
 	}
 
 	/**
-	 * Loads the project again from its files.
+	 * Loads the project again from its files. Its changes not saved are kept in one of its folders: the user is asked
+	 * for the project selected, not for the others of the repository.
 	 */
 	static void reload(String projectName) throws Exception {
 		var manager = Engine.theApp.databaseObjectsManager;
+		manager.keepUnsavedChanges(projectName, false);
 		Engine.theApp.schemaManager.clearCache(projectName);
 		manager.clearCache(projectName);
 		manager.importProject(Engine.projectYamlFile(projectName), true);
