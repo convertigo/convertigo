@@ -1064,6 +1064,101 @@ test.describe('work not applied or not saved', () => {
 	});
 });
 
+test.describe('source control of several projects', () => {
+	/**
+	 * Two projects in their own repositories, each with a stash.
+	 * @param {import('@playwright/test').Page} page
+	 * @returns {Promise<URLSearchParams[]>} the requests of the source control
+	 */
+	async function openSourceControl(page) {
+		await mockStudioServices(page, { projects: [projectName, 'Library'] });
+		/** @type {URLSearchParams[]} */
+		const requests = [];
+		await page.route('**/admin/services/studio.git.SourceControl', (route) => {
+			const params = new URLSearchParams(route.request().postData() ?? '');
+			requests.push(params);
+			const name = params.get('projectName');
+			const status = {
+				repository: true,
+				branch: 'main',
+				head: 'abcdef0',
+				staged: [],
+				changes: [],
+				stashCount: 1
+			};
+			return route.fulfill({
+				json:
+					params.get('action') === 'stashes'
+						? {
+								...status,
+								stashes: [
+									{
+										index: 0,
+										id: name === projectName ? 'aaaaaaa' : 'bbbbbbb',
+										subject: `Stash of ${name}`,
+										time: 1
+									}
+								]
+							}
+						: status
+			});
+		});
+		await page.goto('/studio/');
+		await selectTreeNode(page, projectName);
+		await page.getByRole('button', { name: 'Source control', exact: true }).first().click();
+		await expect(page.getByRole('textbox', { name: 'Commit message' })).toBeVisible();
+		return requests;
+	}
+
+	/**
+	 * The Projects tree and the source control are tabs of the same dock.
+	 * @param {import('@playwright/test').Page} page
+	 * @param {string} name
+	 */
+	async function selectProject(page, name) {
+		await page.getByRole('tab', { name: 'Projects', exact: true }).click();
+		await selectTreeNode(page, name);
+		await page.getByRole('tab', { name: 'Source control', exact: true }).click();
+	}
+
+	test('the message and the stashes of a project do not follow to another one', async ({
+		page
+	}) => {
+		await openSourceControl(page);
+		const message = page.getByRole('textbox', { name: 'Commit message' });
+		await message.fill('Fix the orders');
+		await page.getByRole('button', { name: 'Stashes' }).click();
+		await expect(page.getByText(`Stash of ${projectName}`)).toBeVisible();
+
+		await selectProject(page, 'Library');
+		await expect(message).toHaveValue('');
+		await expect(page.getByText(`Stash of ${projectName}`)).toHaveCount(0);
+		await message.fill('Add a helper');
+
+		// the message typed waits for its project
+		await selectProject(page, projectName);
+		await expect(message).toHaveValue('Fix the orders');
+		await selectProject(page, 'Library');
+		await expect(message).toHaveValue('Add a helper');
+	});
+
+	test('an action on a stash names the stash shown, not only its place in the list', async ({
+		page
+	}) => {
+		page.on('dialog', (dialog) => dialog.accept());
+		const requests = await openSourceControl(page);
+		await page.getByRole('button', { name: 'Stashes' }).click();
+		for (const action of ['Apply', 'Pop', 'Drop']) {
+			await page.getByRole('button', { name: `${action} stash@{0}` }).click();
+			await expect
+				.poll(() => requests.find((params) => params.get('action') === `stash${action}`))
+				.toBeTruthy();
+			const request = requests.find((params) => params.get('action') === `stash${action}`);
+			expect(request?.get('commit')).toBe('aaaaaaa');
+		}
+	});
+});
+
 async function openTreeMenu(page, nodeId) {
 	await page
 		.locator('button.studio-tree-node__content[data-node-id="' + nodeId + '"]')

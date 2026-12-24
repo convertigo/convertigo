@@ -78,7 +78,7 @@ import com.twinsoft.convertigo.engine.util.GitUtils;
  * (commit), continue (message), skip or abort of the operation stopped, log (ref), show (commit, path), reset
  * (commit, mode soft, mixed or hard), createBranch (branch, commit, checkout), deleteBranch (branch, force),
  * renameBranch (branch, name), tags, tag (name, commit, annotation), deleteTag (name), stashes, stash (message,
- * untracked), stashApply or stashPop (index), stashDrop (index), remotes, addRemote or setRemoteUrl (name, url),
+ * untracked), stashApply or stashPop (index, commit), stashDrop (index, commit), remotes, addRemote or setRemoteUrl (name, url),
  * removeRemote (name), deleteRemoteBranch (branch), push (remote, publish, tags, force), fetch (remote),
  * rebaseTodo (upstream) or rebaseInteractive (upstream, steps); or
  * decorations,
@@ -134,7 +134,7 @@ import com.twinsoft.convertigo.engine.util.GitUtils;
 					),
 				@ServiceParameterDefinition(
 						name = "commit",
-						description = "the commit to use, a branch, a tag or an id"
+						description = "the commit to use, a branch, a tag or an id; the id of the stash expected at its index"
 					),
 				@ServiceParameterDefinition(
 						name = "mode",
@@ -231,6 +231,22 @@ public class SourceControl extends JSonService {
 		var url = remote == null ? null : git.getRepository().getConfig().getString("remote", remote, "url");
 		var provider = url == null ? null : credentials.get(url);
 		return provider == null ? command : command.setCredentialsProvider(provider);
+	}
+
+	/**
+	 * @param id the id the Studio shows for this stash, or null
+	 * @return the stash at this place of the list, refused when another one took its place meanwhile
+	 */
+	static ObjectId stash(Git git, int index, String id) throws Exception {
+		var ref = "stash@{" + index + "}";
+		var stash = git.getRepository().resolve(ref);
+		if (stash == null) {
+			throw new ServiceException("The stash " + ref + " does not exist.");
+		}
+		if (id != null && !stash.name().startsWith(id)) {
+			throw new ServiceException("The stash " + ref + " is not " + id + " any more: refresh the list of the stashes.");
+		}
+		return stash;
 	}
 
 	/**
@@ -528,10 +544,7 @@ public class SourceControl extends JSonService {
 				// object, the stash kept
 				var index = Integer.parseInt(request.getParameter("index") == null ? "0" : request.getParameter("index"));
 				var ref = "stash@{" + index + "}";
-				var stash = git.getRepository().resolve(ref);
-				if (stash == null) {
-					throw new ServiceException("The stash " + ref + " does not exist.");
-				}
+				var stash = stash(git, index, request.getParameter("commit"));
 				var before = snapshot(git);
 				var head = git.getRepository().resolve("HEAD^{commit}");
 				var applied = true;
@@ -553,6 +566,7 @@ public class SourceControl extends JSonService {
 			}
 			case "stashDrop" -> {
 				var index = Integer.parseInt(request.getParameter("index") == null ? "0" : request.getParameter("index"));
+				stash(git, index, request.getParameter("commit"));
 				git.stashDrop().setStashRef(index).call();
 				status(git, prefix, response);
 			}

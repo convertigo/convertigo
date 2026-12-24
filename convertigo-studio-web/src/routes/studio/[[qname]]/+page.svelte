@@ -4378,23 +4378,26 @@
 {/snippet}
 
 {#snippet gitPane()}
-	<StudioSourceControlPanel
-		projectName={selectedProjectName}
-		dirty={selectedProjectDirty}
-		onMerging={() => {
-			// the tree shows the conflicts the operation stopped on
-			treeRefreshSerial += 1;
-			dock?.show('projects');
-		}}
-		onPulled={async (name, reloaded = []) => {
-			// the engine loaded again the projects whose files the operation changed
-			for (const projectName of new Set([name, ...reloaded])) {
-				await refreshStudioProject(projectName);
-			}
-			refreshStudioViews();
-		}}
-		onShowTree={() => dock?.show('projects')}
-	/>
+	<!-- one panel by project: what one shows, types or asks never goes to another one -->
+	{#key selectedProjectName}
+		<StudioSourceControlPanel
+			projectName={selectedProjectName}
+			dirty={selectedProjectDirty}
+			onMerging={() => {
+				// the tree shows the conflicts the operation stopped on
+				treeRefreshSerial += 1;
+				dock?.show('projects');
+			}}
+			onPulled={async (name, reloaded = []) => {
+				// the engine loaded again the projects whose files the operation changed
+				for (const projectName of new Set([name, ...reloaded])) {
+					await refreshStudioProject(projectName);
+				}
+				refreshStudioViews();
+			}}
+			onShowTree={() => dock?.show('projects')}
+		/>
+	{/key}
 {/snippet}
 
 {#snippet executionPane()}

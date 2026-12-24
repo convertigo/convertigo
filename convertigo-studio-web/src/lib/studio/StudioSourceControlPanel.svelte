@@ -1,7 +1,12 @@
+<script module>
+	/** @type {Record<string, string>} the message typed and not committed yet, by project */
+	const typedMessages = {};
+</script>
+
 <script>
 	import Ico from '#lib/utils/Ico.svelte';
 	import { call, toaster } from '#lib/utils/service.js';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import StudioCredentialsDialog from './StudioCredentialsDialog.svelte';
 	import StudioEmptyState from './StudioEmptyState.svelte';
 	import { studioPrompt } from './studioPrompt.svelte.js';
@@ -113,7 +118,8 @@
 	};
 
 	let status = $state(/** @type {SourceControlStatus | null} */ (null));
-	let message = $state('');
+	const openedProject = untrack(() => projectName);
+	let message = $state(typedMessages[openedProject] ?? '');
 	let busy = $state('');
 	let error = $state('');
 	let diffPath = $state('');
@@ -135,6 +141,9 @@
 	/** @type {{ name: string, commit: string, annotation?: string }[]} */
 	let tags = $state([]);
 	let amend = $state(false);
+	onDestroy(() => {
+		typedMessages[openedProject] = amend ? '' : message;
+	});
 	let stashesOpen = $state(false);
 	/** @type {{ index: number, id: string, subject: string, time: number }[]} */
 	let stashes = $state([]);
@@ -723,7 +732,7 @@
 
 	/**
 	 * @param {'stashApply' | 'stashPop' | 'stashDrop'} action
-	 * @param {{ index: number, subject: string }} stash
+	 * @param {{ index: number, id: string, subject: string }} stash
 	 */
 	async function stashAction(action, stash) {
 		if (action === 'stashDrop') {
@@ -735,7 +744,8 @@
 		} else if (!confirmUnsaved(action === 'stashPop' ? 'pop' : 'apply')) {
 			return;
 		}
-		const result = await run(action, { index: String(stash.index) });
+		// named by its commit too: another stash may have taken its place in the list
+		const result = await run(action, { index: String(stash.index), commit: stash.id });
 		if (result?.merging && action === 'stashPop') {
 			toaster.info({
 				title: 'The stash is kept',
