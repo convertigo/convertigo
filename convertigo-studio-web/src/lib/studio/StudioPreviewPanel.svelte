@@ -40,6 +40,7 @@
 		selectDeviceOs,
 		withDeviceOs
 	} from './previewDevices.svelte.js';
+	import { keepFocusOutOfPreview } from './previewFocus.js';
 	import { studioActivity } from './studioActivity.svelte.js';
 	import StudioCaptureDialog from './StudioCaptureDialog.svelte';
 	import StudioDevicePanel from './StudioDevicePanel.svelte';
@@ -1693,6 +1694,7 @@
 						>
 							<iframe
 								{@attach registerIframe}
+								{@attach keepFocusOutOfPreview}
 								class={['studio-preview__frame', isFramedDevice && 'studio-preview__frame--framed']}
 								style:transform-origin={screenStyle?.transformOrigin}
 								style:transform={screenStyle?.transform}

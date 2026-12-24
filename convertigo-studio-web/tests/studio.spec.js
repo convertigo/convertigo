@@ -6112,6 +6112,54 @@ test('studio switches Prod and Dev directly from the frontend viewer toolbar', a
 	await expect.poll(() => contextActions).toEqual(['frontbuilder.svelte.dev.start']);
 });
 
+test('an application that focuses a field by itself does not take the keyboard from the tree', async ({
+	page
+}) => {
+	await mockStudioServices(page, { state: createStudioState() });
+	await page.route('**/convertigo/gw/studio-test-ticket/**', (route) =>
+		route.fulfill({
+			contentType: 'text/html',
+			body: `<!doctype html><html><body><input aria-label="Login">
+				<script>addEventListener('message', () => document.querySelector('input').focus());</script></body></html>`
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('radio', { name: /Frontend|Tree, preview/ }).click();
+	await page.getByRole('radio', { name: 'Dev', exact: true }).click();
+	const title = 'iframe[title="StudioProject frontend"]';
+	const login = page.frameLocator(title).getByLabel('Login');
+	await expect(login).toBeVisible();
+	const focused = () =>
+		page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).className);
+
+	await selectTreeNode(page, frontendBuilderId);
+	const before = await focused();
+	expect(before).toContain('studio-tree-node');
+	const takeFocus = async () => {
+		await page.locator(title).evaluate((/** @type {HTMLIFrameElement} */ frame) => {
+			frame.contentWindow?.postMessage('focus', '*');
+		});
+		await page.waitForTimeout(300);
+	};
+	await takeFocus();
+	expect(await focused()).toBe(before);
+
+	// a field the user left by a click beside it does not get the focus back
+	await page.mouse.click(700, 20);
+	expect(await focused()).not.toBe(before);
+	const beside = await focused();
+	await takeFocus();
+	expect(await focused()).toBe(beside);
+
+	// the user goes to it with the pointer
+	await login.click();
+	await page.keyboard.type('ada');
+	await expect(login).toHaveValue('ada');
+});
+
 test('studio restores an already running Dev viewer when returning to the frontend', async ({
 	page
 }) => {
