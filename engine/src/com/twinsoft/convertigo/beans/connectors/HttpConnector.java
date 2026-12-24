@@ -1732,8 +1732,10 @@ public class HttpConnector extends Connector {
 					protected void sendDispositionHeader(OutputStream out) throws IOException {
 						// Replace by an UTF-8 compatible header (RFC 5987 style)
 						String encodedFileName = java.net.URLEncoder.encode(filename, "UTF-8").replace("+", "%20");
+						// For the servers that only read filename: the same name, without the characters that a quoted ASCII string cannot carry
+						String asciiFileName = filename.replaceAll("[^ -~]|[\"\\\\]", "_");
 						out.write(("Content-Disposition: form-data; name=\"" + getName() + "\"; " +
-								"filename=\"encodedFileName\"; " + 
+								"filename=\"" + asciiFileName + "\"; " + 
 								"filename*=UTF-8''" + encodedFileName).getBytes("US-ASCII"));
 					}
 				});

@@ -353,8 +353,9 @@ public class ProxyManager {
 	}
 
 	public String[] getBypassDomains() {
-		String[] domains = bypassDomains == null ? new String[0] : bypassDomains.split(",");
-		return domains;
+		// An empty entry designates no host
+		return bypassDomains == null ? new String[0]
+				: Arrays.stream(bypassDomains.split(",")).map(String::trim).filter(domain -> !domain.isEmpty()).toArray(String[]::new);
 	}
 
 	public void setBypassDomains(String bypassDomains) {

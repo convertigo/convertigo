@@ -1411,7 +1411,7 @@ tasks.register('httpConnectorNetworkErrorTest', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	maxHeapSize = '128m'
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.beans.connectors.HttpConnectorNetworkErrorTest'
+	args 'com.twinsoft.convertigo.beans.connectors.HttpConnectorNetworkErrorTest', 'com.twinsoft.convertigo.beans.connectors.HttpConnectorFileNameTest'
 }
 tasks.named('check') { dependsOn 'httpConnectorNetworkErrorTest' }
 
@@ -1423,6 +1423,7 @@ tasks.register('httpUtilsProxyTest', JavaExec) {
 	maxHeapSize = '128m'
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.HttpUtilsProxyTest',
+		'com.twinsoft.convertigo.engine.ProxyExclusionsTest',
 		'com.twinsoft.convertigo.engine.util.HttpUtilsProxyHeadersTest'
 }
 tasks.named('check') { dependsOn 'httpUtilsProxyTest' }
