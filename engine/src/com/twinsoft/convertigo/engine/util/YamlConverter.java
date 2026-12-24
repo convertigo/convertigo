@@ -25,9 +25,10 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -42,13 +43,13 @@ import org.w3c.dom.Node;
 public class YamlConverter {
 	private static final String inc = "  ";
 	private static final String sep = ": ";
+	private static final String fileMark = "🗏 ";
 	private static final String READ_OPERATION = "Project YAML read";
 	
 	private static final String endLine = System.getProperty("line.separator");
 	
 	private static final String quotedAtLineStart = "-?:,[]{}#&*!|>'\"%@`";
 	
-	private final Matcher parse = Pattern.compile("( *)(- )?(↑)?(→)?(↓)?(.*?): (🗏 )?(.*)").matcher("");
 	private static final int P_INDENT = 1;
 	private static final int P_ARRAY  = 2;
 	private static final int P_ATTR   = 3;
@@ -97,7 +98,8 @@ public class YamlConverter {
 		txt = txt.replace("\r", "");
 		if (txt.isEmpty()) {
 			txt = "''";
-		} else if (needsQuote(txt)) {
+		} else if (needsQuote(txt) || txt.startsWith("\n") || (txt.startsWith(fileMark) && txt.indexOf('\n') == -1)) {
+			// The reader drops the empty lines before a text without quotes, and takes a file mark after a key for a reference.
 			txt = '\'' + txt.replace("'", "''") + '\'';
 		}
 		
@@ -140,8 +142,9 @@ public class YamlConverter {
 		
 		int len = sb.length();
 		
+		String entryIndent = nextIndent + inc;
 		if (inArray) {
-			txtIndent += inc;
+			txtIndent = entryIndent;
 		}
 		
 		NamedNodeMap attributes = element.getAttributes();
@@ -156,7 +159,7 @@ public class YamlConverter {
 					inArray = true;
 				}
 				sb.append('↑').append(name).append(sep);
-				writeYamlText(txtIndent, attr.getValue());
+				writeYamlText(entryIndent, attr.getValue());
 			}
 		}
 		
@@ -173,12 +176,13 @@ public class YamlConverter {
 				String txt = cdata.getData();
 				sb.append(endLine).append(nextIndent).append('→').append(sep);
 				asChild = true;
-				writeYamlText(nextIndent + inc, txt);
+				writeYamlText(entryIndent, txt);
 			} else if (child.getNodeType() == Node.TEXT_NODE && child.getNextSibling() == null) {
 				String txt = child.getNodeValue();
 				if (len != sb.length() && inArray) {
 					sb.append(endLine).append(nextIndent).append("- ").append("→→").append(sep);
 					asChild = true;
+					txtIndent = entryIndent;
 				}
 				writeYamlText(txtIndent, txt);
 			}
@@ -196,7 +200,7 @@ public class YamlConverter {
 				existingFiles.remove(subfile);
 			}
 			sb = sbSaved;
-			sb.append("🗏 " + yamlFile);
+			sb.append(fileMark + yamlFile);
 		}
 	}
 	
@@ -241,7 +245,7 @@ public class YamlConverter {
 			} else if (groups[P_TXT] != null) {
 				String key = groups[P_KEY];
 				String value = groups[P_VALUE];
-				value = readYalmText(value, indent);
+				value = readYalmText(value, indent, key.equals("→") && !isBean && ((Element) elt.getParentNode()).hasAttribute("yaml_key"));
 				if (key.equals("→")) {
 					elt.appendChild(doc.createTextNode(value));
 				} else {
@@ -290,21 +294,34 @@ public class YamlConverter {
 	}
 	
 	private String readYalmText(String value, String indent) throws IOException {
+		return readYalmText(value, indent, false);
+	}
+
+	/**
+	 * @param propertyText the text of a property of a bean, after its attributes. Older engines wrote its lines at the
+	 * indentation of the entry itself: they are read there once a line can neither belong to the block nor be another entry.
+	 */
+	private String readYalmText(String value, String indent, boolean propertyText) throws IOException {
 		if (value.equals("|")) {
-			indent += inc;
-			StringBuilder sb = new StringBuilder();
+			String blockIndent = indent + inc;
+			List<String> lines = new ArrayList<>();
 			while (checkLine()) {
-				if (line.startsWith(indent)) {
-					if (sb.length() != 0) {
-						sb.append(endLine);
+				if (!line.startsWith(blockIndent)) {
+					if (propertyText && line.startsWith(indent)
+							&& (line.startsWith("'", indent.length()) || line.indexOf(sep, indent.length()) == -1)) {
+						blockIndent = indent;
+					} else {
+						restoreLine();
+						break;
 					}
-					sb.append(line.substring(indent.length()));
-				} else {
-					restoreLine();
-					break;
 				}
+				lines.add(line);
 			}
-			value = sb.toString();
+			int margin = blockIndent.length();
+			// the empty lines before a text without quotes are not part of it, except in a block of an older engine
+			boolean skipEmpty = margin != indent.length();
+			value = lines.stream().dropWhile(text -> skipEmpty && text.length() == margin)
+					.map(text -> text.substring(margin)).collect(Collectors.joining(endLine));
 		}
 		if (value.startsWith("'")) {
 			value = value.substring(1, value.length() - 1).replace("''", "'");
@@ -312,22 +329,9 @@ public class YamlConverter {
 		return value;
 	}
 	
-	/** Splits the line into the groups of the parse pattern, without running it when "." matches every character of the line */
+	/** Splits the line into its groups: ( *)(- )?(↑)?(→)?(↓)?(.*?): (🗏 )?(.*) where "." is any character */
 	private boolean parseLine() {
 		int n = line.length();
-		for (int i = 0; i < n; i++) {
-			char c = line.charAt(i);
-			if (c == '\u0085' || c == '\u2028' || c == '\u2029' || c == '\n' || c == '\r') {
-				parse.reset(line);
-				if (!parse.matches()) {
-					return false;
-				}
-				for (int g = P_INDENT; g <= P_VALUE; g++) {
-					groups[g] = parse.group(g);
-				}
-				return true;
-			}
-		}
 		int i = 0;
 		while (i < n && line.charAt(i) == ' ') {
 			i++;
@@ -342,7 +346,7 @@ public class YamlConverter {
 			return false;
 		}
 		groups[P_KEY] = line.substring(i, keyEnd);
-		i = optional(keyEnd + sep.length(), P_FILE, "🗏 ");
+		i = optional(keyEnd + sep.length(), P_FILE, fileMark);
 		groups[P_VALUE] = line.substring(i);
 		return true;
 	}
