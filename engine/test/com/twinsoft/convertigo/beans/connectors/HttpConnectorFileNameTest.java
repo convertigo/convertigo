@@ -41,13 +41,15 @@ public class HttpConnectorFileNameTest {
 	public TemporaryFolder folder = new TemporaryFolder();
 
 	private Engine previous;
-	private Logger previousLogger;
+	private Logger previousBeans;
+	private Logger previousEngine;
 
 	@Before
 	public void setUp() {
 		previous = Engine.theApp;
-		previousLogger = Engine.logBeans;
-		Engine.logBeans = Logger.getLogger("http-file-name-test");
+		previousBeans = Engine.logBeans;
+		previousEngine = Engine.logEngine;
+		Engine.logBeans = Engine.logEngine = Logger.getLogger("http-file-name-test");
 		Engine.theApp = new Engine();
 		Engine.theApp.filePropertyManager = new FilePropertyManager();
 	}
@@ -55,7 +57,8 @@ public class HttpConnectorFileNameTest {
 	@After
 	public void tearDown() {
 		Engine.theApp = previous;
-		Engine.logBeans = previousLogger;
+		Engine.logBeans = previousBeans;
+		Engine.logEngine = previousEngine;
 	}
 
 	@Test
