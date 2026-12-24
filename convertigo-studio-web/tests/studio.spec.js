@@ -6098,7 +6098,7 @@ test('a bound property shows its reference in its field, which changes it as the
 	expect(flowPickerRequests).toHaveLength(0);
 	expect(JSON.parse(propertyUpdates[0].get('props') ?? '[]')[0]?.value).toBe('@page.reason');
 	await expect(apply).toBeDisabled();
-	await expect(field).toBeEnabled();
+	await expect(field).toHaveValue('@page.reason');
 	// the reference it held before is a change again
 	await field.fill('@page.note');
 	await expect(apply).toBeEnabled();

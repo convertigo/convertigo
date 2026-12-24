@@ -533,7 +533,8 @@
 	 */
 	function setFlowBindingLiteralValue(row, value) {
 		const binding = flowLiteralBinding(row?.value) ?? {};
-		if (row.valueText && value === row.valueText) {
+		// the reference shown, or a text written as one (@anna), typed again is no change
+		if (isTypedReference(value) && value === flowBindingOriginalLiteralValue(row)) {
 			row.value = row.originalValue;
 			return;
 		}

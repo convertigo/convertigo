@@ -202,13 +202,16 @@ function literalText(value) {
 
 /**
  * The literal of a binding as the field of its property shows it: an array or an object as compact
- * JSON, which a text field would otherwise show as "[object Object]", and a scalar as it is.
+ * JSON, which a text field would otherwise show as "[object Object]", and a scalar as it is. A
+ * reference written as such (`@page.reason`) is its own text.
  *
  * @param {any} binding the value of the property
  * @returns {any}
  */
 export function flowBindingLiteralText(binding) {
-	return literalText(flowLiteralBinding(binding)?.value ?? '');
+	return isTypedReference(binding)
+		? binding.trim()
+		: literalText(flowLiteralBinding(binding)?.value ?? '');
 }
 
 /**

@@ -247,6 +247,7 @@ describe('Studio inline property picker', () => {
 	it('takes the default of a property left alone as a literal, neither a reference nor a list', () => {
 		expect(flowLiteralBinding('Label')).toEqual({ mode: 'literal', value: 'Label' });
 		expect(flowBindingLiteralText('false')).toBe('false');
+		expect(flowBindingLiteralText('@page.reason')).toBe('@page.reason');
 		expect(flowLiteralBinding('')).toEqual({ mode: 'literal', value: '' });
 		expect(flowLiteralBinding('@page.item')).toBeNull();
 		expect(flowLiteralBinding('[{"label":"Title"}]')).toBeNull();
@@ -435,7 +436,7 @@ describe('Studio literal of a binding', () => {
 		expect(flowBindingLiteralText('')).toBe('');
 		expect(flowBindingLiteralText(undefined)).toBe('');
 		expect(flowBindingLiteralText('Label')).toBe('Label');
-		expect(flowBindingLiteralText('@page.item')).toBe('');
+		expect(flowBindingLiteralText('@page.item')).toBe('@page.item');
 		// a check box gives its text: the literal of a boolean stays a boolean
 		expect(flowBindingLiteralInput('false', { flowType: 'boolean', value: 'true' })).toBe(false);
 	});
