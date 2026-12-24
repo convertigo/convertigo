@@ -180,6 +180,12 @@ public class CreateScheduledElements extends XmlService {
 
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
 		SchedulerManager schedulerManager = Engine.theApp.schedulerManager;
+		synchronized (schedulerManager) {
+			update(schedulerManager, request, document);
+		}
+	}
+
+	private void update(SchedulerManager schedulerManager, HttpServletRequest request, Document document) throws Exception {
 		SchedulerXML schedulerXML = schedulerManager.getSchedulerXML();
 		
 		boolean edit = (request.getParameter("edit") != null);

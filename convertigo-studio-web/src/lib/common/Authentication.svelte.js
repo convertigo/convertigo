@@ -236,6 +236,8 @@ export default {
 		const sequence = ++requestSequence;
 		let response = await call('engine.CheckAuthentication');
 		if (sequence !== requestSequence) return;
+		// No answer says nothing of the session: an active one goes on once the server is back.
+		if (response?.offline && result.authenticated) return;
 		if (response?.instanceUnreachable) {
 			// Keep an active session and its explicit recovery choice. Before login, discover locally.
 			if (result.authenticated) return;

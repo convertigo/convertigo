@@ -907,7 +907,7 @@
 		try {
 			await save({
 				persist: false,
-				keepRefused: true,
+				showRefused: true,
 				alsoIds: id === selectedId ? otherSelected : shownOthers,
 				onSaved: async (savedId, result) => {
 					if (selectedId === savedId) closeCurrentPicker();

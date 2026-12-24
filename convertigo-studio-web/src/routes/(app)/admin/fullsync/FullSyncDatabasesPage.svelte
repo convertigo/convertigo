@@ -342,7 +342,7 @@
 
 			<div class="layout-x-wrap items-center justify-between gap-3 text-sm">
 				<div class="text-muted">
-					Showing {(dbPageSafe - 1) * dbPerPage + 1}–{Math.min(
+					Showing {filteredDatabases.length ? (dbPageSafe - 1) * dbPerPage + 1 : 0}–{Math.min(
 						dbPageSafe * dbPerPage,
 						filteredDatabases.length
 					)}

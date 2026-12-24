@@ -56,7 +56,7 @@ async function doCall(action, param) {
 			param?.target ? new FormData(param.target) : param
 		);
 		if (!res.isError) {
-			values.refresh();
+			await values.refresh();
 		}
 		return res;
 	} finally {
@@ -78,18 +78,28 @@ function includeJobDependencies(job, visited = []) {
 	}
 }
 
+/** Sets the next dates of the schedules all at once: each change draws the whole table again. */
+async function readNextDates(schedules) {
+	const dates = new Map(
+		await Promise.all(
+			schedules.map(async ({ name, info }) => {
+				const res = await call('scheduler.CronCalculator', { name, input: info, iteration: 20 });
+				return [name, checkArray(res?.admin?.crons?.nextTime)];
+			})
+		)
+	);
+	for (const schedule of values.schedules) {
+		schedule.next = dates.get(schedule.name) ?? schedule.next;
+	}
+}
+
 let values = {
 	get waiting() {
 		return waiting;
 	},
 
 	async configure(e) {
-		e.preventDefault?.();
-		const params = e.preventDefault ? new FormData(e.target) : e;
-		const res = await call('scheduler.CreateScheduledElements', params);
-		if (!res.isError) {
-			await values.refresh();
-		}
+		const res = await doCall('CreateScheduledElements', e);
 		return !res.isError;
 	},
 	/** Changes the state of an element only: the server keeps the rest as it is saved, not as it was read here. */
@@ -165,20 +175,10 @@ export default ServiceHelper({
 			delete job.job_group_member;
 		}
 		const schedules = element.filter(({ category }) => category == 'schedules');
-		schedules.forEach((schedule, i) => {
-			if (schedule.cron) {
-				schedule.next = null;
-				call('scheduler.CronCalculator', {
-					name: schedule.name,
-					input: schedule.info,
-					iteration: 20
-				}).then((res) => {
-					values.schedules[i].next = checkArray(res?.admin?.crons?.nextTime);
-				});
-			} else {
-				schedule.next = ['n/a'];
-			}
-		});
+		for (const schedule of schedules) {
+			schedule.next = schedule.cron ? null : ['n/a'];
+		}
+		void readNextDates(schedules.filter(({ cron }) => cron));
 		return {
 			jobs: element.filter(({ category }) => category == 'jobs'),
 			scheduled: element.filter(({ category }) => category == 'scheduledJobs'),

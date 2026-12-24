@@ -64,7 +64,7 @@
 			<div class="studio-dialog__body">
 				<p class="studio-dialog__hint">
 					A project is referenced by its name, or by its remote URL:
-					<code><project name>=<git or http URL>[:path=…][:branch=…]</git></project></code>
+					<code>{'<project name>=<git or http URL>[:path=…][:branch=…]'}</code>
 				</p>
 				<label class="studio-dialog__field">
 					<span>Project remote URL</span>

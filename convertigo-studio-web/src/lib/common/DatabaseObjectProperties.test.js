@@ -130,7 +130,7 @@ describe('createDatabaseObjectProperties', () => {
 		const [key, output] = model.properties;
 		key.value = '{}x';
 		output.value = 'local.b';
-		expect(await model.save({ keepRefused: true })).toBe(false);
+		expect(await model.save({ showRefused: true })).toBe(false);
 		expect(sent()).toEqual([
 			['Project.a', ['{}x']],
 			['Project.a', ['local.b']]
@@ -142,22 +142,53 @@ describe('createDatabaseObjectProperties', () => {
 		// its cause corrected elsewhere, the same text is applied again
 		expect(model.valid).toBe(true);
 		answers({ done: true, id: 'Project.a' });
-		expect(await model.save({ keepRefused: true })).toBe(true);
+		expect(await model.save({ showRefused: true })).toBe(true);
 		expect(model.hasChanges).toBe(false);
 
 		// an error of the engine itself, or a caller that shows no reason, is told as before
-		for (const [message, keepRefused] of /** @type {[string, boolean][]} */ ([
+		for (const [message, showRefused] of /** @type {[string, boolean][]} */ ([
 			['Unable to apply Flow virtual mutation.', true],
 			['Flow virtual mutation failed: Unexpected x', false]
 		])) {
 			model.properties[0].value = 'other';
 			const failure = { error: { ...refused.error, message }, isError: true };
 			answers(failure, step('{}x', 'local.b'));
-			expect(await model.save({ keepRefused })).toBe(false);
+			expect(await model.save({ showRefused })).toBe(false);
 			await vi.waitFor(() => expect(model.loading).toBe(false));
 			expect(model.properties[0].value).toBe('{}x');
 		}
 		vi.mocked(call).mockReset();
+	});
+
+	it('keeps the refused values when asked, to correct them', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Refused', isError: true });
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		expect(await model.save({ keepRefused: true })).toBe(false);
+		await vi.waitFor(() => expect(model.loading).toBe(false));
+		expect(model.properties[0].value).toBe('typed');
+		expect(model.hasChanges).toBe(true);
+	});
+
+	it('keeps the properties of the object when they cannot be read again, not those of another', async () => {
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('old'));
+		const model = createDatabaseObjectProperties();
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		model.properties[0].value = 'typed';
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Failed', isError: true });
+		await model.onSelectionChange({ selectedValue: ['Project.first'] });
+		expect(model.properties.map(({ value }) => value)).toEqual(['typed']);
+		expect(model.loading).toBe(false);
+
+		vi.mocked(call).mockResolvedValueOnce({ error: 'Failed', isError: true });
+		await model.onSelectionChange({ selectedValue: ['Project.second'] });
+		expect(model.properties).toEqual([]);
+		vi.mocked(call).mockResolvedValueOnce(propertiesResponse('second'));
+		await model.onSelectionChange({ selectedValue: ['Project.second'] });
+		expect(model.properties.map(({ value }) => value)).toEqual(['second']);
 	});
 
 	it('clears validation on cancel, selection and replacement of the validated value', async () => {

@@ -51,6 +51,10 @@ import com.twinsoft.convertigo.beans.scheduler.ScheduledJob;
 import com.twinsoft.convertigo.beans.scheduler.SchedulerXML;
 import com.twinsoft.convertigo.engine.Engine;
 
+/**
+ * The configuration is read, changed and saved as a whole by one thread at a time: a change made of several calls holds
+ * the monitor of the manager.
+ */
 public class SchedulerManager {
 	private boolean schedulerOn = true;
 	private boolean paused = false;
@@ -82,7 +86,7 @@ public class SchedulerManager {
 		}
 	}
 	
-	public void load() throws IOException {
+	public synchronized void load() throws IOException {
 		var file = new File(getFileURL());
 		if (!file.exists()) {
 			// nothing saved yet: the configuration is empty
@@ -164,7 +168,7 @@ public class SchedulerManager {
 		}
 	}
 
-	public void refreshJobs() {
+	public synchronized void refreshJobs() {
 		if (schedulerOn) {
 			try {
 				Engine.logEngine.debug("(Scheduler Manager) refresh jobs start");
@@ -253,7 +257,7 @@ public class SchedulerManager {
 		saveWithResult();
 	}
 
-	public boolean saveWithResult() {
+	public synchronized boolean saveWithResult() {
 		try (FileOutputStream outputStream = new FileOutputStream(getFileURL())) {
 			Engine.logEngine.debug("(Scheduler Manager) Start jobs saving ...");
 			writeSchedulerXML(schedulerXML, outputStream);

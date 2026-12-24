@@ -5,6 +5,8 @@
 	let { children } = $props();
 </script>
 
+<svelte:head><title>Convertigo</title></svelte:head>
+
 <div class="isolate h-screen">
 	<div class="fixed inset-0 z-[-1] bg-surface-50-950">
 		<div class="bg clipped h-full"></div>

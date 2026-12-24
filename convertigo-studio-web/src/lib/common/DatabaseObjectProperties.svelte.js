@@ -109,10 +109,19 @@ export function createDatabaseObjectProperties() {
 			if (serial !== selectionLoadSerial || id !== nextId) {
 				return;
 			}
-			diagnostics = Array.isArray(res?.diagnostics) ? res.diagnostics : [];
+			if (!res?.properties) {
+				// not read: the properties of this object stay, those of another one go
+				if (propertiesId !== nextId) {
+					propertiesId = '';
+					properties = [];
+					diagnostics = [];
+				}
+				return;
+			}
+			diagnostics = Array.isArray(res.diagnostics) ? res.diagnostics : [];
 			const typed = propertiesId === nextId ? getChanges() : [];
 			propertiesId = nextId;
-			properties = Object.entries(res?.properties ?? {}).map(([k, p]) => {
+			properties = Object.entries(res.properties).map(([k, p]) => {
 				const maskedString = p.isMasked === true && p.class === 'java.lang.String';
 				const value = maskedString ? undefined : p.value;
 				return {
@@ -160,19 +169,20 @@ export function createDatabaseObjectProperties() {
 	}
 
 	/**
-	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[], keepRefused?: boolean }} options
+	 * @param {{ persist?: boolean, onSaved?: (id: string, result: any) => void | Promise<void>, alsoIds?: string[], keepRefused?: boolean, showRefused?: boolean }} options
 	 *  alsoIds: the other selected objects, which get the same properties when they are of the same type,
 	 *  as the properties of the Eclipse Studio for several selected objects, their name apart
-	 *  keepRefused: the caller shows the validation of the properties; the code of a step the engine
+	 *  keepRefused: the values the engine refuses stay typed, to correct them
+	 *  showRefused: the caller shows the validation of the properties; the code of a step the engine
 	 *  refuses stays in its field with the reason, and the other changes are applied without it
 	 */
-	async function save({ keepRefused = false, ...options } = {}) {
+	async function save({ showRefused = false, ...options } = {}) {
 		if (!valid) return false;
 		const changes = getChanges();
 		if (changes.length === 0) {
 			return true;
 		}
-		if (!keepRefused || !changes.every((property) => property.flowKind)) {
+		if (!showRefused || !changes.every((property) => property.flowKind)) {
 			return saveChanges(changes, options);
 		}
 		// the object may be left meanwhile: its changes still go to it, also once one of them renamed it
@@ -183,7 +193,7 @@ export function createDatabaseObjectProperties() {
 		};
 		let done = true;
 		for (const property of changes) {
-			done = (await saveChanges([property], { ...options, onSaved, saveId, keepRefused })) && done;
+			done = (await saveChanges([property], { ...options, onSaved, saveId, showRefused })) && done;
 		}
 		return done;
 	}
@@ -194,7 +204,7 @@ export function createDatabaseObjectProperties() {
 	 */
 	async function saveChanges(
 		changes,
-		{ persist = true, onSaved, alsoIds = [], keepRefused = false, saveId = id }
+		{ persist = true, onSaved, alsoIds = [], keepRefused = false, showRefused = false, saveId = id }
 	) {
 		const submitted = changes.map((property) => {
 			if (property.maskedString) {
@@ -212,7 +222,7 @@ export function createDatabaseObjectProperties() {
 				props: JSON.stringify(submitted),
 				save: persist
 			},
-			...(keepRefused ? [{ silentError: (_text, content) => !!refusal(content) }] : [])
+			...(showRefused ? [{ silentError: (_text, content) => !!refusal(content) }] : [])
 		);
 		if (res?.done) {
 			changes.forEach((p, index) => {
@@ -266,10 +276,12 @@ export function createDatabaseObjectProperties() {
 			return false;
 		}
 		if (id === saveId) {
-			// refused: its value comes back, unless another one was typed since
-			cancel(
-				changes.filter((property, index) => (property.value ?? '') === submitted[index].value)
-			);
+			if (!keepRefused) {
+				// refused: its value comes back, unless another one was typed since
+				cancel(
+					changes.filter((property, index) => (property.value ?? '') === submitted[index].value)
+				);
+			}
 			onSelectionChange({ selectedValue: [saveId] });
 		}
 		return false;

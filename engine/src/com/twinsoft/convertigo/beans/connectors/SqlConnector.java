@@ -355,6 +355,9 @@ public class SqlConnector extends Connector {
 
 	public PreparedStatement prepareStatement(String sqlQuery, SqlQueryInfos sqlQueryInfos) throws SQLException, ClassNotFoundException, EngineException {
 		PreparedStatement preparedStatement = null;
+		if (transactionOpen && isClosed()) {
+			throw lostTransaction(null);
+		}
 		if (isClosed() || needReset)
 			open();
 
@@ -370,6 +373,9 @@ public class SqlConnector extends Connector {
 			preparedStatement = isCallableStmt ? connection.prepareCall(sqlQuery) : connection.prepareStatement(sqlQuery);
 		}
 		catch (SQLException e) {
+			if (transactionOpen) {
+				throw lostTransaction(e);
+			}
 			//Retry once (the connector's connection may have been closed)
 			if (context.requestedObject.runningThread.bContinue) {
 				Engine.logBeans.trace("[SqlConnector] An exception occured :" + e.getMessage());
@@ -388,6 +394,12 @@ public class SqlConnector extends Connector {
 		prepareParameters(preparedStatement, sqlQueryInfos); 
 
 		return preparedStatement;
+	}
+
+	/** The next queries of a transaction left open must not go on with another connection, that does not have its changes. */
+	public EngineException lostTransaction(Exception cause) {
+		close();
+		return new EngineException("The SQL transaction left open is over: its changes are rolled back", cause);
 	}
 
 	private void prepareParameters(PreparedStatement preparedStatement, SqlQueryInfos sqlQueryInfos) throws SQLException{ 

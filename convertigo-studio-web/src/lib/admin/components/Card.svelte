@@ -1,6 +1,10 @@
 <script>
 	import Button from '#lib/admin/components/Button.svelte';
 	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
+	import { getContext } from 'svelte';
+
+	/** the title of a card shown in a dialog names this dialog */
+	const titleId = getContext('modalTitleId');
 
 	/**
 	 * @type {{
@@ -36,7 +40,7 @@
 				<AutoPlaceholder class="max-w-48" loading={true} />
 			{/if}
 			{#if title?.length > 0}
-				<span class="text-lg font-medium">{title}</span>
+				<span id={titleId} class="text-lg font-medium">{title}</span>
 			{/if}
 			{#if hasDocHref}
 				<Button

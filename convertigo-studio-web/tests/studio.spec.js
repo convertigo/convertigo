@@ -3200,9 +3200,13 @@ test('dashboard recovers a missing Monaco chunk without replaying Execute', asyn
 	await expect(notice).toHaveCount(0);
 });
 
-async function openNotificationConfiguration(page) {
+/**
+ * @param {import('@playwright/test').Page} page
+ * @param {(page: import('@playwright/test').Page) => Promise<any>} mockServices
+ */
+async function openNotificationConfiguration(page, mockServices = mockStudioServices) {
 	const posts = [];
-	await mockStudioServices(page);
+	await mockServices(page);
 	await page.route('**/configuration.List', (route) =>
 		route.fulfill({
 			json: {
@@ -3331,6 +3335,315 @@ test('configuration keeps pending edits when the server rejects the save', async
 });
 
 /**
+ * Serves one FullSync design document; state.readable false makes its reading fail.
+ * @param {import('@playwright/test').Page} page
+ * @param {{ readable?: boolean, saved?: any[], document?: any }} state
+ */
+async function mockFullSync(page, state) {
+	const designDoc = {
+		_id: '_design/app',
+		_rev: '1-a',
+		language: 'javascript',
+		views: { by_date: { map: 'function (doc) { emit(doc.date); }' } }
+	};
+	await page.route('**/fullsync/**', async (route) => {
+		const request = route.request();
+		if (!['fetch', 'xhr'].includes(request.resourceType())) {
+			return route.fallback();
+		}
+		const { pathname } = new URL(request.url());
+		if (request.method() === 'PUT') {
+			state.saved?.push(pathname);
+			return route.fulfill({ json: { ok: true, id: 'doc', rev: '2-b' } });
+		}
+		if (pathname.endsWith('/doc')) {
+			return route.fulfill({ json: state.document });
+		}
+		if (state.readable === false) {
+			return route.fulfill({
+				status: 500,
+				json: { error: 'unavailable', reason: 'The database does not answer' }
+			});
+		}
+		return route.fulfill({
+			json: pathname.endsWith('/_design/app')
+				? designDoc
+				: { total_rows: 1, rows: [{ id: designDoc._id, key: designDoc._id, doc: designDoc }] }
+		});
+	});
+	// the preview server only has the prerendered pages of the placeholders
+	await page.route('**/admin/fullsync/db/**', (route) =>
+		route.request().resourceType() === 'document'
+			? route.continue({
+					url: new URL(
+						route.request().url().includes('/_design/')
+							? '/admin/fullsync/_/_design/_/_view/_/edit/'
+							: '/admin/fullsync/_/_/',
+						route.request().url()
+					).toString()
+				})
+			: route.fallback()
+	);
+}
+
+test('admin does not edit a FullSync view it could not read', async ({ page }) => {
+	const state = { readable: false };
+	await mockStudioServices(page);
+	await mockFullSync(page, state);
+	await page.goto('/admin/fullsync/db/_design/app/_view/by_date/edit/');
+	await expect(page.getByText('The database does not answer').first()).toBeVisible();
+	await expect(page.locator('.view-editor-form')).toHaveCount(0);
+	state.readable = true;
+	await page.getByRole('button', { name: 'Retry', exact: true }).click();
+	await expect(page.locator('input[name="viewEditorName"]')).toHaveValue('by_date');
+	await expect(page.locator('.view-editor-form')).toContainText('doc.date');
+	await expect(page.getByText('The database does not answer')).toHaveCount(0);
+});
+
+test('admin keeps the days of a schedule written with their names when its hour changes', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/scheduler.List', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'text/xml',
+			body: `<admin><element category="schedules" type="ScheduleCron" name="working-days" description="" enabled="true" cron="0 0 8 ? * MON-FRI" info=""/></admin>`
+		})
+	);
+	await page.goto('/admin/scheduler/');
+	await page
+		.locator('tr')
+		.filter({ hasText: 'working-days' })
+		.getByRole('button', { name: 'Edit schedule' })
+		.click();
+	const dialog = page.getByRole('dialog');
+	const cron = dialog.locator('input[name="cron"]');
+	await expect(cron).toHaveValue('0 0 8 ? * MON-FRI');
+	const hours = dialog.locator('select').filter({ hasText: 'every' }).filter({ hasNotText: '59' });
+	await hours.locator('option[value="9"]').click();
+	await expect(cron).toHaveValue('0 0 8-9 ? * MON-FRI');
+	// a day chosen in the list replaces them
+	await dialog
+		.locator('select')
+		.filter({ hasText: 'Tuesday' })
+		.locator('option[value="3"]')
+		.click({ modifiers: ['Control'] });
+	await expect(cron).toHaveValue('0 0 8-9 ? * 3');
+});
+
+test('admin asks before an attachment replaces the unsaved changes of a FullSync document', async ({
+	page
+}) => {
+	const saved = [];
+	await mockStudioServices(page);
+	await mockFullSync(page, { saved, document: { _id: 'doc', _rev: '1-a', title: 'saved' } });
+	await page.goto('/admin/fullsync/db/doc/');
+	const editor = page.locator('.doc-editor-shell .monaco-editor').first();
+	await expect(editor).toContainText('saved');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+Home');
+	await page.keyboard.type(' ');
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	const upload = page.getByRole('button', { name: 'Upload Attachment', exact: true });
+	await upload.click();
+	await expect(page.getByText('You have unsaved changes!')).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Save Changes', exact: true })).toBeEnabled();
+	await upload.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.locator('input[type="file"][name="attachment"]')).toHaveCount(1);
+	expect(saved).toEqual([]);
+});
+
+/**
+ * A button of the row of the project in the administration.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+function projectAction(page, name) {
+	return page
+		.locator(`tr[data-custom="${projectName}"]`)
+		.getByRole('button', { name, exact: true });
+}
+
+/**
+ * Opens the editor of the project in the administration, with two text properties.
+ * @param {import('@playwright/test').Page} page
+ */
+async function openProjectProperties(page) {
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				properties: Object.fromEntries(
+					['comment', 'version'].map((name) => [
+						name,
+						{
+							name,
+							category: 'Base properties',
+							class: 'java.lang.String',
+							value: `saved ${name}`,
+							originalValue: `saved ${name}`
+						}
+					])
+				)
+			}
+		})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Edit project configuration').click();
+	await expect(page).toHaveURL(new RegExp(`/admin/projects/${projectName}/$`));
+	const field = (/** @type {string} */ name) =>
+		page.locator(`tr[data-custom="${name}"]`).locator('input, textarea');
+	await expect(field('comment')).toHaveValue('saved comment');
+	return field;
+}
+
+test('admin keeps the properties typed when the server refuses to save them', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	await page.route('**/admin/services/studio.properties.Set', (route) =>
+		route.fulfill({ status: 500, json: { error: { message: 'The version is not valid' } } })
+	);
+	await field('comment').fill('typed comment');
+	await field('version').fill('typed version');
+	const read = page.waitForResponse('**/admin/services/studio.properties.Get');
+	await page.getByRole('button', { name: 'Save changes' }).first().click();
+	await expect(page.getByText('Save 2 properties?')).toBeVisible();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page.getByText('The version is not valid').first()).toBeVisible();
+	await (await read).finished();
+	await page.waitForLoadState('networkidle');
+	await expect(field('comment')).toHaveValue('typed comment');
+	await expect(field('version')).toHaveValue('typed version');
+	await expect(page.getByRole('button', { name: 'Save changes' }).first()).toBeEnabled();
+});
+
+test('admin asks before another instance replaces the unsaved changes of a page', async ({
+	page
+}) => {
+	await openNotificationConfiguration(page, mockAdminInstances);
+	const selector = page.getByRole('combobox', { name: 'Target pod' });
+	const host = page.locator('[name="NOTIFICATIONS_SMTP_HOST"]');
+	await expect(selector).toHaveValue('pod-a');
+	await host.fill('new-host');
+	await selector.selectOption('pod-b');
+	await expect(page.getByText('You have unsaved changes!')).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(selector).toHaveValue('pod-a');
+	await expect(host).toHaveValue('new-host');
+	await selector.selectOption('pod-b');
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(selector).toHaveValue('pod-b');
+	await expect(host).toHaveValue('old-host');
+	await selector.selectOption('pod-a');
+	await expect(selector).toHaveValue('pod-a');
+	await expect(page.getByText('You have unsaved changes!')).toHaveCount(0);
+});
+
+test('admin asks before leaving or closing a project with unsaved properties', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	await field('comment').fill('typed comment');
+	const question = page.getByText('You have unsaved changes!');
+	const close = projectAction(page, 'Edit project configuration');
+	// a refresh discards nothing
+	const refreshed = page.waitForResponse('**/admin/services/projects.List');
+	await page.getByRole('button', { name: 'Refresh this page', exact: true }).click();
+	await refreshed;
+	await expect(question).toHaveCount(0);
+	await expect(field('comment')).toHaveValue('typed comment');
+	const symbols = page.getByRole('link', { name: 'Symbols', exact: true });
+	for (const leave of [close, symbols]) {
+		await leave.click();
+		await expect(question).toBeVisible();
+		await page.getByRole('button', { name: 'No', exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(field('comment')).toHaveValue('typed comment');
+	}
+	await close.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(field('comment')).toHaveCount(0);
+	await close.click();
+	await expect(field('comment')).toHaveValue('saved comment');
+	await field('comment').fill('typed again');
+	await symbols.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/symbols\/$/);
+	await expect(question).toHaveCount(0);
+});
+
+test('admin closes the export of a project once its archive is received', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/projects.ExportOptions', (route) =>
+		route.fulfill({
+			json: { admin: { options: { option: [{ name: 'includeStubs', display: 'Include stubs' }] } } }
+		})
+	);
+	let refused = true;
+	await page.route('**/admin/services/projects.Export', (route) =>
+		refused
+			? route.fulfill({ status: 500, json: { error: { message: 'The export failed' } } })
+			: route.fulfill({
+					headers: { 'content-disposition': `attachment; filename="${projectName}.car"` },
+					contentType: 'application/octet-stream',
+					body: 'archive'
+				})
+	);
+	await page.goto('/admin/projects/');
+	await projectAction(page, 'Export project').click();
+	const dialog = page.getByRole('dialog').filter({ hasText: 'Include stubs' });
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	await expect(page.getByText('The export failed').first()).toBeVisible();
+	await expect(dialog).toBeVisible();
+	refused = false;
+	const download = page.waitForEvent('download');
+	await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+	expect((await download).suggestedFilename()).toBe(`${projectName}.car`);
+	await expect(dialog).toHaveCount(0);
+});
+
+test('admin keeps the passwords typed for the other certificates when one is updated', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const updated = [];
+	const certificate = (/** @type {string} */ name) => ({
+		name,
+		type: 'client',
+		password: '',
+		group: '',
+		validPass: updated.includes(name) ? 'true' : 'false'
+	});
+	await page.route('**/admin/services/certificates.*', (route) => {
+		if (serviceName(route.request().url()) === 'certificates.Configure') {
+			updated.push(new URLSearchParams(route.request().postData() ?? '').get('name_0'));
+			return route.fulfill({ json: { admin: { message: 'updated' } } });
+		}
+		return route.fulfill({
+			json: {
+				admin: {
+					certificates: { certificate: ['first.p12', 'second.p12'].map(certificate) },
+					candidates: {},
+					bindings: { anonymous: {}, carioca: {} }
+				}
+			}
+		});
+	});
+	await page.goto('/admin/certificates/');
+	const row = (/** @type {string} */ name) => page.locator(`tr[data-custom="${name}"]`);
+	const password = (/** @type {string} */ name) => row(name).locator('input[name="pwd_0"]');
+	await password('first.p12').fill('first password');
+	await password('second.p12').fill('second password');
+	await row('first.p12').getByRole('button', { name: 'Update certificate entry' }).click();
+	await expect(row('first.p12').getByText('Invalid password')).toHaveCount(0);
+	expect(updated).toEqual(['first.p12']);
+	await expect(password('first.p12')).toHaveValue('');
+	await expect(password('second.p12')).toHaveValue('second password');
+});
+
+/**
  * Serves the page as over plain HTTP outside of localhost: the browser gives it no clipboard. The text copied
  * stays in window.copied.
  * @param {import('@playwright/test').Page} page
@@ -3383,6 +3696,423 @@ test('studio copies an address when its page is served over HTTP', async ({ page
 	await popup.getByRole('button', { name: 'Copy the address' }).click();
 	await expect(popup.getByRole('button', { name: 'Copied' })).toBeVisible();
 	expect(await copied()).toBe(await popup.getByRole('link').getAttribute('href'));
+});
+
+test('admin tells the keys available and an empty list of databases', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/fullsync/**', (route) =>
+		['fetch', 'xhr'].includes(route.request().resourceType())
+			? route.fulfill({ json: [] })
+			: route.fallback()
+	);
+	await page.route('**/admin/services/keys.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: [
+						{
+							name: 'Standard Edition',
+							keys: { key: [{ text: 'synthetic', value: '5', expiration: '0', expired: 'false' }] }
+						}
+					]
+				}
+			}
+		})
+	);
+	await page.goto('/admin/fullsync/');
+	await expect(page.getByText('Showing 0–0 of 0 databases')).toBeVisible();
+	await page.goto('/admin/keys/');
+	// the name of the cell on a narrow screen
+	await expect(page.locator('td[data-label="Available"]').first()).toHaveText(/5 +sessions/);
+});
+
+test('the console tells that its scripts could not be loaded and offers to reload', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const scripts = '**/_app/immutable/**/*.js';
+	await page.route(scripts, (route) => route.abort('connectionrefused'));
+	await page.goto('/admin/');
+	const notice = page.getByRole('alert');
+	await expect(notice).toContainText('This page could not be loaded');
+	await page.unroute(scripts);
+	await notice.getByRole('button', { name: 'Reload', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Symbols', exact: true })).toBeVisible();
+	await expect(notice).toHaveCount(0);
+});
+
+test('admin shows and keeps the roles given to a user out of the console', async ({ page }) => {
+	await mockStudioServices(page);
+	const roles = ['LOGS_VIEW', 'LOGS_CONFIG'].map((name) => ({ name }));
+	/** @type {string[][]} */
+	const saved = [];
+	await page.route('**/admin/services/roles.*', (route) => {
+		if (serviceName(route.request().url()) === 'roles.Edit') {
+			saved.push(new URLSearchParams(route.request().postData() ?? '').getAll('roles'));
+			return route.fulfill({ json: { admin: { response: { state: 'success' } } } });
+		}
+		const role = ['LOGS_VIEW', 'MONITOR_AGENT', 'WEB_ADMIN'].map((name) => ({ name }));
+		return route.fulfill({
+			json: { admin: { users: { user: [{ name: 'operator', role }] }, roles: { role: roles } } }
+		});
+	});
+	await page.goto('/admin/roles/');
+	const row = page.locator('tr', { hasText: 'operator' });
+	await expect(row).toContainText('Web Admin');
+	await expect(row).toContainText('Monitor Agent');
+	await row.getByRole('button', { name: 'Edit user' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	await row.getByRole('button', { name: 'Edit user' }).click();
+	await dialog.getByText('Web Admin', { exact: true }).click();
+	await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
+	const given = saved.map((names) => names.filter((name) => name.trim()).sort());
+	expect(given).toEqual([
+		['LOGS_VIEW', 'MONITOR_AGENT', 'WEB_ADMIN'],
+		['LOGS_VIEW', 'MONITOR_AGENT']
+	]);
+});
+
+test('admin tells that the session has ended before asking the login', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	await expect(page.getByRole('button', { name: 'Delete All' })).toBeEnabled();
+	await page.route('**/admin/services/**', (route) =>
+		route.fulfill({
+			json: route.request().url().includes('engine.CheckAuthentication')
+				? { admin: { authenticated: false } }
+				: { error: 'Authentication failure: user not logged in' }
+		})
+	);
+	await page.getByRole('button', { name: 'Delete All' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Yes' }).click();
+	await expect(page.getByLabel('Username')).toBeVisible();
+	await expect(page.getByText('Your session has ended. Log in again to go on.')).toHaveCount(1);
+});
+
+for (const { path, open, submit, file, service } of [
+	{
+		path: '/admin/symbols/',
+		open: 'Import global symbols from a .properties file',
+		submit: 'Import',
+		file: 'global.properties',
+		service: 'global_symbols.Import'
+	},
+	{
+		path: '/admin/roles/',
+		open: 'Import users and roles from a .json file',
+		submit: 'Import',
+		file: 'users.json',
+		service: 'roles.Import'
+	},
+	{
+		path: '/admin/certificates/',
+		open: 'Install a new certificate',
+		submit: 'Install',
+		file: 'client.p12',
+		service: 'certificates.Install'
+	},
+	{
+		path: '/admin/projects/',
+		open: 'Import a Remote Project URL',
+		submit: 'Import',
+		file: '',
+		service: 'projects.ImportURL'
+	}
+]) {
+	test(`admin keeps the dialog of a refused ${service}`, async ({ page }) => {
+		await mockStudioServices(page);
+		let refused = true;
+		await page.route(`**/admin/services/${service}*`, (route) =>
+			route.fulfill({
+				json: refused
+					? { error: { message: 'Refused for the test' } }
+					: { admin: { message: 'done' } }
+			})
+		);
+		await page.goto(path);
+		await page.getByRole('button', { name: open, exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		if (file) {
+			await dialog
+				.locator('input[type="file"]')
+				.setInputFiles({ name: file, mimeType: '', buffer: Buffer.from('test') });
+		} else {
+			await dialog.locator('input[name="url"]').fill('Demo=https://example.test/demo.git');
+		}
+		const send = dialog.getByRole('button', { name: submit, exact: true });
+		await send.click();
+		await expect(page.getByText('Refused for the test')).toBeVisible();
+		await expect(send).toBeEnabled();
+		if (file) {
+			await expect(dialog).toContainText(file);
+		} else {
+			await expect(dialog.locator('input[name="url"]')).toHaveValue(/demo\.git$/);
+		}
+		refused = false;
+		// the message can cover the buttons of the dialog
+		await page.locator('[data-scope="toast"][data-part="close-trigger"]').click();
+		await send.click();
+		await expect(dialog).toHaveCount(0);
+	});
+}
+
+test('admin saves a scheduled element once when Save is clicked twice', async ({ page }) => {
+	await mockStudioServices(page);
+	let sent = 0;
+	await page.route('**/admin/services/scheduler.*', async (route) => {
+		if (serviceName(route.request().url()) === 'scheduler.CreateScheduledElements') {
+			sent++;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		await route.fulfill({ json: { admin: {} } });
+	});
+	await page.goto('/admin/scheduler/');
+	await page.getByRole('button', { name: 'New Cron' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('input[name="name"]').fill('nightly');
+	await dialog.getByRole('button', { name: 'Save' }).dblclick();
+	await expect(dialog).toHaveCount(0);
+	expect(sent).toBe(1);
+});
+
+test('admin dialogs have a name and give the focus back once closed', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	for (const { button, name } of [
+		{ button: 'Add a new global symbol', name: 'Add Symbol' },
+		{ button: 'Delete all global symbols', name: /delete all/i }
+	]) {
+		const opener = page.getByRole('button', { name: button, exact: true });
+		await expect(opener).toBeEnabled();
+		await opener.focus();
+		await page.keyboard.press('Enter');
+		const dialog = page.getByRole('dialog', { name });
+		await expect(dialog).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(opener).toBeFocused();
+	}
+});
+
+test('the pages of the console have a title', async ({ page }) => {
+	await mockStudioServices(page);
+	for (const [path, title] of [
+		['/admin/', 'Home - Convertigo Admin Console'],
+		['/admin/symbols/', 'Symbols - Convertigo Admin Console'],
+		['/admin/config/_/', 'Config - Convertigo Admin Console'],
+		['/admin/fullsync/_/', '_ - Full Sync - Convertigo Admin Console'],
+		['/dashboard/', 'Projects - Convertigo Dashboard']
+	]) {
+		await page.goto(path);
+		await expect(page).toHaveTitle(title);
+	}
+});
+
+test('admin warns of the connections nearly used up and dates no key in the future', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const category = (/** @type {string} */ name, /** @type {string} */ remaining) => ({
+		name,
+		total: '10',
+		remaining,
+		keys: { key: [{ text: name, value: '10', expiration: '0', expired: 'false' }] }
+	});
+	await page.route('**/admin/services/keys.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: [category('Free', '9'), category('Half', '4'), category('Full', '1')],
+					nb_valid_key: '3',
+					// an evaluation ends then
+					firstStartDate: Date.now() + 30 * 24 * 3600 * 1000
+				}
+			}
+		})
+	);
+	await page.goto('/admin/keys/');
+	const used = (/** @type {number} */ count) => page.getByText(`used ${count} / 10`);
+	await expect(used(1)).toHaveClass(/success/);
+	await expect(used(6)).toHaveClass(/warning/);
+	await expect(used(9)).toHaveClass(/error/);
+	await expect(page.getByText('The first key was created')).toHaveCount(0);
+});
+
+test('dashboard variables are not selected by moving the focus through them', async ({ page }) => {
+	await mockStudioServices(page);
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await ensureButtonExpanded(page, /Variables \(1\)/);
+	const input = page.locator('input[name="input"]');
+	const send = page.locator('.requestable-execution').getByText('0 selected');
+	await expect(send).toBeVisible();
+	await page.getByRole('button', { name: /Variables \(1\)/ }).focus();
+	for (let i = 0; i < 5 && !(await input.evaluate((e) => e === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+	}
+	await expect(input).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(send).toBeVisible();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.type('1');
+	await expect(send).toHaveCount(0);
+	await expect(page.getByText('1 selected')).toBeVisible();
+});
+
+test('admin leaves a project before its tree is read without an error', async ({ page }) => {
+	/** @type {string[]} */
+	const errors = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await mockStudioServices(page);
+	/** @type {() => void} */
+	let answer = () => {};
+	const left = new Promise((resolve) => (answer = () => resolve(undefined)));
+	await page.route('**/admin/services/studio.treeview.Get*', async (route) => {
+		await left;
+		await route.fallback();
+	});
+	await page.goto('/admin/projects/');
+	const asked = page.waitForRequest('**/admin/services/studio.treeview.Get*');
+	await page.getByRole('button', { name: 'Edit project configuration' }).first().click();
+	await asked;
+	await page.getByRole('link', { name: 'Symbols', exact: true }).click();
+	await expect(page.getByText('Symbols are defined here')).toBeVisible();
+	const read = page.waitForResponse('**/admin/services/studio.treeview.Get*');
+	answer();
+	await read;
+	await page.waitForTimeout(500);
+	expect(errors).toEqual([]);
+});
+
+test('logs complete a time typed with one digit', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.clock.setFixedTime('2026-05-06T07:18:09.270Z');
+	await page.goto('/admin/logs/_/');
+	const time = page.locator('input[maxlength="12"]').first();
+	await expect(time).toHaveValue(/^\d\d:17:09,270$/);
+	for (const [unit, keys, end, value] of /** @type {[number, string, string, string][]} */ ([
+		[0, '9', 'Enter', '09:00:00,000'],
+		[0, '1', 'Enter', '01:00:00,000'],
+		[0, '2', 'Tab', '02:00:00,000'],
+		[0, '23', 'Tab', '23:00:00,000'],
+		[3, '7', 'Enter', '00:07:00,000'],
+		[3, '4', 'Tab', '00:04:00,000'],
+		[6, '7', 'Tab', '00:00:07,000'],
+		[9, '7', 'Enter', '00:00:00,007'],
+		[0, '1:30', 'Enter', '01:30:00,000'],
+		[0, '945', 'Enter', '09:45:00,000'],
+		[0, '1234', 'Enter', '12:34:00,000']
+	])) {
+		await time.fill('00:00:00,000');
+		await time.evaluate(
+			(/** @type {HTMLInputElement} */ field, start) =>
+				field.setSelectionRange(start, start + (start == 9 ? 3 : 2)),
+			unit
+		);
+		for (const key of keys) {
+			// some keyboards type their digits with Shift
+			await page.keyboard.press('Shift');
+			await page.keyboard.press(key);
+		}
+		await page.keyboard.press(end);
+		await expect(time).toHaveValue(value);
+	}
+});
+
+test('logs search from the time as it is typed or pasted', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {string[]} */
+	const starts = [];
+	await page.route('**/admin/services/logs.Get', async (route) => {
+		starts.push(new URLSearchParams(route.request().postData() ?? '').get('startDate') ?? '');
+		await route.fallback();
+	});
+	await page.goto('/admin/logs/_/');
+	const time = page.locator('input[maxlength="12"]').first();
+	await expect(time).toHaveValue(/^\d\d:\d\d:\d\d,\d{3}$/);
+	for (const typed of ['050607008', '11:12:13,014']) {
+		await time.selectText();
+		await page.keyboard.type(typed);
+		await page.keyboard.press('Enter');
+		await expect(time).toHaveValue(typed === '050607008' ? '05:06:07,008' : typed);
+	}
+	// the minutes only, from their first digit
+	await time.focus();
+	await time.evaluate((/** @type {HTMLInputElement} */ field) => field.setSelectionRange(3, 5));
+	await page.keyboard.type('45');
+	await page.keyboard.press('Tab');
+	await expect(time).toHaveValue('11:45:13,014');
+	// pasted with the mouse: no key goes up
+	await time.fill('01:02:03,004');
+	await page.keyboard.press('Enter');
+	await expect(time).toHaveValue('01:02:03,004');
+	starts.length = 0;
+	await page.getByRole('button', { name: 'Server search' }).click();
+	await expect.poll(() => starts[0]).toMatch(/ 01:02:03,004$/);
+});
+
+test('admin scrolls again once its dialogs are closed, in any order', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/global_symbols.Add', (route) =>
+		route.fulfill({
+			status: 500,
+			json: { error: { message: 'Refused for the test', exception: 'java.lang.Exception' } }
+		})
+	);
+	await page.goto('/admin/symbols/');
+	const overflow = () => page.evaluate(() => document.body.style.overflow);
+	const dialog = page.locator('[role="dialog"]', { hasText: 'Add Symbol' });
+	const error = page.locator('[role="dialog"]', { hasText: 'Refused for the test' });
+	const open = async () => {
+		await page.getByRole('button', { name: 'Add a new global symbol' }).click();
+		await expect(dialog).toBeVisible();
+	};
+	await open();
+	expect(await overflow()).toBe('hidden');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect.poll(overflow).toBe('');
+	for (const order of [
+		[error, dialog],
+		[dialog, error]
+	]) {
+		await open();
+		await dialog.locator('input[name="symbolName"]').fill('typed.name');
+		await dialog.locator('button', { hasText: 'Add' }).click();
+		await expect(error).toBeVisible();
+		for (const [index, closed] of order.entries()) {
+			await closed.locator('button', { hasText: /Close|Cancel/ }).dispatchEvent('click');
+			await expect(closed).toHaveCount(0);
+			await page.waitForTimeout(300);
+			expect(await overflow()).toBe(index ? '' : 'hidden');
+		}
+	}
+});
+
+test('admin shows an error over a dialog and keeps what is typed in it', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/global_symbols.Add', (route) =>
+		route.fulfill({
+			status: 500,
+			json: { error: { message: 'Refused for the test', exception: 'java.lang.Exception' } }
+		})
+	);
+	await page.goto('/admin/symbols/');
+	await page.getByRole('button', { name: 'Add a new global symbol' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add Symbol' });
+	await dialog.locator('input[name="symbolName"]').fill('typed.name');
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	const error = page.getByRole('dialog', { name: 'Error' });
+	await expect(error).toContainText('Refused for the test');
+	await page.waitForTimeout(400);
+	await error.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(error).toHaveCount(0);
+	await expect(dialog.locator('input[name="symbolName"]')).toHaveValue('typed.name');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
 });
 
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
@@ -5897,6 +6627,7 @@ test('studio edits a project reference by its parts', async ({ page }) => {
 
 	const dialog = page.getByRole('dialog', { name: 'Project name and remote URL' });
 	await expect(dialog.getByRole('combobox', { name: 'Project name' })).toHaveValue('lib_OAuth');
+	await expect(dialog).toContainText('<project name>=<git or http URL>[:path=…][:branch=…]');
 	await expect(dialog.getByRole('textbox', { name: 'Git branch' })).toBeDisabled();
 	await dialog
 		.getByRole('textbox', { name: 'Git or http URL' })
@@ -7735,6 +8466,10 @@ function expectQuarterTurn({ samples, frames }, end) {
 	expect(sizes.size).toBeLessThanOrEqual(2);
 	const pages = new Set(samples.map(({ page }) => page));
 	expect(pages.size).toBeLessThanOrEqual(2);
+	// a machine of the CI draws without a graphics card and cannot show each frame
+	if (process.env.CI) {
+		return;
+	}
 	// the browser shows a frame of the turn at each refresh, for TURN_MS
 	const shown = frames
 		.filter(({ state }) => state === 'STATE_PRESENTED_ALL' || state === 'STATE_PRESENTED_PARTIAL')

@@ -51,3 +51,33 @@ it('changes the state of a job without sending what the list read', async () => 
 		'edit=true&stateOnly=true&exname=job&type=schedulerNewSequenceConvertigoJob&enabled=false'
 	);
 });
+
+it('sets the next dates of the schedules at once, each on its own schedule', async () => {
+	const list = (/** @type {string[]} */ names) =>
+		`<admin>${names.map((name) => `<element type="ScheduleCron" category="schedules" name="${name}" enabled="true" cron="0 0 0 * * ?" info="${name} [0 0 0 * * ?]"/>`).join('')}</admin>`;
+	let names = ['removed', 'first', 'last'];
+	/** @type {Record<string, () => void>} */
+	const answer = {};
+	const xml = (/** @type {string} */ body) =>
+		new Response(body, { headers: { 'content-type': 'text/xml' } });
+	vi.mocked(fetch).mockImplementation(async (url, request) => {
+		if (!String(url).includes('CronCalculator')) return xml(list(names));
+		const name = String(new URLSearchParams(String(request?.body)).get('name'));
+		await new Promise((resolve) => (answer[name] = () => resolve(undefined)));
+		return xml(`<admin><crons><nextTime>date of ${name}</nextTime></crons></admin>`);
+	});
+	const dates = () => Scheduler.schedules.map(({ next }) => next);
+	const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+	await Scheduler.refresh();
+	answer.first();
+	answer.removed();
+	await pause();
+	expect(dates()).toEqual([null, null, null]);
+	// the list is read again meanwhile, without its first schedule
+	const { last } = answer;
+	names = ['first', 'last'];
+	await Scheduler.refresh();
+	last();
+	await pause();
+	expect(dates()).toEqual([['date of first'], ['date of last']]);
+});

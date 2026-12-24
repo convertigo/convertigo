@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const source = readFileSync(new URL('../../../static/chunk-recovery.js', import.meta.url), 'utf8');
 const chunk = 'https://cloud.test/convertigo/monaco/vs/editor-KLE6jdfb.js';
 
-function runtime({ status = 404, storage = new Map(), online = true } = {}) {
+function runtime({ status = 404, storage = new Map(), online = true, started = true } = {}) {
 	class Element {
 		constructor(tagName) {
 			this.tagName = tagName;
@@ -76,6 +76,7 @@ function runtime({ status = 404, storage = new Map(), online = true } = {}) {
 		performance,
 		Date
 	});
+	if (started) window.convertigoChunkRecovery.started();
 	return {
 		document,
 		window,

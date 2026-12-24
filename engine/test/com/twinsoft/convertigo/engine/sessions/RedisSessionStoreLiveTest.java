@@ -478,6 +478,42 @@ public class RedisSessionStoreLiveTest {
 		}
 	}
 
+	/** Redis goes silent while a request ends: the lock of its context must be free once its lease is over. */
+	@Test(timeout = 60000) public void theLockOfAContextIsFreeAfterAReleaseThatRedisDidNotAnswer() throws Exception {
+		Engine.logContextManager = Engine.logRedis;
+		var shortClient = RedisClients.createConfig(configuration);
+		shortClient.setLockWatchdogTimeout(6000);
+		shortClient.useSingleServer().setTimeout(500).setRetryAttempts(0);
+		var clientField = RedisClients.class.getDeclaredField("client");
+		clientField.setAccessible(true);
+		var storeMode = ConvertigoHttpSessionManager.class.getDeclaredField("storeMode");
+		storeMode.setAccessible(true);
+		var previousMode = storeMode.get(ConvertigoHttpSessionManager.getInstance());
+		var instance = org.redisson.Redisson.create(shortClient);
+		clientField.set(null, instance);
+		storeMode.set(ConvertigoHttpSessionManager.getInstance(), SessionStoreMode.redis);
+		try {
+			var manager = new ContextManager();
+			var contexts = ContextManager.class.getDeclaredField("contexts");
+			contexts.setAccessible(true);
+			contexts.set(manager, new ConcurrentHashMap<String, Context>());
+			var id = newId() + "_locked";
+			var lock = manager.lockContext(id);
+			var target = System.getProperty("redisSessionTestHost").split(":");
+			try (var socket = new java.net.Socket(target[0], Integer.parseInt(target[1]))) {
+				socket.getOutputStream().write("CLIENT PAUSE 3000 ALL\r\n".getBytes());
+				socket.getInputStream().read();
+				lock.close();
+			}
+			Thread.sleep(12000);
+			assertTrue("free for the other instances", client.getLock(prefix + "lock:context:" + id).tryLock());
+		} finally {
+			clientField.set(null, client);
+			storeMode.set(ConvertigoHttpSessionManager.getInstance(), previousMode);
+			instance.shutdown();
+		}
+	}
+
 	private static Context dynamicContext(ContextManager instance, String sessionId) throws Exception {
 		return instance.get(null, "default*", sessionId, null, "ContextTest", null, null);
 	}

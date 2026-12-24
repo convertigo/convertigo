@@ -340,7 +340,7 @@
 						{/if}
 					{/if}
 				</div>
-				<ActionBar>
+				<ActionBar disabled={waiting}>
 					<Button
 						label="Save"
 						type="submit"

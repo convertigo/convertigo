@@ -26,7 +26,7 @@
 	const keyCellClass = ({ expired }, { name }) => {
 		const tone = expired == 'true' ? 'text-error-900-100 font-semibold ' : '';
 		if (name == 'Key') return tone + 'min-w-90 max-w-[64ch] break-all';
-		if (name == 'Avalaible') return tone + 'w-42 whitespace-nowrap text-left';
+		if (name == 'Available') return tone + 'w-42 whitespace-nowrap text-left';
 		if (name == 'Expiration Date') return tone + 'w-44 whitespace-nowrap text-left';
 		return tone;
 	};
@@ -60,7 +60,7 @@
 	<AutoPlaceholder {loading}>
 		You have {nbValidKeys} valid key{nbValidKeys > 1 ? 's' : ''}{#if nbInvalidKeys > 0}
 			and
-			{nbInvalidKeys} invalid key{nbInvalidKeys > 1 ? 's' : ''}{/if}. {#if firstStartDate > 0}
+			{nbInvalidKeys} invalid key{nbInvalidKeys > 1 ? 's' : ''}{/if}. {#if firstStartDate > 0 && firstStartDate < Date.now()}
 			The first key was created the {formatDate(firstStartDate)}.{/if}
 	</AutoPlaceholder>
 	{#each categories as { keys: data, name, total, remaining, overflow }, iCat (`${name ?? 'category'}-${iCat}`)}
@@ -70,12 +70,12 @@
 			['preset-filled-error-50-950', 'preset-filled-error-100-900']
 		]}
 		{@const ratioCat = total > 1 ? remaining / total : 1}
-		{@const iClass = ratioCat < 0.5 ? 1 : ratioCat < 0.2 ? 2 : 0}
+		{@const iClass = ratioCat < 0.2 ? 2 : ratioCat < 0.5 ? 1 : 0}
 		<TableAutoCard
 			class="mb-2"
 			definition={[
 				{ name: 'Key', custom: true, class: keyCellClass },
-				{ name: 'Avalaible', key: 'value', class: keyCellClass },
+				{ name: 'Available', key: 'value', class: keyCellClass },
 				{ name: 'Expiration Date', key: 'expiration', class: keyCellClass },
 				{ name: 'Actions', custom: true, class: 'w-14' }
 			]}

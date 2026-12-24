@@ -1,7 +1,12 @@
+<script module>
+	/** the opened dialogs: the last one is over the others, wherever it is in the document */
+	const stack = [];
+</script>
+
 <script>
 	import { Dialog, Portal } from '@skeletonlabs/skeleton-svelte';
 	import { browser } from '$app/env';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, setContext } from 'svelte';
 
 	/** @type {{class?: string, children?: import('svelte').Snippet<[any]>}} */
 	let { class: cls = '', children } = $props();
@@ -10,8 +15,14 @@
 	let params = $state();
 	let resolve;
 	let reject;
+	let opener;
+	let zIndex = $state(50);
+	const titleId = $props.id();
+	setContext('modalTitleId', titleId);
 
 	export async function open(p) {
+		// the focus comes back there once the dialog is closed
+		opener = document.activeElement;
 		p?.currentTarget?.blur?.();
 		p?.event?.currentTarget?.blur?.();
 		params = p;
@@ -34,15 +45,13 @@
 	}
 
 	$effect(() => {
-		if (!browser) return;
-		const previousOverflow = document.body.style.overflow;
-		if (opened) {
-			document.body.style.overflow = 'hidden';
-		} else {
-			document.body.style.overflow = '';
-		}
+		if (!browser || !opened) return;
+		zIndex = 49 + stack.push(titleId);
+		document.body.style.overflow = 'hidden';
 		return () => {
-			document.body.style.overflow = previousOverflow;
+			stack.splice(stack.indexOf(titleId), 1);
+			// not the value found at the opening: the dialog had already changed it
+			document.body.style.overflow = stack.length ? 'hidden' : '';
 		};
 	});
 
@@ -69,6 +78,11 @@
 
 <Dialog
 	open={opened}
+	onFocusOutside={(event) => {
+		// an error or a question shown over this dialog takes the focus, it does not close it
+		event.preventDefault();
+	}}
+	finalFocusEl={() => (opener?.isConnected ? opener : null)}
 	onOpenChange={(e) => {
 		opened = e.open;
 		if (!opened) {
@@ -79,9 +93,18 @@
 >
 	<Dialog.Trigger class="hidden" />
 	<Portal>
-		<Dialog.Backdrop class="fixed inset-0 z-50 bg-surface-950/60 backdrop-blur-sm" />
-		<Dialog.Positioner class="fixed inset-0 z-50 layout-x-none justify-center p-low">
-			<Dialog.Content class={`relative max-h-full overflow-auto modal-panel ${cls}`}>
+		<Dialog.Backdrop
+			class="fixed inset-0 bg-surface-950/60 backdrop-blur-sm"
+			style="z-index: {zIndex}"
+		/>
+		<Dialog.Positioner
+			class="fixed inset-0 layout-x-none justify-center p-low"
+			style="z-index: {zIndex}"
+		>
+			<Dialog.Content
+				aria-labelledby={titleId}
+				class={`relative max-h-full overflow-auto modal-panel ${cls}`}
+			>
 				{#if params}
 					{@render children?.({ setResult, close, params })}
 				{/if}

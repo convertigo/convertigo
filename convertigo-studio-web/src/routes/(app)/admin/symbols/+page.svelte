@@ -122,8 +122,9 @@
 	<Card title="Drop or choose a .properties file and Import">
 		<form
 			onsubmit={async (event) => {
-				await importSymbols(event);
-				modalImport.close();
+				if (await importSymbols(event)) {
+					modalImport.close();
+				}
 			}}
 		>
 			<fieldset class="layout-y-stretch" disabled={waiting}>
@@ -288,7 +289,7 @@
 		or <strong class="text-nowrap">{'${symbolName=default value}'}</strong> syntax.
 	</p>
 	<p>
-		The value can be a fixed string, another Symbol (using <strong>{'{symb\\}'}</strong>) or an
+		The value can be a fixed string, another Symbol (using <strong>{'${symb}'}</strong>) or an
 		Environment Variable (see below).
 	</p>
 	<InputGroup

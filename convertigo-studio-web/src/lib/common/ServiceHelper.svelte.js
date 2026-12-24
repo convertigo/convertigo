@@ -35,9 +35,9 @@ if (browser) {
 }
 
 /**
- * Registers a check for refreshPage, called with no argument: it answers false, or a promise of
- * false, to keep the page as is, for instance to keep unsaved changes.
- * @param {() => boolean | Promise<boolean>} guard
+ * Registers a check for refreshPage and askGuards: it answers false, or a promise of false, to keep the page as is,
+ * for instance to keep unsaved changes. It is called with true when the page is only refreshed.
+ * @param {(refreshing: boolean) => boolean | Promise<boolean>} guard
  * @returns {() => void} removes the check
  */
 export function guardRefresh(guard) {
@@ -47,14 +47,14 @@ export function guardRefresh(guard) {
 
 /**
  * Asks for a confirmation before refreshing the page while it has unsaved changes, as when leaving it.
- * @param {() => boolean} hasChanges
+ * @param {(refreshing: boolean) => boolean} hasChanges
  * @param {{ open: (params: any) => Promise<any> }} modalYesNo
  * @returns {() => void} removes the check
  */
 export function guardUnsavedChanges(hasChanges, modalYesNo) {
 	return guardRefresh(
-		async () =>
-			!hasChanges() ||
+		async (refreshing) =>
+			!hasChanges(refreshing) ||
 			Boolean(
 				await modalYesNo.open({
 					title: 'You have unsaved changes!',
@@ -65,16 +65,28 @@ export function guardUnsavedChanges(hasChanges, modalYesNo) {
 }
 
 /**
+ * Asks the checks registered with guardRefresh, before the page is refreshed, closed or mounted again.
+ * @param {boolean} refreshing true when the page is only refreshed
+ * @returns {Promise<boolean>} false if a check keeps the page as is
+ */
+export async function askGuards(refreshing = false) {
+	for (const guard of [...guards]) {
+		if (!(await guard(refreshing))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
  * Reloads the data of the displayed page, after the checks registered with guardRefresh: the stores
  * keep their values until the new ones arrive.
  * @param {...(() => any)} others other reloads to run with it, once the checks have passed
  * @returns {Promise<boolean>} false if a check kept the page as is
  */
 export async function refreshPage(...others) {
-	for (const guard of [...guards]) {
-		if (!(await guard())) {
-			return false;
-		}
+	if (!(await askGuards(true))) {
+		return false;
 	}
 	await Promise.all([
 		...others.map((other) => other()),

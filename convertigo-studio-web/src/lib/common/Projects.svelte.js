@@ -80,10 +80,10 @@ let values = {
 		return await doCall('ExportBundle', params);
 	},
 	async exportProject(event) {
-		await doCall('Export', event);
+		return await doCall('Export', event);
 	},
 	async importURL(event) {
-		await doCall('ImportURL', event);
+		return await doCall('ImportURL', event);
 	},
 	async remove(projectName) {
 		await doCall('Delete', { projectName });

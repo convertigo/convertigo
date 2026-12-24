@@ -25,8 +25,9 @@
 		const numbers = [];
 
 		for (let part of parts) {
-			if (part.includes('-')) {
-				const [start, end] = part.split('-').map(Number);
+			const [start, end] = part.split('-').map(Number);
+			// what the lists cannot show stays as it is written: MON-FRI, 22-2, 8-18/2
+			if (start <= end) {
 				for (let i = start; i <= end; i++) {
 					numbers.push('' + i);
 				}
@@ -50,6 +51,8 @@
 		const next = selection.map((sel, i) =>
 			i === index ? (Array.isArray(values) ? values.slice() : values ? [values] : []) : sel
 		);
+		// a choice in a list replaces what the list cannot show, as MON-FRI: another field keeps it
+		next[index] = next[index].filter((value) => def[index].values.includes(value));
 		const exclusiveValues = index == 2 || index == 4 ? ['*', '?'] : ['*'];
 		const lastValue = next[index].at(-1);
 		if (exclusiveValues.includes(lastValue)) {

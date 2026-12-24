@@ -17,10 +17,14 @@ import static org.junit.Assert.assertTrue;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.stream.Stream;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.w3c.dom.Document;
 
 import com.twinsoft.convertigo.beans.scheduler.JobGroupJob;
 import com.twinsoft.convertigo.beans.scheduler.SchedulerXML;
@@ -96,18 +101,8 @@ public class SchedulerManagerLoadTest {
 			var configuration = new SchedulerXML();
 			configuration.addJob(job);
 			Engine.theApp.schedulerManager.setSchedulerXML(configuration);
-			var document = XMLUtils.createDom();
-			document.appendChild(document.createElement("admin"));
-			var request = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
-					new Class<?>[] { HttpServletRequest.class }, (proxy, method, arguments) -> null);
 
-			new List() {
-				void render() throws Exception {
-					getServiceResult(request, document);
-				}
-			}.render();
-
-			var values = document.getElementsByTagName("value");
+			var values = list().getElementsByTagName("value");
 			assertEquals(2, values.getLength());
 			assertEquals("", values.item(0).getTextContent());
 			assertEquals("01000", values.item(1).getTextContent());
@@ -161,6 +156,48 @@ public class SchedulerManagerLoadTest {
 			edit("group", GROUP, with(group, "jobsname", ""));
 			assertTrue(group(manager).getJobGroup().isEmpty());
 		});
+	}
+
+	/** Two administrators save at the same moment, while another one lists the elements. */
+	@Test public void elementsSavedAtTheSameTimeAreAllKept() throws Exception {
+		var previousApp = Engine.theApp;
+		try {
+			Engine.theApp = new Engine();
+			var manager = Engine.theApp.schedulerManager = new SchedulerManager(false);
+			manager.setSchedulerXML(new SchedulerXML());
+			var errors = new ConcurrentLinkedQueue<Exception>();
+			var start = new CountDownLatch(1);
+			var threads = new ArrayList<Thread>();
+			for (var name : new String[] { "a", "b" }) {
+				var thread = new Thread(() -> {
+					for (int i = 0; i < 100; i++) {
+						try {
+							start.await();
+							send("type", "schedulerNewScheduleCron", "name", name + i, "description", "", "enabled", "true",
+									"cron", "0 0 0 * * ?");
+						} catch (Exception e) {
+							errors.add(e);
+						}
+					}
+				});
+				threads.add(thread);
+				thread.start();
+			}
+			start.countDown();
+			while (threads.stream().anyMatch(Thread::isAlive)) {
+				try {
+					list();
+				} catch (Exception e) {
+					errors.add(e);
+				}
+			}
+
+			manager.load();
+			assertEquals("saved elements, with the errors " + errors, 200, manager.getSchedulerXML().getSchedules().size());
+			assertTrue(errors.toString(), errors.isEmpty());
+		} finally {
+			Engine.theApp = previousApp;
+		}
 	}
 
 	private static final String SEQUENCE = "schedulerNewSequenceConvertigoJob";
@@ -220,14 +257,16 @@ public class SchedulerManagerLoadTest {
 
 	/** Sends an edition to the service: the job is disabled unless the fields tell its state. */
 	private static void edit(String name, String type, String... fields) throws Exception {
+		var state = Arrays.asList(fields).contains("enabled") ? new String[0] : new String[] { "enabled", "false" };
+		send(with(with(fields, state), "edit", "true", "exname", name, "type", type));
+	}
+
+	/** Sends the fields to the service, each with its value. */
+	private static void send(String... fields) throws Exception {
 		var sent = new HashMap<String, String[]>();
 		for (int i = 0; i < fields.length; i += 2) {
 			sent.merge(fields[i], new String[] { fields[i + 1] }, SchedulerManagerLoadTest::with);
 		}
-		sent.put("edit", new String[] { "true" });
-		sent.put("exname", new String[] { name });
-		sent.put("type", new String[] { type });
-		sent.putIfAbsent("enabled", new String[] { "false" });
 		var request = (HttpServletRequest) Proxy.newProxyInstance(SchedulerManagerLoadTest.class.getClassLoader(),
 				new Class<?>[] { HttpServletRequest.class }, (proxy, method, arguments) -> switch (method.getName()) {
 				case "getParameter" -> sent.containsKey(arguments[0]) ? sent.get(arguments[0])[0] : null;
@@ -242,6 +281,19 @@ public class SchedulerManagerLoadTest {
 				getServiceResult(request, document);
 			}
 		}.render();
+	}
+
+	private static Document list() throws Exception {
+		var document = XMLUtils.createDom();
+		document.appendChild(document.createElement("admin"));
+		var request = (HttpServletRequest) Proxy.newProxyInstance(SchedulerManagerLoadTest.class.getClassLoader(),
+				new Class<?>[] { HttpServletRequest.class }, (proxy, method, arguments) -> null);
+		new List() {
+			void render() throws Exception {
+				getServiceResult(request, document);
+			}
+		}.render();
+		return document;
 	}
 
 	private static JobGroupJob job(String name) {

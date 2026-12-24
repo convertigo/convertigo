@@ -16,11 +16,28 @@
 	let parts = $derived(
 		page.route?.id?.startsWith('/(app)/admin') ? partsAdmin.parts : partsDashboard.parts
 	);
+	let areaTitle = $derived(
+		`Convertigo ${page.route?.id?.startsWith('/(app)/admin') ? 'Admin Console' : 'Dashboard'}`
+	);
+	/** the page, what it shows, then the console: the tabs of a browser cut the end */
+	let title = $derived(
+		[
+			page.params.project ?? page.params.database,
+			parts[0].findLast(({ page: path }) => page.route?.id?.startsWith(path))?.title,
+			areaTitle
+		]
+			.filter(Boolean)
+			.join(' - ')
+	);
 	let rightPartSnippet = $derived(RightPart.snippet);
 	let hasSecondaryRail = $derived(Boolean(rightPartSnippet));
 	let showLeft = $state(true);
 	let showDrawer = $state(false);
 </script>
+
+<svelte:head>
+	{#if page.route?.id != '/(app)/javascript-debugger'}<title>{title}</title>{/if}
+</svelte:head>
 
 <Dialog open={showDrawer} onOpenChange={(e) => (showDrawer = e.open)}>
 	<Dialog.Trigger class="hidden" />
