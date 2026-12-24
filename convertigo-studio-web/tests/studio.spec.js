@@ -716,6 +716,55 @@ test('dashboard runs a transaction in the context of its connector, kept between
 	}
 });
 
+test('studio keeps the response of a sequence on it when another one is selected', async ({
+	page
+}) => {
+	const otherName = 'OtherSequence';
+	await mockStudioServices(page, { state: createStudioState({ otherSequences: [otherName] }) });
+	/** @type {Record<string, () => void>} */
+	const answer = {};
+	await page.route(`**/projects/${projectName}/.json`, async (route) => {
+		const name = new URLSearchParams(route.request().postData() ?? '').get('__sequence') ?? '';
+		await new Promise((resolve) => (answer[name] = () => resolve(undefined)));
+		await route.fulfill({ json: { answerOf: name } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	const shown = page.locator('.requestable-execution .monaco-editor');
+	const execute = page
+		.locator('.requestable-execution__actions button')
+		.filter({ hasText: 'Execute' });
+	const otherId = `${projectName}.sq:${otherName}`;
+	const finish = async (/** @type {string} */ name) => {
+		const response = page.waitForResponse(`**/projects/${projectName}/.json`);
+		answer[name]();
+		await (await response).finished();
+	};
+
+	await selectTreeNode(page, sequenceId);
+	await execute.click();
+	await expect(shown).toContainText('Loading');
+	await selectTreeNode(page, otherId);
+	await expect(shown).toHaveCount(0);
+	await execute.click();
+	await expect(shown).toContainText('Loading');
+	await expect.poll(() => Object.keys(answer).sort()).toEqual([otherName, sequenceName].sort());
+
+	// the last one started is the first one to end
+	await finish(otherName);
+	await expect(shown).toContainText(otherName);
+	await selectTreeNode(page, sequenceId);
+	await expect(shown).toContainText('Loading');
+	await selectTreeNode(page, otherId);
+	await finish(sequenceName);
+	await expect(shown).toContainText(otherName);
+	await selectTreeNode(page, sequenceId);
+	await expect(shown).toContainText(`"${sequenceName}"`);
+	await selectTreeNode(page, otherId);
+	await expect(shown).toContainText(`"${otherName}"`);
+});
+
 test('admin changes only the state of a scheduler job from its switch', async ({ page }) => {
 	await mockStudioServices(page);
 	/** @type {URLSearchParams[]} */
@@ -1798,6 +1847,7 @@ function responseForService(service, params, options = {}) {
 function createStudioState(overrides = {}) {
 	return {
 		nextStepIndex: 1,
+		otherSequences: /** @type {string[]} */ ([]),
 		steps: [
 			{ name: 'Init', classname: 'com.twinsoft.convertigo.beans.steps.SimpleStep' },
 			{ name: 'return', classname: 'com.twinsoft.convertigo.beans.steps.ReturnStep' }
@@ -1838,7 +1888,11 @@ function testPlatformResponse(state) {
 								variable: []
 							}
 						]
-					}
+					},
+					...state.otherSequences.map((name) => ({
+						name,
+						accessibility: 'Public'
+					}))
 				]
 			}
 		}
@@ -1955,6 +2009,14 @@ function treeviewChildren(id, flow, state) {
 						children: true,
 						isSourceContainer: true
 					}
+				),
+				...state.otherSequences.map((name) =>
+					treeNode(
+						`${projectName}.sq:${name}`,
+						name,
+						'com.twinsoft.convertigo.beans.sequences.GenericSequence',
+						{ children: false }
+					)
 				)
 			];
 		case sequenceId:

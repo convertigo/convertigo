@@ -78,11 +78,13 @@
 			? `${projectName}\u0000${kind}\u0000${connectorName}\u0000${requestable.name ?? ''}`
 			: ''
 	);
-	let responseKey = $state('');
-	let responseContent = $state('');
-	let responseLanguage = $state('json');
-	let responseLoading = $state(false);
-	let responseRevision = $state(0);
+	/**
+	 * @typedef {{ content: string, language: string, loading: boolean, revision: number, run: number }} RunResponse
+	 * @typedef {{ id: number, key: string, target: RequestableLike | null }} Run
+	 */
+	/** The response of the last run of each requestable shown by this component. */
+	let responses = $state(/** @type {Record<string, RunResponse>} */ ({}));
+	let lastRun = 0;
 	let copyAsSource = $state('');
 	let hasVariables = $derived((requestable?.variable?.length ?? 0) > 0);
 	let hasTestcases = $derived((requestable?.testcase?.length ?? 0) > 0);
@@ -92,41 +94,55 @@
 		{ value: 'fetch', label: 'fetch', icon: 'mdi:code-tags' },
 		{ value: 'body', label: 'POST body', icon: 'mdi:content-copy' }
 	];
-	let responseView = $derived.by(() => {
-		if (responseKey === requestableKey) {
-			return {
-				content: responseContent,
-				language: responseLanguage,
-				loading: responseLoading
-			};
-		}
-		return {
-			content: requestable?.response ?? '',
-			language: requestable?.language ?? 'json',
-			loading: requestable?.loading === true
-		};
-	});
+	let responseView = $derived(responses[requestableKey] ?? savedResponse(requestable));
 	let hasResponse = $derived(responseView.content.length > 0 || responseView.loading);
 	let responseTheme = $derived(LightSvelte.light ? '' : 'vs-dark');
-	let responseEditorKey = $derived(`${requestableKey}\u0000${responseRevision}`);
+	let responseEditorKey = $derived(`${requestableKey}\u0000${responseView.revision}`);
 
 	/**
+	 * @param {RequestableLike | null} target
+	 * @returns {RunResponse}
+	 */
+	function savedResponse(target) {
+		return {
+			content: target?.response ?? '',
+			language: target?.language ?? 'json',
+			loading: target?.loading === true,
+			revision: 0,
+			run: 0
+		};
+	}
+
+	/**
+	 * @returns {Run}
+	 */
+	function startRun() {
+		return { id: ++lastRun, key: requestableKey, target: requestable };
+	}
+
+	/**
+	 * Updates the response of the requestable that was run, which may no longer be the selected one.
+	 * @param {Run} run
 	 * @param {{content?: string, language?: string, loading?: boolean}} next
 	 */
-	function updateResponse(next) {
-		const previousContent = responseView.content;
-		const previousLanguage = responseView.language;
-		responseKey = requestableKey;
-		responseContent = 'content' in next ? (next.content ?? '') : responseView.content;
-		responseLanguage = 'language' in next ? (next.language ?? 'json') : responseView.language;
-		responseLoading = 'loading' in next ? next.loading === true : responseView.loading;
-		if (responseContent !== previousContent || responseLanguage !== previousLanguage) {
-			responseRevision += 1;
+	function updateResponse({ id, key, target }, next) {
+		const previous = responses[key] ?? savedResponse(target);
+		if (previous.run > id) {
+			return;
 		}
-		if (requestable) {
-			requestable.response = responseContent;
-			requestable.language = responseLanguage;
-			requestable.loading = responseLoading;
+		const { content, language, loading } = { ...previous, ...next };
+		const changed = content !== previous.content || language !== previous.language;
+		responses[key] = {
+			content,
+			language,
+			loading,
+			revision: previous.revision + (changed ? 1 : 0),
+			run: id
+		};
+		if (target) {
+			target.response = content;
+			target.language = language;
+			target.loading = loading;
 		}
 	}
 
@@ -417,14 +433,15 @@ console.log(await response.text());`;
 	/**
 	 * @param {SubmitEvent & { currentTarget: HTMLFormElement }} event
 	 */
-	async function run(event) {
+	async function execute(event) {
 		event.preventDefault();
 		if (!requestable || !projectName || disabled || responseView.loading) {
 			return;
 		}
+		const run = startRun();
 		const submitter = /** @type {HTMLButtonElement | null} */ (event.submitter);
 		if (submitter?.value === '__clear') {
-			updateResponse({ content: '', loading: false });
+			updateResponse(run, { content: '', loading: false });
 			return;
 		}
 		const fd = new FormData(event.currentTarget);
@@ -443,24 +460,24 @@ console.log(await response.text());`;
 			}
 		}
 		if (mode.toUpperCase() === 'BIN') {
-			updateResponse({ content: '', loading: false });
+			updateResponse(run, { content: '', loading: false });
 			submitBinary(event.currentTarget, fd);
 			return;
 		}
-		updateResponse({ content: 'Loading ...', loading: true });
+		updateResponse(run, { content: 'Loading ...', loading: true });
 		try {
 			const data = await callRequestable(mode, projectName, fd);
-			updateResponse({
+			updateResponse(run, {
 				content: await data.text(),
 				language: data.headers.get('Content-Type')?.includes('json') ? 'json' : 'xml'
 			});
 		} catch (err) {
-			updateResponse({
+			updateResponse(run, {
 				content: String(err instanceof Error ? err.message : err),
 				language: 'text'
 			});
 		} finally {
-			updateResponse({ loading: false });
+			updateResponse(run, { loading: false });
 		}
 	}
 </script>
@@ -510,7 +527,7 @@ console.log(await response.text());`;
 {/snippet}
 
 {#if requestable}
-	<form class={['requestable-execution', cls]} onsubmit={run}>
+	<form class={['requestable-execution', cls]} onsubmit={execute}>
 		<iframe hidden name={downloadTarget} title="Binary download target"></iframe>
 		{#if kind === 'transaction'}
 			<input type="hidden" name="__connector" value={connectorName} />
