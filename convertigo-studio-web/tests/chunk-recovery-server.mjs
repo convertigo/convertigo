@@ -62,6 +62,7 @@ createServer(async (request, response) => {
 			<button id='monaco'>Load Monaco entry point</button><p id='result'></p>
 			<script src='/convertigo/monaco/vs/loader.js'></script>
 			<script>
+				window.convertigoChunkRecovery.started();
 				const current = '${version}';
 				window.require.config({ paths: { vs: '/convertigo/monaco/vs' } });
 				document.querySelector('#monaco').onclick = () => window.require(['vs/editor/editor.main'], () => {}, () => {});

@@ -1988,6 +1988,21 @@ test('admin shows and keeps the roles given to a user out of the console', async
 	]);
 });
 
+test('the console tells that its scripts could not be loaded and offers to reload', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const scripts = '**/_app/immutable/**/*.js';
+	await page.route(scripts, (route) => route.abort('connectionrefused'));
+	await page.goto('/admin/');
+	const notice = page.getByRole('alert');
+	await expect(notice).toContainText('This page could not be loaded');
+	await page.unroute(scripts);
+	await notice.getByRole('button', { name: 'Reload', exact: true }).click();
+	await expect(page.getByRole('link', { name: 'Symbols', exact: true })).toBeVisible();
+	await expect(notice).toHaveCount(0);
+});
+
 test('configuration keeps a stored password unless Clear is clicked', async ({ page }) => {
 	await mockStudioServices(page);
 	const property = { name: 'NOTIFICATIONS_SMTP_PASSWORD', description: 'SMTP password',

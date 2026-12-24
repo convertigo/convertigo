@@ -18,7 +18,7 @@
 	import Ico from '$lib/utils/Ico.svelte';
 	import { resolve } from '$lib/utils/route';
 	import { setModalAlert, toaster } from '$lib/utils/service';
-	import { getContext, setContext } from 'svelte';
+	import { getContext, onMount, setContext } from 'svelte';
 	import { slide } from 'svelte/transition';
 
 	/** @type {{children?: import('svelte').Snippet}} */
@@ -123,6 +123,8 @@
 			authBootstrapped = true;
 		}
 	}
+
+	onMount(() => /** @type {any} */ (window).convertigoChunkRecovery?.started());
 
 	afterNavigate(() => {
 		void syncAuthentication();
