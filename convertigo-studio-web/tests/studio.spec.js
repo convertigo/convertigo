@@ -3482,6 +3482,29 @@ test('admin keeps the passwords typed for the other certificates when one is upd
 	await expect(password('second.p12')).toHaveValue('second password');
 });
 
+test('dashboard copies a request when its page is served over HTTP', async ({ page }) => {
+	await page.addInitScript(() => {
+		// as a browser does outside of HTTPS and localhost
+		Object.defineProperty(navigator, 'clipboard', { value: undefined });
+		document.addEventListener('copy', () => {
+			const field = document.activeElement;
+			/** @type {any} */ (window).copied =
+				field instanceof HTMLTextAreaElement
+					? field.value.slice(field.selectionStart, field.selectionEnd)
+					: String(getSelection());
+		});
+	});
+	await mockStudioServices(page);
+	await openDashboardBackend(page);
+	await ensureButtonExpanded(page, new RegExp(sequenceName));
+	await page.getByRole('button', { name: 'Copy request' }).first().click();
+	await page.getByRole('button', { name: 'cURL' }).click();
+	await expect(page.getByText('Copied cURL').first()).toBeVisible();
+	expect(await page.evaluate(() => /** @type {any} */ (window).copied)).toMatch(
+		/^curl .*__sequence/s
+	);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

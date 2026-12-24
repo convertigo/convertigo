@@ -24,6 +24,7 @@
 	import RequestableResponseEditor from '#lib/dashboard/RequestableResponseEditor.svelte';
 	import { settlePropertyApply } from '#lib/studio/propertyApply.svelte.js';
 	import StudioNativeJsonPanel from '#lib/studio/StudioNativeJsonPanel.svelte';
+	import { copyText } from '#lib/utils/copyText.js';
 	import Ico from '#lib/utils/Ico.svelte';
 	import { randomId } from '#lib/utils/randomId.js';
 	import { call, callRequestable, getUrl, toaster } from '#lib/utils/service.js';
@@ -714,7 +715,7 @@ console.log(await response.text());`;
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(content);
+			await copyText(content);
 			toaster.success({
 				description: `Copied ${copyFormats.find(({ value }) => value === format)?.label ?? 'preset'}`,
 				duration: 2000
