@@ -3381,6 +3381,38 @@ test('admin asks before another instance replaces the unsaved changes of a page'
 	await expect(page.getByText('You have unsaved changes!')).toHaveCount(0);
 });
 
+test('admin asks before leaving or closing a project with unsaved properties', async ({ page }) => {
+	await mockStudioServices(page);
+	const field = await openProjectProperties(page);
+	await field('comment').fill('typed comment');
+	const question = page.getByText('You have unsaved changes!');
+	const close = projectAction(page, 'Edit project configuration');
+	// a refresh discards nothing
+	const refreshed = page.waitForResponse('**/admin/services/projects.List');
+	await page.getByRole('button', { name: 'Refresh this page', exact: true }).click();
+	await refreshed;
+	await expect(question).toHaveCount(0);
+	await expect(field('comment')).toHaveValue('typed comment');
+	const symbols = page.getByRole('link', { name: 'Symbols', exact: true });
+	for (const leave of [close, symbols]) {
+		await leave.click();
+		await expect(question).toBeVisible();
+		await page.getByRole('button', { name: 'No', exact: true }).click();
+		await expect(question).toHaveCount(0);
+		await expect(field('comment')).toHaveValue('typed comment');
+	}
+	await close.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(field('comment')).toHaveCount(0);
+	await close.click();
+	await expect(field('comment')).toHaveValue('saved comment');
+	await field('comment').fill('typed again');
+	await symbols.click();
+	await page.getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/symbols\/$/);
+	await expect(question).toHaveCount(0);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
