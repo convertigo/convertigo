@@ -93,4 +93,44 @@ public class FlowClipboardServiceTest {
 		assertEquals(RequestableVariable.class.getName(), element.getAttribute("classname"));
 		assertNotEquals("flow-virtual-clipboard", element.getNodeName());
 	}
+
+	public static class Shop extends com.twinsoft.convertigo.beans.core.Project {
+		private static final long serialVersionUID = 1L;
+		@Override public java.io.File getDirFile() { return new java.io.File("build/tmp/copied-flow"); }
+	}
+
+	@Test public void aCopiedFlowKeepsItsSource() throws Exception {
+		var previous = com.twinsoft.convertigo.engine.Engine.theApp;
+		com.twinsoft.convertigo.engine.Engine.logEngine = com.twinsoft.convertigo.engine.Engine.logBeans = org.apache.log4j.Logger.getLogger("copy-test");
+		com.twinsoft.convertigo.engine.EnginePropertiesManager.initProperties();
+		com.twinsoft.convertigo.engine.Engine.theApp = new com.twinsoft.convertigo.engine.Engine();
+		com.twinsoft.convertigo.engine.Engine.theApp.databaseObjectsManager = new com.twinsoft.convertigo.engine.DatabaseObjectsManager() {
+			@Override public Object getCompiledValue(Object value) { return value; }
+		};
+		try {
+			var project = new Shop();
+			project.setName("Shop");
+			project.isImporting = true;
+			var source = "const _flow = { inputs: { id: { type: \"string\" } } }\nfunction approve({ input }) {\n  return { id: input.id }\n}\n";
+			var flow = new com.twinsoft.convertigo.beans.flow.Flow();
+			flow.setName("approve");
+			flow.setFlowSource(source);
+			project.add(flow);
+			// what its project saves has no source, its file has it
+			assertFalse(XMLUtils.prettyPrintElement(flow.toXml(XMLUtils.getDefaultDocumentBuilder().newDocument())).contains("flowSource"));
+
+			var document = XMLUtils.getDefaultDocumentBuilder().newDocument();
+			document.appendChild(document.createElement("convertigo"));
+			DboUtils.xmlCopy(document, flow);
+			var element = (org.w3c.dom.Element) document.getDocumentElement().getFirstChild();
+			var copy = (com.twinsoft.convertigo.beans.flow.Flow) DboUtils.xmlPaste(element, project, true);
+
+			assertEquals("approve1", copy.getName());
+			assertEquals(source.replace("function approve(", "function approve1("), copy.getFlowSource());
+			assertTrue("Its file is still to be written", copy.isFlowSourceDirty());
+			assertEquals(source, flow.getFlowSource());
+		} finally {
+			com.twinsoft.convertigo.engine.Engine.theApp = previous;
+		}
+	}
 }

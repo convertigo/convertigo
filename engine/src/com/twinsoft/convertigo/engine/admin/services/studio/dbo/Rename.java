@@ -189,8 +189,7 @@ public class Rename extends JSonService {
 				if (done && dbo instanceof Flow flow && !oldName.equals(flow.getName())) {
 					DboRemoval.renamedFlow(flow, oldName);
 					// its function has the name of the Flow
-					flow.setFlowSource(source.replaceFirst("(?m)^function " + java.util.regex.Pattern.quote(oldName) + "\\(",
-							java.util.regex.Matcher.quoteReplacement("function " + flow.getName() + "(")));
+					flow.setFlowSource(Flow.renamedSource(source, oldName, flow.getName()));
 				}
 				
 				if (done && input != null) {

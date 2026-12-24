@@ -158,13 +158,32 @@ public class Flow extends Sequence {
 		}
 	}
 
+	/** The function of a Flow has its name, also that of a copy, which takes a free one before it is added. */
+	@Override
+	public void setName(String name) throws EngineException {
+		var oldName = getName();
+		super.setName(name);
+		if (getParent() == null && flowSourceDraft != null) {
+			flowSourceDraft = renamedSource(flowSourceDraft, oldName, getName());
+		}
+	}
+
+	/** @return the source with its function renamed after the Flow */
+	public static String renamedSource(String source, String oldName, String name) {
+		return source.replaceFirst("(?m)^function " + java.util.regex.Pattern.quote(oldName) + "\\(",
+				java.util.regex.Matcher.quoteReplacement("function " + name + "("));
+	}
+
 	@Override
 	public Element toXml(Document document) throws EngineException {
 		boolean previous = SERIALIZING.get();
 		SERIALIZING.set(true);
 		try {
 			var element = super.toXml(document);
-			removeSerializedProperty(element, "flowSource");
+			// its file holds the source, but a copy put in the clipboard, the only XML with its version, has no file
+			if (!exportOptions.contains(ExportOption.bIncludeVersion)) {
+				removeSerializedProperty(element, "flowSource");
+			}
 			return element;
 		} finally {
 			if (previous) SERIALIZING.set(true); else SERIALIZING.remove();
@@ -596,7 +615,8 @@ public class Flow extends Sequence {
 	private void synchronizeFlowInputs() {
 		var source = getFlowSource();
 		var state = inputSync;
-		if (flowInputSyncing || state != null && source.equals(state.source())) {
+		// a pasted copy first takes its variables from the clipboard: read from the source too, each would come twice
+		if (flowInputSyncing || isImporting || state != null && source.equals(state.source())) {
 			return;
 		}
 		if (!source.contains("_flow")) {
