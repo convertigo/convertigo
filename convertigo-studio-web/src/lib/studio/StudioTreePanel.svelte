@@ -22,8 +22,8 @@
 	import StudioFileMergeDialog from './StudioFileMergeDialog.svelte';
 	import StudioTagsDialog from './StudioTagsDialog.svelte';
 	import {
-		appliedSourceBranchIds,
 		applyProjectedTreeMutation,
+		changedBranchIds,
 		loadedBranchIds,
 		remapExpandedTreeIds,
 		removeProjectedTreeNode
@@ -1089,10 +1089,10 @@
 		}
 		keepParentsExpanded(parentIds);
 		const projectionIds = projectionBranchIds(mutation);
-		// with what the tree read below an object whose source was applied
+		// with what the tree read below an object this change shows otherwise
 		await refreshAffectedParents([
 			...parentIds,
-			...appliedSourceBranchIds(rootChildren, mutation, areEquivalentDboObjectIds),
+			...changedBranchIds(rootChildren, mutation, areEquivalentDboObjectIds),
 			...projectionIds
 		]);
 		if (serial === lastRefreshMutationSerial) {

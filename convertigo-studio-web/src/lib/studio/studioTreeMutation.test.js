@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { areEquivalentDboObjectIds, equivalentDboObjectIds, mutationDboContextIds } from './dnd';
 import { COMPONENT_CODE } from './editorTarget.js';
 import {
-	appliedSourceBranchIds,
 	applyProjectedTreeMutation,
+	changedBranchIds,
 	loadedBranchIds,
 	remapExpandedTreeIds
 } from './studioTreeMutation';
@@ -309,25 +309,37 @@ describe('The branches of the tree to read again once a source is applied', () =
 	];
 
 	it('are the object and each branch read below it, the object first', () => {
-		expect(appliedSourceBranchIds(tree(), applied, idsEqual)).toEqual([
-			script,
-			flow,
-			`${flow}.loop`
-		]);
+		expect(changedBranchIds(tree(), applied, idsEqual)).toEqual([script, flow, `${flow}.loop`]);
 	});
 
 	it('are none while the object was not opened, as its branches are read when it opens', () => {
 		/** @type {any[]} */
 		const roots = tree();
 		roots[0].children[0].children[0].children = true;
-		expect(appliedSourceBranchIds(roots, applied, idsEqual)).toEqual([]);
-		expect(appliedSourceBranchIds([], applied, idsEqual)).toEqual([]);
+		expect(changedBranchIds(roots, applied, idsEqual)).toEqual([]);
+		expect(changedBranchIds([], applied, idsEqual)).toEqual([]);
 	});
 
 	it('are none for another change, as a property of the object', () => {
 		const property = { ...applied, payload: { type: 'propertyData', data: { id: script } } };
-		expect(appliedSourceBranchIds(tree(), property, idsEqual)).toEqual([]);
-		expect(appliedSourceBranchIds(tree(), null, idsEqual)).toEqual([]);
+		expect(changedBranchIds(tree(), property, idsEqual)).toEqual([]);
+		expect(changedBranchIds(tree(), null, idsEqual)).toEqual([]);
+	});
+
+	it('are the same ones for a property of an object of a page: a loop names what its content reads', () => {
+		const loop = 'Project.FlowEngine.frontends.builder.authoring_page.authoring_loop';
+		const property = {
+			done: true,
+			id: loop,
+			payload: { type: 'propertyData', data: { id: loop } }
+		};
+		const roots = [
+			{
+				id: 'Project',
+				children: [{ id: loop, children: [{ id: `${loop}.authoring_card`, children: [] }] }]
+			}
+		];
+		expect(changedBranchIds(roots, property, idsEqual)).toEqual([loop, `${loop}.authoring_card`]);
 	});
 
 	it('are read once for an object shown several times, as under the tags that group it', () => {
@@ -337,11 +349,7 @@ describe('The branches of the tree to read again once a source is applied', () =
 			{ id: 'tag:one', tagGroup: true, children: [project] },
 			{ id: 'tag:two', tagGroup: true, children: [occurrence] }
 		];
-		expect(appliedSourceBranchIds(roots, applied, idsEqual)).toEqual([
-			script,
-			flow,
-			`${flow}.loop`
-		]);
+		expect(changedBranchIds(roots, applied, idsEqual)).toEqual([script, flow, `${flow}.loop`]);
 	});
 });
 
@@ -395,7 +403,7 @@ it('refreshes the loaded page branches after editing a call target in Properties
 		areEquivalentDboObjectIds,
 		remapExpandedTreeIds,
 		mutationDboContextIds,
-		appliedSourceBranchIds,
+		changedBranchIds,
 		loadedBranchIds,
 		keepParentsExpanded: vi.fn(),
 		refreshAffectedParents: vi.fn(),
@@ -537,7 +545,7 @@ describe('The tree of the Studio after an Apply of the code editor', () => {
 			checkNodes,
 			keepParentsExpanded: vi.fn(),
 			remapExpandedTreeIds,
-			appliedSourceBranchIds,
+			changedBranchIds,
 			mutationDboContextIds,
 			equivalentDboObjectIds,
 			areEquivalentDboObjectIds,

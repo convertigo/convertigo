@@ -1,3 +1,5 @@
+import { isFrontendAuthoringNodeId } from './flowAuthoring.js';
+
 /**
  * Apply a successful source-backed frontend mutation to the already loaded
  * client tree. The server remains authoritative and is queried afterwards, but
@@ -170,23 +172,26 @@ function remapExpandedTreeIds(expanded, mutation, equivalentIds) {
  * The source of an object applied in the code editor changes what the tree shows below the object, as the
  * steps of a script. The tree keeps the children it read of a node until that node is read again, and a
  * parent read again only tells that its children have some: every branch read below the object is to
- * read again, the object first. A branch not read yet is read when it opens.
+ * read again, the object first. A branch not read yet is read when it opens. So does a property of an object of a
+ * page: the content of a loop names its item as the loop does.
  * @param {any[]} roots
  * @param {import('./dnd').DboDropResult | null | undefined} mutation
  * @param {(left: string | undefined, right: string | undefined) => boolean} idsEqual
  * @returns {string[]} the ids of these branches, none for another change
  */
-function appliedSourceBranchIds(roots, mutation, idsEqual) {
-	if (mutation?.payload?.type !== 'sourceData') {
+function changedBranchIds(roots, mutation, idsEqual) {
+	const type = mutation?.payload?.type;
+	const id = mutation?.id || mutation?.selectedId;
+	if (type !== 'sourceData' && !(type === 'propertyData' && isFrontendAuthoringNodeId(id))) {
 		return [];
 	}
-	return loadedBranchIds(roots, mutation.id, idsEqual);
+	return loadedBranchIds(roots, id, idsEqual);
 }
 
 /**
  * @param {any[]} roots
  * @param {string | undefined} target
- * @param {Parameters<typeof appliedSourceBranchIds>[2]} idsEqual
+ * @param {Parameters<typeof changedBranchIds>[2]} idsEqual
  * @returns {string[]}
  */
 function loadedBranchIds(roots, target, idsEqual) {
@@ -214,7 +219,7 @@ function loadedBranchIds(roots, target, idsEqual) {
 }
 
 export {
-	appliedSourceBranchIds,
+	changedBranchIds,
 	applyProjectedTreeMutation,
 	loadedBranchIds,
 	removeProjectedTreeNode,
