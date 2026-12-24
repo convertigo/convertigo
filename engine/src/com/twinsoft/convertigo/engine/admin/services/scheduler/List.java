@@ -68,6 +68,12 @@ public class List extends XmlService{
 	}
 	
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
+		synchronized (Engine.theApp.schedulerManager) {
+			list(request, document);
+		}
+	}
+
+	private void list(HttpServletRequest request, Document document) throws Exception {
 		Category category = null;
 		try {
 			category = Category.valueOf(request.getParameter("category"));

@@ -107,22 +107,24 @@ public class Import extends UploadService {
 		}
 
 		SchedulerManager schedulerManager = Engine.theApp.schedulerManager;
-		SchedulerXML merged = mergeSchedulerXML(
-			schedulerManager.getSchedulerXML(),
-			imported,
-			"clear-import".equals(actionImport),
-			"priority-server".equals(actionImport)
-		);
-		validateConfiguration(merged);
-		backupSchedulerFile();
+		synchronized (schedulerManager) {
+			SchedulerXML merged = mergeSchedulerXML(
+				schedulerManager.getSchedulerXML(),
+				imported,
+				"clear-import".equals(actionImport),
+				"priority-server".equals(actionImport)
+			);
+			validateConfiguration(merged);
+			backupSchedulerFile();
 
-		SchedulerXML previous = schedulerManager.getSchedulerXML();
-		schedulerManager.setSchedulerXML(merged);
-		if (!schedulerManager.saveWithResult()) {
-			schedulerManager.setSchedulerXML(previous);
-			throw new ServiceException("Unable to save the imported scheduler configuration");
+			SchedulerXML previous = schedulerManager.getSchedulerXML();
+			schedulerManager.setSchedulerXML(merged);
+			if (!schedulerManager.saveWithResult()) {
+				schedulerManager.setSchedulerXML(previous);
+				throw new ServiceException("Unable to save the imported scheduler configuration");
+			}
+			schedulerManager.refreshJobs();
 		}
-		schedulerManager.refreshJobs();
 
 		String message = "The scheduler configuration has been successfully imported.";
 		Engine.logAdmin.info(message);
