@@ -1,7 +1,7 @@
 <script>
 	import { Dialog, Portal } from '@skeletonlabs/skeleton-svelte';
 	import { browser } from '$app/env';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, setContext } from 'svelte';
 
 	/** @type {{class?: string, children?: import('svelte').Snippet<[any]>}} */
 	let { class: cls = '', children } = $props();
@@ -10,8 +10,13 @@
 	let params = $state();
 	let resolve;
 	let reject;
+	let opener;
+	const titleId = $props.id();
+	setContext('modalTitleId', titleId);
 
 	export async function open(p) {
+		// the focus comes back there once the dialog is closed
+		opener = document.activeElement;
 		p?.currentTarget?.blur?.();
 		p?.event?.currentTarget?.blur?.();
 		params = p;
@@ -69,6 +74,7 @@
 
 <Dialog
 	open={opened}
+	finalFocusEl={() => (opener?.isConnected ? opener : null)}
 	onOpenChange={(e) => {
 		opened = e.open;
 		if (!opened) {
@@ -81,7 +87,10 @@
 	<Portal>
 		<Dialog.Backdrop class="fixed inset-0 z-50 bg-surface-950/60 backdrop-blur-sm" />
 		<Dialog.Positioner class="fixed inset-0 z-50 layout-x-none justify-center p-low">
-			<Dialog.Content class={`relative max-h-full overflow-auto modal-panel ${cls}`}>
+			<Dialog.Content
+				aria-labelledby={titleId}
+				class={`relative max-h-full overflow-auto modal-panel ${cls}`}
+			>
 				{#if params}
 					{@render children?.({ setResult, close, params })}
 				{/if}

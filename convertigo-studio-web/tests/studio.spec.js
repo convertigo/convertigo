@@ -3685,6 +3685,25 @@ test('admin saves a scheduled element once when Save is clicked twice', async ({
 	expect(sent).toBe(1);
 });
 
+test('admin dialogs have a name and give the focus back once closed', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	for (const { button, name } of [
+		{ button: 'Add a new global symbol', name: 'Add Symbol' },
+		{ button: 'Delete all global symbols', name: /delete all/i }
+	]) {
+		const opener = page.getByRole('button', { name: button, exact: true });
+		await expect(opener).toBeEnabled();
+		await opener.focus();
+		await page.keyboard.press('Enter');
+		const dialog = page.getByRole('dialog', { name });
+		await expect(dialog).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(opener).toBeFocused();
+	}
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {

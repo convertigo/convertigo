@@ -241,6 +241,7 @@
 	<input
 		type="text"
 		class="h-9 input-common w-[14ch] max-w-fit text-[13px] leading-none placeholder:text-[13px]"
+		aria-label="Time"
 		maxlength="12"
 		size="11"
 		{@attach attachInput}
