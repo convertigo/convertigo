@@ -2688,6 +2688,21 @@ test('configuration preserves an unresolved symbol when another property is save
 	expect(posts[0]).not.toContain('NOTIFICATIONS_TARGET_EMAIL');
 });
 
+test('a confirmation without a message does not show the one of the previous question', async ({
+	page
+}) => {
+	await openNotificationConfiguration(page);
+	await page.locator('[name="NOTIFICATIONS_SMTP_HOST"]').fill('new-host');
+	await page.locator('a[href*="/admin/connections"]').first().click();
+	const message = page.getByText('Are you sure you want to continue?');
+	await expect(message).toBeVisible();
+	await page.getByRole('button', { name: 'No', exact: true }).click();
+	await expect(message).toBeHidden();
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByText('Are you sure you want to save 1 property?')).toBeVisible();
+	await expect(message).toBeHidden();
+});
+
 test('configuration replaces a stored password using only the typed characters', async ({ page }) => {
 	const posts = await openNotificationConfiguration(page);
 	const password = page.locator('[name="NOTIFICATIONS_SMTP_PASSWORD"]');

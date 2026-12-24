@@ -8,7 +8,7 @@
 
 	export async function open(props) {
 		props ??= {};
-		[title, message, cls] = [props.title ?? title, props.message ?? message, props.class ?? cls];
+		[title, message, cls] = [props.title ?? '', props.message ?? '', props.class ?? 'max-w-md'];
 		return await modal.open(props);
 	}
 
