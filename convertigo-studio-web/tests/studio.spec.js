@@ -947,6 +947,107 @@ test('admin changes only the state of a scheduler job from its switch', async ({
 	expect(saved[2].has('jobsname')).toBe(false);
 });
 
+for (const [action, view] of [
+	['creates', 'new-view'],
+	['renames', 'by_name']
+]) {
+	test(`admin ${action} a FullSync view without replacing another one`, async ({ page }) => {
+		await mockStudioServices(page);
+		const saved = [];
+		const designDoc = await mockFullSyncViews(page, saved);
+		await page.goto(`/admin/fullsync/db/_design/app/_view/${view}/edit/`);
+		const name = page.locator('input[name="viewEditorName"]');
+		await expect(name).toHaveValue(view === 'new-view' ? '' : view);
+		const save = page.locator('.view-editor-form button[type="submit"]');
+		const refused = page.getByText('That view name is already used').first();
+		// 'new-view' is also the marker of the creation in the address of the page
+		for (const used of ['by_date', 'new-view']) {
+			await name.fill(used);
+			await save.click();
+			await expect(refused).toBeVisible();
+			await expect(save).toBeEnabled();
+			expect(saved).toEqual([]);
+		}
+		await name.fill('by_place');
+		await save.click();
+		await expect.poll(() => saved.length).toBe(1);
+		const { by_place: added, ...others } = saved[0].views;
+		expect(added.map).toContain('emit');
+		const { by_name: source, ...kept } = designDoc.views;
+		expect(others).toEqual(view === 'new-view' ? { ...kept, by_name: source } : kept);
+	});
+}
+
+test('admin creates a FullSync view in another design document without changing the first one', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const saved = [];
+	await mockFullSyncViews(page, saved);
+	await page.goto('/admin/fullsync/db/_design/app/_view/new-view/edit/');
+	await page.locator('select[name="viewEditorDesignDoc"]').selectOption('_design/other');
+	await page.locator('input[name="viewEditorName"]').fill('by_place');
+	await page.locator('.view-editor-form button[type="submit"]').click();
+	await expect(page).toHaveURL(/_design\/other\/_view\/by_place/);
+	expect(saved.map(({ _id, views }) => [_id, Object.keys(views)])).toEqual([
+		['_design/other', ['by_place']]
+	]);
+});
+
+/**
+ * Mocks a FullSync database with two design documents, and collects the ones that are saved.
+ * @param {import('@playwright/test').Page} page
+ * @param {any[]} saved
+ */
+async function mockFullSyncViews(page, saved) {
+	const designDoc = {
+		_id: '_design/app',
+		_rev: '1-a',
+		language: 'javascript',
+		views: {
+			by_date: { map: 'function (doc) { emit(doc.date); }' },
+			by_name: { map: 'function (doc) { emit(doc.name); }' },
+			'new-view': { map: 'function (doc) { emit(doc.created); }' }
+		}
+	};
+	const otherDoc = { _id: '_design/other', _rev: '1-c', language: 'javascript', views: {} };
+	await page.route('**/fullsync/**', async (route) => {
+		const request = route.request();
+		if (!['fetch', 'xhr'].includes(request.resourceType())) {
+			return route.fallback();
+		}
+		const { pathname } = new URL(request.url());
+		if (request.method() === 'PUT') {
+			saved.push(request.postDataJSON());
+			return route.fulfill({ json: { ok: true, id: designDoc._id, rev: '2-b' } });
+		}
+		if (pathname.endsWith('/_design/app')) {
+			return route.fulfill({ json: designDoc });
+		}
+		if (pathname.endsWith('/_design/other')) {
+			return route.fulfill({ json: otherDoc });
+		}
+		return route.fulfill({
+			json: {
+				total_rows: 2,
+				rows: [designDoc, otherDoc].map((doc) => ({ id: doc._id, key: doc._id, doc }))
+			}
+		});
+	});
+	// the preview server only has the prerendered page of the editor
+	await page.route(`**/admin/fullsync/db/**`, (route) =>
+		route.request().resourceType() === 'document'
+			? route.continue({
+					url: new URL(
+						'/admin/fullsync/_/_design/_/_view/_/edit/',
+						route.request().url()
+					).toString()
+				})
+			: route.fallback()
+	);
+	return designDoc;
+}
+
 test('dashboard recovers a missing Monaco chunk without replaying Execute', async ({ page }) => {
 	const executionRequests = [];
 	await mockStudioServices(page, { executionRequests });

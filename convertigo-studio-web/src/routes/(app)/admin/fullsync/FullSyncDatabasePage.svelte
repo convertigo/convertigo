@@ -1598,7 +1598,8 @@
 		const nextMap = anonymizeFullSyncFunction(viewEditorMap.trim() || defaultMapFunction());
 		const nextReduce = resolveViewReduceValue();
 		const sourceDesignDocId = viewEditorOriginalDesignDocId;
-		const sourceViewName = viewEditorOriginalName;
+		// 'new-view' stands for the view to create: there is no source, even if a view has this name
+		const sourceViewName = viewEditorOriginalName == 'new-view' ? '' : viewEditorOriginalName;
 
 		savingView = true;
 		lastError = '';
@@ -1618,8 +1619,7 @@
 
 			const targetViews = targetDesignDoc?.views ?? {};
 			if (
-				targetDesignDocId != sourceDesignDocId &&
-				targetViews[nextViewName] &&
+				Object.hasOwn(targetViews, nextViewName) &&
 				!(sourceViewName == nextViewName && sourceDesignDocId == targetDesignDocId)
 			) {
 				throw new Error('That view name is already used in this design document.');
@@ -1628,7 +1628,6 @@
 			if (
 				targetDesignDocId == sourceDesignDocId &&
 				sourceViewName &&
-				sourceViewName != 'new-view' &&
 				sourceViewName != nextViewName
 			) {
 				delete targetViews[sourceViewName];
@@ -1643,10 +1642,10 @@
 			await saveDesignDocument(database, targetDesignDoc);
 
 			if (
+				sourceViewName &&
 				sourceDesignDocId &&
 				sourceDesignDocId != 'new-doc' &&
-				(sourceDesignDocId != targetDesignDocId ||
-					(sourceViewName && sourceViewName != 'new-view' && sourceViewName != nextViewName))
+				(sourceDesignDocId != targetDesignDocId || sourceViewName != nextViewName)
 			) {
 				const sourceDesignDoc = await getDesignDocument(database, sourceDesignDocId);
 				if (sourceDesignDoc?.views?.[sourceViewName]) {
