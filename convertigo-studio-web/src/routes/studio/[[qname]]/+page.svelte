@@ -313,7 +313,7 @@
 
 	let profile = $state('backend');
 	let selectedId = $state(initialSelectedId);
-	/** @type {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[]} the nodes from the project to the selection, as the tree names them */
+	/** @type {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, sourceLine?: number, flowType?: string }[]} the nodes from the project to the selection, as the tree names them */
 	let selectedTrail = $state([]);
 	/** the side view shown last, which the activity bar shows again */
 	let activeSidePanel = $state('properties');
@@ -2221,8 +2221,9 @@
 		});
 	});
 
-	// the code of a Flow or of a block is its source: the code editor shows it once the object is
-	// selected, where a property edited as code may replace it until another object is selected
+	// the code of a Flow or of a block is its source, the one of a step or of an object of a page the source
+	// that holds it, at its line: the code editor shows it once the object is selected, where a property
+	// edited as code may replace it until another object is selected
 	$effect(() => {
 		const id = selectedId;
 		const node = selectedTrail.at(-1);
@@ -2230,10 +2231,24 @@
 			return;
 		}
 		sourceSelectionId = id;
-		if ((!node?.source && !node?.sourceFile) || profile === 'vibe') {
+		const holder = selectedTrail.findLast((object) => object.source || object.sourceFile);
+		if (!holder || profile === 'vibe') {
 			return;
 		}
 		untrack(() => {
+			if (holder !== node) {
+				// (a property of it asked to the code editor is shown instead)
+				if (holder.source && editorTarget?.id !== id) {
+					editorTarget = {
+						id,
+						sourceDocument: true,
+						serial: Date.now(),
+						file: holder.id,
+						line: node?.sourceLine
+					};
+				}
+				return;
+			}
 			if (node.sourceFile) {
 				const { sourceFile: file, sourceFilePath: path } = node;
 				editorTarget = { id, sourceDocument: true, serial: Date.now(), file, path };

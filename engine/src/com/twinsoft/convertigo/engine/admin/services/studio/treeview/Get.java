@@ -328,6 +328,10 @@ public class Get extends JSonService {
 				obj.put("sourceFilePath", virtual.getVirtualPath());
 			}
 		}
+		// the line of an object of a page in the source of this page (a step of a Flow has it in its debugTarget)
+		if (dbo instanceof FlowVirtualObject virtual && virtual.getVirtualInfoObject() instanceof JSONObject info && info.optInt("sourceLine") > 0) {
+			obj.put("sourceLine", info.optInt("sourceLine"));
+		}
 		var display = display(dbo);
 		if (display != null) {
 			obj.put("display", display);

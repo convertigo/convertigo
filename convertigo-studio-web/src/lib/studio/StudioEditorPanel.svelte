@@ -224,9 +224,15 @@
 		}
 		lastSourceRequest = requestKey;
 		untrack(() => {
-			// a read-only object of a file the Studio edits, as an entity of the model, shows it at its place
+			// an object of a source that holds it, as a step of a Flow or an entity of the model, shows it at its
+			// place
 			if (editorTarget?.file) {
-				void openSourceDocument(editorTarget.file, 0, false, editorTarget.path);
+				void openSourceDocument(
+					editorTarget.file,
+					editorTarget.line ?? 0,
+					false,
+					editorTarget.path
+				);
 			} else {
 				void openSourceDocument(sourceId, editorTarget?.line ?? 0);
 			}

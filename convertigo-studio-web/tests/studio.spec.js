@@ -2361,6 +2361,57 @@ async function mockAdminInstances(page) {
 	return state;
 }
 
+test('the code of a step is the source of its Flow, at the line of the step', async ({ page }) => {
+	const flowId = `${projectName}.sq:Orders`;
+	const step = (name, label, place) => ({
+		...treeNode(`${flowId}.flow.${name}`, label, 'FlowVirtualObject'),
+		...place
+	});
+	const lines = Array.from({ length: 90 }, (_, index) => `  // line ${index + 1}`);
+	const read = [];
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.treeview.Get*', (route) => {
+		const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+		const children =
+			id === flowId
+				? [
+						step('check', 'if note is empty', { sourceLine: 3 }),
+						step('save', 'save Order', { debugTarget: { url: 'flow-block:Orders', line: 84 } })
+					]
+				: id === projectName
+					? [{ ...treeNode(flowId, 'Orders', 'Flow', { children: true }), source: true }]
+					: [treeNode(projectName, projectName, 'Project', { children: true })];
+		return route.fulfill({ json: { children } });
+	});
+	await page.route('**/admin/services/studio.source.Get*', (route) => {
+		const body = new URLSearchParams(route.request().postData() ?? '');
+		read.push(body.get('id'));
+		return route.fulfill({
+			json: {
+				content: lines.join('\n'),
+				fileName: 'Orders.flow.js',
+				relativePath: '_flow/flows/Orders.flow.js',
+				language: 'javascript',
+				readOnly: false,
+				revision: '1'
+			}
+		});
+	});
+	await page.goto('/studio/');
+	await ensureTreeNodeExpanded(page, projectName);
+	await ensureTreeNodeExpanded(page, flowId);
+	await selectTreeNode(page, `${flowId}.flow.save`);
+	await page.getByRole('tab', { name: 'Code', exact: true }).click();
+	const editor = page.locator('.studio-editor');
+	await expect(editor.getByText('_flow/flows/Orders.flow.js')).toBeVisible();
+	await expect(editor.locator('.monaco-editor').first()).toContainText('// line 84');
+	await expect(editor.locator('.line-numbers.active-line-number')).toHaveText('84');
+	await selectTreeNode(page, `${flowId}.flow.check`);
+	await expect(editor.locator('.line-numbers.active-line-number')).toHaveText('3');
+	await expect(editor.getByRole('tab')).toHaveCount(1);
+	expect(new Set(read)).toEqual(new Set([flowId]));
+});
+
 test('studio opens a selected backend object with tree, execution and flow synchronized', async ({
 	page
 }) => {

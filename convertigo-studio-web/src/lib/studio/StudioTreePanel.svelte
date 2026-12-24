@@ -58,7 +58,7 @@
 	/**
 	 * @type {{
 	 *  selectedId?: string,
-	 *  selectedTrail?: { id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[],
+	 *  selectedTrail?: { id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, sourceLine?: number, flowType?: string }[],
 	 *  hideLibs?: boolean,
 	 *  hideClosed?: boolean,
 	 *  renameTargetId?: string,
@@ -1206,8 +1206,8 @@
 	 * are not objects, are left out.
 	 * @param {string} id
 	 * @param {any[]} nodes
-	 * @param {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[]} trail
-	 * @returns {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, flowType?: string }[] | null}
+	 * @param {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, sourceLine?: number, flowType?: string }[]} trail
+	 * @returns {{ id: string, label: string, objectName?: string, icon?: string, iconify?: string, classname?: string, source?: boolean, sourceFile?: string, sourceFilePath?: string, sourceLine?: number, flowType?: string }[] | null}
 	 */
 	function trailTo(id, nodes, trail = []) {
 		for (const node of nodes ?? []) {
@@ -1228,6 +1228,7 @@
 							source: node.source === true,
 							sourceFile: node.sourceFile,
 							sourceFilePath: node.sourceFilePath,
+							sourceLine: node.sourceLine ?? node.debugTarget?.line,
 							flowType: node.flowType
 						}
 					];
