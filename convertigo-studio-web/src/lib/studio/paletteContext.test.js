@@ -140,6 +140,11 @@ describe('Studio palette parent context', () => {
 		];
 		expect(paletteTargetLabel(page, trail)).toBe('Orders');
 		expect(paletteTargetLabel(`${page}.authoring_title`, trail)).toBe('Title');
+		const table = {
+			id: `${page}.authoring_items`,
+			label: 'items · entity: Order · columns: Title'
+		};
+		expect(paletteTargetLabel(table.id, [...trail, table])).toBe('items');
 		expect(paletteTargetLabel('')).toBe('selection');
 	});
 

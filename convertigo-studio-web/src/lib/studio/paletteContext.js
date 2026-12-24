@@ -336,7 +336,8 @@ function paletteContextLabel(id) {
 function paletteTargetLabel(id, trail = []) {
 	const shown = /\.authoring_[^.]+$/.test(id) && trail.find((node) => node.id === id)?.label;
 	if (shown) {
-		return shown;
+		// without the properties it shows after its name
+		return shown.split(' · ')[0];
 	}
 	return !id || /:[a-z]{2,4}$/.test(id)
 		? 'selection'
