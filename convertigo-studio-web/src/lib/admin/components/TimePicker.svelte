@@ -17,7 +17,8 @@
 	let isDragging = $state(false);
 	let root = $state();
 	let input = $state();
-	let timeout;
+	/** the digits typed so far in the selected unit */
+	let typed = '';
 	const attachRoot = $derived(fromAction(bindRoot));
 	const attachInput = $derived(fromAction(bindInput));
 
@@ -141,6 +142,7 @@
 	}
 
 	async function inputClick() {
+		typed = '';
 		let idx = input.selectionStart;
 		updateTimeValue();
 		selectedUnit = Math.min(3, Math.floor(idx / 3));
@@ -148,8 +150,45 @@
 		updateInputValue();
 	}
 
+	/** Writes the digits typed in a unit, 1 is 01 until 2 makes it 12, then goes to the next unit once it is full. */
+	async function typeDigit(digit) {
+		if (input.selectionStart >= inputValue.length) return;
+		const index = Math.min(3, Math.floor(input.selectionStart / 3));
+		const { count, length } = units[index];
+		typed += digit;
+		inputValue =
+			inputValue.slice(0, index * 3) +
+			typed.padStart(length, '0') +
+			inputValue.slice(index * 3 + length);
+		const full = typed.length == length || +typed * 10 >= count;
+		updateTimeValue();
+		await selectUnit(full ? index + 1 : index);
+		if (full) typed = '';
+	}
+
+	/** Selects a unit, or goes to the end after the last one. */
+	async function selectUnit(index) {
+		selectedUnit = Math.min(3, index);
+		await tick();
+		input?.setSelectionRange(index * 3, index * 3 + (index == 3 ? 3 : 2));
+		updateHandPosition();
+	}
+
 	function inputKeyDown(e) {
-		if (e.key == 'Enter') {
+		// some keyboards type their digits with Shift
+		if (e.key == 'Shift' || e.key == 'CapsLock') return;
+		const complete = /^\d\d:\d\d:\d\d,\d{3}$/.test(inputValue);
+		if (complete && /^\d$/.test(e.key) && !e.metaKey && !e.ctrlKey) {
+			typeDigit(e.key);
+			e.preventDefault();
+			return;
+		}
+		const pending = typed;
+		typed = '';
+		if (complete && pending && /^[:,.]$/.test(e.key)) {
+			// 1:30 is 01:30
+			selectUnit(selectedUnit + 1);
+		} else if (e.key == 'Enter') {
 			close();
 			return;
 		} else if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') {
@@ -172,7 +211,9 @@
 			e.key == 'Tab' ||
 			e.key == 'Backspace' ||
 			e.key == 'Delete' ||
-			(e.key >= '0' && e.key <= '9')
+			e.key == 'Home' ||
+			e.key == 'End' ||
+			(!complete && /^[\d:,.]$/.test(e.key))
 		) {
 			return;
 		}
@@ -184,13 +225,6 @@
 			return;
 		}
 
-		if (selectedUnit < 3 && input.selectionStart % 3 == 2) {
-			clearTimeout(timeout);
-			timeout = window.setTimeout(() => {
-				selectedUnit = Math.min(3, selectedUnit + 1);
-				updateInputValue();
-			}, 200);
-		}
 		updateTimeValue();
 	}
 
@@ -201,6 +235,8 @@
 	}
 
 	function close() {
+		typed = '';
+		updateTimeValue();
 		updateInputValue();
 		input.blur();
 		showClock = false;

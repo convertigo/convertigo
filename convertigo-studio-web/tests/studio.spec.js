@@ -3794,6 +3794,73 @@ test('admin leaves a project before its tree is read without an error', async ({
 	expect(errors).toEqual([]);
 });
 
+test('logs complete a time typed with one digit', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.clock.setFixedTime('2026-05-06T07:18:09.270Z');
+	await page.goto('/admin/logs/_/');
+	const time = page.locator('input[maxlength="12"]').first();
+	await expect(time).toHaveValue(/^\d\d:17:09,270$/);
+	for (const [unit, keys, end, value] of /** @type {[number, string, string, string][]} */ ([
+		[0, '9', 'Enter', '09:00:00,000'],
+		[0, '1', 'Enter', '01:00:00,000'],
+		[0, '2', 'Tab', '02:00:00,000'],
+		[0, '23', 'Tab', '23:00:00,000'],
+		[3, '7', 'Enter', '00:07:00,000'],
+		[3, '4', 'Tab', '00:04:00,000'],
+		[6, '7', 'Tab', '00:00:07,000'],
+		[9, '7', 'Enter', '00:00:00,007'],
+		[0, '1:30', 'Enter', '01:30:00,000'],
+		[0, '945', 'Enter', '09:45:00,000'],
+		[0, '1234', 'Enter', '12:34:00,000']
+	])) {
+		await time.fill('00:00:00,000');
+		await time.evaluate(
+			(/** @type {HTMLInputElement} */ field, start) =>
+				field.setSelectionRange(start, start + (start == 9 ? 3 : 2)),
+			unit
+		);
+		for (const key of keys) {
+			// some keyboards type their digits with Shift
+			await page.keyboard.press('Shift');
+			await page.keyboard.press(key);
+		}
+		await page.keyboard.press(end);
+		await expect(time).toHaveValue(value);
+	}
+});
+
+test('logs search from the time as it is typed or pasted', async ({ page }) => {
+	await mockStudioServices(page);
+	/** @type {string[]} */
+	const starts = [];
+	await page.route('**/admin/services/logs.Get', async (route) => {
+		starts.push(new URLSearchParams(route.request().postData() ?? '').get('startDate') ?? '');
+		await route.fallback();
+	});
+	await page.goto('/admin/logs/_/');
+	const time = page.locator('input[maxlength="12"]').first();
+	await expect(time).toHaveValue(/^\d\d:\d\d:\d\d,\d{3}$/);
+	for (const typed of ['050607008', '11:12:13,014']) {
+		await time.selectText();
+		await page.keyboard.type(typed);
+		await page.keyboard.press('Enter');
+		await expect(time).toHaveValue(typed === '050607008' ? '05:06:07,008' : typed);
+	}
+	// the minutes only, from their first digit
+	await time.focus();
+	await time.evaluate((/** @type {HTMLInputElement} */ field) => field.setSelectionRange(3, 5));
+	await page.keyboard.type('45');
+	await page.keyboard.press('Tab');
+	await expect(time).toHaveValue('11:45:13,014');
+	// pasted with the mouse: no key goes up
+	await time.fill('01:02:03,004');
+	await page.keyboard.press('Enter');
+	await expect(time).toHaveValue('01:02:03,004');
+	starts.length = 0;
+	await page.getByRole('button', { name: 'Server search' }).click();
+	await expect.poll(() => starts[0]).toMatch(/ 01:02:03,004$/);
+});
+
 test('logs tell that Delta stays local when copying client filters', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.addInitScript(() => {
