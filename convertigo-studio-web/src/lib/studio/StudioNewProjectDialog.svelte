@@ -135,13 +135,29 @@
 				}
 			} else {
 				const typed = url.trim();
-				const result = await call('projects.ImportURL', {
-					url: !namedUrl && urlName.trim() ? `${urlName.trim()}=${typed}` : typed
-				});
+				/** @param {boolean} overwrite */
+				const importUrl = (overwrite) =>
+					call('projects.ImportURL', {
+						url: !namedUrl && urlName.trim() ? `${urlName.trim()}=${typed}` : typed,
+						overwrite: String(overwrite)
+					});
+				let result = await importUrl(false);
+				// never over a project of the workspace without asking
+				const existing = result?.admin?.exists;
+				if (
+					existing &&
+					window.confirm(
+						`A project named ${existing} already exists in the workspace. Replace it with the project of the URL?\n\nIts changes are lost, with those of the other projects of its Git repository.`
+					)
+				) {
+					result = await importUrl(true);
+				}
 				const success = String(result?.admin?.success ?? '');
 				const imported = success.match(/project '([^']+)'/)?.[1];
 				if (imported) {
 					await onDone?.(imported);
+				} else if (result?.admin?.exists) {
+					error = `A project named ${result.admin.exists} already exists.`;
 				} else {
 					error = String(result?.admin?.error ?? 'The project was not imported.');
 				}

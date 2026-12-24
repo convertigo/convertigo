@@ -5519,6 +5519,47 @@ test('studio closes a project and opens it again', async ({ page }) => {
 	expect(state.closedProjects).toEqual([projectName]);
 });
 
+test('studio asks before a project imported from a URL replaces one of the workspace', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	/** @type {(string | null)[]} */
+	const imports = [];
+	await page.route('**/admin/services/projects.ImportURL', (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		imports.push(params.get('overwrite'));
+		return route.fulfill({
+			json: {
+				admin:
+					params.get('overwrite') === 'false'
+						? { exists: projectName }
+						: { success: `The project '${projectName}' has been successfully imported.` }
+			}
+		});
+	});
+	/** @type {string[]} */
+	const questions = [];
+	let answer = false;
+	page.on('dialog', async (dialog) => {
+		questions.push(dialog.message());
+		await (answer ? dialog.accept() : dialog.dismiss());
+	});
+	await page.goto('/studio/');
+	await page.getByRole('button', { name: 'New project' }).first().click();
+	const dialog = page.getByRole('dialog', { name: 'New project' });
+	await dialog.getByRole('tab', { name: 'From a URL' }).click();
+	await dialog.getByRole('textbox').first().fill('https://example.com/demo-8.5.0.car');
+	await dialog.locator('button[type="submit"]').click();
+	await expect(dialog.getByText(`A project named ${projectName} already exists`)).toBeVisible();
+	expect(questions).toHaveLength(1);
+	expect(imports).toEqual(['false']);
+
+	answer = true;
+	await dialog.locator('button[type="submit"]').click();
+	await expect(dialog).toHaveCount(0);
+	expect(imports).toEqual(['false', 'false', 'true']);
+});
+
 test('studio deletes a project without its folder unless asked, as the Eclipse Studio', async ({
 	page
 }) => {
