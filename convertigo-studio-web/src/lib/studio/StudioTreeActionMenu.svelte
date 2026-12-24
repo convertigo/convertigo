@@ -131,8 +131,6 @@
 	let loading = $state(false);
 	let loadError = $state('');
 	let actionBusy = $state('');
-	/** @type {boolean | null} */
-	let devRunningOverride = $state(null);
 	/** @type {StudioContextMenuItem[]} */
 	let contextItems = $state.raw([]);
 	let requestSerial = 0;
@@ -219,7 +217,7 @@
 				: Array.isArray(response?.items)
 					? response.items
 					: [];
-			contextItems = reconcileDevActionState(reconcileClientActionState(items));
+			contextItems = reconcileClientActionState(items);
 		} catch (error) {
 			if (serial === requestSerial) {
 				loadError = String(error instanceof Error ? error.message : error);
@@ -288,15 +286,6 @@
 			// an action that takes time, as the start of an application, is told before its answer
 			onContextActionStart?.({ nodeId, action });
 			const result = await runStudioContextAction(nodeId, action);
-			// a failed request keeps the state of the development server
-			const succeeded = result?.ok !== false && !result?.isError;
-			if (succeeded && action.id.endsWith('.dev.start')) {
-				devRunningOverride = true;
-				contextItems = reconcileDevActionState(contextItems);
-			} else if (succeeded && action.id.endsWith('.dev.stop')) {
-				devRunningOverride = false;
-				contextItems = reconcileDevActionState(contextItems);
-			}
 			await onContextAction?.({ nodeId, action, result });
 		} finally {
 			actionBusy = '';
@@ -340,34 +329,6 @@
 			}
 			if (item.clientAction === 'definition.reveal') {
 				return { ...item, enabled: item.enabled !== false && canRevealDefinition };
-			}
-			return item;
-		});
-	}
-
-	/**
-	 * Keep the touch menu coherent immediately after a successful local action.
-	 * Isolated Flow runtimes may need one request to observe the persisted state;
-	 * the override disappears as soon as the backend reports the same state.
-	 * @param {StudioContextMenuItem[]} items
-	 */
-	function reconcileDevActionState(items) {
-		if (devRunningOverride === null) {
-			return items;
-		}
-		const start = items.find((item) => item.id.endsWith('.dev.start'));
-		const stop = items.find((item) => item.id.endsWith('.dev.stop'));
-		if (start && stop && Boolean(stop.enabled) === devRunningOverride) {
-			devRunningOverride = null;
-			return items;
-		}
-		const running = devRunningOverride === true;
-		return items.map((item) => {
-			if (item.id.endsWith('.dev.start')) {
-				return { ...item, enabled: !running };
-			}
-			if (item.id.endsWith('.dev.stop') || item.id.endsWith('.dev.open')) {
-				return { ...item, enabled: running };
 			}
 			return item;
 		});

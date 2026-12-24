@@ -5166,6 +5166,29 @@ test('studio exposes Flow actions through a touch menu and switches the iframe t
 	await expect(page.getByRole('menuitem', { name: /Stop dev mode/ })).toBeDisabled();
 });
 
+test('the start of the application asked from the backend shows its preview, and the menu tells the server stopped elsewhere', async ({
+	page
+}) => {
+	const state = createStudioState();
+	await mockStudioServices(page, { state });
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await expect(page.getByRole('radio', { name: 'Backend' })).toBeChecked();
+	const actions = page.getByRole('button', { name: 'Actions for Svelte frontend' });
+	await actions.click();
+	await page.getByRole('menuitem', { name: /Start dev mode/ }).click();
+	await expect(page.getByRole('radio', { name: 'Frontend' })).toBeChecked();
+	await expect(
+		page.frameLocator('iframe[title="StudioProject frontend"]').getByText('Dev preview')
+	).toBeVisible();
+	state.contextMenuDevRunning = false;
+	await actions.click();
+	await expect(page.getByRole('menuitem', { name: /Start dev mode/ })).toBeEnabled();
+	await expect(page.getByRole('menuitem', { name: /Stop dev mode/ })).toBeDisabled();
+});
+
 test('studio keeps Dev preview when another project stops its server', async ({ page }) => {
 	const otherProject = 'OtherProject';
 	const otherEngine = `${otherProject}.Engine`;
@@ -8970,6 +8993,7 @@ function contextActionResponse(params, state, contextActions) {
 	}
 	if (action.id === 'frontbuilder.svelte.dev.stop') {
 		state.devRunning = false;
+		state.contextMenuDevRunning = false;
 		return {
 			id,
 			result: {

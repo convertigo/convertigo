@@ -2403,12 +2403,15 @@
 	/**
 	 * A context action starts, here, from the menu of the tree or from the Build view. The start of the
 	 * application of a project takes the time of the installs and of the generation: the preview shows the
-	 * project and tells its launch until its answer.
+	 * project and tells its launch until its answer, also asked from the backend, which has no preview.
 	 * @param {{ nodeId: string, action: any }} event
 	 */
 	function onStudioContextActionStart(event) {
 		const projectName = parseSelection(event?.nodeId ?? '').projectName;
 		if (startsFrontend(event?.action) && projectName) {
+			if (profile === 'backend') {
+				setProfile('frontend');
+			}
 			showApplication(projectName);
 			frontendLaunches.set(projectName, { status: 'starting' });
 		}
@@ -2436,6 +2439,10 @@
 				url: studioPreviewUrl(event.result.openUrl),
 				mode: 'development'
 			};
+			// (a start has shown it already, and the developer may have gone back since)
+			if (profile === 'backend' && !startsFrontend(event?.action)) {
+				setProfile('frontend');
+			}
 			showApplication(projectName);
 		}
 	}
