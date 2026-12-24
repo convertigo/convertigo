@@ -381,6 +381,7 @@ describe('A source tab without changes, asked again', () => {
 			loading: false,
 			sourceToken: 0,
 			refreshSerial: 3,
+			selectedId: script,
 			call: vi.fn(() => new Promise((resolve) => (answer = resolve))),
 			selectObject: vi.fn()
 		};
@@ -436,6 +437,67 @@ describe('A source tab without changes, asked again', () => {
 		// its revision too: an Apply over a source stored since is still refused
 		expect(tab).toMatchObject({ content: 'read and typed', originalValue: 'read', revision: 'a' });
 	});
+});
+
+describe('A source read slowly', () => {
+	const other = `${sequence}Other`;
+	it.each([
+		['selects its object', true, undefined, script, 1, 1],
+		['leaves the object selected since, and its view', true, undefined, other, 0, 0],
+		['leaves the view of the object selected since an entity', false, undefined, other, 0, 0],
+		['shows for the debugger whatever is selected', false, '', other, 1, 0]
+	])('%s', async (_, select, shownFor, selectedSince, tabs, times) => {
+		const { env, open, answer } = slowSource();
+		const reading = open(script, 0, select, '', shownFor);
+		env.selectedId = selectedSince;
+		answer();
+		await reading;
+		expect(env.editorTabs).toHaveLength(tabs);
+		expect(env.selectObject).toHaveBeenCalledTimes(times);
+	});
+
+	it.each([
+		['another object of the file', undefined],
+		['the debugger', '']
+	])('shows for %s which asks it before the answer', async (_, shownFor) => {
+		const { env, open, answer } = slowSource();
+		const reading = open(script, 0, true);
+		env.selectedId = other;
+		const joined = open(script, 0, false, '', shownFor);
+		answer();
+		await Promise.all([reading, joined]);
+		expect(env.editorTabs).toHaveLength(1);
+	});
+
+	/** The panel with a source whose answer waits. */
+	function slowSource() {
+		/** @type {(value: any) => void} */
+		let resolveCall = () => {};
+		/** @type {Record<string, any>} */
+		const env = {
+			editorTabs: [],
+			codeTabs: { activeKey: '' },
+			sourceToken: 0,
+			refreshSerial: 0,
+			sourceLoads: {},
+			selectedId: script,
+			call: () => new Promise((resolve) => (resolveCall = resolve)),
+			selectObject: vi.fn()
+		};
+		for (const name of [
+			'normalizePropertyName',
+			'createTabKey',
+			'closeUnfocusedEditorTabs',
+			'loadSourceDocument'
+		]) {
+			env[name] = panelFunction(name, env);
+		}
+		return {
+			env,
+			open: panelFunction('openSourceDocument', env),
+			answer: () => resolveCall({ content: 'read', relativePath: '_flow/flows/Replay.flow.js' })
+		};
+	}
 });
 
 describe('The line of an entry of a model', () => {

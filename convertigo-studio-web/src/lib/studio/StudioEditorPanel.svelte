@@ -321,7 +321,7 @@
 					(location.file ? tab.sourceDocument : tab.propertyName === location.property))
 		);
 		if (!tab && location.id) {
-			if (location.file) await openSourceDocument(location.id, 0, false);
+			if (location.file) await openSourceDocument(location.id, 0, false, '', '');
 			else {
 				const response = await call(
 					'studio.properties.Get',
@@ -625,17 +625,27 @@
 	 * @param {string} objectId
 	 * @param {number} [line] a line to show, as a line a search found
 	 * @param {boolean} [select] debugger source opens preserve the tree and graph selection
+	 * @param {string} [path]
+	 * @param {string} [shownFor] the object selected this source is asked for: another one selected before the
+	 *  answer keeps its view; none for the debugger
 	 */
-	async function openSourceDocument(objectId, line = 0, select = true, path = '') {
+	async function openSourceDocument(
+		objectId,
+		line = 0,
+		select = true,
+		path = '',
+		shownFor = selectedId
+	) {
 		// Selection and a stopped debugger frame may request the same file in the same flush.
 		// Share its load so neither caller falls back to a second runtime-snapshot tab.
 		const pending = sourceLoads[objectId];
 		if (pending) {
 			// another entry of the file selected while it loads: the last one is shown
 			pending.path = path || pending.path;
+			pending.shownFor &&= shownFor;
 			return pending.load;
 		}
-		const request = { path, load: Promise.resolve() };
+		const request = { path, shownFor, load: Promise.resolve() };
 		sourceLoads[objectId] = request;
 		request.load = loadSourceDocument(objectId, line, select, request);
 		try {
@@ -644,8 +654,13 @@
 			delete sourceLoads[objectId];
 		}
 	}
-	/** @param {string} objectId @param {number} line @param {boolean} select @param {{ path: string }} entry the one to show */
-	async function loadSourceDocument(objectId, line = 0, select = true, entry = { path: '' }) {
+	/** @param {string} objectId @param {number} line @param {boolean} select @param {{ path: string, shownFor: string }} entry the one to show */
+	async function loadSourceDocument(
+		objectId,
+		line = 0,
+		select = true,
+		entry = { path: '', shownFor: '' }
+	) {
 		// a tab with changes not applied shows as it is: reading the source again would lose them
 		const changed = editorTabs.find(
 			(tab) => tab.sourceDocument && tab.id === objectId && tab.content !== tab.originalValue
@@ -672,7 +687,8 @@
 				{ id: objectId },
 				{ silentError: () => true }
 			);
-			if (token !== sourceToken) {
+			// another object selected since keeps its selection and its view
+			if (token !== sourceToken || (entry.shownFor && entry.shownFor !== selectedId)) {
 				return;
 			}
 			if (typeof response?.content !== 'string') {
