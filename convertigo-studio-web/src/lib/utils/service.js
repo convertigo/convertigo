@@ -494,6 +494,11 @@ function handleStateMessage(res, service, showFeedback = true) {
 			return;
 		}
 
+		if (service == 'studio.source.Set' && res?.check) {
+			// the code editor shows the check of an applied FlowScript, each problem at its line
+			return;
+		}
+
 		let message = findDeepKeys(res, ['success', 'message', 'status']);
 
 		if (message) {
