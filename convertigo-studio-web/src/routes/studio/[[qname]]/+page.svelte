@@ -459,6 +459,13 @@
 	/** the step the execution view selects (paused step, native step): the code view does not replace it */
 	let executionSelectedId = '';
 	let renameTargetId = $state('');
+	/** the object just added, while its first name is typed: nothing refers to it yet */
+	let addedObjectId = '';
+	$effect(() => {
+		if (!renameTargetId) {
+			addedObjectId = '';
+		}
+	});
 	let paletteSelectionContext = initialSelectedId;
 	let mutationRefreshSerial = 0;
 	let studioMutationSerial = $state(0);
@@ -2335,6 +2342,7 @@
 		}
 		if (shouldStartInlineRename(mutation) && nextSelection) {
 			renameTargetId = nextSelection;
+			addedObjectId = nextSelection;
 		} else if (mutation?.payload?.type === 'renameData') {
 			renameTargetId = '';
 		}
@@ -4137,6 +4145,9 @@
 	 * @returns {Promise<string | null>} UPDATE_ALL, UPDATE_LOCAL, UPDATE_NONE, or null to cancel
 	 */
 	function chooseRenameUpdate(request) {
+		if (request.id === addedObjectId) {
+			return Promise.resolve('UPDATE_NONE');
+		}
 		return new Promise((resolve) => {
 			renameChoice = { request, resolve };
 		});

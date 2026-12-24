@@ -6695,6 +6695,47 @@ test('the palette tells what its search hides, and shows it', async ({ page }) =
 	await expect(page.locator('[data-palette-item-key]').first()).toBeAttached();
 });
 
+test('the first name of an object just added is given without asking where to update it', async ({
+	page
+}) => {
+	const state = createStudioState();
+	await mockStudioServices(page, { state });
+	/** @type {(string | null)[]} */
+	const updates = [];
+	await page.route('**/admin/services/studio.dbo.Rename', async (route) => {
+		const update = new URLSearchParams(route.request().postData() ?? '').get('update');
+		updates.push(update);
+		await (update === 'ASK'
+			? route.fulfill({ json: { done: false, ask: true, objectType: 'step' } })
+			: route.fallback());
+	});
+	await page.goto('/studio/');
+
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Palette' }).click();
+	await paletteItem(page, 'Simple step').click();
+	await page.getByRole('button', { name: /^Add Simple step/ }).click();
+
+	const added = page.getByRole('textbox', { name: 'Rename object' });
+	await expect(added).toBeFocused();
+	await added.fill('FirstName');
+	await added.press('Enter');
+	const step = page.locator(
+		`button.studio-tree-node__content[data-node-id="${sequenceId}.st:FirstName"]`
+	);
+	await expect(step).toBeVisible();
+	expect(updates).toEqual(['ASK', 'UPDATE_NONE']);
+
+	// its next name asks, as something can refer to it since
+	await step.click();
+	await page.keyboard.press('F2');
+	await added.fill('NextName');
+	await added.press('Enter');
+	await expect(page.getByText('In the current project only')).toBeVisible();
+});
+
 test('studio adds a palette step from the flow and opens inline rename', async ({ page }) => {
 	const state = createStudioState();
 	await mockStudioServices(page, { state });
