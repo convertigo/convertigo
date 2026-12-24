@@ -3718,6 +3718,36 @@ test('the pages of the console have a title', async ({ page }) => {
 	}
 });
 
+test('admin warns of the connections nearly used up and dates no key in the future', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const category = (/** @type {string} */ name, /** @type {string} */ remaining) => ({
+		name,
+		total: '10',
+		remaining,
+		keys: { key: [{ text: name, value: '10', expiration: '0', expired: 'false' }] }
+	});
+	await page.route('**/admin/services/keys.List', (route) =>
+		route.fulfill({
+			json: {
+				admin: {
+					category: [category('Free', '9'), category('Half', '4'), category('Full', '1')],
+					nb_valid_key: '3',
+					// an evaluation ends then
+					firstStartDate: Date.now() + 30 * 24 * 3600 * 1000
+				}
+			}
+		})
+	);
+	await page.goto('/admin/keys/');
+	const used = (/** @type {number} */ count) => page.getByText(`used ${count} / 10`);
+	await expect(used(1)).toHaveClass(/success/);
+	await expect(used(6)).toHaveClass(/warning/);
+	await expect(used(9)).toHaveClass(/error/);
+	await expect(page.getByText('The first key was created')).toHaveCount(0);
+});
+
 test('dashboard variables are not selected by moving the focus through them', async ({ page }) => {
 	await mockStudioServices(page);
 	await openDashboardBackend(page);

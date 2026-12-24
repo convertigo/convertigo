@@ -60,7 +60,7 @@
 	<AutoPlaceholder {loading}>
 		You have {nbValidKeys} valid key{nbValidKeys > 1 ? 's' : ''}{#if nbInvalidKeys > 0}
 			and
-			{nbInvalidKeys} invalid key{nbInvalidKeys > 1 ? 's' : ''}{/if}. {#if firstStartDate > 0}
+			{nbInvalidKeys} invalid key{nbInvalidKeys > 1 ? 's' : ''}{/if}. {#if firstStartDate > 0 && firstStartDate < Date.now()}
 			The first key was created the {formatDate(firstStartDate)}.{/if}
 	</AutoPlaceholder>
 	{#each categories as { keys: data, name, total, remaining, overflow }, iCat (`${name ?? 'category'}-${iCat}`)}
@@ -70,7 +70,7 @@
 			['preset-filled-error-50-950', 'preset-filled-error-100-900']
 		]}
 		{@const ratioCat = total > 1 ? remaining / total : 1}
-		{@const iClass = ratioCat < 0.5 ? 1 : ratioCat < 0.2 ? 2 : 0}
+		{@const iClass = ratioCat < 0.2 ? 2 : ratioCat < 0.5 ? 1 : 0}
 		<TableAutoCard
 			class="mb-2"
 			definition={[
