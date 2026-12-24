@@ -534,7 +534,7 @@ test('studio opens a selected backend object with tree, execution and flow synch
 	await mockStudioServices(page);
 	await page.goto('/studio/#flow');
 
-	await expect(page.getByText('Convertigo Studio')).toBeVisible();
+	await expect(page.locator('strong').filter({ hasText: 'Convertigo Studio' })).toBeVisible();
 	await expect(page.getByRole('radio', { name: 'Backend' })).toHaveAttribute(
 		'aria-checked',
 		'true'
@@ -543,16 +543,16 @@ test('studio opens a selected backend object with tree, execution and flow synch
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
 
-	await page.getByRole('button', { name: 'Execution', exact: true }).click();
+	await page.getByRole('tab', { name: 'Execution', exact: true }).click();
 	await expect(page.getByText('Variables (1)')).toBeVisible();
 	await page.getByRole('button', { name: 'Execute' }).click();
 	await expect(responseEditor(page)).toBeVisible();
 	await page.getByRole('button', { name: 'Clear' }).click();
 	await expect(responseEditor(page)).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Flow', exact: true })).toHaveAttribute(
-		'aria-expanded',
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
+	await expect(page.getByRole('tab', { name: 'Flow', exact: true })).toHaveAttribute(
+		'aria-selected',
 		'true'
 	);
 	await expect(flowNodeName(page, 'request')).toBeVisible();
@@ -568,7 +568,7 @@ test('studio opens a selected backend object with tree, execution and flow synch
 	await expect(flowNodeName(page, 'response')).toBeVisible();
 	await expect(flowNodeName(page, 'Init')).toBeVisible();
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~Init/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~Init/$`)
 	);
 });
 
@@ -712,6 +712,7 @@ test('dashboard recovers a missing Monaco chunk without replaying Execute', asyn
 			body: '<html>Old chunk removed by deployment</html>'
 		})
 	);
+	await servePlaceholderPages(page);
 	await page.goto(`/dashboard/${projectName}/backend/?view=json#response`);
 	await ensureButtonExpanded(page, sequenceName);
 	await ensureButtonExpanded(page, /Variables \(1\)/);
@@ -773,6 +774,7 @@ test.describe('dashboard rich comments', () => {
 			}
 		});
 		await mockStudioServices(page, { state });
+		await servePlaceholderPages(page);
 		await page.goto(`/dashboard/${projectName}/backend/`);
 		await expect(page.getByRole('heading', { name: 'Fonctionnement' })).toBeVisible();
 		const projectComment = page.locator('.rich-text').first();
@@ -894,7 +896,7 @@ test('studio keeps tree, flow and url synchronized after a flow rename mutation'
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 
 	await flowNodeName(page, 'Init').click();
 	await page.getByRole('button', { name: 'Rename step' }).click();
@@ -910,7 +912,7 @@ test('studio keeps tree, flow and url synchronized after a flow rename mutation'
 		'RenamedInit'
 	);
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~RenamedInit/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~RenamedInit/$`)
 	);
 });
 
@@ -922,7 +924,7 @@ test('studio keeps flow and url synchronized after a tree rename mutation', asyn
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await selectTreeNode(page, initStepId);
@@ -938,7 +940,7 @@ test('studio keeps flow and url synchronized after a tree rename mutation', asyn
 	);
 	await expect(flowNodeName(page, 'TreeRenamedInit')).toBeVisible();
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~TreeRenamedInit/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~TreeRenamedInit/$`)
 	);
 });
 
@@ -952,7 +954,7 @@ test('studio keeps tree, flow and url synchronized after a flow delete mutation'
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await expect(
@@ -972,7 +974,7 @@ test('studio keeps tree, flow and url synchronized after a flow delete mutation'
 		page.locator(`button.studio-tree-node__content[data-node-id="${initStepId}"]`)
 	).toHaveCount(0);
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText(sequenceName);
-	await expect(page).toHaveURL(new RegExp(`/studio/${projectName}\\.sq~${sequenceName}/#flow$`));
+	await expect(page).toHaveURL(new RegExp(`/studio/${projectName}\\.sq~${sequenceName}/$`));
 });
 
 test('studio adds a palette step from the flow and opens inline rename', async ({ page }) => {
@@ -983,7 +985,7 @@ test('studio adds a palette step from the flow and opens inline rename', async (
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await page.getByRole('tab', { name: 'Palette' }).click();
@@ -1006,7 +1008,7 @@ test('studio adds a palette step from the flow and opens inline rename', async (
 		'DroppedFromPalette'
 	);
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~DroppedFromPalette/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~DroppedFromPalette/$`)
 	);
 });
 
@@ -1023,7 +1025,7 @@ test('studio moves a tree step and keeps flow and url synchronized', async ({ pa
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await expectTreeStepOrder(page, ['Init', 'Second', 'return']);
@@ -1035,7 +1037,9 @@ test('studio moves a tree step and keeps flow and url synchronized', async ({ pa
 		}
 	});
 
-	expect(state.steps.map((step) => step.name)).toEqual(['Second', 'return', 'Init']);
+	await expect
+		.poll(() => state.steps.map((step) => step.name))
+		.toEqual(['Second', 'return', 'Init']);
 	await expectTreeStepOrder(page, ['Second', 'return', 'Init']);
 	await expect(flowNodeName(page, 'Init')).toBeVisible();
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('Init');
@@ -1043,7 +1047,7 @@ test('studio moves a tree step and keeps flow and url synchronized', async ({ pa
 		page.locator(`button.studio-tree-node__content[data-node-id="${initStepId}"]`)
 	).toBeVisible();
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~Init/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~Init/$`)
 	);
 });
 
@@ -1077,7 +1081,7 @@ test('studio reorders structured child steps without collapsing their parent', a
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await ensureTreeNodeExpanded(page, objectId);
@@ -1099,7 +1103,7 @@ test('studio reorders structured child steps without collapsing their parent', a
 	await expect(flowNodeName(page, 'field2')).toBeVisible();
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('field2');
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~object\\.st~field2/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~object\\.st~field2/$`)
 	);
 });
 
@@ -1135,7 +1139,7 @@ test('studio moves a structured flow child before a sibling and keeps tree and u
 	await expandTreeNode(page, projectName);
 	await expandTreeNode(page, `${projectName}:sq`);
 	await selectTreeNode(page, sequenceId);
-	await page.getByRole('button', { name: 'Flow', exact: true }).click();
+	await page.getByRole('tab', { name: 'Flow', exact: true }).click();
 	await ensureTreeNodeExpanded(page, sequenceId);
 	await ensureTreeNodeExpanded(page, `${sequenceId}:st`);
 	await ensureTreeNodeExpanded(page, objectId);
@@ -1159,7 +1163,7 @@ test('studio moves a structured flow child before a sibling and keeps tree and u
 	await expect(flowNodeName(page, 'field2')).toBeVisible();
 	await expect(page.locator('[role="treeitem"][aria-selected="true"]')).toContainText('field2');
 	await expect(page).toHaveURL(
-		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~object\\.st~field2/#flow$`)
+		new RegExp(`/studio/${projectName}\\.sq~${sequenceName}\\.st~object\\.st~field2/$`)
 	);
 });
 
@@ -1206,6 +1210,25 @@ test('configuration keeps a stored password unless Clear is clicked', async ({ p
 	await page.getByRole('button', { name: 'Clear SMTP password' }).click();
 	await expect(save).toBeEnabled();
 });
+
+/**
+ * Serves a page of a project, as /dashboard/<project>/backend/, by its prerendered page /dashboard/_/backend/, as the
+ * FallbackFilter of the engine does: the preview server of the tests only has the prerendered pages.
+ * @param {import('@playwright/test').Page} page
+ */
+async function servePlaceholderPages(page) {
+	await page.route(
+		/\/dashboard\/(?!_\/)[^/?#]+\/(backend|frontend|platforms)\/(\?[^#]*)?$/,
+		(route) => {
+			if (route.request().resourceType() !== 'document') {
+				return route.continue();
+			}
+			const url = new URL(route.request().url());
+			url.pathname = url.pathname.replace(/\/dashboard\/[^/]+\//, '/dashboard/_/');
+			return route.continue({ url: url.toString() });
+		}
+	);
+}
 
 /**
  * Opens the backend page of the project from the dashboard list: the preview server only serves the prerendered pages.
