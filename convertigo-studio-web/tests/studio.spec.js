@@ -6160,6 +6160,27 @@ test('an application that focuses a field by itself does not take the keyboard f
 	await expect(login).toHaveValue('ada');
 });
 
+test('the menu of an object shows its actions down to the last one when the window has the room', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 800 });
+	await mockStudioServices(page, { state: createStudioState() });
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await openTreeMenu(page, frontendBuilderId);
+	await expect(page.getByRole('menuitem', { name: /Build prod/ })).toBeVisible();
+	const hidden = () =>
+		page
+			.locator('.studio-tree-action-menu__content')
+			.last()
+			.evaluate((menu) => {
+				const { top, bottom } = menu.getBoundingClientRect();
+				return Math.max(menu.scrollHeight - menu.clientHeight, -top, bottom - innerHeight);
+			});
+	await expect.poll(hidden).toBeLessThanOrEqual(2);
+});
+
 test('studio restores an already running Dev viewer when returning to the frontend', async ({
 	page
 }) => {

@@ -153,14 +153,16 @@
 			void openWhenLoaded();
 		});
 	});
+	// a menu longer than the room beside its point moves over it, whole in the window, instead of hiding its last actions
 	let positioning = $derived.by(() => {
 		const point = contextPoint;
 		return point
 			? {
+					overlap: true,
 					placement: /** @type {const} */ ('bottom-start'),
 					getAnchorRect: () => ({ ...point, width: 0, height: 0 })
 				}
-			: { placement: /** @type {const} */ ('bottom-end') };
+			: { overlap: true, placement: /** @type {const} */ ('bottom-end') };
 	});
 
 	/**
@@ -667,7 +669,7 @@
 
 	:global(.studio-tree-action-menu__content) {
 		width: min(20rem, calc(100vw - 1rem));
-		max-height: min(32rem, calc(100vh - 1rem), var(--available-height, 100vh));
+		max-height: calc(100vh - 1rem);
 		overflow: auto;
 		border: 1px solid var(--color-surface-200-800);
 		border-radius: 0.5rem;
