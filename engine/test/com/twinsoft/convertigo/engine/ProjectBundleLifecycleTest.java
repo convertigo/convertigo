@@ -288,6 +288,19 @@ public class ProjectBundleLifecycleTest {
 		assertTrue(Files.readString(projects.resolve("A/c8oProject.yaml")).startsWith("↑convertigo:"));
 	}
 
+	@Test public void tellsTheVersionNeededByATooRecentProject() throws Exception {
+		var failure = assertThrows(VersionException.class, () -> install("A", null, "99.0.0.m001").load());
+		assertTrue(failure.getMessage(), failure.getMessage().contains("99.0.0.m001 superior to the current Convertigo version"));
+		// asked by its name, as the list of the projects does for a reference, it stays a missing project
+		assertNull(manager.getOriginalProjectByName("A", false));
+		Engine.theApp.schemaManager = new SchemaManager();
+		var request = (javax.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { javax.servlet.http.HttpServletRequest.class }, (proxy, method, args) -> "projectName".equals(args[0]) ? "A" : null);
+		assertThrows(VersionException.class, () -> new com.twinsoft.convertigo.engine.admin.services.projects.Reload() {
+			void call() throws Exception { getServiceResult(request, null); }
+		}.call());
+	}
+
 	@Test public void preservesSingleDeploymentRenamePrioritiesAndTraceNormalization() throws Exception {
 		var archive = projects.resolve("Source-1.car");
 		writeArchive(archive, Map.of("Source/c8oProject.yaml", yaml("Source", null, "8.4.0.m006")

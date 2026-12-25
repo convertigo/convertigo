@@ -1482,6 +1482,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 			String[] version = {null};
 			boolean[] isMigrating = {false};
 			boolean[] needExport = {false};
+			VersionException[] tooRecent = {null};
 
 			Engine.logDatabaseObjectManager.info("[importProject] Waiting synchronized: " + projectName);
 			project = lockAndRun(projectName, (lock) -> {
@@ -1563,6 +1564,7 @@ public class DatabaseObjectsManager implements AbstractManager {
 				} catch (VersionException e) {
 					e.setProjectName(projectName);
 					e.setProjectPath(importFile.getAbsolutePath());
+					tooRecent[0] = e;
 					throw e;
 				} catch (Exception e) {
 					if (document != null) {
@@ -1583,6 +1585,11 @@ public class DatabaseObjectsManager implements AbstractManager {
 				.info("[importProject] Leave synchronized: " + Project.formatNameWithHash(prj));
 				return prj;
 			});
+
+			// lockAndRun only logs it: a deployment must tell it, a project loaded on demand stays a missing one
+			if (override && tooRecent[0] != null) {
+				throw tooRecent[0];
+			}
 
 			if (project == null || version[0] == null) {
 				return project;

@@ -41,7 +41,11 @@ public class Reload extends XmlService{
         String projectName = request.getParameter("projectName");
         Engine.theApp.schemaManager.clearCache(projectName);
     	Engine.theApp.databaseObjectsManager.clearCache(projectName);
-    	Engine.theApp.databaseObjectsManager.getProjectByName(projectName);
+    	if (Engine.theApp.databaseObjectsManager.getProjectByName(projectName) == null
+    			&& Engine.theApp.databaseObjectsManager.getStudioProjects().canOpen(projectName)) {
+    		// asked as a deployment, it tells the version it needs
+    		Engine.theApp.databaseObjectsManager.importProject(Engine.projectYamlFile(projectName), true);
+    	}
 		Engine.logAdmin.info("The project '" + projectName + "' has been reloaded");
 		ServiceUtils.addMessage(document, "The project '" + projectName + "' has been reloaded", "success");
 	}
