@@ -558,7 +558,13 @@ public class SqlTransaction extends TransactionWithVariables {
 		boolean inError = false;
 		try {
 			// We set the auto-commit in function of the SqlTransaction parameter
-			connector.connection.setAutoCommit(autoCommit == AutoCommitMode.autocommit_each.ordinal());
+			boolean each = autoCommit == AutoCommitMode.autocommit_each.ordinal();
+			connector.connection.setAutoCommit(each);
+			if (each && connector.transactionOpen) {
+				// setting the auto-commit again has committed what was left open
+				connector.transactionOpen = false;
+				context.sqlTransactionCommitted();
+			}
 
 			// We execute the query
 			preparedStatement.execute();
@@ -571,7 +577,8 @@ public class SqlTransaction extends TransactionWithVariables {
 				}
 				boolean inTransaction = autoCommit != AutoCommitMode.autocommit_each.ordinal();
 				boolean connectionLost = isConnectionLost(e);
-				if (connectionLost && connector.hasUncommittedChanges()
+				// without auto-commit yet, what was left open is not committed: the retry would go on without it
+				if (!inTransaction && connector.transactionOpen || connectionLost && connector.hasUncommittedChanges()
 						&& (e instanceof SQLNonTransientConnectionException || connector.isClosed())) {
 					throw connector.lostTransaction(e);
 				}
@@ -1222,7 +1229,6 @@ public class SqlTransaction extends TransactionWithVariables {
 					if (!inError) {
 						connector.commitAtEnd = autoCommit == AutoCommitMode.autocommit_end.ordinal()
 								&& (connector.hasUncommittedChanges() || !sqlQueryInfos.isRead());
-						// setting the auto-commit again commits what was left open
 						connector.transactionOpen = autoCommit == AutoCommitMode.autocommit_off.ordinal()
 								&& (connector.transactionOpen || queryType != SqlKeywords.select);
 						try {
@@ -1294,6 +1300,8 @@ public class SqlTransaction extends TransactionWithVariables {
 			if (!rollbackDone && (autoCommit == AutoCommitMode.autocommit_end.ordinal())) {
 				try {
 					connector.connection.commit();
+					connector.commitAtEnd = false;
+					context.sqlTransactionCommitted();
 				} catch(SQLException excep) {
 					inError = true;
 					Element sql_output = parseResults(excep.getMessage(), excep);

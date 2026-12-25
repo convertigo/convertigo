@@ -604,7 +604,8 @@ public class Context extends AbstractContext implements Cloneable {
 		if (end) {
 			remove(SQL_TRANSACTION);
 		}
-		if (instance == null || hasOpenSqlTransaction() || (!end && instance.toString().endsWith(" is lost"))) {
+		if (instance == null || opened_connectors.stream().anyMatch(c -> c instanceof SqlConnector sql && sql.hasUncommittedChanges())
+				|| (!end && instance.toString().endsWith(" is lost"))) {
 			return null;
 		}
 		var lost = instance.toString().replace(" is lost", "") + " is lost";
@@ -613,6 +614,14 @@ public class Context extends AbstractContext implements Cloneable {
 		}
 		return new EngineException("The SQL transaction left open by a previous request of the context '" + name
 				+ "' on the instance " + lost + ": its changes are rolled back");
+	}
+
+	/** Another transaction has committed what was left open here: its next queries have not lost it. */
+	public void sqlTransactionCommitted() {
+		var instance = get(SQL_TRANSACTION);
+		if (instance != null && instance.equals(InstancePins.localInstanceId()) && !hasOpenSqlTransaction()) {
+			remove(SQL_TRANSACTION);
+		}
 	}
 
 	public void clearConnectors(){
