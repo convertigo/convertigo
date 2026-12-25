@@ -21,9 +21,6 @@ package com.twinsoft.convertigo.engine.servlets;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -42,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -57,6 +55,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.output.CountingOutputStream;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.Header;
 import org.apache.http.HttpEntity;
@@ -74,6 +73,7 @@ import org.apache.http.client.methods.HttpTrace;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.http.client.utils.URLEncodedUtils;
 import org.apache.http.entity.AbstractHttpEntity;
+import org.apache.http.entity.BufferedHttpEntity;
 import org.apache.http.entity.InputStreamEntity;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.message.BasicNameValuePair;
@@ -125,6 +125,7 @@ public class FullSyncServlet extends HttpServlet {
 			"_local",
 			"_revs_diff"
 	);
+	private static final Pattern DOCUMENT_PUSH_TYPE = Pattern.compile("multipart/related; ?boundary=(\"?)[\\w-]{1,70}\\1");
 	private static final Set<String> FULLSYNC_ADMIN_SERVER_READ_SPECIALS = Set.of("_all_dbs", "_uuids");
 	
 	transient private final static ThreadLocal<HttpClientInterface> httpClient = new ThreadLocal<HttpClientInterface>() {
@@ -392,20 +393,8 @@ public class FullSyncServlet extends HttpServlet {
 				String reqContentType = request.getContentType(); 
 				if (reqContentType != null && reqContentType.startsWith("multipart/related;")) {
 					final MimeMultipart mp = new MimeMultipart(new ByteArrayDataSource(request.getInputStream(), reqContentType));
-					final long[] size = {request.getIntHeader(HeaderName.ContentLength.value())};
-					final boolean chunked = size[0] == -1;
-
 					int count = mp.getCount();
-					debug.append("handle multipart/related: " + reqContentType + "; " + count + " parts; original size of " + size[0]);
-
-					final File mpTmp;
-					if (chunked) {
-						mpTmp = File.createTempFile("c8o", "mpTmp");
-						mpTmp.deleteOnExit();
-					} else {
-						mpTmp = null;
-					}
-					try {
+					debug.append("handle multipart/related: " + reqContentType + "; " + count + " parts");
 
 					bulkDocsRequest = new JSONObject();
 					JSONArray bulkDocsArray = new JSONArray();
@@ -415,15 +404,13 @@ public class FullSyncServlet extends HttpServlet {
 						BodyPart part = mp.getBodyPart(i);
 						ContentTypeDecoder contentType = new ContentTypeDecoder(part.getContentType());
 						
-						if (contentType.mimeType() == MimeType.Json) {
+						// only the first part is the document, the others are its attachments
+						if (i == 0 && contentType.mimeType() == MimeType.Json) {
 							String charset = contentType.getCharset("UTF-8");
 							
 							List<javax.mail.Header> headers = Collections.list(GenericUtils.<Enumeration<javax.mail.Header>>cast(part.getAllHeaders()));
 							
 							byte[] buf = IOUtils.toByteArray(part.getInputStream());
-								if (!chunked) {
-							size[0] -= buf.length;
-								}
 							
 							String json = new String(buf, charset);
 							try {
@@ -435,47 +422,62 @@ public class FullSyncServlet extends HttpServlet {
 								debug.append("failed to parse [ " + e.getMessage() + "]: " + json);
 							}
 							
-							part.setContent(buf = json.getBytes(charset), part.getContentType());
-								if (!chunked) {
-							size[0] += buf.length;
-								}
+							part.setContent(buf = json.getBytes(StandardCharsets.UTF_8), part.getContentType());
 							
 							for (javax.mail.Header header: headers) {
 									String name = header.getName();
 									if (HeaderName.ContentLength.is(name)) {
 										part.setHeader(name, Integer.toString(buf.length));
-									} else {
+									} else if (!"Content-Transfer-Encoding".equalsIgnoreCase(name)) {
 										part.setHeader(name, header.getValue());
 									}
 								}
 							}
 						}
 
-						if (chunked) {
-							try (FileOutputStream fos = new FileOutputStream(mpTmp)) {
-								mp.writeTo(fos);
-					}
-							size[0] = mpTmp.length();
+					if (replicationPolicy != null && requestParser.isDocumentPush()) {
+						// same checks as _bulk_docs, on the document named by the URL
+						var doc = bulkDocsArray.optJSONObject(0);
+						// one part for each attachment that CouchDB reads after the document
+						int parts = 1;
+						var attachments = doc == null ? null : doc.optJSONObject("_attachments");
+						if (attachments != null) {
+							for (var names = attachments.keys(); names.hasNext();) {
+								var attachment = attachments.optJSONObject((String) names.next());
+								if (attachment != null && Boolean.TRUE.equals(attachment.opt("follows")) && !Boolean.TRUE.equals(attachment.opt("stub"))) {
+									parts++;
+								}
+							}
 						}
+						if (doc == null || parts == 1 || count != parts || !URLDecoder.decode(requestParser.getDocId(), StandardCharsets.UTF_8).equals(CouchKey._id.String(doc))) {
+							throw new SecurityException("The '" + dbName + "' database refused a document that does not match its URL or its attachments");
+						}
+						checkBulkDocsOwnership(fsClient, dbName, bulkDocsRequest, fsAuth);
+					}
 
-					debug.append("; new size of " + size[0] + "\n");
+					// CouchDB receives the parts read above, and nothing else, between boundaries of the engine
+					final String sentType = "multipart/related; boundary=" + UUID.randomUUID();
+					final MimeMultipart sent = new MimeMultipart() {{ contentType = sentType; }};
+					for (int i = 0; i < count; i++) {
+						sent.addBodyPart(mp.getBodyPart(i));
+					}
+					newRequest.removeHeaders(HeaderName.ContentType.value());
+					newRequest.addHeader(HeaderName.ContentType.value(), sentType);
+					final CountingOutputStream size = new CountingOutputStream(OutputStream.nullOutputStream());
+					sent.writeTo(size);
+
+					debug.append("; new size of " + size.getByteCount() + "\n");
 					
 					httpEntity = new AbstractHttpEntity() {
 						
 						@Override
-							public void writeTo(OutputStream output) throws IOException {
-								if (chunked) {
-									try (FileInputStream fis = new FileInputStream(mpTmp)) {
-										IOUtils.copyLarge(fis, output);
-									}								
-								} else {
+						public void writeTo(OutputStream output) throws IOException {
 							try {
-										mp.writeTo(output);
+								sent.writeTo(output);
 							} catch (MessagingException e) {
-								new IOException(e);
+								throw new IOException(e);
 							}
 						}
-							}
 						
 						@Override
 						public boolean isStreaming() {
@@ -489,7 +491,7 @@ public class FullSyncServlet extends HttpServlet {
 						
 						@Override
 						public long getContentLength() {
-							return size[0];
+							return size.getByteCount();
 						}
 						
 						@Override
@@ -497,12 +499,6 @@ public class FullSyncServlet extends HttpServlet {
 							return null;
 						}
 					};
-
-					} finally {
-						if (mpTmp != null) {
-							mpTmp.delete();
-						}
-					}
 				} else {
 					boolean isBinaryUtilsPut = isUtilsRequest && method == HttpMethodType.PUT;
 					if (isBinaryUtilsPut) {
@@ -592,6 +588,15 @@ public class FullSyncServlet extends HttpServlet {
 			
 			int code = newResponse.getStatusLine().getStatusCode();
 			debug.append("response Code: " + code + " in " + requestTime + " ms\n");
+			if (code == HttpServletResponse.SC_OK && fsAuth == null && replicationPolicy != null && replicationPolicy.access() == FullSyncReplicationAccess.allow
+					&& "_revs_diff".equals(special) && isCouchbaseLite(request)) {
+				// Couchbase Lite does not send again a document refused with its attachments, but starts its push again after this request.
+				// It is refused only if there is something to write: a session that only reads the database goes on
+				newResponse.setEntity(new BufferedHttpEntity(newResponse.getEntity()));
+				if (new JSONObject(EntityUtils.toString(newResponse.getEntity(), StandardCharsets.UTF_8)).length() > 0) {
+					throw new EngineException("The '" + dbName + "' database refused the changes of an anonymous user");
+				}
+			}
 			if (isCBLiOS && code == 400) {
 				code = 500;
 				debug.append("response changed Code to: " + code + " (for iOS CBL)\n");
@@ -751,9 +756,7 @@ public class FullSyncServlet extends HttpServlet {
 				Engine.logCouchDbManager.error("(FullSyncServlet) Failed to process request:\n" + debug, e);
 			}
 			// Couchbase Lite ends a continuous push on 403, but tries again after 500: the user may be logged in by then
-			String agent = HeaderName.UserAgent.getHeader(request);
-			boolean isCBL = agent != null && agent.startsWith("CouchbaseLite/1.");
-			response.setStatus((anonymous && !isCBL) || e instanceof AuthenticationException
+			response.setStatus((anonymous && !isCouchbaseLite(request)) || e instanceof AuthenticationException
 					? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			HttpUtils.terminateNewSession(httpSession);
 		} catch (Exception e) {
@@ -773,6 +776,11 @@ public class FullSyncServlet extends HttpServlet {
 				}
 			}
 		}
+	}
+
+	private static boolean isCouchbaseLite(HttpServletRequest request) {
+		var agent = HeaderName.UserAgent.getHeader(request);
+		return agent != null && agent.startsWith("CouchbaseLite/1.");
 	}
 
 	private String filterRootResponse(String content) {
@@ -841,7 +849,7 @@ public class FullSyncServlet extends HttpServlet {
 			var special = requestParser.getSpecial();
 			// Pull still needs POST reads and PUT/DELETE _local replication checkpoints.
 			return access != FullSyncReplicationAccess.pullOnly
-					|| !("_bulk_docs".equals(special) || "_ensure_full_commit".equals(special));
+					|| !("_bulk_docs".equals(special) || "_ensure_full_commit".equals(special) || (special == null && method == HttpMethodType.PUT));
 		}
 	}
 
@@ -1001,7 +1009,8 @@ public class FullSyncServlet extends HttpServlet {
 		var special = requestParser.getSpecial();
 		if (special == null) {
 			// Existing apps can address attachments directly through /db/docid/attachment.
-			return method == HttpMethodType.GET || method == HttpMethodType.HEAD;
+			// Couchbase Lite pushes a document with large attachments alone, the others go through _bulk_docs.
+			return method == HttpMethodType.GET || method == HttpMethodType.HEAD || (method == HttpMethodType.PUT && requestParser.isDocumentPush());
 		}
 		if (!PUBLIC_REPLICATION_SPECIALS.contains(special)) {
 			return false;
@@ -1032,6 +1041,7 @@ public class FullSyncServlet extends HttpServlet {
 		private String docId;
 		private String docPath;
 		private boolean attachment = false;
+		private boolean documentPush = false;
 		
 		RequestParser(HttpServletRequest request, String prefix) throws UnsupportedEncodingException {
 			String requestURI = request.getRequestURI();
@@ -1060,6 +1070,9 @@ public class FullSyncServlet extends HttpServlet {
 						path = path.replaceFirst("/", "/" + prefix);
 						if (special == null && StringUtils.isNotEmpty(docId)) {
 							docPath = "/" + prefix + dbName + "/" + docId;
+							// CouchDB may decode a "+" as a space
+							documentPush = path.equals(docPath) && docId.indexOf('+') == -1 && "new_edits=false".equals(request.getQueryString())
+									&& request.getContentType() != null && DOCUMENT_PUSH_TYPE.matcher(request.getContentType()).matches();
 						}
 					}
 				}
@@ -1115,6 +1128,11 @@ public class FullSyncServlet extends HttpServlet {
 
 		private boolean isRootRequest() {
 			return special == null && docId == null && StringUtils.isBlank(dbName);
+		}
+		
+		/** A document sent by a replication with its attachments, its revision being already known. */
+		private boolean isDocumentPush() {
+			return documentPush;
 		}
 		
 		private boolean hasAttachment() {

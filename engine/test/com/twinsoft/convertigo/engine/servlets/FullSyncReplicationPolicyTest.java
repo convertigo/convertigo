@@ -95,12 +95,42 @@ public class FullSyncReplicationPolicyTest {
 		}
 	}
 
+	@Test
+	public void onlyAReplicatedDocumentWithItsAttachmentsIsPushedAlone() throws Exception {
+		var allow = new ReplicationPolicy(FullSyncReplicationAccess.allow, FullSyncAnonymousReplication.deny);
+		var deny = new ReplicationPolicy(FullSyncReplicationAccess.deny, FullSyncAnonymousReplication.allow);
+		var query = "new_edits=false";
+		for (var type : List.of("multipart/related; boundary=\"0B7E-r\"", "multipart/related; boundary=0B7E-r")) {
+			assertTrue(type, allow.allows(request("/db/a%20b", query, type), HttpMethodType.PUT));
+			assertFalse(type, PULL_ONLY.allows(request("/db/a%20b", query, type), HttpMethodType.PUT));
+			assertFalse(type, deny.allows(request("/db/a%20b", query, type), HttpMethodType.PUT));
+			assertFalse(type, allow.allows(request("/db/a%20b", query, type), HttpMethodType.POST));
+			assertFalse(type, allow.allows(request("/db/a%20b", query, type), HttpMethodType.DELETE));
+			for (var path : List.of("/db", "/db/", "/db/d/attachment", "/db/d/", "/db/a+b", "/db/_design/d", "/db/_security", "/db/_bulk_docs", "/_users/d")) {
+				assertFalse(path, allow.allows(request(path, query, type), HttpMethodType.PUT));
+			}
+			for (var other : new String[] { null, "", "new_edits=true", "new_edits=false&rev=1-a", "rev=1-a&new_edits=false", "new_edits=fals%65" }) {
+				assertFalse(other, allow.allows(request("/db/d", other, type), HttpMethodType.PUT));
+			}
+		}
+		for (var other : new String[] { null, "application/json", "multipart/form-data; boundary=b", "multipart/related", "multipart/related; boundary=\"b",
+				"multipart/related; boundary=b; boundary=c", "multipart/related; type=x; boundary=b" }) {
+			assertFalse(other, allow.allows(request("/db/d", query, other), HttpMethodType.PUT));
+		}
+	}
+
 	private static RequestParser request(String path) throws Exception {
+		return request(path, null, null);
+	}
+
+	private static RequestParser request(String path, String query, String contentType) throws Exception {
 		var request = (HttpServletRequest) Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),
 				new Class<?>[] { HttpServletRequest.class }, (proxy, method, args) -> switch (method.getName()) {
 					case "getRequestURI" -> "/convertigo/fullsync" + path;
 					case "getContextPath" -> "/convertigo";
 					case "getServletPath" -> "/fullsync";
+					case "getQueryString" -> query;
+					case "getContentType" -> contentType;
 					default -> throw new UnsupportedOperationException(method.getName());
 				});
 		return new RequestParser(request, "");
