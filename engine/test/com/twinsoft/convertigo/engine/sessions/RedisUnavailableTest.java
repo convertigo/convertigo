@@ -43,6 +43,7 @@ import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.mozilla.javascript.Scriptable;
 import org.redisson.Redisson;
 import org.redisson.api.RLock;
 import org.redisson.api.RMap;
@@ -59,6 +60,8 @@ import org.redisson.client.RedisTimeoutException;
 
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.sequences.GenericSequence;
+import com.twinsoft.convertigo.beans.steps.ParallelStep;
+import com.twinsoft.convertigo.beans.steps.SequenceStep;
 import com.twinsoft.convertigo.beans.steps.SimpleStep;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
@@ -68,6 +71,7 @@ import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.PluginsManager;
 import com.twinsoft.convertigo.engine.enums.SessionAttribute;
 import com.twinsoft.convertigo.engine.providers.couchdb.CouchDbManager;
 import com.twinsoft.convertigo.engine.providers.couchdb.FullSyncClient;
@@ -208,6 +212,7 @@ public class RedisUnavailableTest {
 				}
 				case "unlock" -> holds.computeIfPresent(thread, (k, count) -> count > 1 ? count - 1 : null);
 				case "getHoldCount" -> holds.getOrDefault(thread, 0);
+				case "isHeldByCurrentThread" -> holds.containsKey(thread);
 				default -> null;
 			};
 		});
@@ -770,6 +775,56 @@ public class RedisUnavailableTest {
 					attributesUnreadable = false;
 				}
 			}).isUnavailable();
+		}
+	}
+
+	/** The call of a sequence that cannot get its context did not run: the request that made it does not answer a success. */
+	@Test public void aCallThatCannotReadItsContextFailsTheRequest() throws Exception {
+		Engine.theApp.pluginsManager = new PluginsManager();
+		var sessionId = login();
+		for (var parallel : new boolean[] { false, true }) {
+			for (var outage : new boolean[] { false, true }) {
+				var response = request(sessionId, (req, resp) -> {
+					var context = scripted(new HttpServletRequestTwsWrapper(req), "context.get('outage').run();");
+					context.set("outage", (Runnable) () -> down = outage);
+					var sequence = (GenericSequence) context.requestedObject;
+					var called = new GenericSequence();
+					called.setName("Called");
+					context.project.add(called);
+					var call = new SequenceStep() {
+						private static final long serialVersionUID = 1L;
+						@Override protected void prepareForRequestable(org.mozilla.javascript.Context javascriptContext, Scriptable scope) {
+							request.put("__project", "Test");
+							request.put("__sequence", "Called");
+							request.put("__context", "named");
+						}
+					};
+					call.setSourceSequence("Test.Called");
+					call.setInternalInvoke(true);
+					if (parallel) {
+						var steps = new ParallelStep();
+						sequence.add(steps);
+						steps.add(call);
+					} else {
+						sequence.add(call);
+					}
+					var running = sequence.clone();
+					running.context = context;
+					context.requestedObject = running;
+					try {
+						run(context);
+						resp.getWriter().write("ok");
+					} finally {
+						down = false;
+					}
+				});
+				if (outage) {
+					response.isUnavailable();
+				} else {
+					assertEquals("any other failure of the call (no cache manager here) is still left to the sequence", "ok",
+							response.body.toString());
+				}
+			}
 		}
 	}
 
