@@ -75,7 +75,7 @@ public class Purge extends XmlService {
 			break;
 		case delete_files :
 			try {
-				Date end_date = LogManager.date_format.parse(request.getParameter("date"));
+				Date end_date = LogManager.newDateFormat().parse(request.getParameter("date"));
 				for (Entry<Date, File> entry : files.entrySet()) {
 					if (entry.getKey().compareTo(end_date) <= 0) {
 						if (entry.getValue().delete()) {
@@ -96,7 +96,7 @@ public class Purge extends XmlService {
 	
 	private void addDate(Element e_dates, Date date) {
 		Element e_date = e_dates.getOwnerDocument().createElement("date");
-		e_date.setTextContent(LogManager.date_format.format(date)); 
+		e_date.setTextContent(LogManager.newDateFormat().format(date)); 
 		e_dates.appendChild(e_date);
 	}
 }

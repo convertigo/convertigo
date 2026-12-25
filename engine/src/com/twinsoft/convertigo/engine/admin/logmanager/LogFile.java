@@ -42,7 +42,9 @@ class LogFile implements Closeable {
 
 	private final File file;
 	private final SeekableByteChannel channel;
-	private final ByteBuffer single = ByteBuffer.allocate(1);
+	private final ByteBuffer buffer = ByteBuffer.allocate(8192).limit(0);
+	private long buffered = 0;
+	private long position = 0;
 	private final Identity identity;
 
 	LogFile(File file) throws IOException {
@@ -90,12 +92,24 @@ class LogFile implements Closeable {
 	}
 
 	int read() throws IOException {
-		single.clear();
-		return read(single) < 1 ? -1 : single.get(0) & 0xff;
+		if (position < buffered || position >= buffered + buffer.limit()) {
+			buffered = Math.max(0, position - buffer.capacity() / 2);
+			channel.position(buffered);
+			buffer.clear();
+			while (buffer.position() <= position - buffered && read(buffer) > 0); // a shared file system can give less than asked
+			buffer.flip();
+			if (position >= buffered + buffer.limit()) {
+				return -1;
+			}
+		}
+		return buffer.get((int) (position++ - buffered)) & 0xff;
 	}
 
 	int read(byte[] b, int off, int len) throws IOException {
-		return read(ByteBuffer.wrap(b, off, len));
+		channel.position(position);
+		int n = read(ByteBuffer.wrap(b, off, len));
+		position += Math.max(0, n);
+		return n;
 	}
 
 	private int read(ByteBuffer buffer) throws IOException {
@@ -110,12 +124,33 @@ class LogFile implements Closeable {
 		}
 	}
 
+	/** @return the position after the last complete line, or the given one if there is none after it */
+	long findLinesEnd(long from) throws IOException {
+		long position = getFilePointer();
+		try {
+			byte[] b = new byte[8192];
+			for (long end = length(); end > from;) {
+				long start = Math.max(from, end - b.length);
+				seek(start);
+				for (int i = read(b, 0, (int) (end - start)) - 1; i >= 0; i--) {
+					if (b[i] == '\n') {
+						return start + i + 1;
+					}
+				}
+				end = start;
+			}
+			return from;
+		} finally {
+			seek(position);
+		}
+	}
+
 	long getFilePointer() throws IOException {
-		return channel.position();
+		return position;
 	}
 
 	void seek(long position) throws IOException {
-		channel.position(position);
+		this.position = position;
 	}
 
 	long length() throws IOException {

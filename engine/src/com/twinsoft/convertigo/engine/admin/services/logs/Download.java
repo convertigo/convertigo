@@ -21,7 +21,6 @@ package com.twinsoft.convertigo.engine.admin.services.logs;
 
 import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
@@ -52,7 +51,6 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 		returnValue = ""
 	)
 public class Download extends DownloadService {
-	private static final DateFormat date_format = new SimpleDateFormat("yyyy-MM-dd_HH-mm");
 	private Matcher bn = Pattern.compile("\n").matcher("");
 
 	@Override
@@ -63,7 +61,7 @@ public class Download extends DownloadService {
 		} else { 
 			host = host.replaceFirst(":", "-");
 		}
-		String basename = "cems_" + host + "_" + date_format.format(new Date());
+		String basename = "cems_" + host + "_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm").format(new Date());
 		LogManager logmanager = LogServiceHelper.getLogManager(request);
 		synchronized (logmanager) {
 			LogServiceHelper.prepareLogManager(request, logmanager);
