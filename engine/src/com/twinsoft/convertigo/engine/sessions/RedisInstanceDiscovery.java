@@ -66,6 +66,10 @@ public final class RedisInstanceDiscovery {
 	private static volatile boolean started;
 	private static volatile String localInstanceId;
 	private static volatile String localBaseUrl;
+	/** The address of this instance alone, when localBaseUrl is the configured one, that may be common to all of them. */
+	private static volatile String localOwnUrl;
+	/** The address in application_server.convertigo.url, null by default. */
+	private static volatile String configuredBaseUrl;
 	private static volatile long startedAt;
 	private static volatile ScheduledExecutorService scheduler;
 
@@ -78,13 +82,16 @@ public final class RedisInstanceDiscovery {
 		public final String baseUrl;
 		public final long startedAt;
 		public final long lastHeartbeat;
+		/** An older version, whose only known address is the one configured here too: it leads to any instance. */
+		public final boolean onlyCommonUrl;
 
-		private InstanceInfo(String instanceId, String routingId, String baseUrl, long startedAt, long lastHeartbeat) {
+		private InstanceInfo(String instanceId, String routingId, String baseUrl, long startedAt, long lastHeartbeat, boolean onlyCommonUrl) {
 			this.instanceId = instanceId;
 			this.routingId = routingId;
 			this.baseUrl = baseUrl;
 			this.startedAt = startedAt;
 			this.lastHeartbeat = lastHeartbeat;
+			this.onlyCommonUrl = onlyCommonUrl;
 		}
 	}
 
@@ -188,28 +195,31 @@ public final class RedisInstanceDiscovery {
 			if (isLoopbackOrUnspecified(addrForUrl)) {
 				addrForUrl = null;
 			}
+			var ownAddr = addrForUrl;
 			if (addrForUrl == null) {
-				try {
-					var uri = URI.create(localBaseUrl);
-					addrForUrl = trimToNull(uri.getHost());
-				} catch (Exception ignore) {
-					// ignore
-				}
+				// a local frontend only tells the port: the announced host is kept, the others tell if it is common
+				addrForUrl = hostOf(localBaseUrl);
+				ownAddr = hostOf(localOwnUrl);
 			}
 			if (addrForUrl == null) {
 				addrForUrl = hostName;
 			}
+			if (ownAddr == null) {
+				ownAddr = hostName;
+			}
 
-			var baseUrl = normalizeUrl(
-					scheme + "://" + hostForUrl(addrForUrl) + ":" + port + (contextPath == null ? "" : contextPath));
+			var end = ":" + port + (contextPath == null ? "" : contextPath);
+			var baseUrl = normalizeUrl(scheme + "://" + hostForUrl(addrForUrl) + end);
+			var ownUrl = normalizeUrl(scheme + "://" + hostForUrl(ownAddr) + end);
 
 			var changed = false;
 			synchronized (MUTEX) {
 				if (startedAt <= 0) {
 					startedAt = System.currentTimeMillis();
 				}
-				if (baseUrl != null && !baseUrl.equals(localBaseUrl)) {
+				if (baseUrl != null && (!baseUrl.equals(localBaseUrl) || !ownUrl.equals(localOwnUrl))) {
 					localBaseUrl = baseUrl;
+					localOwnUrl = ownUrl;
 					changed = true;
 				}
 			}
@@ -347,11 +357,6 @@ public final class RedisInstanceDiscovery {
 			var hasExplicitUrl = configuredUrl != null && !configuredUrl.equals(defaultUrl);
 			localInstanceId = InstanceIdentity.getLocalInstanceId();
 
-			if (hasExplicitUrl) {
-				localBaseUrl = configuredUrl;
-				return;
-			}
-
 			var hostName = resolveHostName();
 
 			var localAddr = trimToNull(System.getenv("POD_IP"));
@@ -373,14 +378,12 @@ public final class RedisInstanceDiscovery {
 			if (configuredUrl != null) {
 				try {
 					var uri = URI.create(configuredUrl);
-					if (uri.getScheme() != null) {
+					// the scheme and the port of a configured address can be those of a frontend
+					if (!hasExplicitUrl && uri.getScheme() != null) {
 						scheme = uri.getScheme();
 					}
 					if (uri.getPath() != null && !uri.getPath().isBlank()) {
 						contextPath = uri.getPath();
-					}
-					if (hasExplicitUrl && uri.getPort() > 0) {
-						port = uri.getPort();
 					}
 				} catch (Exception ignore) {
 					// ignore
@@ -397,7 +400,9 @@ public final class RedisInstanceDiscovery {
 				port = DEFAULT_PORT;
 			}
 
-			localBaseUrl = normalizeUrl(scheme + "://" + hostForUrl(localAddr) + ":" + port + contextPath);
+			localOwnUrl = normalizeUrl(scheme + "://" + hostForUrl(localAddr) + ":" + port + contextPath);
+			configuredBaseUrl = hasExplicitUrl ? configuredUrl : null;
+			localBaseUrl = hasExplicitUrl ? configuredUrl : localOwnUrl;
 		}
 	}
 
@@ -458,6 +463,21 @@ public final class RedisInstanceDiscovery {
 			return sys;
 		}
 		return env;
+	}
+
+	/** The host configured here too, with the real port and path of the instance (told by its local frontend). */
+	private static boolean isCommonHost(String baseUrl, String ownUrl) {
+		var host = hostOf(baseUrl);
+		return host != null && ownUrl != null && host.equalsIgnoreCase(hostOf(configuredBaseUrl))
+				&& baseUrl.equals(ownUrl.replace("://" + hostOf(ownUrl), "://" + host));
+	}
+
+	private static String hostOf(String url) {
+		try {
+			return trimToNull(URI.create(url).getHost());
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 	private static boolean isLoopbackOrUnspecified(String host) {
@@ -575,6 +595,8 @@ public final class RedisInstanceDiscovery {
 			payload.put("instanceId", id);
 			payload.put("routingId", localRoutingId);
 			payload.put("baseUrl", url);
+			// the announced one when nothing better is known: only an older version has no ownUrl
+			payload.put("ownUrl", isLoopbackOrUnspecified(hostOf(localOwnUrl)) ? url : localOwnUrl);
 			payload.put("startedAt", startedAt > 0 ? startedAt : now);
 			payload.put("lastHeartbeat", now);
 
@@ -617,12 +639,19 @@ public final class RedisInstanceDiscovery {
 			var routingId = trimToNull(root.path("routingId").asText(null));
 			var startedAt = root.path("startedAt").asLong(0L);
 			var lastHeartbeat = root.path("lastHeartbeat").asLong(0L);
+			var onlyCommonUrl = false;
 			if (baseUrl != null) {
 				baseUrl = normalizeUrl(baseUrl);
+				var ownUrl = normalizeUrl(root.path("ownUrl").asText(null));
+				if (baseUrl != null && (baseUrl.equals(configuredBaseUrl) || isCommonHost(baseUrl, ownUrl))) {
+					// the common address of the instances leads to any of them: only the own one leads to this one
+					onlyCommonUrl = ownUrl == null;
+					baseUrl = ownUrl != null ? ownUrl : baseUrl;
+				}
 			}
-			return new InstanceInfo(instanceId, routingId, baseUrl, startedAt, lastHeartbeat);
+			return new InstanceInfo(instanceId, routingId, baseUrl, startedAt, lastHeartbeat, onlyCommonUrl);
 		} catch (Exception ignore) {
-			return new InstanceInfo(instanceId, null, null, 0L, 0L);
+			return new InstanceInfo(instanceId, null, null, 0L, 0L, false);
 		}
 	}
 

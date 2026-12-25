@@ -175,6 +175,13 @@ public class AdminInstanceForwardFilter implements Filter {
 			return;
 		}
 
+		if (target.onlyCommonUrl) {
+			// it could lead to an instance that answers in the place of the target
+			respondUnreachable(response, requestedInstance, localInstance, baseUrl,
+					new IOException("The target instance only announces the common address of the instances (older version)"));
+			return;
+		}
+
 		var targetUrl = buildTargetUrl(baseUrl, request);
 		if (targetUrl == null) {
 			respondUnreachable(response, requestedInstance, localInstance, baseUrl,
