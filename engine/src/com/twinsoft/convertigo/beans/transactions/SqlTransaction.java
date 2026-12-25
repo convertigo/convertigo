@@ -1227,6 +1227,7 @@ public class SqlTransaction extends TransactionWithVariables {
 
 					// retrieve and append results/outputs, build inner xsd
 					if (!inError) {
+						connector.onlyReads = sqlQueryInfos.isRead() && (connector.onlyReads || !connector.hasUncommittedChanges());
 						connector.commitAtEnd = autoCommit == AutoCommitMode.autocommit_end.ordinal()
 								&& (connector.hasUncommittedChanges() || !sqlQueryInfos.isRead());
 						connector.transactionOpen = autoCommit == AutoCommitMode.autocommit_off.ordinal()

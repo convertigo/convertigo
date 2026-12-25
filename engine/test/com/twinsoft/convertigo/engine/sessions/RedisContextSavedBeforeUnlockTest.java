@@ -1051,7 +1051,11 @@ public class RedisContextSavedBeforeUnlockTest {
 	}
 
 	private int count(String table) throws SQLException {
-		try (var statement = observer.createStatement(); var result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
+		return count(observer, table);
+	}
+
+	private static int count(Connection connection, String table) throws SQLException {
+		try (var statement = connection.createStatement(); var result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
 			result.next();
 			return result.getInt(1);
 		}
@@ -1250,6 +1254,8 @@ public class RedisContextSavedBeforeUnlockTest {
 	/** Its transaction is about to open its connection when its timeout expires. */
 	public static final class LateConnector extends SqlConnector {
 		static volatile CountDownLatch cleaned;
+		/** The connection string of the next transactions, as a call made inside the engine gives it. */
+		static volatile String url;
 
 		/** The timeout of a transaction, long until then, is counted once it runs: a loaded machine may start it late. */
 		static void expire(Context context) {
@@ -1262,6 +1268,9 @@ public class RedisContextSavedBeforeUnlockTest {
 
 		@Override public void prepareForTransaction(Context context) {
 			// no license in the tests
+			if (url != null && !url.equals(getOverJdbcURL())) {
+				setOverJdbcURL(url);
+			}
 		}
 
 		@Override public PreparedStatement prepareStatement(String query, SqlTransaction.SqlQueryInfos infos)
@@ -2035,6 +2044,89 @@ public class RedisContextSavedBeforeUnlockTest {
 			assertTrue(lost.toString(), lost.toString().contains("is lost: its changes are rolled back"));
 			assertEquals(next, rows, count("T"));
 		}
+	}
+
+	private void theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommit() throws Exception {
+		manualCommitProject();
+		var select = "SELECT * FROM T";
+		var reads = List.of(select, "(SELECT * FROM T)", "/* a */ SELECT * FROM T", "WITH A AS (SELECT * FROM T) SELECT * FROM A");
+		for (var query : reads) {
+			sqlTransaction("read" + reads.indexOf(query), query, SqlTransaction.AUTOCOMMIT_OFF);
+		}
+		sqlTransaction("severalEach", select + ";\nINSERT INTO T VALUES (2)", SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("severalEnd", select + ";\nINSERT INTO T VALUES (2)", SqlTransaction.AUTOCOMMIT_END);
+		var user = new Properties();
+		user.setProperty("user", "sa");
+		var urls = List.of("jdbc:hsqldb:mem:firstuser", "jdbc:hsqldb:mem:seconduser");
+		var databases = new ArrayList<Connection>();
+		try {
+			for (var url : urls) {
+				databases.add(new JDBCDriver().connect(url, user));
+				sql(databases.get(databases.size() - 1), "CREATE TABLE T (N INTEGER)");
+				sql(databases.get(databases.size() - 1), "SET DATABASE TRANSACTION CONTROL MVCC");
+			}
+			int[] rows = new int[2];
+			// nothing waits for its commit: each call goes to its own database
+			var before = new ArrayList<List<String>>(List.of(List.of("insertEach"), List.of("insertEnd"), List.of("severalEach"),
+					List.of("severalEnd"), List.of("insert", "commit"), List.of("insert", "rollback"), List.of("read1", "insertEach"),
+					List.of("read1", "insertEnd")));
+			for (var query : reads) {
+				before.add(List.of("read" + reads.indexOf(query)));
+			}
+			for (var transactions : before) {
+				for (var next : List.of("insertEach", "insertEnd", "severalEach", "severalEnd", "read0", "read1", "commit")) {
+					for (int i = 0; i < 2; i++) {
+						LateConnector.url = urls.get(i);
+						for (var transaction : transactions) {
+							call("url", false, transaction);
+						}
+						rows[i] += transactions.contains("rollback") || transactions.get(transactions.size() - 1).startsWith("read") ? 0 : 1;
+						LateConnector.url = urls.get(1 - i);
+						call("url", false, next);
+						rows[1 - i] += next.startsWith("insert") || next.startsWith("several") ? 1 : 0;
+						assertEquals(transactions + ", " + next, rows[0], count(databases.get(0), "T"));
+						assertEquals(transactions + ", " + next, rows[1], count(databases.get(1), "T"));
+					}
+				}
+			}
+			// a change waits for its commit: its loss is told, and the next call goes to its database
+			for (var transactions : List.of(List.of("insert"), List.of("insert", "read1"), List.of("read1", "insert"))) {
+				for (var next : List.of("insert", "insertEach", "insertEnd", "severalEach", "severalEnd", "read0", "read1", "commit", "rollback")) {
+					var name = transactions + ", " + next;
+					LateConnector.url = urls.get(0);
+					for (var transaction : transactions) {
+						call("url", false, transaction);
+					}
+					// the same string changes nothing
+					call("url", false, "read1");
+					LateConnector.url = urls.get(1);
+					var lost = assertThrows(name, RuntimeException.class, () -> call("url", false, next));
+					var text = new java.io.StringWriter();
+					lost.printStackTrace(new java.io.PrintWriter(text));
+					assertTrue(text.toString(), text.toString().contains("left open is over: its changes are rolled back"));
+					assertTrue(text.toString(), text.toString().contains("connection string"));
+					assertEquals(name, rows[0], count(databases.get(0), "T"));
+					assertEquals(name, rows[1], count(databases.get(1), "T"));
+					call("url", false, "insertEach");
+					assertEquals(name, ++rows[1], count(databases.get(1), "T"));
+				}
+			}
+			assertEquals("the database of the connector is not used", 0, count("T"));
+		} finally {
+			LateConnector.url = null;
+			for (var database : databases) {
+				sql(database, "SHUTDOWN");
+			}
+		}
+	}
+
+	@Test(timeout = 60000) public void theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommitWithRedis() throws Exception {
+		theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommit();
+	}
+
+	@Test(timeout = 60000) public void theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommitWithoutRedis() throws Exception {
+		tomcatStore();
+		theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommit();
 	}
 
 	@Test public void theReadsLeaveNothingToCommit() throws Exception {
