@@ -18,10 +18,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 /**
@@ -29,6 +31,12 @@ import org.junit.Test;
  */
 public class SharedFileUtilsTest {
 	private Path root;
+
+	/** The first wait logs its end, which loads the engine: this takes seconds and is not a part of the wait. */
+	@BeforeClass
+	public static void loadEngine() throws Exception {
+		Class.forName("com.twinsoft.convertigo.engine.Engine");
+	}
 
 	@Before
 	public void setUp() throws Exception {
@@ -67,14 +75,25 @@ public class SharedFileUtilsTest {
 	@Test
 	public void missingFileIsReportedAfterTheTimeout() throws Exception {
 		var file = root.resolve("missing/never.txt").toString();
-		var start = System.currentTimeMillis();
-		assertFalse(SharedFileUtils.awaitVisible(file, 400));
-		var elapsed = System.currentTimeMillis() - start;
-		assertTrue("waited " + elapsed + " ms", elapsed >= 400 && elapsed < 2000);
+		// the pauses are of 50, 100 and 200 ms, then of 400 ms unless it is shortened to the timeout: it would end at 750 ms
+		var elapsed = shortestWait(file, 400);
+		assertTrue("waited " + elapsed + " ms", elapsed < 750);
+		// without a timeout, not even the first pause
+		elapsed = shortestWait(file, 0);
+		assertTrue("waited " + elapsed + " ms", elapsed < 50);
+	}
 
-		start = System.currentTimeMillis();
-		assertFalse(SharedFileUtils.awaitVisible(file, 0));
-		assertTrue(System.currentTimeMillis() - start < 300);
+	/** Never before the timeout. A busy machine makes some of the waits longer, a pause too long makes all of them longer. */
+	private static long shortestWait(String missing, long timeout) {
+		var shortest = Long.MAX_VALUE;
+		for (int i = 0; i < 3; i++) {
+			var start = System.nanoTime();
+			assertFalse(SharedFileUtils.awaitVisible(missing, timeout));
+			var elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+			assertTrue("waited " + elapsed + " ms", elapsed >= timeout);
+			shortest = Math.min(shortest, elapsed);
+		}
+		return shortest;
 	}
 
 	@Test
