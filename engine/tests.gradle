@@ -83,6 +83,7 @@ tasks.named('check') {
 	dependsOn 'sharedWorkspaceConcurrentUpdatesTest'
 	dependsOn 'sharedWorkspaceDelayedFilesTest'
 	dependsOn 'logManagerFilterTest'
+	dependsOn 'logRolloverTest'
 }
 
 tasks.register('maskedPropertiesTest', JavaExec) {
@@ -1048,4 +1049,13 @@ tasks.register('logManagerFilterTest', JavaExec) {
 	classpath = sourceSets.sessionTest.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.logmanager.LogManagerFilterTest'
+}
+
+tasks.register('logRolloverTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: no log line is lost or read twice when the log file rolls over while the files are renamed or read.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.logmanager.LogRolloverTest'
 }

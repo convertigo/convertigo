@@ -20,13 +20,15 @@
 package com.twinsoft.convertigo.engine.admin.logmanager;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.text.DateFormat;
 import java.text.ParsePosition;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
@@ -35,9 +37,22 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.apache.log4j.FileAppender;
+import org.apache.log4j.bridge.AppenderAdapter;
+import org.apache.logging.log4j.core.Appender;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractOutputStreamAppender;
+import org.apache.logging.log4j.core.appender.rolling.RollingFileManager;
+
 import com.twinsoft.convertigo.engine.Engine;
 
 class TemporalInputStream extends InputStream {
+	private final static int NO_INDEX = Integer.MAX_VALUE;
+	private final static int MAX_ROLLOVERS = 20;
+	private final static Pattern rolled_index = Pattern.compile(".*\\.(\\d{1,9})");
+	/** engine.log.10, engine.log.2, engine.log.1 */
+	private final static Comparator<String> oldest_first = Comparator.comparingInt(TemporalInputStream::getRolloverIndex).reversed()
+			.thenComparing(Comparator.naturalOrder());
 	private final static Pattern split_dot = Pattern.compile("\\.");
 	private ParsePosition date_position = new ParsePosition(0);
 	private long position_start = -1;
@@ -52,6 +67,8 @@ class TemporalInputStream extends InputStream {
 	private final static int BUF_SIZE = 60;
 	private final byte [] b = new byte[BUF_SIZE];
 	private String encoding;
+	private final File directory;
+	private final File basefile;
 
 	TemporalInputStream(File directory, String base_file, DateFormat date_format, int date_offset, Date date_start, Date date_end, String encoding) throws IOException {
 		if (date_start.compareTo(date_end) >= 0) {
@@ -75,7 +92,9 @@ class TemporalInputStream extends InputStream {
 		}
 
 		this.encoding = encoding;
-		renameFiles(directory);
+		this.directory = directory;
+		basefile = new File(directory, base_file).getAbsoluteFile();
+		renameFiles();
 
 		String [] filenames = directory.list();
 		Arrays.sort(filenames);
@@ -108,7 +127,6 @@ class TemporalInputStream extends InputStream {
 			}
 		}
 
-		File basefile = new File(directory, base_file);
 		if (position_start == -1) {
 			try {
 				position_start = findPosition(basefile, date_start);
@@ -195,7 +213,7 @@ class TemporalInputStream extends InputStream {
 		return map;
 	}
 
-	private Date extractDate(RandomAccessFile raf) throws IOException {
+	private Date extractDate(LogFile raf) throws IOException {
 		Date date = null;
 		long pos = raf.getFilePointer();
 		String line = readSubLine(raf);
@@ -218,7 +236,7 @@ class TemporalInputStream extends InputStream {
 	}
 
 	private long findPosition(File file, Date date) throws IOException {
-		RandomAccessFile raf = new RandomAccessFile(file, "r");
+		LogFile raf = new LogFile(file);
 
 		try {
 			Date cur_date = extractDate(raf);
@@ -259,7 +277,7 @@ class TemporalInputStream extends InputStream {
 						raf.seek(last_pos);
 					}
 					while (cur_date != null && date.compareTo(cur_date) > 0) {
-						raf.skipBytes(1);
+						raf.seek(raf.getFilePointer() + 1);
 						cur_date = extractDate(raf);
 					}
 				}
@@ -278,28 +296,65 @@ class TemporalInputStream extends InputStream {
 		return date_format.parse(line, date_position);
 	}
 
-	private void renameFile(File file, String basename, String extension) throws IOException {
+	/** @return the renamed file, or null if it is not renamed: the next listing tries again */
+	private File renameFile(LogFile file, Date first_date, Date last_date) {
+		String name = file.getFile().getName();
+		is_ori.reset(name).matches();
+		String prefix = is_ori.group(1) + '.' + Long.toString(first_date.getTime(), Character.MAX_RADIX) + '.';
+		String extension = is_ori.group(2);
+		long end = last_date.getTime();
+		int index = getRolloverIndex(name);
 		try {
-			Date first_date = null;
-			Date last_date = null;
-			RandomAccessFile raf = new RandomAccessFile(file, "r");
-			try {
-				first_date = findFirstDate(raf);
-				if (first_date != null) {
-					last_date = findLastDate(raf);
+			synchronized (getRolloverLock()) {
+				// each roll-over since the listing added 1 to the index
+				for (int i = 0; i < MAX_ROLLOVERS; i++) {
+					File source = index == NO_INDEX ? file.getFile() : new File(directory, basefile.getName() + '.' + (index + i));
+					if (source.exists() && file.getIdentity().equals(LogFile.identify(source))) {
+						File target;
+						do {
+							// two files can have the same dates: the last one ends later, to keep both in order
+							target = new File(directory, prefix + Long.toString(end++, Character.MAX_RADIX) + extension);
+						} while (target.exists());
+						Files.move(source.toPath(), target.toPath());
+						return target;
+					}
 				}
-			} finally {
-				raf.close();
 			}
-			if (first_date != null && last_date != null) {
-				file.renameTo(new File(file.getParentFile(), basename + '.' + Long.toString(first_date.getTime(), Character.MAX_RADIX) + '.' + Long.toString(last_date.getTime(), Character.MAX_RADIX) + extension));
-			}
-		} catch (FileNotFoundException e) {
+		} catch (NoSuchFileException e) {
 			// can happen while cleanup old files
+		} catch (IOException e) {
+			Engine.logAdmin.error("Rename " + file.getFile().getAbsolutePath() + " rename failed", e);
 		}
+		return null;
 	}
 
-	private Date findFirstDate(RandomAccessFile raf) throws IOException {
+	/** @return 2 for engine.log.2, NO_INDEX for the names without index */
+	private static int getRolloverIndex(String name) {
+		Matcher matcher = rolled_index.matcher(name);
+		return matcher.matches() ? Integer.parseInt(matcher.group(1)) : NO_INDEX;
+	}
+
+	/** @return the monitor that log4j holds to write to the log file and to roll it over: keep it for a short time, without logging */
+	private Object getRolloverLock() {
+		if (org.apache.logging.log4j.LogManager.getContext(false) instanceof LoggerContext context) {
+			for (Appender appender : context.getConfiguration().getAppenders().values()) {
+				if (appender instanceof AbstractOutputStreamAppender<?> output && output.getManager() instanceof RollingFileManager manager
+						&& isBasefile(manager.getFileName())) {
+					return manager;
+				}
+				if (appender instanceof AppenderAdapter.Adapter adapter && adapter.getAppender() instanceof FileAppender file && isBasefile(file.getFile())) {
+					return file; // an appender of log4j 1, not converted
+				}
+			}
+		}
+		return TemporalInputStream.class;
+	}
+
+	private boolean isBasefile(String name) {
+		return name != null && basefile.equals(new File(name).getAbsoluteFile());
+	}
+
+	private Date findFirstDate(LogFile raf) throws IOException {
 		Date date = null;
 
 		while (date == null && raf.getFilePointer() < raf.length()) {
@@ -313,7 +368,7 @@ class TemporalInputStream extends InputStream {
 		return date;
 	}
 
-	private Date findLastDate(RandomAccessFile raf) throws IOException {
+	private Date findLastDate(LogFile raf) throws IOException {
 		Date date = null;
 		long pos = raf.length() - 2;
 
@@ -331,7 +386,7 @@ class TemporalInputStream extends InputStream {
 		return date;
 	}
 
-	private int goToNextLine(RandomAccessFile raf) throws IOException {
+	private int goToNextLine(LogFile raf) throws IOException {
 		boolean keepReading = true;
 		int c = -1;
 
@@ -355,9 +410,9 @@ class TemporalInputStream extends InputStream {
 		return c;
 	}
 
-	private String readSubLine(RandomAccessFile raf) throws IOException {
+	private String readSubLine(LogFile raf) throws IOException {
 		long p = raf.getFilePointer();
-		int r = raf.read(b);
+		int r = raf.read(b, 0, b.length);
 		if (r < 0) {
 			return null;
 		}
@@ -370,21 +425,43 @@ class TemporalInputStream extends InputStream {
 		return new String(b, 0, r, encoding);
 	}
 
-	private Date parseDate(RandomAccessFile raf) throws IOException {
+	private Date parseDate(LogFile raf) throws IOException {
 		return parseDate(readSubLine(raf));
 	}
 
-	private void renameFiles(File dir) {
-		synchronized (TemporalInputStream.class) {
-			for (File file : dir.listFiles()) {
-				is_ori.reset(file.getName());
-				if (is_ori.matches() && is_ori.groupCount() == 2) {
-					try {
-						renameFile(file, is_ori.group(1), is_ori.group(2));
-					} catch (IOException e) {
-						Engine.logAdmin.error("Rename " + file.getAbsolutePath() + " rename failed", e);
-					}
+	private void renameFiles() throws IOException {
+		List<LogFile> opened = new ArrayList<LogFile>();
+		try {
+			synchronized (getRolloverLock()) {
+				String[] names = directory.list((dir, name) -> is_ori.reset(name).matches());
+				if (names == null) {
+					return;
 				}
+				Arrays.sort(names, oldest_first);
+				for (String name : names) {
+					open(new File(directory, name), opened);
+				}
+			}
+			for (LogFile file : opened) {
+				Date first_date = findFirstDate(file);
+				Date last_date = first_date == null ? null : findLastDate(file);
+				if (file.getIdentity() != null && last_date != null && renameFile(file, first_date, last_date) == null) {
+					break; // never before an older one, to keep the order
+				}
+			}
+		} finally {
+			for (LogFile file : opened) {
+				file.close();
+			}
+		}
+	}
+
+	private static void open(File file, List<LogFile> opened) throws IOException {
+		if (file.isFile()) {
+			try {
+				opened.add(new LogFile(file));
+			} catch (NoSuchFileException e) {
+				// removed by another program
 			}
 		}
 	}
