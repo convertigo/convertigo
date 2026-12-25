@@ -8490,13 +8490,11 @@ async function expandTreeNode(page, nodeId) {
 async function ensureTreeNodeExpanded(page, nodeId) {
 	const toggle = page.locator(`button.studio-tree-node__toggle-button[data-node-id="${nodeId}"]`);
 	await expect(toggle).toBeVisible();
-	if (
-		!(await toggle.evaluate((node) =>
-			node.classList.contains('studio-tree-node__toggle-button--open')
-		))
-	) {
-		await toggle.click();
-	}
+	// read and clicked at once in the page: the Studio opens by itself the branches of its selection, and
+	// a click sent after such an opening would close the branch again
+	await toggle.evaluate((/** @type {HTMLElement} */ node) => {
+		if (!node.classList.contains('studio-tree-node__toggle-button--open')) node.click();
+	});
 }
 
 /**
