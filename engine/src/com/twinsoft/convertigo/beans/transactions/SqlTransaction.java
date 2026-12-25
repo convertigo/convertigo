@@ -78,6 +78,10 @@ public class SqlTransaction extends TransactionWithVariables {
 	private static final Pattern SQL_FRAGMENT = Pattern.compile("\\{\\{([a-zA-Z0-9_]+)\\}\\}");
 	private static final Pattern SQL_PARAMETER = Pattern.compile("([\"']?)\\{([a-zA-Z0-9_]+)\\}\\1");
 	private static final int MAX_SQL_FRAGMENT_EXPANSIONS = 1024;
+	/** After spaces, parentheses and comments, but those executed by MariaDB and MySQL. */
+	private static final Pattern SQL_READ = Pattern.compile("(?:[\\s(]++|/\\*(?!M?!).*?\\*/)*+(?:SELECT|SHOW|WITH)\\b",
+			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+	private static final Pattern SQL_WRITE_WORD = Pattern.compile("\\b(?:INSERT|UPDATE|DELETE|MERGE|INTO)\\b", Pattern.CASE_INSENSITIVE);
 	private static final Pattern CRUD_TOKEN = Pattern.compile(
 			"\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|'(?:[^']|'')*'|\\{\\{([a-z_]+)\\}\\}|\\{([a-zA-Z0-9_]+)\\}|[{}]");
 	final private static Pattern p_semicolon = Pattern.compile(".*?(?:;|$)", Pattern.DOTALL);
@@ -360,6 +364,18 @@ public class SqlTransaction extends TransactionWithVariables {
 			return parametersMap;
 		}
 
+		/** One statement: SQL fragments may add others. */
+		private boolean isSingle() {
+			int end = query.indexOf(';');
+			return end == -1 || end == query.length() - 1;
+		}
+
+		/** Leaves nothing to commit. What may write or lock is not a read, except in a plain SELECT. */
+		public boolean isRead() {
+			return type == SqlKeywords.select
+					|| (isSingle() && SQL_READ.matcher(query).lookingAt() && !SQL_WRITE_WORD.matcher(query).find());
+		}
+
 		public boolean isCallable() {
 			if (type == null) findType();
 			return SqlKeywords.call.equals(getType());
@@ -513,6 +529,7 @@ public class SqlTransaction extends TransactionWithVariables {
 
 			connector.connection.commit();
 			connector.transactionOpen = false;
+			connector.commitAtEnd = false;
 			if (each) {
 				connector.connection.setAutoCommit(true);
 			}
@@ -554,7 +571,7 @@ public class SqlTransaction extends TransactionWithVariables {
 				}
 				boolean inTransaction = autoCommit != AutoCommitMode.autocommit_each.ordinal();
 				boolean connectionLost = isConnectionLost(e);
-				if (connectionLost && connector.transactionOpen
+				if (connectionLost && connector.hasUncommittedChanges()
 						&& (e instanceof SQLNonTransientConnectionException || connector.isClosed())) {
 					throw connector.lostTransaction(e);
 				}
@@ -642,6 +659,7 @@ public class SqlTransaction extends TransactionWithVariables {
 
 			connector.connection.rollback();
 			connector.transactionOpen = false;
+			connector.commitAtEnd = false;
 			if (setAutoCommit && each) {
 				connector.connection.setAutoCommit(true);
 			}
@@ -1141,6 +1159,8 @@ public class SqlTransaction extends TransactionWithVariables {
 			if (!goesOn())
 				return;
 
+			connector.commitAtEnd = false;
+
 			// We check variables and initialize queries if we have a change
 			if (!crudQuery.isEmpty()) {
 				preparedSqlQueries = initializeQueries(false);
@@ -1200,6 +1220,8 @@ public class SqlTransaction extends TransactionWithVariables {
 
 					// retrieve and append results/outputs, build inner xsd
 					if (!inError) {
+						connector.commitAtEnd = autoCommit == AutoCommitMode.autocommit_end.ordinal()
+								&& (connector.hasUncommittedChanges() || !sqlQueryInfos.isRead());
 						// setting the auto-commit again commits what was left open
 						connector.transactionOpen = autoCommit == AutoCommitMode.autocommit_off.ordinal()
 								&& (connector.transactionOpen || queryType != SqlKeywords.select);

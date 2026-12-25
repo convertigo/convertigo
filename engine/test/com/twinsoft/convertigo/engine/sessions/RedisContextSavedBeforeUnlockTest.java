@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
@@ -1781,19 +1782,26 @@ public class RedisContextSavedBeforeUnlockTest {
 		static final Set<Connection> open = ConcurrentHashMap.newKeySet();
 		static final Set<Connection> cut = ConcurrentHashMap.newKeySet();
 		static volatile Supplier<SQLException> errorAtUse;
+		/** The next statement prepared with this query comes after a cut. */
+		static volatile String cutBefore;
 
 		static void cut() throws SQLException {
+			// the pool may open another one meanwhile, instead of a cut one given back: it stays known, for the next cut
 			for (var connection : open) {
+				open.remove(connection);
 				cut.add(connection);
 				connection.close();
 			}
-			open.clear();
 		}
 
 		@Override public Connection connect(String url, Properties info) throws SQLException {
 			var connection = super.connect(url, info);
 			open.add(connection);
 			return proxy(Connection.class, (proxy, method, args) -> {
+				if (cutBefore != null && method.getName().equals("prepareStatement") && cutBefore.equals(args[0])) {
+					cutBefore = null;
+					cut();
+				}
 				if (cut.contains(connection) && errorAtUse != null) {
 					switch (method.getName()) {
 					case "isClosed":
@@ -1878,6 +1886,126 @@ public class RedisContextSavedBeforeUnlockTest {
 	@Test(timeout = 60000) public void theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpenWithoutRedis() throws Exception {
 		tomcatStore();
 		theCutOfTheConnectionIsOnlyAnErrorInATransactionLeftOpen();
+	}
+
+	/** The database cuts the connection between two queries of a transaction that commits at its end. */
+	@Test(timeout = 60000) public void theCutBetweenTwoQueriesDoesNotKeepAPartOfTheChanges() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		var second = "INSERT INTO T VALUES (2)";
+		sqlTransaction("changes", "INSERT INTO T VALUES (1);\n" + second, SqlTransaction.AUTOCOMMIT_END);
+		sqlTransaction("read", "SELECT * FROM T;\n" + second, SqlTransaction.AUTOCOMMIT_END);
+		sqlTransaction("each", "INSERT INTO T VALUES (1);\n" + second, SqlTransaction.AUTOCOMMIT_EACH);
+		var errors = new ArrayList<Supplier<SQLException>>();
+		errors.add(null);
+		errors.add(() -> new SQLNonTransientConnectionException("cut", "08000"));
+		errors.add(() -> new SQLException("cut", "08006"));
+		int rows = 0;
+		for (var error : errors) {
+			var name = "cut" + errors.indexOf(error);
+			CutDriver.errorAtUse = error;
+			CutDriver.cutBefore = second;
+			assertThrows(name, RuntimeException.class, () -> call("between", false, "changes"));
+			assertNull(name, CutDriver.cutBefore);
+			assertEquals(name, rows, count("T"));
+			// nothing to lose: the query goes on with another connection
+			CutDriver.cutBefore = second;
+			call("between", false, "read");
+			assertEquals(name, ++rows, count("T"));
+			CutDriver.cutBefore = second;
+			call("between", false, "each");
+			assertNull(name, CutDriver.cutBefore);
+			assertEquals(name, rows += 2, count("T"));
+			call("between", false, "changes");
+			assertEquals("the context is used again", rows += 2, count("T"));
+		}
+	}
+
+	@Test public void theReadsLeaveNothingToCommit() throws Exception {
+		var transaction = new SqlTransaction();
+		for (var query : List.of("SELECT 1", "select * from t for update", "SELECT * INTO u FROM t", "(SELECT 1) UNION (SELECT 2)",
+				" ( ( select 1))", "/* a */ SELECT 1;", "/* a */(/* b */ SELECT 1)", "/*+ hint */\nSELECT 1", "SHOW TABLES",
+				"WITH a AS (SELECT 1) SELECT * FROM a", "with recursive a as (select 1) select updated, insert_date from a")) {
+			assertTrue(query, transaction.new SqlQueryInfos(query, transaction, false).isRead());
+		}
+		for (var query : List.of("INSERT INTO t SELECT 1", "UPDATE t SET n = 1", "SET x = 1", "CREATE TABLE u (n INT)", "{call p()}", "CALL p()",
+				"DO 1", "(SELECTED", "/* SELECT */ SET x = 1", "/*! SET x = 1 */ SELECT 1", "/*!50000 DROP TABLE t */", "/*! SELECT */ 1",
+				"/*M! SELECT */ 1", "/* a SELECT 1", "/* a */ SELECT * INTO u FROM t", "(SELECT * FROM t FOR UPDATE)", "(SELECT 1); SET x = 1",
+				"WITH a AS (INSERT INTO t VALUES (1) RETURNING n) SELECT * FROM a", "WITH a AS (SELECT 1) UPDATE t SET n = 1",
+				"WITH a AS (SELECT 1) DELETE FROM t", "WITH a AS (SELECT 1) MERGE INTO t USING a", "WITH a AS (SELECT 1) SELECT * INTO u FROM a")) {
+			assertFalse(query, transaction.new SqlQueryInfos(query, transaction, false).isRead());
+		}
+	}
+
+	/**
+	 * At the end of its transaction, a read is not a change: a lost connection is replaced without an error. Left open, only
+	 * a plain SELECT is not: the connection given back would roll back what another query did, even one that tells no row.
+	 */
+	@Test(timeout = 60000) public void theCutAfterAReadIsNotAnErrorAtTheEndOfItsTransaction() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		sql(observer, "INSERT INTO T VALUES (0)");
+		var last = "INSERT INTO T VALUES (2)";
+		var select = "SELECT * FROM T";
+		var reads = List.of(select, "/* a */ SELECT * FROM T", "(SELECT * FROM T)", "WITH A AS (SELECT * FROM T) SELECT * FROM A");
+		var others = List.of("UPDATE T SET N = N", "DELETE FROM T", "INSERT INTO T SELECT N FROM T", "SET SCHEMA PUBLIC",
+				"UPDATE T SET N = 5 WHERE N = -1", "DELETE FROM T WHERE N = -1", "INSERT INTO T SELECT N FROM T WHERE N = -1");
+		var errors = new ArrayList<Supplier<SQLException>>();
+		errors.add(null);
+		errors.add(() -> new SQLNonTransientConnectionException("cut", "08000"));
+		errors.add(() -> new SQLException("cut", "08006"));
+		int id = 0, rows = 1;
+		for (var query : Stream.concat(reads.stream(), others.stream()).toList()) {
+			sqlTransaction("end" + ++id, query + ";\n" + last, SqlTransaction.AUTOCOMMIT_END);
+			sqlTransaction("off" + id, query, SqlTransaction.AUTOCOMMIT_OFF);
+			// a read after a change does not hide it
+			sqlTransaction("then" + id, "INSERT INTO T VALUES (1);\n" + query + ";\n" + last, SqlTransaction.AUTOCOMMIT_END);
+			for (var error : errors) {
+				CutDriver.errorAtUse = error;
+				for (var transaction : List.of("end" + id, "then" + id)) {
+					var name = query + ", " + transaction + ", cut" + errors.indexOf(error);
+					CutDriver.cutBefore = last;
+					if (reads.contains(query) && transaction.startsWith("end")) {
+						call("end", false, transaction);
+						rows++;
+					} else {
+						assertThrows(name, RuntimeException.class, () -> call("end", false, transaction));
+					}
+					assertNull(name, CutDriver.cutBefore);
+					assertEquals(name, rows, count("T"));
+				}
+				for (var before : List.of("", "insert")) {
+					boolean open = !query.equals(select) || !before.isEmpty();
+					var name = query + ", off " + before + ", cut" + errors.indexOf(error);
+					if (!before.isEmpty()) {
+						call("off", false, before);
+					}
+					call("off", false, "off" + id);
+					// left open: kept here with its connection; else evicted, and its connection given back
+					assertEquals(name, open, pins().contains("c8o:sql:off"));
+					assertEquals(name, open, manager.get(contextId("off")) != null);
+					if (!open) {
+						assertNoConnectionInUse(true);
+					}
+					CutDriver.cut();
+					if (open) {
+						assertThrows(name, RuntimeException.class, () -> call("off", false, "insert"));
+					} else {
+						call("off", false, "insert");
+						rows++;
+					}
+					call("off", false, "commit");
+					assertEquals(name, rows, count("T"));
+					assertFalse(name, pins().contains("c8o:sql:off"));
+				}
+			}
+		}
 	}
 
 	/** The steps of a scheduled sequence: internal requests, whose HTTP request never went through the filter. */
