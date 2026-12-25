@@ -21,6 +21,8 @@ package com.twinsoft.convertigo.engine.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -29,6 +31,7 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -36,6 +39,8 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import org.apache.log4j.Logger;
+import org.codehaus.jettison.json.JSONArray;
+import org.codehaus.jettison.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -49,15 +54,19 @@ import com.twinsoft.convertigo.beans.core.DatabaseObject;
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
+import com.twinsoft.convertigo.beans.references.ProjectSchemaReference;
 import com.twinsoft.convertigo.beans.sequences.GenericSequence;
 import com.twinsoft.convertigo.engine.DatabaseObjectsManager;
 import com.twinsoft.convertigo.engine.Engine;
+import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
+import com.twinsoft.convertigo.engine.ReferencedProjectManager;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboBean;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboBeans;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboCategory;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboExplorerManager;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboGroup;
+import com.twinsoft.convertigo.engine.flow.FlowStudioSupport;
 
 /**
  * The beans of an optional library project (requires="project" in database_objects.xml) are offered by the palette of
@@ -228,6 +237,56 @@ public class RequiredProjectsTest {
 		for (String className : LIBRARY_BEANS) {
 			assertFalse(className, shown.contains("\"classname\":\"" + className + "\""));
 		}
+	}
+
+	private static JSONObject frontend(Project project) throws Exception {
+		var category = FlowStudioSupport.projectFrontendCategory(project);
+		return category == null ? null : new JSONObject().put("type", "paletteData")
+				.put("data", category.getJSONArray("items").getJSONObject(0));
+	}
+
+	@Test
+	public void anEngineObjectWithoutFrontendIsOfferedOneWhileTheLibraryIsLoaded() throws Exception {
+		var project = new Project();
+		project.setName("Fixture");
+		project.add(new FlowEngine());
+		assertNull(frontend(project));
+		library(true);
+		var transfer = frontend(project);
+		assertEquals("Svelte frontend", transfer.getJSONObject("data").getString("name"));
+		assertTrue(FlowStudioSupport.isFlowPaletteData(transfer));
+		assertTrue(FlowStudioSupport.canAddFromPalette(project, "inside", transfer));
+		assertFalse("a frontend goes in its project", FlowStudioSupport.canAddFromPalette(project, "after", transfer));
+		project.getFlowEngine().setEngineSource("version: 1\nconfig:\n  frontbuilder:\n    svelte:\n      target: svelte5\n");
+		assertNull("one frontend by project", frontend(project));
+		assertFalse(FlowStudioSupport.canAddFromPalette(project, "inside", transfer));
+	}
+
+	@Test
+	public void aComponentOfAPageIsNotAFrontend() throws Exception {
+		library(true);
+		var project = new Project();
+		project.setName("Fixture");
+		var button = new JSONObject().put("type", "paletteData").put("data", new JSONObject().put("type", "FrontendBlock")
+				.put("id", "button").put("targetKinds", new JSONArray().put("frontendPage")));
+		assertFalse(FlowStudioSupport.canAddFromPalette(project, "inside", button));
+	}
+
+	@Test
+	public void aFrontendThatFailsLeavesNothingInTheProject() throws Exception {
+		library(true);
+		Engine.theApp.referencedProjectManager = new ReferencedProjectManager();
+		var project = new Project();
+		project.setName("Fixture");
+		var kept = new ProjectSchemaReference();
+		kept.setProjectName("lib_other");
+		project.add(kept);
+		project.hasChanged = false;
+		// this library has no engine to run
+		assertThrows(EngineException.class, () -> FlowStudioSupport.addFromPalette(project, "inside", frontend(project)));
+		assertNull(project.getFlowEngine());
+		assertEquals(List.of(kept), project.getReferenceList());
+		assertFalse(project.hasChanged);
 	}
 
 	@Test

@@ -22,7 +22,6 @@ import org.codehaus.jettison.json.JSONObject;
 import org.junit.Test;
 
 import com.twinsoft.convertigo.beans.core.DatabaseObject;
-import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.flow.FlowEngine;
 import com.twinsoft.convertigo.beans.flow.Flow;
 import com.twinsoft.convertigo.beans.flow.FlowVirtualObject;
@@ -238,23 +237,6 @@ public class FlowStudioSupportSelectionTest {
 		assertEquals("frontbuilder.svelte.builder", items.getJSONObject(0).getString("block"));
 		assertEquals("Svelte builder", items.getJSONObject(0).getString("name"));
 		assertTrue(FlowStudioSupport.canAddFromPalette(frontends, "inside", new JSONObject().put("data", items.getJSONObject(0))));
-	}
-
-	@Test
-	public void projectWithoutFrontendOffersOne() throws Exception {
-		var owner = FirstPage.of(null).owner();
-		var project = new Project() {
-			@Override public FlowEngine getFlowEngine() { return owner; }
-		};
-		var item = FlowStudioSupport.projectFrontendCategory(project).getJSONArray("items").getJSONObject(0);
-		assertEquals("Svelte frontend", item.getString("name"));
-		var transfer = new JSONObject().put("type", "paletteData").put("data", item);
-		assertTrue(FlowStudioSupport.isFlowPaletteData(transfer));
-		assertTrue(FlowStudioSupport.canAddFromPalette(project, "inside", transfer));
-		assertFalse("a frontend goes in its project", FlowStudioSupport.canAddFromPalette(project, "after", transfer));
-		owner.setEngineSource("version: 1\nconfig:\n  frontbuilder:\n    svelte:\n      target: svelte5\n");
-		assertNull("one frontend by project", FlowStudioSupport.projectFrontendCategory(project));
-		assertFalse(FlowStudioSupport.canAddFromPalette(project, "inside", transfer));
 	}
 
 	@Test

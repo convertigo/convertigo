@@ -1378,7 +1378,8 @@ public class FlowStudioSupport {
 		}
 		var type = data == null ? "" : data.optString("type", "");
 		if (targetDbo instanceof Project project) {
-			return FRONTEND_BLOCK_TYPE.equals(type) && "inside".equals(position) && canAddFrontend(project);
+			return FRONTEND_BLOCK_TYPE.equals(type) && "inside".equals(position) && frontendTargetKindsMatch(data, project)
+					&& canAddFrontend(project);
 		}
 		if (FLOW_BLOCK_TYPE.equals(type)) {
 			return canAddBlock(targetDbo, position, data.optString("block", data.optString("classname", "")));
@@ -1580,25 +1581,41 @@ public class FlowStudioSupport {
 
 	private static boolean canAddFrontend(Project project) {
 		var flowEngine = project.getFlowEngine();
-		return flowEngine == null ? RequiredProjects.isLoaded("lib_flow_engine") : !hasConfiguredFrontendBuilder(flowEngine);
+		return RequiredProjects.isLoaded("lib_flow_engine")
+				&& (flowEngine == null || !hasConfiguredFrontendBuilder(flowEngine));
 	}
 
 	private static JSONObject addFrontend(Project project, JSONObject data) throws Exception {
-		var flowEngine = project.getFlowEngine();
-		if (flowEngine != null) {
-			return addFrontendBlock(flowEngine, "inside", data);
-		}
-		flowEngine = new FlowEngine();
-		flowEngine.bNew = true;
-		project.add(flowEngine);
-		var done = false;
-		try {
-			var result = addFrontendBlock(flowEngine, "inside", data);
-			done = result.optBoolean("done");
-			return result.put("parentId", project.getFullQName());
-		} finally {
-			if (!done) {
-				project.remove(flowEngine);
+		// of two adds at once, the second one finds the frontend of the first
+		synchronized (project) {
+			if (!canAddFrontend(project)) {
+				return new JSONObject().put("done", false);
+			}
+			var flowEngine = project.getFlowEngine();
+			if (flowEngine != null) {
+				return addFrontendBlock(flowEngine, "inside", data);
+			}
+			var changed = project.hasChanged;
+			var references = project.getReferenceList();
+			flowEngine = new FlowEngine();
+			flowEngine.bNew = true;
+			project.add(flowEngine);
+			var done = false;
+			try {
+				var result = addFrontendBlock(flowEngine, "inside", data);
+				done = result.optBoolean("done");
+				return result.put("parentId", project.getFullQName());
+			} finally {
+				if (!done) {
+					project.remove(flowEngine);
+					// the engine object brought the reference to its library
+					for (var reference : project.getReferenceList()) {
+						if (!references.contains(reference)) {
+							project.remove(reference);
+						}
+					}
+					project.hasChanged = changed;
+				}
 			}
 		}
 	}
@@ -2787,6 +2804,8 @@ public class FlowStudioSupport {
 		var acceptedKinds = new HashSet<String>();
 		if (targetDbo instanceof FlowEngine) {
 			targetKind = "flowEngine";
+		} else if (targetDbo instanceof Project) {
+			targetKind = "project";
 		} else if (targetDbo instanceof FlowVirtualObject fvo) {
 			targetKind = fvo.getVirtualKind();
 			targetType = fvo.getVirtualType();
