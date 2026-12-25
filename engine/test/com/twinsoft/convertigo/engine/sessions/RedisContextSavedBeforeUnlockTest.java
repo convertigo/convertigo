@@ -81,6 +81,7 @@ import com.twinsoft.convertigo.engine.requesters.InternalRequester;
 import com.twinsoft.convertigo.engine.requesters.PoolRequester;
 import com.twinsoft.convertigo.engine.servlets.SessionSerializationFilter;
 import com.twinsoft.convertigo.engine.translators.Translator;
+import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 /**
  * With the Redis session store, a context changed by a request is in the context store when its lock is released, and
@@ -1784,6 +1785,8 @@ public class RedisContextSavedBeforeUnlockTest {
 		static volatile Supplier<SQLException> errorAtUse;
 		/** The next statement prepared with this query comes after a cut. */
 		static volatile String cutBefore;
+		/** The database refuses the next commit, and rolls it back. */
+		static volatile boolean refuseCommit;
 
 		static void cut() throws SQLException {
 			// the pool may open another one meanwhile, instead of a cut one given back: it stays known, for the next cut
@@ -1801,6 +1804,12 @@ public class RedisContextSavedBeforeUnlockTest {
 				if (cutBefore != null && method.getName().equals("prepareStatement") && cutBefore.equals(args[0])) {
 					cutBefore = null;
 					cut();
+				}
+				if (refuseCommit && !connection.getAutoCommit() && (method.getName().equals("commit")
+						|| method.getName().equals("setAutoCommit") && args[0].equals(true))) {
+					refuseCommit = false;
+					connection.rollback();
+					throw new SQLException("refused commit", "23000");
 				}
 				if (cut.contains(connection) && errorAtUse != null) {
 					switch (method.getName()) {
@@ -1921,6 +1930,117 @@ public class RedisContextSavedBeforeUnlockTest {
 			assertEquals(name, rows += 2, count("T"));
 			call("between", false, "changes");
 			assertEquals("the context is used again", rows += 2, count("T"));
+		}
+	}
+
+	/** What a request left open is committed by the next transaction of another mode, whatever its number of queries. */
+	@Test(timeout = 60000) public void aTransactionLeftOpenIsCommittedByAnotherOneWithSeveralQueries() throws Exception {
+		manualCommitProject();
+		sqlTransaction("read", "(SELECT * FROM T)", SqlTransaction.AUTOCOMMIT_OFF);
+		int id = 0, rows = 0;
+		for (var mode : List.of(SqlTransaction.AUTOCOMMIT_EACH, SqlTransaction.AUTOCOMMIT_END)) {
+			for (var queries : List.of("SELECT * FROM T;\nINSERT INTO T VALUES (2)", "INSERT INTO T VALUES (2);\nSELECT * FROM T",
+					"INSERT INTO T VALUES (2);\nCOMMIT;\nSELECT * FROM T", "SELECT * FROM T;\nSELECT * FROM T;\nINSERT INTO T VALUES (2)")) {
+				sqlTransaction("several" + ++id, queries, mode);
+				var several = "several" + id;
+				for (var before : List.of("insert", "read")) {
+					for (var step : BOTH_KINDS) {
+						var name = before + ", mode " + mode + ", " + queries + ", " + step;
+						call("next", step, before);
+						assertTrue(name, pins().contains("c8o:sql:next"));
+						assertEquals(name, rows, count("T"));
+						call("next", step, several);
+						rows += before.equals("insert") ? 2 : 1;
+						assertEquals(name, rows, count("T"));
+						assertFalse(name, pins().contains("c8o:sql:next"));
+						call("next", step, "commit");
+						assertEquals(name, rows, count("T"));
+					}
+				}
+			}
+		}
+		// the same with several transactions in one request, as the steps of a sequence
+		for (var next : List.of("insertEach", "insertEnd")) {
+			call("steps", false, "insert");
+			incr("steps", false, Map.of(), requester -> {
+				transaction(requester, next);
+				transaction(requester, next);
+				transaction(requester, "commit");
+			}, null);
+			assertEquals(next, rows += 3, count("T"));
+		}
+		assertNoConnectionInUse(true);
+	}
+
+	/** The next transaction of another mode tells the loss of what was left open, until it has really committed it. */
+	@Test(timeout = 60000) public void theLossBeforeTheCommitOfATransactionLeftOpenIsTold() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		var second = "INSERT INTO T VALUES (2)";
+		sqlTransaction("each", "SELECT * FROM T;\n" + second, SqlTransaction.AUTOCOMMIT_EACH);
+		sqlTransaction("end", "SELECT * FROM T;\n" + second, SqlTransaction.AUTOCOMMIT_END);
+		var errors = new ArrayList<Supplier<SQLException>>();
+		errors.add(null);
+		errors.add(() -> new SQLNonTransientConnectionException("cut", "08000"));
+		errors.add(() -> new SQLException("cut", "08006"));
+		int rows = 0;
+		for (var error : errors) {
+			CutDriver.errorAtUse = error;
+			for (var next : List.of("each", "end")) {
+				var name = next + ", cut" + errors.indexOf(error);
+				// cut before the first query
+				call("told", false, "insert");
+				CutDriver.cut();
+				assertThrows(name, RuntimeException.class, () -> call("told", false, next));
+				assertEquals(name, rows, count("T"));
+				// cut before the second one: only the auto-commit has already committed what was left open
+				call("told", false, "insert");
+				CutDriver.cutBefore = second;
+				incr("told", false, Map.of(), requester -> {
+					if (next.equals("each")) {
+						transaction(requester, next);
+						transaction(requester, "commit");
+					} else {
+						assertThrows(name, EngineException.class, () -> transaction(requester, next));
+						var lost = assertThrows(name, EngineException.class, () -> transaction(requester, "commit"));
+						assertTrue(lost.toString(), lost.toString().contains("is lost: its changes are rolled back"));
+					}
+				}, null);
+				assertNull(name, CutDriver.cutBefore);
+				assertEquals(name, rows += next.equals("each") ? 2 : 0, count("T"));
+			}
+		}
+		// refused by the database, without a cut
+		for (var next : List.of("each", "end", "insertEach", "insertEnd")) {
+			call("told", false, "insert");
+			CutDriver.refuseCommit = true;
+			incr("told", false, Map.of(), requester -> {
+				if (next.endsWith("ach")) {
+					var lost = assertThrows(next, EngineException.class, () -> transaction(requester, next));
+					assertTrue(lost.toString(), lost.getCause().toString().contains("its changes are rolled back"));
+				} else {
+					transaction(requester, next);
+					var answer = XMLUtils.prettyPrintDOM(requester.context.outputDocument);
+					assertTrue(answer, answer.contains("refused commit"));
+				}
+				assertThrows(next, EngineException.class, () -> transaction(requester, "commit"));
+			}, null);
+			assertFalse(next, CutDriver.refuseCommit);
+			assertEquals(next, rows, count("T"));
+		}
+		// the instance that held it is gone
+		var elsewhere = new TestContextManager(contexts);
+		elsewhere.store(contexts);
+		for (var next : List.of("each", "end")) {
+			Engine.theApp.contextManager = manager;
+			call("gone" + next, false, "insert");
+			Engine.theApp.contextManager = elsewhere;
+			var lost = assertThrows(next, RuntimeException.class, () -> call("gone" + next, false, next));
+			assertTrue(lost.toString(), lost.toString().contains("is lost: its changes are rolled back"));
+			assertEquals(next, rows, count("T"));
 		}
 	}
 
