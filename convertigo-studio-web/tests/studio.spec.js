@@ -2220,6 +2220,23 @@ test('admin saves a scheduled element once when Save is clicked twice', async ({
 	expect(sent).toBe(1);
 });
 
+test('admin dialogs give the focus back once closed', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	for (const button of ['Add a new global symbol', 'Delete all global symbols']) {
+		const opener = page.getByRole('button', { name: button, exact: true });
+		await expect(opener).toBeEnabled();
+		await opener.focus();
+		await page.keyboard.press('Enter');
+		const dialog = page.getByRole('dialog');
+		// the dialog listens to the keys once it has the focus
+		await expect(dialog.locator(':focus')).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		await expect(opener).toBeFocused();
+	}
+});
+
 test('dashboard variables are not selected by moving the focus through them', async ({ page }) => {
 	await mockStudioServices(page);
 	await openDashboardBackend(page);

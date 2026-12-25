@@ -15,12 +15,13 @@
 	let params = $state();
 	let resolve;
 	let reject;
+	let opener;
 	let zIndex = $state(50);
 	const id = $props.id();
 
 	export async function open(p) {
-		p?.currentTarget?.blur?.();
-		p?.event?.currentTarget?.blur?.();
+		// the focus comes back there once the dialog is closed
+		opener = document.activeElement;
 		params = p;
 		// the answer of a previous opening must not be the one of this opening when it is closed without one
 		result = undefined;
@@ -78,6 +79,7 @@
 		// an error or a question shown over this dialog takes the focus, it does not close it
 		event.preventDefault();
 	}}
+	finalFocusEl={() => (opener?.isConnected ? opener : null)}
 	onRequestDismiss={(event) => {
 		// the dialog under this one is closed: an error or a question shown over it is still to be read
 		event.preventDefault();
