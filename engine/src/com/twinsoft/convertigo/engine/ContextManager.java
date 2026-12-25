@@ -1459,10 +1459,15 @@ public class ContextManager extends AbstractRunnableManager {
 			return;
 		}
 		var session = request == null ? null : request.getSession(false);
-		var pin = "c8o:sql:" + context.name;
+		var pin = InstancePins.SQL_PIN + context.name;
 		if (open) {
 			context.set(Context.SQL_TRANSACTION, InstancePins.localInstanceId());
-			InstancePins.pin(session, pin, null, "open SQL transaction", InstancePins.ON_LOST_RELEASE);
+			try {
+				InstancePins.pin(session, pin, null, "open SQL transaction", InstancePins.ON_LOST_RELEASE);
+			} catch (SessionStoreUnavailableException e) {
+				// the request is already processed: its answer does not change
+				Engine.logContextManager.warn("(ContextManager) Failed to add the pin '" + pin + "'", e);
+			}
 		} else {
 			// the pin may remain alone, when the context expired or was removed without a request
 			// without its SQL connector, this copy of the context was just read: it did not end the transaction

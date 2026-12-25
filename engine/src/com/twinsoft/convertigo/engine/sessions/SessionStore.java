@@ -20,6 +20,7 @@
 package com.twinsoft.convertigo.engine.sessions;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public interface SessionStore {
@@ -30,6 +31,18 @@ public interface SessionStore {
 	Set<String> readAttributeNames(String sessionId);
 
 	void writeDelta(String sessionId, Map<String, String> hset, Set<String> hdel, long ttlMillis);
+
+	/**
+	 * Replaces an attribute, null when absent, unless another request changed it since it was read: false then, and
+	 * nothing is written. True for a session that is over.
+	 */
+	default boolean replaceAttribute(String sessionId, String name, String read, String value) {
+		if (!Objects.equals(readAttribute(sessionId, name), read)) {
+			return false;
+		}
+		writeDelta(sessionId, value == null ? Map.of() : Map.of(name, value), value == null ? Set.of(name) : Set.of(), 0L);
+		return true;
+	}
 
 	void delete(String sessionId);
 

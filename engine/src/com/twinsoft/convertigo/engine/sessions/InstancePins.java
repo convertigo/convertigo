@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import javax.servlet.http.HttpSession;
 
@@ -61,6 +63,9 @@ public final class InstancePins {
 	public static final String ALL_PROJECTS = "*";
 	/** The pin of the engine itself, for the values that failed their serialization. */
 	public static final String AUTO_PIN = "c8o:serialization";
+
+	/** The pins of the engine for the SQL transactions left open, each one followed by the name of its context. */
+	public static final String SQL_PIN = "c8o:sql:";
 
 	/** The pinned instance is gone: its requests are refused with HTTP 502 (default). */
 	public static final String ON_LOST_ERROR = "error";
@@ -142,16 +147,17 @@ public final class InstancePins {
 		if (list.isEmpty()) {
 			list.add(ALL_PROJECTS);
 		}
-		var pins = read(session);
-		var previous = pins.get(name);
-		var since = previous != null && local.equals(previous.instance) ? previous.since : System.currentTimeMillis();
-		pins.put(name, new Pin(name, local, list, trimToNull(reason), normalizeOnLost(onLost), since, List.of()));
 		// a new pin of this name: its earlier release is over
 		var released = readReleased(session);
 		if (released.remove(name) != null) {
 			writeReleased(session, released);
 		}
-		write(session, pins);
+		var pinName = name;
+		change(session, pins -> {
+			var previous = pins.get(pinName);
+			var since = previous != null && local.equals(previous.instance) ? previous.since : System.currentTimeMillis();
+			pins.put(pinName, new Pin(pinName, local, list, trimToNull(reason), normalizeOnLost(onLost), since, List.of()));
+		});
 		return true;
 	}
 
@@ -165,15 +171,14 @@ public final class InstancePins {
 		if (session == null || name == null || !isAvailable()) {
 			return false;
 		}
-		var pins = read(session);
-		var pin = pins.remove(name);
+		var pin = read(session).get(name);
 		if (pin == null) {
 			return false;
 		}
 		var released = readReleased(session);
 		released.put(name, pin.instance);
 		writeReleased(session, released);
-		write(session, pins);
+		change(session, pins -> pins.remove(pin.name));
 		return true;
 	}
 
@@ -221,11 +226,11 @@ public final class InstancePins {
 		if (session == null || name == null || !isAvailable()) {
 			return false;
 		}
-		var pins = read(session);
-		if (pins.remove(name) == null) {
+		var pinName = name;
+		if (!read(session).containsKey(pinName)) {
 			return false;
 		}
-		write(session, pins);
+		change(session, pins -> pins.remove(pinName));
 		return true;
 	}
 
@@ -370,15 +375,25 @@ public final class InstancePins {
 		return parse(raw == null ? null : raw.toString());
 	}
 
-	private static void write(HttpSession session, Map<String, Pin> pins) {
-		if (pins.isEmpty()) {
+	/**
+	 * Written at once, a request of the session may already be on its way to another instance; and from the pins that Redis
+	 * holds, those that the other requests of the session wrote meanwhile are kept.
+	 */
+	private static void change(HttpSession session, Consumer<Map<String, Pin>> change) {
+		UnaryOperator<String> changeJson = json -> {
+			var pins = parse(json);
+			change.accept(pins);
+			return pins.isEmpty() ? null : toJson(pins);
+		};
+		if (HttpServletRequestTwsWrapper.unwrapSession(session) instanceof RedisHttpSession redisSession) {
+			redisSession.changeStored(ATTRIBUTE, changeJson);
+			return;
+		}
+		var json = changeJson.apply(toJson(read(session)));
+		if (json == null) {
 			session.removeAttribute(ATTRIBUTE);
 		} else {
-			session.setAttribute(ATTRIBUTE, toJson(pins));
-		}
-		// at once: a request of the session may already be on its way to another instance
-		if (HttpServletRequestTwsWrapper.unwrapSession(session) instanceof RedisHttpSession redisSession) {
-			redisSession.flushChanges();
+			session.setAttribute(ATTRIBUTE, json);
 		}
 	}
 
