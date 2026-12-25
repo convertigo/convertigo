@@ -7043,6 +7043,122 @@ for (const { kind, held, next } of [
 	});
 }
 
+for (const { kind, held, next } of [
+	{ kind: 'text', held: 'Held text', next: 'Next text' },
+	{ kind: 'expression', held: 'page.total > 3', next: 'page.total > 4' }
+]) {
+	for (const slow of [false, true]) {
+		test(`a bound property keeps its ${kind} typed again when another object is chosen before the engine answers${slow ? ', its properties read slowly' : ''}`, async ({
+			page
+		}) => {
+			/** @type {URLSearchParams[]} */
+			const propertyUpdates = [];
+			await mockStudioServices(page, { propertyUpdates, flowPicker: true });
+			const written = (/** @type {string} */ text) =>
+				JSON.stringify(
+					kind === 'expression'
+						? { mode: 'expression', expression: text }
+						: { mode: 'literal', value: text }
+				);
+			const setAsked = Promise.withResolvers();
+			const setAnswer = Promise.withResolvers();
+			const readAsked = Promise.withResolvers();
+			const readAnswer = Promise.withResolvers();
+			let left = false;
+			await page.route('**/admin/services/studio.properties.Set', async (route) => {
+				setAsked.resolve(undefined);
+				await setAnswer.promise;
+				await route.fallback();
+			});
+			await page.route('**/admin/services/studio.properties.Get', async (route) => {
+				const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+				if (id !== frontendBuilderId) {
+					if (left) {
+						readAsked.resolve(undefined);
+						if (slow) await readAnswer.promise;
+					}
+					return route.fallback();
+				}
+				const response = flowPropertiesResponse();
+				const [set] = JSON.parse(propertyUpdates.at(-1)?.get('props') ?? '[]');
+				response.properties.text.value = set?.value ?? written(held);
+				await route.fulfill({ json: response });
+			});
+			await page.goto('/studio/');
+			await expandTreeNode(page, projectName);
+			await expandTreeNode(page, flowEngineId);
+			await selectTreeNode(page, frontendBuilderId);
+			await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+			const field = page
+				.locator('.studio-properties__field')
+				.filter({ hasText: 'TEXT' })
+				.getByRole('textbox');
+			await expect(field).toHaveValue(held);
+			await field.fill(next);
+			await field.press('Enter');
+			await setAsked.promise;
+			await field.press('ControlOrMeta+a');
+			await field.pressSequentially(held);
+			await expect(field).toHaveValue(held);
+			left = true;
+			await selectTreeNode(page, projectName);
+			await expect(page).toHaveURL(new RegExp(`/studio/${projectName}/?$`));
+			setAnswer.resolve(undefined);
+			await readAsked.promise;
+			await expect.poll(() => propertyUpdates.length).toBe(2);
+			readAnswer.resolve(undefined);
+			await expect(field).toHaveCount(0);
+			// the text typed again went last, to the object it was typed for
+			expect(propertyUpdates.map((params) => params.get('id'))).toEqual([
+				frontendBuilderId,
+				frontendBuilderId
+			]);
+			expect(JSON.parse(propertyUpdates[1].get('props') ?? '[]')[0]?.value).toBe(written(held));
+			await selectTreeNode(page, frontendBuilderId);
+			await expect(field).toHaveValue(held);
+		});
+	}
+}
+
+test('a text applied while the properties of another object are read goes to the object it was typed for', async ({
+	page
+}) => {
+	/** @type {URLSearchParams[]} */
+	const propertyUpdates = [];
+	await mockStudioServices(page, { propertyUpdates, flowPicker: true });
+	const readAsked = Promise.withResolvers();
+	const readAnswer = Promise.withResolvers();
+	let left = false;
+	await page.route('**/admin/services/studio.properties.Get', async (route) => {
+		const id = new URLSearchParams(route.request().postData() ?? '').get('id');
+		if (left && id === projectName) {
+			readAsked.resolve(undefined);
+			await readAnswer.promise;
+		}
+		await route.fallback();
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const field = page
+		.locator('.studio-properties__field')
+		.filter({ hasText: 'TEXT' })
+		.getByRole('textbox');
+	await expect(field).toHaveValue('Fresh Flow chart benchmark');
+	left = true;
+	await selectTreeNode(page, projectName);
+	await readAsked.promise;
+	await field.fill('Late text');
+	await field.press('Enter');
+	await expect.poll(() => propertyUpdates.length).toBe(1);
+	expect(propertyUpdates[0].get('id')).toBe(frontendBuilderId);
+	readAnswer.resolve(undefined);
+	await expect(field).toHaveCount(0);
+	expect(propertyUpdates).toHaveLength(1);
+});
+
 test('a property written as an expression shows it in its field, which changes it', async ({
 	page
 }) => {

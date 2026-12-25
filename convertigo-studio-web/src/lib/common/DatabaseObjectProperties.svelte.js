@@ -186,7 +186,7 @@ export function createDatabaseObjectProperties() {
 			return saveChanges(changes, options);
 		}
 		// the object may be left meanwhile: its changes still go to it, also once one of them renamed it
-		let saveId = id;
+		let saveId = propertiesId;
 		const onSaved = async (savedId, result) => {
 			if (savedId === saveId) saveId = result.selectedId || result.id || saveId;
 			await options.onSaved?.(savedId, result);
@@ -204,7 +204,14 @@ export function createDatabaseObjectProperties() {
 	 */
 	async function saveChanges(
 		changes,
-		{ persist = true, onSaved, alsoIds = [], keepRefused = false, showRefused = false, saveId = id }
+		{
+			persist = true,
+			onSaved,
+			alsoIds = [],
+			keepRefused = false,
+			showRefused = false,
+			saveId = propertiesId
+		}
 	) {
 		const submitted = changes.map((property) => {
 			if (property.maskedString) {

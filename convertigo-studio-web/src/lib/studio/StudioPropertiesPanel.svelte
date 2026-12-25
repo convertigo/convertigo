@@ -351,8 +351,9 @@
 	 * @param {string} nextId
 	 */
 	async function showObject(nextId) {
-		// the changes are applied before the object shows again, or another one
-		if (id && hasChanges && valid && (!saving || nextId !== id)) {
+		// the changes are applied before the object shows again, or another one: a value typed again while
+		// another one is applied is a change only once the engine has answered
+		if (id && valid && (saving ? nextId !== id : hasChanges)) {
 			await saveChanges();
 			if (requestedSelectionId !== nextId) {
 				return;
