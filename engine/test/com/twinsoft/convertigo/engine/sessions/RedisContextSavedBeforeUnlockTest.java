@@ -1776,11 +1776,12 @@ public class RedisContextSavedBeforeUnlockTest {
 		static volatile Supplier<SQLException> errorAtUse;
 
 		static void cut() throws SQLException {
+			// the pool may open another one meanwhile, instead of a cut one given back: it stays known, for the next cut
 			for (var connection : open) {
+				open.remove(connection);
 				cut.add(connection);
 				connection.close();
 			}
-			open.clear();
 		}
 
 		@Override public Connection connect(String url, Properties info) throws SQLException {
