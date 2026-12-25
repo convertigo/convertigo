@@ -4,11 +4,16 @@
 package com.twinsoft.convertigo.engine;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -80,6 +85,200 @@ public class JdbcConnectionManagerTest {
 			connector.setJdbcMaxConnection(limit);
 			assertEquals(8, borrowSessions(8, true).size());
 		}
+	}
+
+	/** A call takes its connection after another one has changed the connection string: each has its own database. */
+	@Test
+	public void eachCallHasTheDatabaseOfItsConnectionString() throws Exception {
+		var urls = new String[] {null, "jdbc:hsqldb:mem:poolFirst", "jdbc:hsqldb:mem:poolSecond", null};
+		for (int round = 0; round < 3; round++) {
+			var borrowers = new ArrayList<SqlConnector>();
+			for (var url : urls) {
+				borrowers.add(newBorrower(url));
+			}
+			for (int i = urls.length - 1; i >= 0; i--) {
+				borrowers.get(i).open();
+			}
+			for (int i = 0; i < urls.length; i++) {
+				var expected = urls[i] == null ? connector.getJdbcURL() : urls[i];
+				assertEquals(expected.toLowerCase(), borrowers.get(i).connection.getMetaData().getURL().toLowerCase());
+				borrowers.get(i).close();
+			}
+		}
+		assertEquals("a pool for each database", 3, pools().size());
+		var copy = newBorrower(null);
+		copy.setJdbcMaxConnection(12);
+		assertEquals("a changed property closes them all", 0, pools().size());
+	}
+
+	@Test
+	public void eachCallHasItsUserAndItsPassword() throws Exception {
+		var url = "jdbc:hsqldb:mem:poolUsers";
+		var admin = newBorrower(url);
+		admin.open();
+		execute(admin, "CREATE USER \"one\" PASSWORD 'secretOne'");
+		execute(admin, "CREATE USER \"two\" PASSWORD 'secretTwo'");
+		var one = newBorrower(url + "?user=one&password=secretOne");
+		var two = newBorrower(url + "?user=two&password=secretTwo");
+		two.open();
+		one.open();
+		assertEquals("one", user(one));
+		assertEquals("two", user(two));
+		one.close();
+		two.close();
+		// the connections of a user are not given to a call that does not know its password
+		var wrong = newBorrower(url + "?user=one&password=wrong");
+		assertThrows(EngineException.class, wrong::open);
+		one = newBorrower(url + "?user=one&password=secretOne");
+		one.open();
+		assertEquals("one", user(one));
+		one.close();
+		execute(admin, "ALTER USER \"one\" SET PASSWORD 'secretNew'");
+		one = newBorrower(url + "?user=one&password=secretNew");
+		one.open();
+		assertEquals("one", user(one));
+		one.close();
+		admin.close();
+		assertFalse(pools().keySet().toString(), pools().keySet().toString().contains("secret"));
+	}
+
+	@Test
+	public void theUnusedPoolsOfAConnectorAreFewAndThoseInUseStayOpen() throws Exception {
+		connector.setJdbcMaxConnection(8);
+		var kept = newBorrower("jdbc:hsqldb:mem:poolKept");
+		kept.open();
+		execute(kept, "CREATE TABLE T (N INTEGER)");
+		kept.connection.setAutoCommit(false);
+		execute(kept, "INSERT INTO T VALUES (1)");
+		var other = new SqlConnector();
+		other.setName("other");
+		other.setJdbcDriverClassName("org.hsqldb.jdbcDriver");
+		other.setJdbcURL("jdbc:hsqldb:mem:poolOther");
+		other.setJdbcUserName("sa");
+		connector.getProject().add(other);
+		other.open();
+		other.close();
+		for (int i = 0; i < 40; i++) {
+			var borrower = newBorrower("jdbc:hsqldb:mem:poolMany" + i % 20);
+			borrower.open();
+			borrower.close();
+			assertTrue(pools().size() + " pools", pools().size() <= 11);
+		}
+		// 8 unused ones, the last added one, the one in use and that of the other connector
+		assertEquals(11, pools().size());
+		kept.connection.commit();
+		assertEquals(1, rows(kept));
+		var last = newBorrower("jdbc:hsqldb:mem:poolMany19");
+		var before = Map.copyOf(pools());
+		last.open();
+		last.close();
+		assertEquals("the last ones are used again", before, pools());
+		kept.close();
+		manager.removeDatabasePools(connector.getProject());
+		assertEquals("all of them are closed with their project", 0, pools().size());
+	}
+
+	@Test
+	public void aConnectorWithOneDatabaseKeepsItsPool() throws Exception {
+		borrowSessions(8, false);
+		var pool = pools().values().iterator().next();
+		for (int i = 0; i < 20; i++) {
+			assertEquals(8, borrowSessions(8, false).size());
+			assertEquals(1, pools().size());
+			assertSame(pool, pools().values().iterator().next());
+		}
+	}
+
+	/** Its first connection waits, as that of a server that does not answer. */
+	public static final class SilentDriver extends org.hsqldb.jdbc.JDBCDriver {
+		static final CountDownLatch reached = new CountDownLatch(1);
+		static final CountDownLatch answered = new CountDownLatch(1);
+
+		@Override public java.sql.Connection connect(String url, java.util.Properties info) throws SQLException {
+			reached.countDown();
+			try {
+				answered.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return super.connect(url, info);
+		}
+	}
+
+	@Test(timeout = 20000)
+	public void aServerThatDoesNotAnswerHoldsNoOtherConnector() throws Exception {
+		var silent = new SqlConnector();
+		silent.setName("silent");
+		silent.setJdbcDriverClassName(SilentDriver.class.getName());
+		silent.setJdbcURL("jdbc:hsqldb:mem:poolSilent");
+		silent.setJdbcUserName("sa");
+		connector.getProject().add(silent);
+		var executor = Executors.newFixedThreadPool(3);
+		try {
+			var first = executor.submit(() -> {
+				silent.open();
+				silent.close();
+				return null;
+			});
+			SilentDriver.reached.await();
+			// more databases than the kept pools, then the removal of the pools of the project
+			executor.submit(() -> {
+				for (int i = 0; i < 12; i++) {
+					var borrower = newBorrower("jdbc:hsqldb:mem:poolBeside" + i);
+					borrower.open();
+					borrower.close();
+				}
+				return null;
+			}).get(5, TimeUnit.SECONDS);
+			executor.submit(() -> manager.removeDatabasePool(silent));
+			Thread.sleep(200);
+			executor.submit(() -> {
+				var borrower = newBorrower("jdbc:hsqldb:mem:poolBeside");
+				borrower.open();
+				borrower.close();
+				return null;
+			}).get(5, TimeUnit.SECONDS);
+			assertFalse(first.isDone());
+		} finally {
+			SilentDriver.answered.countDown();
+			executor.shutdown();
+			assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+		}
+	}
+
+	private Map<?, ?> pools() throws Exception {
+		var field = JdbcConnectionManager.class.getDeclaredField("databasePools");
+		field.setAccessible(true);
+		return (Map<?, ?>) field.get(manager);
+	}
+
+	private static void execute(SqlConnector borrower, String sql) throws SQLException {
+		try (var statement = borrower.connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
+	private static String user(SqlConnector borrower) throws SQLException {
+		try (var statement = borrower.connection.createStatement(); var result = statement.executeQuery("VALUES (CURRENT_USER)")) {
+			result.next();
+			return result.getString(1);
+		}
+	}
+
+	private static int rows(SqlConnector borrower) throws SQLException {
+		try (var statement = borrower.connection.createStatement(); var result = statement.executeQuery("SELECT COUNT(*) FROM T")) {
+			result.next();
+			return result.getInt(1);
+		}
+	}
+
+	/** The copy of a context, for a call with this connection string. */
+	private SqlConnector newBorrower(String url) throws CloneNotSupportedException {
+		var borrower = newBorrower();
+		if (url != null) {
+			borrower.setOverJdbcURL(url);
+		}
+		return borrower;
 	}
 
 	private Set<Long> borrowSessions(int count, boolean checkLimit) throws Exception {

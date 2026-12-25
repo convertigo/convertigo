@@ -43,6 +43,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -110,6 +111,9 @@ public class SqlConnector extends Connector {
 
 	transient private String overJdbcUrl = null;
 
+	/** The last connection string given by a call. */
+	transient private String callJdbcUrl = null;
+
 	/** Holds keys/values of driver/url. */
 	transient private Map<String, String> jdbc = new HashMap<String, String>();
 
@@ -152,6 +156,7 @@ public class SqlConnector extends Connector {
 		clonedObject.commitAtEnd = false;
 		clonedObject.realJdbcURL = null;
 		clonedObject.overJdbcUrl = null;
+		clonedObject.callJdbcUrl = null;
 		clonedObject.needReset = false;
 		return clonedObject;
 	}
@@ -361,7 +366,10 @@ public class SqlConnector extends Connector {
 			connection = null;
 			transactionOpen = false;
 			commitAtEnd = false;
-			overJdbcUrl = null;
+			// the string of a call is kept: the context may go on with another connection, to the same database
+			if (overJdbcUrl != null && !overJdbcUrl.equals(callJdbcUrl)) {
+				overJdbcUrl = null;
+			}
 			needReset = false;
 		}
 	}
@@ -522,15 +530,22 @@ public class SqlConnector extends Connector {
 		}
 
 		// Overwrites JDBC url, user and password if needed (#369)
-		String variableValue = sqlTransaction.getParameterStringValue(Parameter.ConnectorConnectionString.getName());
-		if (variableValue != null && !variableValue.isEmpty()) {
-			if (!variableValue.equals(getJdbcURL()) && !variableValue.equals(getOverJdbcURL())) { 
-				setOverJdbcURL(variableValue);
-				Engine.logBeans.debug("(SqlConnector) Connection string overriden!");
-			}
-		}
+		setCallJdbcURL(sqlTransaction.getParameterStringValue(Parameter.ConnectorConnectionString.getName()));
 
 		Engine.logBeans.debug("(SqlConnector) JDBC URL: " + logUrl(context, getConnectionJdbcURL()));
+	}
+
+	/** The connection string of a call. The next calls of its context go on with it, until one gives another string. */
+	public void setCallJdbcURL(String url) {
+		if (url == null || url.isEmpty()) {
+			return;
+		}
+		var over = url.equals(getJdbcURL()) ? null : url;
+		if (!Objects.equals(over, overJdbcUrl)) {
+			setOverJdbcURL(over);
+			Engine.logBeans.debug("(SqlConnector) Connection string " + (over == null ? "of the connector" : "overriden!"));
+		}
+		callJdbcUrl = url;
 	}
 
 	public void setData(List<List<String>> data, List<String> columnHeaders) {
@@ -598,8 +613,8 @@ public class SqlConnector extends Connector {
 
 	public void setOverJdbcURL(String overJdbcURL) {
 		this.overJdbcUrl = overJdbcURL;
+		// each database and user has its own pool: those of the other calls stay open
 		if (connection != null) needReset = true;
-		removeDatabasePool();	
 	}
 
 	public String getConnectionJdbcURL() {

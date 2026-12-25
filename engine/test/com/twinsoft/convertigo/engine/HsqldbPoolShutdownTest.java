@@ -121,6 +121,39 @@ public class HsqldbPoolShutdownTest {
 		next.close();
 	}
 
+	/** Calls with other users, that may not shut the database down, and with other files. */
+	@Test
+	public void theFilesOfAllThePoolsAreReleased() throws Exception {
+		var url = "jdbc:hsqldb:file:.//database/demo";
+		for (int i = 0; i < 3; i++) {
+			var admin = transaction();
+			admin.setOverJdbcURL(url + "?user=sa");
+			admin.open();
+			if (i == 0) {
+				admin.connection.createStatement().execute("CREATE USER \"guest\" PASSWORD 'guest'");
+			}
+			// more files than the unused pools that are kept: those of a pool in use stay open
+			for (int j = 0; j < 12; j++) {
+				var many = transaction();
+				many.setOverJdbcURL("jdbc:hsqldb:file:.//database/many" + j);
+				many.open();
+				many.close();
+			}
+			assertFalse("the files of an unused pool are released", Files.exists(database.resolve("many0.lck")));
+			assertTrue(Files.exists(database.resolve("many11.lck")));
+			admin.connection.createStatement().execute("VALUES (1)");
+			var guest = transaction();
+			guest.setOverJdbcURL(url + "?user=guest&password=guest");
+			guest.open();
+			admin.close();
+			guest.close();
+			Engine.theApp.sqlConnectionManager.removeDatabasePools(project);
+			try (var files = Files.list(database)) {
+				assertEquals(java.util.List.of(), files.filter(file -> file.toString().endsWith(".lck")).toList());
+			}
+		}
+	}
+
 	@Test
 	public void retiringAnOldPoolLeavesTheDatabaseOpenForTheNewPool() throws Exception {
 		var thread = Thread.currentThread();
