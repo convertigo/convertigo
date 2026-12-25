@@ -162,7 +162,18 @@ public class ReferencedProjectManager {
 	
 	public Project importProject(ProjectUrlParser parser, boolean force, boolean newPriorities) throws Exception {
 		String projectName = parser.getProjectName();
-		Project project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName, false);
+		// a Studio, the Eclipse one or an engine that allows the web Studio, never pulls its referenced projects by
+		// itself: the reset to their remote branch would lose the changes made there; the user updates them
+		boolean update = force || (parser.isAutoPull() && !Engine.isWebStudioAllowed());
+		Project project = null;
+		try {
+			project = Engine.theApp.databaseObjectsManager.getOriginalProjectByName(projectName, false);
+		} catch (EngineException e) {
+			if (!update || parser.getGitRepo() == null) {
+				throw e;
+			}
+			Engine.logEngine.warn("(ReferencedProjectManager) " + projectName + " cannot be loaded, look for its next version", e);
+		}
 		if (project == null && Engine.theApp.databaseObjectsManager.isImportingByCurrentThread(projectName)) {
 			// cyclic reference: the project is already being loaded up the stack, don't clone or deploy another copy
 			Engine.logEngine.debug("(ReferencedProjectManager) " + projectName + " is being loaded by this thread, skip its reference");
@@ -171,6 +182,7 @@ public class ReferencedProjectManager {
 		File dir = null;
 		File prjDir = null;
 		boolean cloneDone = false;
+		Project outdated = null;
 		// a name that is no name of project, as the name of its repository the Marketplace copies, names nothing:
 		// the project keeps its own name
 		boolean projectNamed = StringUtils.normalize(projectName).equals(projectName);
@@ -224,9 +236,7 @@ public class ReferencedProjectManager {
 			}
 		}
 		if (dir != null) {
-			// a Studio, the Eclipse one or an engine that allows the web Studio, never pulls its referenced projects by
-			// itself: the reset to their remote branch would lose the changes made there; the user updates them
-			if (!cloneDone && (force || (parser.isAutoPull() && !Engine.isWebStudioAllowed()))) {
+			if (!cloneDone && update) {
 				synchronized (getLock(dir)) {
 					var lf = lastFetch.get(parser.getProjectName());
 					var now = System.currentTimeMillis();
@@ -239,12 +249,17 @@ public class ReferencedProjectManager {
 					GitUtils.reset(dir, parser.getGitBranch());
 					String newRev = GitUtils.getRev(dir);
 					if (!exRev.equals(newRev)) {
+						outdated = project;
 						project = null;
 					}
 					lastFetch.put(parser.getProjectName(), now + 20000);
 				}
 			}
 			if (project == null) {
+				if (outdated != null && !Engine.isStudioMode()) {
+					Engine.theApp.databaseObjectsManager.keepUnsavedChanges(outdated.getName(), false);
+					Engine.theApp.databaseObjectsManager.clearCache(outdated.getName());
+				}
 				project = Engine.theApp.databaseObjectsManager.importProject(new File(prjDir, "c8oProject.yaml"), false);
 				if (project != null && projectNamed && !projectName.equals(project.getName())) {
 					throw new EngineException("Referenced name is '" + projectName + "' but loaded project is '" + project.getName() + "'");

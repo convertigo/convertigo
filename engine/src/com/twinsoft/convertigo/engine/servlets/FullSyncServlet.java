@@ -85,6 +85,7 @@ import org.codehaus.jettison.json.JSONObject;
 import com.twinsoft.convertigo.beans.connectors.FullSyncConnector;
 import com.twinsoft.convertigo.beans.couchdb.AbstractFullSyncListener;
 import com.twinsoft.convertigo.engine.AuthenticatedSessionManager.Role;
+import com.twinsoft.convertigo.engine.AuthenticationException;
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
@@ -166,7 +167,6 @@ public class FullSyncServlet extends HttpServlet {
 			RequestParser requestParser = new RequestParser(request, fsClient.getPrefix());
 			var isRootRequest = requestParser.isRootRequest();
 			
-			var isUtilsSession = "true".equals(httpSession.getAttribute("__isUtilsSession"));
 			var hasWebAdminRole = Engine.authenticatedSessionManager.hasRole(httpSession, Role.WEB_ADMIN);
 			var hasFullSyncConfigRole = Engine.authenticatedSessionManager.hasRole(httpSession, Role.FULLSYNC_CONFIG);
 			var hasFullSyncViewRole = Engine.authenticatedSessionManager.hasRole(httpSession, Role.FULLSYNC_VIEW);
@@ -174,9 +174,8 @@ public class FullSyncServlet extends HttpServlet {
 			var isFullSyncWriteSession = hasWebAdminRole || hasFullSyncConfigRole;
 			var isUtilsRequest = false;
 			String referer = request.getHeader("Referer");
-			if (isFullSyncAdminSession || isUtilsSession || (referer != null &&  (referer.endsWith("/admin/fs/") || referer.endsWith("/admin/fullsync/") || referer.endsWith("/admin/_utils/") || referer.endsWith("/admin_/_utils/")))) {
+			if (isFullSyncAdminSession || (referer != null &&  (referer.endsWith("/admin/fs/") || referer.endsWith("/admin/fullsync/") || referer.endsWith("/admin/_utils/") || referer.endsWith("/admin_/_utils/")))) {
 				Engine.authenticatedSessionManager.checkRoles(httpSession, Role.WEB_ADMIN, Role.FULLSYNC_CONFIG, Role.FULLSYNC_VIEW);
-				httpSession.setAttribute("__isUtilsSession", "true");
 				isUtilsRequest = !"_all_dbs".equals(requestParser.getSpecial());
 			} else if (!isRootRequest) {
 				Engine.theApp.couchDbManager.checkRequest(requestParser.getPath(), requestParser.getSpecial(), requestParser.getDocId());
@@ -745,17 +744,21 @@ public class FullSyncServlet extends HttpServlet {
 			HttpUtils.terminateNewSession(httpSession);
 		} catch (EngineException e) {
 			String message = e.getMessage();
-			if (message != null && message.contains("anonymous user")) {
+			boolean anonymous = message != null && message.contains("anonymous user");
+			if (anonymous) {
 				Engine.logCouchDbManager.warn("(FullSyncServlet) Failed to process request: " + message + "\n" + debug);
 			} else {
 				Engine.logCouchDbManager.error("(FullSyncServlet) Failed to process request:\n" + debug, e);
 			}
+			response.setStatus(anonymous || e instanceof AuthenticationException
+					? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			HttpUtils.terminateNewSession(httpSession);
 		} catch (Exception e) {
 			if ("ClientAbortException".equals(e.getClass().getSimpleName())) {
 				Engine.logCouchDbManager.info("(FullSyncServlet) Client disconnected:\n" + debug);
 			} else {
 				Engine.logCouchDbManager.error("(FullSyncServlet) Failed to process request:\n" + debug, e);
+				response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			}
 			HttpUtils.terminateNewSession(httpSession);
 		} finally {

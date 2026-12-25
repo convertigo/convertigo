@@ -316,6 +316,46 @@ public class ProjectBundleLifecycleTest {
 		synchronized (lock.get(null)) { return ((Set<?>) deploying.get(null)).contains(name); }
 	}
 
+	@Test public void tellsTheVersionNeededByATooRecentProject() throws Exception {
+		var failure = assertThrows(VersionException.class, () -> install("A", null, "99.0.0.m001").load());
+		assertTrue(failure.getMessage(), failure.getMessage().contains("99.0.0.m001 superior to the current Convertigo version"));
+		// asked by its name, as the list of the projects does for a reference, it stays a missing project
+		assertNull(manager.getOriginalProjectByName("A", false));
+		Engine.theApp.schemaManager = new SchemaManager();
+		var request = (jakarta.servlet.http.HttpServletRequest) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { jakarta.servlet.http.HttpServletRequest.class }, (proxy, method, args) -> "projectName".equals(args[0]) ? "A" : null);
+		assertThrows(VersionException.class, () -> new com.twinsoft.convertigo.engine.admin.services.projects.Reload() {
+			void call() throws Exception { getServiceResult(request, null); }
+		}.call());
+	}
+
+	@Test public void loadsTheNewVersionOfAGitProjectImportedAgain() throws Exception {
+		Engine.theApp.schemaManager = new SchemaManager();
+		var container = EnginePropertiesManager.getProperty(PropertyName.GIT_CONTAINER);
+		EnginePropertiesManager.setProperty(PropertyName.GIT_CONTAINER, folder.newFolder("git").getAbsolutePath());
+		var origin = folder.newFolder("origin", "Lib");
+		try (var git = org.eclipse.jgit.api.Git.init().setDirectory(origin).setInitialBranch("main").call()) {
+			var parser = new ProjectUrlParser("Lib=" + origin + "/.git:branch=main");
+			for (var version : List.of("v1", "v2", "v2", "unreadable", "v3")) {
+				Files.writeString(origin.toPath().resolve("c8oProject.yaml"), version.equals("unreadable") ? "↑convertigo: 8.4.0.m006\n↓Lib [core.Project: \n  - ]["
+						: yaml("Lib", null, "8.4.0.m006").replace("version: fixture", "version: " + version));
+				git.add().addFilepattern(".").call();
+				git.commit().setMessage(version).setAuthor("test", "test@localhost").setCommitter("test", "test@localhost").setSign(false).call();
+				if (version.equals("unreadable")) {
+					assertThrows(EngineException.class, () -> {
+						if (references.importProject(parser, true) == null) throw new EngineException("not loaded");
+					});
+					continue;
+				}
+				var project = references.importProject(parser, true);
+				assertEquals(version, project.getVersion());
+				assertSame(project, manager.getCachedProject("Lib"));
+			}
+		} finally {
+			EnginePropertiesManager.setProperty(PropertyName.GIT_CONTAINER, container);
+		}
+	}
+
 	@Test public void preservesSingleDeploymentRenamePrioritiesAndTraceNormalization() throws Exception {
 		var archive = projects.resolve("Source-1.car");
 		writeArchive(archive, Map.of("Source/c8oProject.yaml", yaml("Source", null, "8.4.0.m006")

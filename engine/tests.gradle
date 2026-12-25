@@ -345,7 +345,8 @@ tasks.register('fullSyncReplicationPolicyTest', JavaExec) {
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
-	args 'com.twinsoft.convertigo.engine.servlets.FullSyncReplicationPolicyTest'
+	args 'com.twinsoft.convertigo.engine.servlets.FullSyncReplicationPolicyTest',
+		'com.twinsoft.convertigo.engine.servlets.FullSyncServletTest'
 }
 
 tasks.register('workspaceLoadingTest', JavaExec) {
