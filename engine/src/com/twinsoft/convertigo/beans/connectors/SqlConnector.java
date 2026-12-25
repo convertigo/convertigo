@@ -96,6 +96,9 @@ public class SqlConnector extends Connector {
 	/** Changes made without auto-commit wait for a COMMIT or a ROLLBACK on this connection. */
 	transient public volatile boolean transactionOpen = false;
 
+	/** The running transaction has changes that wait for the commit of its end. */
+	transient public volatile boolean commitAtEnd = false;
+
 	transient private boolean needReset = false;
 
 	transient private String realJdbcURL = null;
@@ -141,6 +144,7 @@ public class SqlConnector extends Connector {
 		clonedObject.connection = null;
 		clonedObject.runningTransactions = new AtomicInteger();
 		clonedObject.transactionOpen = false;
+		clonedObject.commitAtEnd = false;
 		clonedObject.realJdbcURL = null;
 		clonedObject.overJdbcUrl = null;
 		clonedObject.needReset = false;
@@ -356,6 +360,7 @@ public class SqlConnector extends Connector {
 			}
 			connection = null;
 			transactionOpen = false;
+			commitAtEnd = false;
 			overJdbcUrl = null;
 			needReset = false;
 		}
@@ -386,7 +391,7 @@ public class SqlConnector extends Connector {
 	public PreparedStatement prepareStatement(String sqlQuery, SqlQueryInfos sqlQueryInfos) throws SQLException, ClassNotFoundException, EngineException {
 		PreparedStatement preparedStatement = null;
 		checkNotOfNextTransaction();
-		if (transactionOpen && isClosed()) {
+		if (hasUncommittedChanges() && isClosed()) {
 			throw lostTransaction(null);
 		}
 		if (isClosed() || needReset)
@@ -404,7 +409,7 @@ public class SqlConnector extends Connector {
 			preparedStatement = isCallableStmt ? connection.prepareCall(sqlQuery) : connection.prepareStatement(sqlQuery);
 		}
 		catch (SQLException e) {
-			if (transactionOpen) {
+			if (hasUncommittedChanges()) {
 				throw lostTransaction(e);
 			}
 			//Retry once (the connector's connection may have been closed)
@@ -427,10 +432,16 @@ public class SqlConnector extends Connector {
 		return preparedStatement;
 	}
 
-	/** The next queries of a transaction left open must not go on with another connection, that does not have its changes. */
+	/** Changes that a COMMIT, or the end of the running transaction, has still to commit. */
+	public boolean hasUncommittedChanges() {
+		return transactionOpen || commitAtEnd;
+	}
+
+	/** The next queries of a transaction must not go on with another connection, that does not have its changes. */
 	public EngineException lostTransaction(Exception cause) {
+		var leftOpen = transactionOpen;
 		close();
-		return new EngineException("The SQL transaction left open is over: its changes are rolled back", cause);
+		return new EngineException("The SQL transaction " + (leftOpen ? "left open " : "") + "is over: its changes are rolled back", cause);
 	}
 
 	private void prepareParameters(PreparedStatement preparedStatement, SqlQueryInfos sqlQueryInfos) throws SQLException{ 
