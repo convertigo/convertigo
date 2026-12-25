@@ -145,6 +145,22 @@ Recommended multi-instance example:
                       -Dlog.directory=/workspace/logs/server2" \
         convertigo
 
+## Use a local disk for rebuildable files (8.5+)
+
+When the workspace is on shared or network storage, give each container its
+own local directory for application build folders, Node.js distributions and
+cached copies of project libraries:
+
+```sh
+docker run -d --name C8O -v "$PWD:/workspace" \
+    -e JAVA_OPTS="-Dconvertigo.engine.local_work.directory=/tmp/convertigo-work" \
+    -p 28080:28080 convertigo
+```
+
+Keep this directory outside the shared workspace. The container's Convertigo
+user must be able to write to it. Mount a separate local volume for each
+container if you want to keep those files when you recreate the container.
+
 ## Add custom Java libraries or classes
 
 At each container start, the image copies the contents of these workspace directories into the Convertigo web application before Tomcat starts:

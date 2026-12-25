@@ -55,7 +55,6 @@ import com.twinsoft.convertigo.engine.dbo_explorer.DboExplorerManager;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboGroup;
 import com.twinsoft.convertigo.engine.dbo_explorer.DboParent;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
-import com.twinsoft.convertigo.engine.util.NgxConverter;
 import com.twinsoft.convertigo.engine.util.DocumentationHelper;
 import com.twinsoft.convertigo.engine.util.ExperimentalFeatures;
 import com.twinsoft.convertigo.engine.util.RequiredProjects;
@@ -256,7 +255,7 @@ public class BeansDoc {
 	}
 
 	private void generateNgxComponentsMd(File outputDirectory) throws IOException {
-		var url = ReferencedProjectManager.getTemplateUrl(NgxConverter.NGX_TPL_PROJECT_NAME);
+		var url = ReferencedProjectManager.getTemplateUrl("mobilebuilder_tpl_8_4_0_ngx");
 		var archive = File.createTempFile("convertigoImportFromHttp", ".car");
 		var folder = File.createTempFile("convertigoNgxTemplate", "");
 

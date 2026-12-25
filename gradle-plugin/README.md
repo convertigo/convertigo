@@ -1,4 +1,12 @@
-# Project bundles
+# Project archives
+
+Run `./gradlew car exportDependencies` to write one CAR file per project in
+`build/` by default. `car` exports the current project. `exportDependencies`
+exports each other project loaded by the build. Both tasks accept the same
+archive options. Set the options on both tasks when you need the same settings
+for all the archives.
+
+## Project bundles
 
 The `projectBundle` task builds a ZIP containing project CAR files and a
 `bundle.json` manifest. It uses the same engine exporter as the administration
