@@ -750,7 +750,10 @@ public class FullSyncServlet extends HttpServlet {
 			} else {
 				Engine.logCouchDbManager.error("(FullSyncServlet) Failed to process request:\n" + debug, e);
 			}
-			response.setStatus(anonymous || e instanceof AuthenticationException
+			// Couchbase Lite ends a continuous push on 403, but tries again after 500: the user may be logged in by then
+			String agent = HeaderName.UserAgent.getHeader(request);
+			boolean isCBL = agent != null && agent.startsWith("CouchbaseLite/1.");
+			response.setStatus((anonymous && !isCBL) || e instanceof AuthenticationException
 					? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
 			HttpUtils.terminateNewSession(httpSession);
 		} catch (Exception e) {
