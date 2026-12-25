@@ -142,6 +142,14 @@ public class FullSyncServletTest {
 		assertRefused(403, call("POST", "/db/_bulk_docs", Map.of(), "{\"new_edits\":false,\"docs\":[{\"_id\":\"d\",\"_rev\":\"1-a\"}]}"));
 	}
 
+	@Test public void couchbaseLiteSendsTheWriteOfAnAnonymousSessionAgain() throws Exception {
+		// after 403 it ends a continuous push, after 500 it tries again: the user may be logged in by then
+		for (var agent : List.of("CouchbaseLite/1.4 (Android)", "CouchbaseLite/1.4.4 (iOS)")) {
+			assertRefused(500, call("POST", "/db/_bulk_docs", Map.of("User-Agent", agent), "{\"new_edits\":false,\"docs\":[{\"_id\":\"d\",\"_rev\":\"1-a\"}]}"));
+		}
+		assertRefused(403, call("GET", "/_all_dbs", Map.of("User-Agent", "CouchbaseLite/1.4 (Android)"), null));
+	}
+
 	@Test public void anUnexpectedErrorIsNotASuccess() throws Exception {
 		couch.stop(0);
 		assertRefused(500, call("GET", "/db/_all_docs", Map.of(), null));
