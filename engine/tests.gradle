@@ -692,6 +692,16 @@ tasks.register('hsqldbPoolShutdownTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'hsqldbPoolShutdownTest' }
 
+tasks.register('jdbcConnectionManagerTest', JavaExec) {
+	group = 'verification'
+	description = 'Each database and user of a SQL connector has its own pool, with the capacity of the connector, and few unused pools are kept.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.JdbcConnectionManagerTest'
+}
+tasks.named('check') { dependsOn 'jdbcConnectionManagerTest' }
+
 tasks.register('sqlAbortedTransactionTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a query failing inside a database transaction reports its own error, and a failed transaction does not leave its connection in the failed database transaction (PostgreSQL rule; -Dconvertigo.test.postgresql.url runs it on a real server).'

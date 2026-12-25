@@ -27,17 +27,23 @@ import java.sql.DriverPropertyInfo;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Enumeration;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 
 import javax.naming.NamingException;
+
+import org.apache.commons.codec.digest.DigestUtils;
 
 import com.twinsoft.convertigo.beans.connectors.SqlConnector;
 import com.twinsoft.convertigo.beans.core.Connector;
@@ -68,10 +74,22 @@ public class JdbcConnectionManager implements AbstractManager {
 	private static Method dataSourceGetMaxActive = null;
 	private static Method dataSourceGetNumIdle = null;
 	private static Method dataSourceGetMaxIdle = null;
-	private static Method dataSourceGetUrl = null;
 	private static Method dataSourceGetUsername = null;
 	private static Method dataSourceGetPassword = null;
-	private Map<String, Object> databasePools;
+	/** A connector has a pool for each database and user of its calls. The settings are a digest, that tells no password. */
+	private record PoolKey(String connector, String settings) {}
+
+	private static class PoolUse {
+		private int borrowers = 0;
+		private long last = 0;
+	}
+
+	private Map<PoolKey, Object> databasePools;
+	private final Map<PoolKey, PoolUse> poolUses = new HashMap<>();
+	private long useCount = 0;
+	/** The database of the pools on HSQLDB files: the pool itself tells its URL only once its first connection is over. */
+	private final Map<Object, String> hsqldbFiles = new WeakHashMap<>();
+	private final String digestSalt = UUID.randomUUID().toString();
 	private Set<String> driversLoaded;
 	
 	/** By connector, that takes one connection at a time. */
@@ -111,7 +129,6 @@ public class JdbcConnectionManager implements AbstractManager {
 			dataSourceGetNumActive = dataSourceCls.getMethod("getNumActive");
 			dataSourceGetNumIdle = dataSourceCls.getMethod("getNumIdle");
 			dataSourceGetMaxIdle = dataSourceCls.getMethod("getMaxIdle");
-			dataSourceGetUrl = dataSourceCls.getMethod("getUrl");
 			dataSourceGetUsername = dataSourceCls.getMethod("getUsername");
 			dataSourceGetPassword = dataSourceCls.getMethod("getPassword");
 			Engine.logEngine.info("(JdbcConnectionManager) Init done"); 
@@ -121,35 +138,69 @@ public class JdbcConnectionManager implements AbstractManager {
 	}
 	
 	public void destroy() throws EngineException {
-		Enumeration<String> keysEnum = Collections.enumeration(databasePools.keySet());
-		while(keysEnum.hasMoreElements()) {
-			String poolKey = (String)keysEnum.nextElement();
-			Engine.logEngine.debug("[SqlConnectionManager] Closing datasource '" + poolKey + "'...");
-			shutdownHsqldbFile(poolKey, databasePools.get(poolKey));
-			try {
-				dataSourceClose.invoke(databasePools.get(poolKey));
-				Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + poolKey + "' closed.");
-			} catch (Exception e) {
-				Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + poolKey + "' close failure ! ");
-			}
-			databasePools.remove(poolKey);
+		Map<PoolKey, Object> pools;
+		synchronized (this) {
+			pools = takePools(key -> true);
+			closeHsqldbFiles(pools);
+			databasePools = null;
 		}
-		databasePools = null;
+		pools.forEach(this::closePool);
 	}
-	
+
+	/** Closes the pools of a connector, for all its databases and users. The connections in use are closed at their return. */
 	public void removeDatabasePool(SqlConnector connector) {
-		String poolKey = getKey(connector);
-		if (databasePools.containsKey(poolKey)) {
-			Engine.logEngine.debug("[SqlConnectionManager] Closing datasource '" + poolKey + "'...");
-			shutdownHsqldbFile(poolKey, databasePools.get(poolKey));
-			try {
-				dataSourceClose.invoke(databasePools.get(poolKey));
-				Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + poolKey + "' closed.");
-			} catch (Exception e) {
-				Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + poolKey + "' close failure ! ");
-			}
-			databasePools.remove(poolKey);
+		var name = connector.getQName();
+		Map<PoolKey, Object> pools;
+		synchronized (this) {
+			pools = takePools(key -> key.connector().equals(name));
+			closeHsqldbFiles(pools);
 		}
+		pools.forEach(this::closePool);
+	}
+
+	/** Called with the lock of this manager. */
+	private Map<PoolKey, Object> takePools(Predicate<PoolKey> filter) {
+		var pools = new HashMap<PoolKey, Object>();
+		if (databasePools != null) {
+			databasePools.forEach((key, pool) -> {
+				if (filter.test(key)) {
+					pools.put(key, pool);
+				}
+			});
+			databasePools.keySet().removeAll(pools.keySet());
+			poolUses.entrySet().removeIf(entry -> pools.containsKey(entry.getKey()) && entry.getValue().borrowers == 0);
+		}
+		return pools;
+	}
+
+	private void closePool(PoolKey key, Object pool) {
+		Engine.logEngine.debug("[SqlConnectionManager] Closing datasource '" + key.connector() + "'...");
+		try {
+			dataSourceClose.invoke(pool);
+			Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + key.connector() + "' closed.");
+		} catch (Exception e) {
+			Engine.logEngine.debug("[SqlConnectionManager] Datasource '" + key.connector() + "' close failure ! ");
+		}
+	}
+
+	/**
+	 * Closes the pools on HSQLDB files, and removes them from these ones. Called with the lock of this manager: no other
+	 * pool opens the files until they are released.
+	 */
+	private void closeHsqldbFiles(Map<PoolKey, Object> pools) {
+		var shutDown = new HashSet<String>();
+		pools.entrySet().removeIf(entry -> {
+			var url = hsqldbFiles.get(entry.getValue());
+			if (url == null) {
+				return false;
+			}
+			// once: it would open the database again, and not every user may shut it down
+			if (!shutDown.contains(url) && shutdownHsqldbFile(entry.getKey().connector(), url, entry.getValue())) {
+				shutDown.add(url);
+			}
+			closePool(entry.getKey(), entry.getValue());
+			return true;
+		});
 	}
 
 	/**
@@ -157,12 +208,8 @@ public class JdbcConnectionManager implements AbstractManager {
 	 * transactions, and its files must be released before a new version of the project replaces them.
 	 * ifexists: a database whose files are already gone is not created again.
 	 */
-	private void shutdownHsqldbFile(String poolKey, Object pool) {
+	private boolean shutdownHsqldbFile(String poolKey, String jdbcURL, Object pool) {
 		try {
-			String jdbcURL = (String) dataSourceGetUrl.invoke(pool);
-			if (jdbcURL == null || !jdbcURL.startsWith("jdbc:hsqldb:file:")) {
-				return;
-			}
 			String user = (String) dataSourceGetUsername.invoke(pool);
 			String url = jdbcURL + ";ifexists=true";
 			try (Connection connection = user == null || user.isEmpty() ? DriverManager.getConnection(url)
@@ -171,8 +218,10 @@ public class JdbcConnectionManager implements AbstractManager {
 				statement.execute("SHUTDOWN");
 			}
 			Engine.logEngine.debug("[SqlConnectionManager] HSQLDB database of '" + poolKey + "' shut down.");
+			return true;
 		} catch (Exception e) {
 			Engine.logEngine.debug("[SqlConnectionManager] HSQLDB database of '" + poolKey + "' not shut down: " + e.getMessage());
+			return false;
 		}
 	}
 
@@ -191,7 +240,7 @@ public class JdbcConnectionManager implements AbstractManager {
 		}
 	}
 
-	private Object addDatabasePool(SqlConnector connector) throws Exception {
+	private Object addDatabasePool(SqlConnector connector, PoolKey key) throws Exception {
 		Engine.logEngine.debug("(JdbcConnectionManager) Creating a new pool");
 		
 		Object pool = dataSourceCls.getConstructor().newInstance();
@@ -200,8 +249,7 @@ public class JdbcConnectionManager implements AbstractManager {
 		dataSourceSetDriverClassLoader.invoke(pool, cl);
 		dataSourceSetDriverClassName.invoke(pool, connector.getJdbcDriverClassName());
 		
-		String jdbcURL = connector.getRealJdbcURL();
-		Engine.logEngine.debug("(JdbcConnectionManager) JDBC URL: " + jdbcURL);
+		String jdbcURL = connector.getRealJdbcURL(); // logged by the connector
 		dataSourceSetUrl.invoke(pool, jdbcURL);
 
 		String user = connector.getRealJdbcUserName();
@@ -212,7 +260,7 @@ public class JdbcConnectionManager implements AbstractManager {
 		dataSourceSetPassword.invoke(pool, password);
 
 		// A live context can keep its connection, so preserve the historical capacity of eight.
-		int maxConnections = Math.max(8, connector.getJdbcMaxConnection());
+		int maxConnections = getMaxConnections(connector);
 		Engine.logEngine.debug("(JdbcConnectionManager) maxConnections: " + maxConnections);
 		dataSourceSetMaxActive.invoke(pool, maxConnections);
 		dataSourceSetMaxIdle.invoke(pool, maxConnections);
@@ -275,25 +323,92 @@ public class JdbcConnectionManager implements AbstractManager {
 		
 		dataSourceSetNumTestsPerEvictionRun.invoke(pool, 3);
 		
-		databasePools.put(getKey(connector), pool);
+		if (jdbcURL.startsWith("jdbc:hsqldb:file:")) {
+			hsqldbFiles.put(pool, jdbcURL);
+		}
+		databasePools.put(key, pool);
 		Engine.logEngine.debug("(JdbcConnectionManager) Pool added");
 
 		return pool;
 	}
 
-	private synchronized Object getDatabasePool (SqlConnector connector) throws Exception {
-		if (databasePools.containsKey(getKey(connector))) {
-			Engine.logEngine.debug("(JdbcConnectionManager) getDatabasePool() returning existing pool");
-			return databasePools.get(getKey(connector));
+	private static int getMaxConnections(SqlConnector connector) {
+		return Math.max(8, connector.getJdbcMaxConnection());
+	}
+
+	/** The pool of the database and of the user of this connector, in use until releasePool. */
+	private Object usePool(SqlConnector connector, PoolKey key) throws Exception {
+		Object pool;
+		Map<PoolKey, Object> unused = Map.of();
+		synchronized (this) {
+			pool = databasePools.get(key);
+			var isNew = pool == null;
+			Engine.logEngine.debug("(JdbcConnectionManager) returning " + (isNew ? "new" : "existing") + " pool");
+			if (isNew) {
+				pool = addDatabasePool(connector, key);
+			}
+			var use = poolUses.computeIfAbsent(key, k -> new PoolUse());
+			use.borrowers++;
+			use.last = ++useCount;
+			if (isNew) {
+				unused = takeUnusedPools(key.connector(), getMaxConnections(connector));
+			}
 		}
-		else {
-			Engine.logEngine.debug("(JdbcConnectionManager) getDatabasePool() returning new pool");
-			return addDatabasePool(connector);
+		unused.forEach(this::closePool);
+		return pool;
+	}
+
+	private synchronized void releasePool(PoolKey key) {
+		var use = poolUses.get(key);
+		use.borrowers--;
+		if (use.borrowers == 0 && (databasePools == null || !databasePools.containsKey(key))) {
+			poolUses.remove(key);
 		}
 	}
-	
-	private String getKey (SqlConnector connector) {
-		return connector.getQName();
+
+	/**
+	 * A connector whose calls use many databases keeps as many unused pools as a pool has connections, the last used
+	 * ones. A pool with a connection in use, or that is about to give one, stays open.
+	 */
+	private Map<PoolKey, Object> takeUnusedPools(String connector, int max) {
+		var keys = new ArrayList<PoolKey>();
+		databasePools.forEach((key, pool) -> {
+			if (key.connector().equals(connector) && poolUses.get(key).borrowers == 0 && !hasConnectionInUse(pool)) {
+				keys.add(key);
+			}
+		});
+		if (keys.size() <= max) {
+			return Map.of();
+		}
+		keys.sort(Comparator.comparingLong(key -> poolUses.get(key).last));
+		var unused = new HashMap<PoolKey, Object>();
+		for (var key : keys.subList(0, keys.size() - max)) {
+			unused.put(key, databasePools.remove(key));
+			poolUses.remove(key);
+		}
+		// the files that another pool still uses stay open
+		var used = new HashSet<String>();
+		for (var pool : databasePools.values()) {
+			used.add(hsqldbFiles.get(pool));
+		}
+		var files = new HashMap<>(unused);
+		files.values().removeIf(pool -> hsqldbFiles.get(pool) == null || used.contains(hsqldbFiles.get(pool)));
+		unused.keySet().removeAll(files.keySet());
+		closeHsqldbFiles(files);
+		return unused;
+	}
+
+	private static boolean hasConnectionInUse(Object pool) {
+		try {
+			return (Integer) dataSourceGetNumActive.invoke(pool) > 0;
+		} catch (Exception e) {
+			return true;
+		}
+	}
+
+	private PoolKey getKey(SqlConnector connector) {
+		return new PoolKey(connector.getQName(), DigestUtils.sha256Hex(String.join("\n", digestSalt, connector.getRealJdbcURL(),
+				String.valueOf(connector.getRealJdbcUserName()), String.valueOf(connector.getRealJdbcUserPassword()))));
 	}
 	
 	/** A thread that takes a connection from a pool, and waits for it when all of them are in use. */
@@ -400,19 +515,23 @@ public class JdbcConnectionManager implements AbstractManager {
 				Engine.logEngine.debug("(JdbcConnectionManager) getConnection for "
 						+ connector.getProject().getName() + "." + connector.getName());
 
-				Object pool = getDatabasePool(connector);
-				Engine.logEngine.debug("(JdbcConnectionManager) pool = " + pool);
-				Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
-				Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
+				var key = getKey(connector);
+				Object pool = usePool(connector, key);
+				try {
+					Engine.logEngine.debug("(JdbcConnectionManager) pool = " + pool);
+					Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
+					Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
 
-				connection = borrowConnection(connector, pool);
-				Engine.logEngine.debug("(JdbcConnectionManager) pooled connection = " + connection);
-				Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
-				Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
+					connection = borrowConnection(connector, pool);
+					Engine.logEngine.debug("(JdbcConnectionManager) pooled connection = " + connection);
+					Engine.logEngine.debug("(JdbcConnectionManager)    active connection(s): " + dataSourceGetNumActive.invoke(pool) + "/" + dataSourceGetMaxActive.invoke(pool));
+					Engine.logEngine.debug("(JdbcConnectionManager)    idle connection(s):   " + dataSourceGetNumIdle.invoke(pool) + "/" + dataSourceGetMaxIdle.invoke(pool));
+				} finally {
+					releasePool(key);
+				}
 			} else {
 
-				String jdbcURL = connector.getRealJdbcURL();
-				Engine.logEngine.debug("(JdbcConnectionManager) JDBC URL: " + jdbcURL);
+				String jdbcURL = connector.getRealJdbcURL(); // logged by the connector
 				String user = connector.getRealJdbcUserName();
 				Engine.logEngine.debug("(JdbcConnectionManager) User: " + user);
 				String password = connector.getRealJdbcUserPassword();

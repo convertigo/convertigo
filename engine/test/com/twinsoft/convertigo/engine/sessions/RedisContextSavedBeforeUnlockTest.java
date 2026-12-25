@@ -1268,9 +1268,7 @@ public class RedisContextSavedBeforeUnlockTest {
 
 		@Override public void prepareForTransaction(Context context) {
 			// no license in the tests
-			if (url != null && !url.equals(getOverJdbcURL())) {
-				setOverJdbcURL(url);
-			}
+			setCallJdbcURL(url);
 		}
 
 		@Override public PreparedStatement prepareStatement(String query, SqlTransaction.SqlQueryInfos infos)
@@ -2127,6 +2125,122 @@ public class RedisContextSavedBeforeUnlockTest {
 	@Test(timeout = 60000) public void theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommitWithoutRedis() throws Exception {
 		tomcatStore();
 		theChangeOfTheConnectionStringOnlyLosesWhatWaitsForItsCommit();
+	}
+
+	/** One call for each transaction, with this connection string, or none. */
+	private void calls(String url, String... transactions) throws Exception {
+		LateConnector.url = url;
+		for (var transaction : transactions) {
+			call("own", false, transaction);
+		}
+	}
+
+	private void aCallUsesTheDatabaseOfItsOwnConnectionString() throws Exception {
+		manualCommitProject();
+		var connector = (SqlConnector) sqlProject.getConnectorByName("db");
+		connector.setJdbcDriverClassName(CutDriver.class.getName());
+		connector.setJdbcURL(SQL_URL);
+		connector.setSystemTablesQuery("SELECT TOP 1 * FROM INFORMATION_SCHEMA.SYSTEM_TABLES");
+		sqlTransaction("read", "SELECT * FROM T", SqlTransaction.AUTOCOMMIT_OFF);
+		var other = "jdbc:hsqldb:mem:ownstring";
+		var user = new Properties();
+		user.setProperty("user", "sa");
+		var database = new JDBCDriver().connect(other, user);
+		try {
+			sql(database, "CREATE TABLE T (N INTEGER)");
+			sql(database, "SET DATABASE TRANSACTION CONTROL MVCC");
+			int declared = 0, others = 0;
+			for (var before : List.of("insertEach", "insertEnd", "read")) {
+				for (var next : List.of("insertEach", "insertEnd")) {
+					// the declared string, in the same context
+					calls(other, before);
+					others += before.equals("read") ? 0 : 1;
+					calls(SQL_URL, next, next);
+					declared += 2;
+					assertEquals(before + ", " + next, declared, count("T"));
+					// no string, in another context, then in another one that had its connection before
+					for (var context : List.of("new-" + before + next, "kept")) {
+						for (var none : new String[] {null, ""}) {
+							calls(other, before);
+							others += before.equals("read") ? 0 : 1;
+							LateConnector.url = none;
+							call(context, false, next);
+							assertEquals(context, ++declared, count("T"));
+							assertEquals(context, others, count(database, "T"));
+						}
+					}
+				}
+			}
+			// a sequence gives the string to its first call only
+			for (var mode : List.of("insertEach", "insertEnd", "insert")) {
+				incr("sequence", false, Map.of(), requester -> {
+					for (int i = 0; i < 3; i++) {
+						LateConnector.url = i == 0 ? other : null;
+						transaction(requester, i == 2 ? mode.equals("insert") ? "commit" : "read" : mode);
+					}
+				}, null);
+				others += 2;
+				assertEquals(mode, declared, count("T"));
+				assertEquals(mode, others, count(database, "T"));
+			}
+			// so do the calls that go on with what is left open
+			calls(other, "insert");
+			calls(null, "read", "insert", "commit");
+			others += 2;
+			calls(other, "insert");
+			calls(null, "rollback");
+			calls(SQL_URL, "insertEach");
+			declared++;
+			assertEquals(declared, count("T"));
+			assertEquals(others, count(database, "T"));
+			// another string while changes wait for their commit: their loss is told, then the next call goes to its database
+			calls(other, "insert");
+			var lost = assertThrows(RuntimeException.class, () -> calls(SQL_URL, "insertEach"));
+			var text = new java.io.StringWriter();
+			lost.printStackTrace(new java.io.PrintWriter(text));
+			assertTrue(text.toString(), text.toString().contains("its changes are rolled back"));
+			calls(SQL_URL, "insertEach");
+			assertEquals(++declared, count("T"));
+			assertEquals(others, count(database, "T"));
+			// a cut before or during a query: it goes on with another connection to the same database
+			CutDriver.errorAtUse = () -> new SQLNonTransientConnectionException("cut", "08000");
+			for (var next : List.of("insertEach", "insertEnd", "insert")) {
+				for (var url : List.of(other, SQL_URL)) {
+					for (var during : List.of(false, true)) {
+						calls(url, "insertEach");
+						if (during) {
+							CutDriver.cutBefore = "INSERT INTO T VALUES (1)";
+						} else {
+							CutDriver.cut();
+						}
+						calls(url, next);
+						if (next.equals("insert")) {
+							calls(url, "commit");
+						}
+						others += url.equals(other) ? 2 : 0;
+						declared += url.equals(other) ? 0 : 2;
+						assertEquals(next + ", " + url + ", " + during, declared, count("T"));
+						assertEquals(next + ", " + url + ", " + during, others, count(database, "T"));
+					}
+				}
+			}
+		} finally {
+			sql(database, "SHUTDOWN");
+			LateConnector.url = null;
+			CutDriver.errorAtUse = null;
+			CutDriver.cutBefore = null;
+			CutDriver.cut.clear();
+			CutDriver.open.clear();
+		}
+	}
+
+	@Test(timeout = 60000) public void aCallUsesTheDatabaseOfItsOwnConnectionStringWithRedis() throws Exception {
+		aCallUsesTheDatabaseOfItsOwnConnectionString();
+	}
+
+	@Test(timeout = 60000) public void aCallUsesTheDatabaseOfItsOwnConnectionStringWithoutRedis() throws Exception {
+		tomcatStore();
+		aCallUsesTheDatabaseOfItsOwnConnectionString();
 	}
 
 	@Test public void theReadsLeaveNothingToCommit() throws Exception {
