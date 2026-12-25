@@ -101,6 +101,9 @@ public class SqlConnector extends Connector {
 	/** The running transaction has changes that wait for the commit of its end. */
 	transient public volatile boolean commitAtEnd = false;
 
+	/** What waits for its commit has only read: another connection loses nothing. */
+	transient public volatile boolean onlyReads = false;
+
 	transient private boolean needReset = false;
 
 	transient private String realJdbcURL = null;
@@ -388,8 +391,13 @@ public class SqlConnector extends Connector {
 	public PreparedStatement prepareStatement(String sqlQuery, SqlQueryInfos sqlQueryInfos) throws SQLException, ClassNotFoundException, EngineException {
 		PreparedStatement preparedStatement = null;
 		checkNotOfNextTransaction();
-		if (hasUncommittedChanges() && isClosed()) {
-			throw lostTransaction(null);
+		if (hasUncommittedChanges()) {
+			if (needReset && !onlyReads) {
+				throw lostTransaction(new EngineException("The connection string or another setting of the connection has changed"));
+			}
+			if (isClosed()) {
+				throw lostTransaction(null);
+			}
 		}
 		if (isClosed() || needReset)
 			open();

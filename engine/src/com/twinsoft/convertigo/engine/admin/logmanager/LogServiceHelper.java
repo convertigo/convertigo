@@ -111,8 +111,6 @@ public class LogServiceHelper {
 		logmanagerCleaner.start();
 	}
 	
-	private static final DateFormat date_format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS");
-	
 	public static void aliveAdminInstance(HttpServletRequest request) {
 		String instance = ServiceUtils.getAdminInstance(request);
 		if (StringUtils.isNotBlank(instance)) {
@@ -182,6 +180,7 @@ public class LogServiceHelper {
 			parameters = LogManagerParameter.values();
 		}
 
+		DateFormat date_format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS"); // not shared: it is not thread safe
 		for (LogManagerParameter parameter : parameters) {
 			try {
 				String sParameter = request.getParameter(parameter.name());

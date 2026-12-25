@@ -24,7 +24,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.file.NoSuchFileException;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -53,7 +52,6 @@ import com.twinsoft.convertigo.engine.admin.services.ServiceException;
 public class LogManager implements Closeable {
 	private static final Date date_first = new Date(0);
 	public static final Date date_last = new Date(Long.MAX_VALUE);
-	public static final DateFormat date_format = new SimpleDateFormat(" yyyy-MM-dd HH:mm:ss,SSS ");
 	private static final int date_format_offset = 31;
 	private static final long filter_timeout = 1000;
 	
@@ -138,6 +136,13 @@ public class LogManager implements Closeable {
 		}
 	}
 	
+	/** @return a new format of the dates of the log lines, as a DateFormat is not thread safe */
+	public static DateFormat newDateFormat() {
+		DateFormat date_format = new SimpleDateFormat(" yyyy-MM-dd HH:mm:ss,SSS ");
+		date_format.setLenient(false); // see #1567, date_format need to be strict
+		return date_format;
+	}
+	
 	public JSONArray waitForLines(long timeoutMillis) throws IOException {
 		JSONArray lines;
 		try {
@@ -166,10 +171,8 @@ public class LogManager implements Closeable {
 			js_context = js_factory.enterContext();
 		}
 		try {
-			if (need_renew) {
+			if (need_renew || !bContinue) {
 				renew();
-			} else if (!bContinue) {
-				reset();
 			}
 			
 			StringBuffer sb = candidate != null ? ((StringBuffer) candidate.get(4)) : null;
@@ -360,25 +363,9 @@ public class LogManager implements Closeable {
 		if (is != null) {
 			is.close();
 		}
+		is = new TemporalInputStream(new File(Engine.LOG_PATH), Engine.LOG_ENGINE_NAME, newDateFormat(), date_format_offset, date_start, date_end, EnginePropertiesManager.getProperty(PropertyName.LOG4J_APPENDER_CEMSAPPENDER_ENCODING));
+		br = new BufferedReader(new InputStreamReader(is, EnginePropertiesManager.getProperty(PropertyName.LOG4J_APPENDER_CEMSAPPENDER_ENCODING)));
 		need_renew = false;
-		is = new TemporalInputStream(new File(Engine.LOG_PATH), Engine.LOG_ENGINE_NAME, date_format, date_format_offset, date_start, date_end, EnginePropertiesManager.getProperty(PropertyName.LOG4J_APPENDER_CEMSAPPENDER_ENCODING));
-		br = new BufferedReader(new InputStreamReader(is, EnginePropertiesManager.getProperty(PropertyName.LOG4J_APPENDER_CEMSAPPENDER_ENCODING)));
-		has_more_results = true;
-		candidate = null;
-		line = null;
-	}
-	
-	private void reset() throws IOException {
-		if (br != null) {
-			br.close();
-		}
-		try {
-			is.reset();
-		} catch (NoSuchFileException e) {
-			renew();
-			return;
-		}
-		br = new BufferedReader(new InputStreamReader(is, EnginePropertiesManager.getProperty(PropertyName.LOG4J_APPENDER_CEMSAPPENDER_ENCODING)));
 		has_more_results = true;
 		candidate = null;
 		line = null;
