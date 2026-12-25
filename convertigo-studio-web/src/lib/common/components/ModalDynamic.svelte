@@ -23,8 +23,6 @@
 	export async function open(p) {
 		// the focus comes back there once the dialog is closed
 		opener = document.activeElement;
-		p?.currentTarget?.blur?.();
-		p?.event?.currentTarget?.blur?.();
 		params = p;
 		// the answer of a previous opening must not be the one of this opening when it is closed without one
 		result = undefined;

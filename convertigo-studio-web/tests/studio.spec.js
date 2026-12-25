@@ -3897,6 +3897,26 @@ test('admin dialogs have a name and give the focus back once closed', async ({ p
 	}
 });
 
+test('an admin dialog closed before it takes the focus leaves it on its button', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.goto('/admin/symbols/');
+	const opener = page.getByRole('button', { name: 'Add a new global symbol', exact: true });
+	await expect(opener).toBeEnabled();
+	await opener.focus();
+	// the dialog takes the focus at the next frame, which comes after the Escape here
+	await page.evaluate(() => {
+		window.requestAnimationFrame = () => 0;
+	});
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: 'Add Symbol' });
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(opener).toBeFocused();
+});
+
 test('the pages of the console have a title', async ({ page }) => {
 	await mockStudioServices(page);
 	for (const [path, title] of [
