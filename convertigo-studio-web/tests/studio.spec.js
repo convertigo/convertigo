@@ -1921,6 +1921,8 @@ test('admin scrolls again once its dialogs are closed, in any order', async ({ p
 	};
 	await open();
 	expect(await overflow()).toBe('hidden');
+	// the dialog listens to the keys once it has the focus
+	await expect(dialog.locator(':focus')).toHaveCount(1);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 	await expect.poll(overflow).toBe('');
