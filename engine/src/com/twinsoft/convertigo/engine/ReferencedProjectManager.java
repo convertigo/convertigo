@@ -170,6 +170,7 @@ public class ReferencedProjectManager {
 		File dir = null;
 		File prjDir = null;
 		boolean cloneDone = false;
+		Project outdated = null;
 		// a name that is no name of project, as the name of its repository the Marketplace copies, names nothing:
 		// the project keeps its own name
 		boolean projectNamed = StringUtils.normalize(projectName).equals(projectName);
@@ -236,12 +237,16 @@ public class ReferencedProjectManager {
 					GitUtils.reset(dir, parser.getGitBranch());
 					String newRev = GitUtils.getRev(dir);
 					if (!exRev.equals(newRev)) {
+						outdated = project;
 						project = null;
 					}
 					lastFetch.put(parser.getProjectName(), now + 20000);
 				}
 			}
 			if (project == null) {
+				if (outdated != null && !Engine.isStudioMode()) {
+					Engine.theApp.databaseObjectsManager.clearCache(outdated.getName());
+				}
 				project = Engine.theApp.databaseObjectsManager.importProject(new File(prjDir, "c8oProject.yaml"), false);
 				if (project != null && projectNamed && !projectName.equals(project.getName())) {
 					throw new EngineException("Referenced name is '" + projectName + "' but loaded project is '" + project.getName() + "'");
