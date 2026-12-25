@@ -6947,6 +6947,82 @@ test('a bound property shows its reference in its field, which changes it as the
 	await expect(field).toHaveValue('@page.note');
 });
 
+for (const { kind, held, next } of [
+	{ kind: 'reference', held: '@page.note', next: '@page.reason' },
+	{ kind: 'expression', held: 'page.total > 3', next: '' }
+]) {
+	test(`the field of a bound property stays when its ${kind} is typed again before the engine answers`, async ({
+		page
+	}) => {
+		/** @type {URLSearchParams[]} */
+		const propertyUpdates = [];
+		await mockStudioServices(page, { propertyUpdates, flowPicker: true });
+		const expression = JSON.stringify({ mode: 'expression', expression: held });
+		const setAsked = Promise.withResolvers();
+		const setAnswer = Promise.withResolvers();
+		const readAsked = Promise.withResolvers();
+		const readAnswer = Promise.withResolvers();
+		await page.route('**/admin/services/studio.properties.Set', async (route) => {
+			setAsked.resolve(undefined);
+			await setAnswer.promise;
+			await route.fallback();
+		});
+		await page.route('**/admin/services/studio.properties.Get', async (route) => {
+			if (propertyUpdates.length) {
+				readAsked.resolve(undefined);
+				await readAnswer.promise;
+			}
+			// the last value set, a reference as the engine writes it
+			const [set] = JSON.parse(propertyUpdates.at(-1)?.get('props') ?? '[]');
+			const value = set?.value ?? (kind === 'reference' ? held : expression);
+			const response = flowPropertiesResponse();
+			Object.assign(
+				response.properties.text,
+				value.startsWith('@page.')
+					? {
+							value: JSON.stringify({
+								mode: 'source',
+								source: { category: 'local', name: value.slice(6), scopeId: 'home' },
+								path: []
+							}),
+							valueText: value
+						}
+					: { value }
+			);
+			await route.fulfill({ json: response });
+		});
+		await page.goto('/studio/');
+		await expandTreeNode(page, projectName);
+		await expandTreeNode(page, flowEngineId);
+		await selectTreeNode(page, frontendBuilderId);
+		await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+		const field = page
+			.locator('.studio-properties__field')
+			.filter({ hasText: 'TEXT' })
+			.getByRole('textbox');
+		await expect(field).toHaveValue(held);
+		await field.fill(next);
+		await field.press('Enter');
+		await setAsked.promise;
+		await field.press('ControlOrMeta+a');
+		await field.pressSequentially(held);
+		await expect(field).toHaveValue(held);
+		setAnswer.resolve(undefined);
+		await readAsked.promise;
+		await expect(field).toHaveValue(held);
+		await expect(field).toBeFocused();
+		readAnswer.resolve(undefined);
+		await expect(page.locator('.studio-properties__body--loading')).toHaveCount(0);
+		await field.press('Enter');
+		await expect
+			.poll(() => JSON.parse(propertyUpdates.at(-1)?.get('props') ?? '[]')[0]?.value)
+			.toBe(kind === 'reference' ? held : expression);
+		await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+		await expect(field).toHaveValue(held);
+		await expect(field).toBeFocused();
+	});
+}
+
 test('a property written as an expression shows it in its field, which changes it', async ({
 	page
 }) => {

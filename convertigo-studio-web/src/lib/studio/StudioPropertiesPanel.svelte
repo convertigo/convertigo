@@ -492,11 +492,41 @@
 	}
 
 	/**
+	 * the expression typed last in a field, which stays in it once another value typed before is applied
+	 * @type {{ id: string, name: string, value: any } | undefined}
+	 */
+	let typedExpression;
+
+	/**
+	 * @param {any} row
+	 * @param {any} text
+	 */
+	function setFlowBindingExpression(row, text) {
+		const value =
+			text === flowBindingExpression(row.originalValue)
+				? row.originalValue
+				: flowExpressionBinding(text);
+		typedExpression = { id, name: row.name, value };
+		row.value = value;
+	}
+
+	/** @param {any} row */
+	function isTypedExpression(row) {
+		return (
+			typedExpression?.id === id &&
+			typedExpression.name === row?.name &&
+			typedExpression.value === row?.value &&
+			flowBindingExpression(row?.value) != null
+		);
+	}
+
+	/**
 	 * a property written as an expression of one line shows it in its field, which changes it, for as long as it is one,
 	 * a reference or is emptied
 	 * @param {any} row
 	 */
 	function isExpressionFlowBinding(row) {
+		if (isTypedExpression(row)) return true;
 		return (
 			/^.+$/.test(flowBindingExpression(row?.originalValue) ?? '') &&
 			(flowBindingExpression(row?.value) != null ||
@@ -549,8 +579,9 @@
 	 */
 	function setFlowBindingLiteralValue(row, value) {
 		const binding = flowLiteralBinding(row?.value) ?? {};
-		// the reference shown, or a text written as one (@anna), typed again is no change
-		if (isTypedReference(value) && value === flowBindingOriginalLiteralValue(row)) {
+		// the reference shown, or a text written as one (@anna), typed again is no change, unless another value
+		// is being applied, which replaces it
+		if (!saving && isTypedReference(value) && value === flowBindingOriginalLiteralValue(row)) {
 			row.value = row.originalValue;
 			return;
 		}
@@ -1531,11 +1562,7 @@
 															() =>
 																flowBindingExpression(row.value) ??
 																(isTypedReference(row.value) ? row.value : ''),
-															(nextValue) =>
-																(row.value =
-																	nextValue === flowBindingExpression(row.originalValue)
-																		? row.originalValue
-																		: flowExpressionBinding(nextValue))
+															(nextValue) => setFlowBindingExpression(row, nextValue)
 														}
 														originalValue={flowBindingExpression(row.originalValue)}
 														style="font-family: var(--font-mono, monospace)"
