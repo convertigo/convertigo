@@ -38,9 +38,12 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
@@ -133,6 +136,10 @@ public class ContextManager extends AbstractRunnableManager {
 	}
 	private final Object contextCreationMutex = new Object();
 	private final ConcurrentHashMap<String, ContextLockEntry> contextLocks = new ConcurrentHashMap<>();
+	/** Shared by the changes of the context store, exclusive for the release of the locks at the stop. */
+	private final ReentrantReadWriteLock storeWrites = new ReentrantReadWriteLock();
+	private boolean locksReleased;
+	private static final int STOP_WAIT_SECONDS = 5;
 	private transient RTopic abortTopic;
 	private transient int abortTopicListenerId = -1;
 	private transient RTopic removeAllTopic;
@@ -142,6 +149,14 @@ public class ContextManager extends AbstractRunnableManager {
 	private static final class ContextLockEntry {
 		final ReentrantLock lock = new ReentrantLock();
 		final AtomicInteger refs = new AtomicInteger();
+		/** The last lock taken in Redis for this context, and its thread. */
+		volatile RLock redisLock;
+		volatile long redisLockThread;
+
+		void lockedInRedis(RLock redisLock) {
+			redisLockThread = Thread.currentThread().getId();
+			this.redisLock = redisLock;
+		}
 	}
 
 	private record RetainedContextLock(ContextLockEntry entry, boolean firstReference) {
@@ -461,6 +476,7 @@ public class ContextManager extends AbstractRunnableManager {
 			return;
 		}
 		contextStore = new RedisContextStore(RedisClients.getConfiguration());
+		RedisClients.beforeShutdown(this::releaseRedisLocks);
 		Engine.logContextManager.info("(ContextManager) Using Redis context store");
 		initAbortListener();
 		initRemoveAllListener();
@@ -822,6 +838,53 @@ public class ContextManager extends AbstractRunnableManager {
 		}
 	}
 
+	/** Every change of the context store goes through here: none is written once the locks are released for the stop. */
+	private void writeStore(Consumer<ContextStore> write) {
+		storeWrites.readLock().lock();
+		try {
+			if (!locksReleased) {
+				write.accept(contextStore);
+			}
+		} finally {
+			storeWrites.readLock().unlock();
+		}
+	}
+
+	/**
+	 * At the stop of the JVM: the requests still running stop with it, and nobody would release the locks of their
+	 * contexts, that the next requests, on the other instances, would wait for until they expire. What these requests
+	 * would still write is given up, it would replace what the next ones do.
+	 */
+	public void releaseRedisLocks() {
+		try {
+			if (!storeWrites.writeLock().tryLock(STOP_WAIT_SECONDS, TimeUnit.SECONDS)) {
+				// a context is still being written: the locks will expire
+				return;
+			}
+			try {
+				locksReleased = true;
+			} finally {
+				storeWrites.writeLock().unlock();
+			}
+			long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(STOP_WAIT_SECONDS);
+			for (var entry : contextLocks.values()) {
+				var redisLock = entry.redisLock;
+				while (redisLock != null && System.nanoTime() < end && redisLock.isHeldByThread(entry.redisLockThread)) {
+					try {
+						redisLock.unlockAsync(entry.redisLockThread).toCompletableFuture().get(1, TimeUnit.SECONDS);
+					} catch (IllegalMonitorStateException | ExecutionException e) {
+						if (!(e instanceof IllegalMonitorStateException || e.getCause() instanceof IllegalMonitorStateException)) {
+							throw e;
+						}
+						// its request released it meanwhile
+					}
+				}
+			}
+		} catch (Exception e) {
+			Engine.logContextManager.debug("(ContextManager) Failed to release the locks of the contexts, they will expire", e);
+		}
+	}
+
 	public AutoCloseable lockContext(Context context) {
 		if (context == null) {
 			return lockContext((String) null);
@@ -865,6 +928,7 @@ public class ContextManager extends AbstractRunnableManager {
 				String lockKey = cfg.getContextKeyPrefix() + REDIS_CONTEXT_LOCK_PREFIX + contextID;
 				redisLock = RedisClients.getClient().getLock(lockKey);
 				redisLock.lock();
+				entry.lockedInRedis(redisLock);
 			} catch (Exception e) {
 				if (RedisHealth.isNotAnswering(e)) {
 					entry.lock.unlock();
@@ -975,6 +1039,7 @@ public class ContextManager extends AbstractRunnableManager {
 					}
 					return null;
 				}
+				entry.lockedInRedis(redisLock);
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				try {
@@ -1044,7 +1109,7 @@ public class ContextManager extends AbstractRunnableManager {
 			return;
 		}
 		try {
-			contextStore.delete(contextID);
+			writeStore(store -> store.delete(contextID));
 		} catch (Exception e) {
 			Engine.logContextManager.debug("(ContextManager) Failed to delete context from store " + contextID, e);
 		}
@@ -1438,7 +1503,7 @@ public class ContextManager extends AbstractRunnableManager {
 			return;
 		}
 		long lastAccessTime = context.lastAccessTime;
-		contextStore.save(context, ttlSeconds);
+		writeStore(store -> store.save(context, ttlSeconds));
 		context.storedAccessTime = lastAccessTime;
 	}
 
@@ -1488,7 +1553,7 @@ public class ContextManager extends AbstractRunnableManager {
 			if (context != null) {
 				remove(context);
 			} else if (contextStore != null && !isLocalOnlyContextId(contextID)) {
-				contextStore.delete(contextID);
+				writeStore(store -> store.delete(contextID));
 			}
 		} catch (Exception e) {
 			Engine.logContextManager.warn("Failed to remove context " + contextID, e);
@@ -1509,7 +1574,7 @@ public class ContextManager extends AbstractRunnableManager {
 				if (context != null) {
 					remove(context);
 				} else if (contextStore != null && !isLocalOnlyContextId(contextID)) {
-					contextStore.delete(contextID);
+					writeStore(store -> store.delete(contextID));
 				}
 				return true;
 			}
@@ -1575,7 +1640,7 @@ public class ContextManager extends AbstractRunnableManager {
 					if (context != null) {
 						remove(context);
 					} else if (contextStore != null && !isLocalOnlyContextId(cid)) {
-						contextStore.delete(cid);
+						writeStore(store -> store.delete(cid));
 					}
 				} catch (Exception ignore) {
 					// ignore
@@ -1698,7 +1763,7 @@ public class ContextManager extends AbstractRunnableManager {
 				contexts.remove(contextID, context);
 				boolean detached = context.detached != null;
 				if (contextStore != null && !isLocalOnlyContextId(contextID) && !detached) {
-					contextStore.delete(contextID);
+					writeStore(store -> store.delete(contextID));
 				}
 				if (!detached || !contextLocks.containsKey(contextID)) {
 					ContextHttpPools.release(contextID);
@@ -1851,7 +1916,7 @@ public class ContextManager extends AbstractRunnableManager {
 		if (contextStore != null && !RequestScopedHttpSession.isRequestScopedId(sessionID)) {
 			try {
 				String prefix = sessionID.startsWith(POOL_CONTEXT_ID_PREFIX) ? sessionID : sessionID + "_";
-				contextStore.deleteBySessionPrefix(prefix);
+				writeStore(store -> store.deleteBySessionPrefix(prefix));
 			} catch (Exception e) {
 				Engine.logContextManager.debug("Failed to cleanup context store for " + sessionID, e);
 			}

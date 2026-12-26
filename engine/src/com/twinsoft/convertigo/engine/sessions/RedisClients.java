@@ -44,6 +44,7 @@ public final class RedisClients {
 	private static volatile RedisSessionConfiguration configuration;
 	private static volatile RedissonClient client;
 	private static volatile boolean shutdownHookRegistered;
+	private static volatile Runnable beforeShutdown;
 
 	private RedisClients() {
 	}
@@ -215,6 +216,11 @@ public final class RedisClients {
 		}
 	}
 
+	/** Runs at the stop of the JVM, while the client still works: the engine stops at the same time, maybe after it. */
+	public static void beforeShutdown(Runnable runnable) {
+		beforeShutdown = runnable;
+	}
+
 	private static void registerShutdownHook() {
 		if (shutdownHookRegistered) {
 			return;
@@ -223,6 +229,9 @@ public final class RedisClients {
 			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
 				try {
 					if (client != null) {
+						if (beforeShutdown != null) {
+							beforeShutdown.run();
+						}
 						client.shutdown();
 					}
 				} catch (Exception e) {
