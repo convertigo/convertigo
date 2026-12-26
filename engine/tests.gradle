@@ -528,6 +528,16 @@ tasks.register('jsonGroupStepDateTest', JavaExec) {
 	args 'com.twinsoft.convertigo.beans.steps.JsonGroupStepDateTest'
 }
 
+tasks.register('writeFileStepTimestampTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Write file steps give the name of the file they wrote, with its timestamp.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.WriteFileStepTimestampTest'
+}
+tasks.named('check') { dependsOn 'writeFileStepTimestampTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

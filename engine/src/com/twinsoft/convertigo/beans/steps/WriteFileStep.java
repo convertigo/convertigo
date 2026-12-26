@@ -59,6 +59,7 @@ public abstract class WriteFileStep extends Step implements IStepSourceContainer
 	private String encoding= "UTF-8";
 	private boolean appendResult = false;
 	private transient String filePath;
+	private transient Date timestamp;
 	private boolean writeOutputFalse = true;
 	
 	public WriteFileStep() {
@@ -165,6 +166,7 @@ public abstract class WriteFileStep extends Step implements IStepSourceContainer
 						//Retrieve a view based on context nodes (prevent to modify context nodes, output usefull nodes only)
 						OutputFilter outputFilter = sequence.new OutputFilter(writeOutputFalse ? OutputOption.UsefullOnly : OutputOption.VisibleOnly);
 						NodeList nl = Sequence.ouputDomView(stepSource.getContextOutputNodes(), outputFilter);
+						timestamp = new Date(); // the same for the written file and for its name in the result
 						writeFile(filePath, nl);
 						filePath = getAbsoluteFilePath(filePath);
 					}
@@ -192,7 +194,7 @@ public abstract class WriteFileStep extends Step implements IStepSourceContainer
 			
 		if (appendTimestamp) {
 			java.text.SimpleDateFormat formater = new java.text.SimpleDateFormat( ".yyyymmddHHmmssSSS" );
-			String date = formater.format(new Date());
+			String date = formater.format(timestamp == null ? new Date() : timestamp);
 			
 			int id = path.lastIndexOf(".");
 			if (id > path.lastIndexOf('/') || id > path.lastIndexOf('\\')) {
