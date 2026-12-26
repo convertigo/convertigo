@@ -60,11 +60,17 @@ Create a user-defined Docker network and run both containers on it:
 
     docker network create c8o-net
 
-    docker run -d --name fullsync --network c8o-net couchdb:3.5
+    docker run -d --name fullsync --network c8o-net \
+        -e COUCHDB_USER=[couchdb user] -e COUCHDB_PASSWORD=[couchdb password] \
+        couchdb:3.5
 
     docker run -d --name C8O --network c8o-net \
-        -e JAVA_OPTS="-Dconvertigo.engine.fullsync.couch.url=http://fullsync:5984" \
+        -e JAVA_OPTS="-Dconvertigo.engine.fullsync.couch.url=http://fullsync:5984 \
+                      -Dconvertigo.engine.fullsync.couch.username=[couchdb user] \
+                      -Dconvertigo.engine.fullsync.couch.password=[couchdb password]" \
         -p 28080:28080 convertigo
+
+CouchDB 3 does not start without an administrator account.
 
 The legacy `--link` option may still work, but it is no longer the recommended Docker approach.
 
