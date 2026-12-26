@@ -485,7 +485,7 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 	/** The pool of the database and of the user of this connector, in use until releasePool. */
 	private Object usePool(SqlConnector connector, PoolKey key) throws Exception {
 		Object pool;
-		Map<PoolKey, Object> unused = Map.of();
+		Map<PoolKey, Object> unused;
 		synchronized (this) {
 			pool = databasePools.get(key);
 			var isNew = pool == null;
@@ -496,9 +496,8 @@ public class JdbcConnectionManager implements AbstractManager, ProjectLibraries.
 			var use = poolUses.computeIfAbsent(key, k -> new PoolUse());
 			use.borrowers++;
 			use.last = ++useCount;
-			if (isNew) {
-				unused = takeUnusedPools(key.connector(), getMaxConnections(connector));
-			}
+			// also for an existing pool: those of a burst were in use when the last one was added
+			unused = takeUnusedPools(key.connector(), getMaxConnections(connector));
 		}
 		unused.forEach(this::closePool);
 		return pool;

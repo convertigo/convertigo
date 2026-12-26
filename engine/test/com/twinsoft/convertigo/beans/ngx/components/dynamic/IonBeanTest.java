@@ -16,13 +16,17 @@ package com.twinsoft.convertigo.beans.ngx.components.dynamic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 import org.apache.commons.io.FileUtils;
 import org.codehaus.jettison.json.JSONObject;
 
+import com.twinsoft.convertigo.beans.core.DatabaseObject;
+import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.ngx.components.MobileSmartSourceType;
 import com.twinsoft.convertigo.engine.Engine;
 
@@ -65,6 +69,7 @@ public final class IonBeanTest {
 			modelIsNeverModified(cm);
 			beanDataRoundTrip(cm);
 			blankSampleIsQuiet();
+			onlyPlainSourcesNameAProject();
 			System.out.println("IonBean: " + checks + " checks passed");
 		} finally {
 			FileUtils.deleteQuietly(tpl.toFile());
@@ -91,6 +96,57 @@ public final class IonBeanTest {
 			System.setErr(err);
 		}
 		check(printed.size() == 0, "a blank palette sample prints nothing: " + printed.toString("UTF-8"));
+	}
+
+	/** The source of a component names a project when it is typed as is, never when it is a script or a SmartSource. */
+	private static void onlyPlainSourcesNameAProject() throws Exception {
+		var project = new Project();
+		project.setName("Current");
+		var needed = Project.class.getDeclaredMethod("getNeededProjects", Map.class, DatabaseObject.class);
+		needed.setAccessible(true);
+		var expected = Map.of("plain", Set.of("lib_Other"), "PLAIN", Set.of("lib_Other"), "script", Set.of(), "source", Set.of());
+		for (var mode : expected.keySet()) {
+			var value = switch (mode) {
+			case "plain", "PLAIN" -> "lib_Other.Execute";
+			case "script" -> "this.router.url";
+			default -> "{\"filter\":\"Sequence\",\"input\":\"root.data\"}";
+			};
+			var property = new JSONObject().put("name", "requestable").put("editor", "NamedSourceSelectorEditor")
+					.put("mode", mode).put("value", value);
+			var bean = new JSONObject().put("name", "Call").put("properties", new JSONObject().put("requestable", property)).toString();
+			var ngx = new com.twinsoft.convertigo.beans.ngx.components.UIDynamicElement() {
+				private static final long serialVersionUID = 1L;
+				@Override public IonBean getIonBean() {
+					try {
+						return new IonBean(bean);
+					} catch (Exception e) {
+						throw new IllegalStateException(e);
+					}
+				}
+				@Override public Project getProject() {
+					return project;
+				}
+			};
+			var mobile = new com.twinsoft.convertigo.beans.mobile.components.UIDynamicElement() {
+				private static final long serialVersionUID = 1L;
+				@Override public com.twinsoft.convertigo.beans.mobile.components.dynamic.IonBean getIonBean() {
+					try {
+						return new com.twinsoft.convertigo.beans.mobile.components.dynamic.IonBean(bean);
+					} catch (Exception e) {
+						throw new IllegalStateException(e);
+					}
+				}
+				@Override public Project getProject() {
+					return project;
+				}
+			};
+			for (var element : new DatabaseObject[] { ngx, mobile }) {
+				var projects = new HashMap<String, Boolean>();
+				needed.invoke(project, projects, element);
+				check(projects.keySet().equals(expected.get(mode)),
+						element.getClass().getSuperclass().getName() + " in " + mode + " mode needs " + projects.keySet());
+			}
+		}
 	}
 
 	private static void instancesKeepTheirOwnValues(ComponentManager cm) throws Exception {

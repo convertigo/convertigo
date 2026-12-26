@@ -1429,13 +1429,14 @@ tasks.named('check') { dependsOn 'httpConnectorNetworkErrorTest' }
 
 tasks.register('httpUtilsProxyTest', JavaExec) {
 	group = 'verification'
-	description = 'HTTP utility proxy routing, PAC updates and Basic/NTLM authentication.'
+	description = 'HTTP utility proxy routing, PAC updates and Basic/NTLM authentication, local ports in use.'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	maxHeapSize = '128m'
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.HttpUtilsProxyTest',
 		'com.twinsoft.convertigo.engine.ProxyExclusionsTest',
+		'com.twinsoft.convertigo.engine.util.NetworkUtilsTest',
 		'com.twinsoft.convertigo.engine.util.HttpUtilsProxyHeadersTest'
 }
 tasks.named('check') { dependsOn 'httpUtilsProxyTest' }

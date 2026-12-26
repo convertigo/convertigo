@@ -47,6 +47,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.Vector;
+import java.util.concurrent.locks.ReentrantLock;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -101,6 +102,11 @@ public class Context extends AbstractContext implements Cloneable {
 	public transient boolean noCache = false;
 
 	public transient boolean isDestroying = false;
+	/**
+	 * Not null once the manager gave this context up: only the end of its last request still uses it, and removes it. Its
+	 * id is free, for another context: this one is locked with this lock.
+	 */
+	transient volatile ReentrantLock detached;
 
 	/**
 	 * Shared session store: the last access time of the stored state this context was read from, or saved as; 0 for a

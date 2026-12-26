@@ -102,7 +102,7 @@ public class ProjectArchiveTest {
 		var file = directory.resolve(filename);
 		try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
 			zip.putNextEntry(new ZipEntry(entry));
-			zip.write("test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			zip.write("↑convertigo: 8.4.0.m006\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 			zip.closeEntry();
 		}
 		return file;

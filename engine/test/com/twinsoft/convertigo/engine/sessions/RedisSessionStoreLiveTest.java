@@ -142,6 +142,37 @@ public class RedisSessionStoreLiveTest {
 		assertTrue("an index the write does not concern is left as is", inIndex("countedSessions", id));
 	}
 
+	@Test public void anAttributeIsReplacedUnlessItChangedSinceItWasRead() throws Exception {
+		var id = newId();
+		assertTrue("a session that is over is not written", store.replaceAttribute(id, "pins", null, "\"one\""));
+		assertNull(store.readAttribute(id, "pins"));
+		RedisHttpSession.newSession(store, null, configuration, id).flush();
+		assertFalse(store.replaceAttribute(id, "pins", "\"other\"", "\"one\""));
+		assertTrue(store.replaceAttribute(id, "pins", null, "\"one\""));
+		assertFalse(store.replaceAttribute(id, "pins", null, "\"two\""));
+		assertEquals("\"one\"", store.readAttribute(id, "pins"));
+		assertTrue(store.replaceAttribute(id, "pins", "\"one\"", "\"two\""));
+		assertEquals("\"two\"", store.readAttribute(id, "pins"));
+		assertTrue(store.replaceAttribute(id, "pins", "\"two\"", null));
+		assertNull(store.readAttribute(id, "pins"));
+
+		// requests of the session at the same time: none loses what another one wrote
+		int requests = 8;
+		var threads = new java.util.ArrayList<Thread>();
+		for (int i = 0; i < requests; i++) {
+			var letter = String.valueOf((char) ('a' + i));
+			var session = RedisHttpSession.fromMeta(store, null, configuration, id, store.readMeta(id));
+			threads.add(new Thread(() -> session.changeStored("letters", value -> value == null ? letter : value + letter)));
+		}
+		threads.forEach(Thread::start);
+		for (var thread : threads) {
+			thread.join();
+		}
+		assertEquals("abcdefgh", ((String) RedisHttpSession.fromMeta(store, null, configuration, id, store.readMeta(id))
+				.getAttribute("letters")).chars().sorted().mapToObj(c -> String.valueOf((char) c))
+				.collect(java.util.stream.Collectors.joining()));
+	}
+
 	@Test public void anInvalidatedSessionIsNeitherWrittenNorIndexed() throws Exception {
 		var id = newId();
 		var session = RedisHttpSession.newSession(store, null, configuration, id);

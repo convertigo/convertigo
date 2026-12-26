@@ -1022,7 +1022,8 @@ public class Project extends DatabaseObject implements IInfoProperty {
 						for (com.twinsoft.convertigo.beans.mobile.components.dynamic.IonProperty property : ionBean
 								.getProperties().values()) {
 							String editor = property.getEditor();
-							if (editor.equals("NamedSourceSelectorEditor")) {
+							// a script or a SmartSource names no project
+							if (editor.equals("NamedSourceSelectorEditor") && "plain".equalsIgnoreCase(property.getMode())) {
 								String qname = (String) property.getValue();
 								if (!qname.isEmpty() && !qname.startsWith(dbo.getProject().getName() + ".")) {
 									int index = qname.indexOf(".");
@@ -1042,7 +1043,8 @@ public class Project extends DatabaseObject implements IInfoProperty {
 						for (com.twinsoft.convertigo.beans.ngx.components.dynamic.IonProperty property : ionBean
 								.getProperties().values()) {
 							String editor = property.getEditor();
-							if (editor.equals("NamedSourceSelectorEditor")) {
+							// a script or a SmartSource names no project
+							if (editor.equals("NamedSourceSelectorEditor") && "plain".equalsIgnoreCase(property.getMode())) {
 								String qname = (String) property.getValue();
 								if (!qname.isEmpty() && !qname.startsWith(dbo.getProject().getName() + ".")) {
 									int index = qname.indexOf(".");

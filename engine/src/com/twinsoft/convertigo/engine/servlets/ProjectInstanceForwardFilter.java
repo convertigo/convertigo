@@ -34,6 +34,7 @@ import jakarta.servlet.http.HttpSession;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.enums.HeaderName;
+import com.twinsoft.convertigo.engine.enums.Parameter;
 import com.twinsoft.convertigo.engine.enums.RequestAttribute;
 import com.twinsoft.convertigo.engine.sessions.InstancePins;
 import com.twinsoft.convertigo.engine.sessions.RedisInstanceDiscovery;
@@ -108,7 +109,9 @@ public class ProjectInstanceForwardFilter implements Filter {
 			session = request.getSession(false);
 			if (session != null) {
 				localInstance = cluster.localInstance(request);
-				pin = InstancePins.elsewhere(session, project, localInstance);
+				// only read from the URL: the body of the request is left to the instance that serves it
+				pin = InstancePins.elsewhere(session, project, localInstance,
+						AdminInstanceForwardFilter.queryParam(request.getQueryString(), Parameter.Context.getName()));
 			}
 		} catch (SessionStoreUnavailableException e) {
 			// the pins are unknown: a file is served here, but another instance may have to run anything else

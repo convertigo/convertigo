@@ -70,6 +70,7 @@ import com.twinsoft.convertigo.engine.enums.HttpPool;
 import com.twinsoft.convertigo.engine.enums.Visibility;
 import com.twinsoft.convertigo.engine.json.JsonPath;
 import com.twinsoft.convertigo.engine.requesters.InternalRequester;
+import com.twinsoft.convertigo.engine.sessions.SessionStoreUnavailableException;
 import com.twinsoft.convertigo.engine.util.GenericUtils;
 import com.twinsoft.convertigo.engine.util.HttpUtils;
 import com.twinsoft.convertigo.engine.util.RhinoUtils;
@@ -911,6 +912,11 @@ public abstract class RequestableStep extends Step implements IVariableContainer
 	            } catch (Exception e) {
 	            	setErrorStatus(true);
 	                Engine.logBeans.error("An error occured while invoking transaction step \""+ RequestableStep.this.getName() +"\"", e);
+	                if (SessionStoreUnavailableException.isCause(e)) {
+	                	// the call did not run: the request fails, for a parallel step too, and its client sends it again
+	                	sequence.runningThread.exception = e;
+	                	throw new EngineException("The call of the step \"" + getName() + "\" did not run", e);
+	                }
 	            } finally {
 	            	if (!bInternalInvoke && (method != null))
 	            		method.releaseConnection();

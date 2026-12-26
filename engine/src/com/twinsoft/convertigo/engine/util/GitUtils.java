@@ -21,9 +21,13 @@ package com.twinsoft.convertigo.engine.util;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.Proxy;
+import java.net.URISyntaxException;
+import java.net.URL;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ResetCommand.ResetType;
+import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.lib.ConfigConstants;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
@@ -32,15 +36,35 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.TagOpt;
+import org.eclipse.jgit.transport.TransportHttp;
 import org.eclipse.jgit.transport.UrlConfig;
+import org.eclipse.jgit.transport.http.HttpConnection;
+import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
 import org.eclipse.jgit.util.SystemReader;
 
 import com.twinsoft.convertigo.engine.Engine;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.EnginePropertiesManager.PropertyName;
+import com.twinsoft.convertigo.engine.EnginePropertiesManager.ProxyMode;
 
 public class GitUtils {
 
+	/** With an automatic proxy configuration (PAC), that the connections of Java do not follow by themselves. */
+	private static final TransportConfigCallback AUTO_PROXY = transport -> {
+		var manager = Engine.theApp == null ? null : Engine.theApp.proxyManager;
+		if (manager != null && manager.proxyMode == ProxyMode.auto && transport instanceof TransportHttp http) {
+			http.setHttpConnectionFactory(new JDKHttpConnectionFactory() {
+				@Override
+				public HttpConnection create(URL url, Proxy proxy) throws IOException {
+					try {
+						return super.create(url, manager.selectProxies(url.toURI()).get(0));
+					} catch (URISyntaxException e) {
+						throw new IOException(e);
+					}
+				}
+			});
+		}
+	};
 	
 	public static File getWorkingDir(File file) {
 		try (Git git = getGit(file)) {
@@ -163,7 +187,7 @@ public class GitUtils {
 	public static void clone(String url, String branch, File dir) throws Exception {
 		Engine.logEngine.info("(ReferencedProjectManager) clone " + url + " to " + dir);
 		String transportUrl = resolveRemote(url);
-		try (Git git = Git.cloneRepository().setDirectory(dir).setURI(transportUrl).setBranch(branch).setProgressMonitor(new ProgressMonitor() {
+		try (Git git = Git.cloneRepository().setDirectory(dir).setURI(transportUrl).setBranch(branch).setTransportConfigCallback(AUTO_PROXY).setProgressMonitor(new ProgressMonitor() {
 
 			@Override
 			public void update(int completed) {
@@ -207,7 +231,7 @@ public class GitUtils {
 
 	public static void pull(File dir) throws Exception {
 		try (Git git = Git.open(dir)) {
-			boolean pulled = git.pull().call().isSuccessful();
+			boolean pulled = git.pull().setTransportConfigCallback(AUTO_PROXY).call().isSuccessful();
 			Engine.logEngine.info("(ReferencedProjectManager) Pull from " + dir + " is " + pulled);
 		} catch (Exception e) {
 			Engine.logEngine.warn("(ReferencedProjectManager) pull " + dir + " failed: [" + e.getClass() + "] " + e.getMessage());
@@ -217,7 +241,7 @@ public class GitUtils {
 
 	public static void fetch(File dir) throws Exception {
 		try (Git git = Git.open(dir)) {
-			git.fetch().setForceUpdate(true).setTagOpt(TagOpt.FETCH_TAGS).call();
+			git.fetch().setTransportConfigCallback(AUTO_PROXY).setForceUpdate(true).setTagOpt(TagOpt.FETCH_TAGS).call();
 			Engine.logEngine.info("(ReferencedProjectManager) Fetch from " + dir);
 		} catch (Exception e) {
 			Engine.logEngine.warn("(ReferencedProjectManager) fetch " + dir + " failed: [" + e.getClass() + "] " + e.getMessage());
