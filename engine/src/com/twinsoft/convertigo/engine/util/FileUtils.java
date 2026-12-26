@@ -36,8 +36,11 @@ import java.net.MalformedURLException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
@@ -185,6 +188,10 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 	public static void deleteDirectory(File dir) throws IOException {
 		if (dir.exists()) {
 			if (dir.isDirectory()) {
+				if (Engine.isWindows()) {
+					deleteWindowsDirectory(dir);
+					return;
+				}
 				// the external command is kept for large trees, as the node_modules of a build
 				if (deleteSmallDirectory(dir, DELETE_IN_JAVA_MAX_ENTRIES)) {
 					return;
@@ -192,9 +199,7 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 				int code = -1;
 				ProcessBuilder pb;
 				try {
-					pb = Engine.isWindows() ?
-							new ProcessBuilder("cmd.exe", "/C", "rmdir", "/s", "/q", dir.getCanonicalPath())
-							:new ProcessBuilder("rm", "-rf", dir.getCanonicalPath());
+					pb = new ProcessBuilder("rm", "-rf", dir.getCanonicalPath());
 					code = pb.inheritIO().start().waitFor();
 				} catch (Exception e) {
 				}
@@ -202,9 +207,7 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 				if (code == -1) {
 					try {
 						Thread.sleep(500);
-						pb = Engine.isWindows() ?
-								new ProcessBuilder("cmd.exe", "/C", "rmdir", "/s", "/q", dir.getCanonicalPath())
-								:new ProcessBuilder("rm", "-rf", dir.getCanonicalPath());
+						pb = new ProcessBuilder("rm", "-rf", dir.getCanonicalPath());
 						code = pb.inheritIO().start().waitFor();
 					} catch (Exception e) {
 					}
@@ -301,6 +304,88 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 		} catch (IOException e) {
 			return false;
 		}
+	}
+
+	/**
+	 * Removes a folder of Windows in Java: cmd.exe replaces the %NAME% of a path by the value of a variable and takes
+	 * its "&" for the end of a command, another folder would then be removed. Links and junctions are removed, not
+	 * followed. What cannot be removed is tried once more, as a file held for an instant by an antivirus.
+	 */
+	private static void deleteWindowsDirectory(File dir) throws IOException {
+		var root = dir.getAbsoluteFile().toPath();
+		var failure = deleteTree(root);
+		if (failure != null) {
+			try {
+				Thread.sleep(500);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw failure;
+			}
+			failure = deleteTree(root);
+			if (failure != null) {
+				throw failure;
+			}
+		}
+	}
+
+	/** Removes all that can be, and returns the first failure or null. */
+	private static IOException deleteTree(Path root) throws IOException {
+		var failure = new IOException[1];
+		Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes attrs) {
+				if (attrs.isOther()) {
+					// a junction is removed as an empty folder, a folder of a cloud drive is visited
+					try {
+						Files.delete(path);
+						return FileVisitResult.SKIP_SUBTREE;
+					} catch (DirectoryNotEmptyException e) {
+						return FileVisitResult.CONTINUE;
+					} catch (IOException e) {
+						return failed(e, FileVisitResult.SKIP_SUBTREE);
+					}
+				}
+				return FileVisitResult.CONTINUE;
+			}
+
+			@Override
+			public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+				return delete(path);
+			}
+
+			@Override
+			public FileVisitResult visitFileFailed(Path path, IOException e) {
+				return failed(e, FileVisitResult.CONTINUE);
+			}
+
+			@Override
+			public FileVisitResult postVisitDirectory(Path path, IOException e) {
+				return e == null ? delete(path) : failed(e, FileVisitResult.CONTINUE);
+			}
+
+			private FileVisitResult delete(Path path) {
+				try {
+					try {
+						Files.deleteIfExists(path);
+					} catch (AccessDeniedException e) {
+						// a read-only entry
+						Files.setAttribute(path, "dos:readonly", false, LinkOption.NOFOLLOW_LINKS);
+						Files.deleteIfExists(path);
+					}
+				} catch (IOException e) {
+					return failed(e, FileVisitResult.CONTINUE);
+				}
+				return FileVisitResult.CONTINUE;
+			}
+
+			private FileVisitResult failed(IOException e, FileVisitResult result) {
+				if (failure[0] == null && !(e instanceof NoSuchFileException)) {
+					failure[0] = e;
+				}
+				return result;
+			}
+		});
+		return failure[0];
 	}
 
 	public static void deleteAsync(File file) {

@@ -1094,6 +1094,7 @@ tasks.register('multipartUploadFolderTest', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.util.FileUtilsDeleteDirectoryTest',
+		'com.twinsoft.convertigo.engine.util.WindowsFilesTest',
 		'com.twinsoft.convertigo.engine.servlets.GenericServletMultipartTest',
 		'com.twinsoft.convertigo.beans.rest.RestOperationMultipartTest'
 }

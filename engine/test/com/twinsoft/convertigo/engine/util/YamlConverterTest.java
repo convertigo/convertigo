@@ -57,12 +57,17 @@ public class YamlConverterTest {
 			YamlConverter.writeYaml(document, yaml, sources);
 
 			var bean = (Element) YamlConverter.readYaml(yaml).getDocumentElement().getFirstChild();
-			assertEquals("a\nb", bean.getAttribute("note"));
+			assertEquals("a\nb", lf(bean.getAttribute("note")));
 			var first = (Element) bean.getFirstChild();
-			assertEquals("c\n d", first.getAttribute("hint"));
+			assertEquals("c\n d", lf(first.getAttribute("hint")));
 			assertEquals("e", first.getAttribute("other"));
-			assertEquals("f\ng", first.getTextContent());
-			assertEquals("\nh", ((Element) first.getNextSibling()).getAttribute("hint"));
+			assertEquals("f\ng", lf(first.getTextContent()));
+			assertEquals("\nh", lf(((Element) first.getNextSibling()).getAttribute("hint")));
 		}
+	}
+
+	/** The legacy YAML can give the line ends of the system. */
+	private static String lf(String text) {
+		return text.replace(System.lineSeparator(), "\n");
 	}
 }

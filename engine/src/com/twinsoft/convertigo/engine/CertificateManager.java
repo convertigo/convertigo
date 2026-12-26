@@ -75,14 +75,18 @@ public class CertificateManager {
 					Engine.logCertificateManager.debug("Checking pkcs12 certificate");
 					ks = KeyStore.getInstance("pkcs12");
 					passPhrase = keyStorePassword.toCharArray();
-					ks.load(new FileInputStream(keyStore), passPhrase);
+					try (var input = new FileInputStream(keyStore)) {
+						ks.load(input, passPhrase);
+					}
 				}
 			}
 			else {
 				Engine.logCertificateManager.debug("Checking jks keystore");
 				ks = KeyStore.getInstance("jks");
 				passPhrase = keyStorePassword.toCharArray();
-				ks.load(new FileInputStream(keyStore), passPhrase);
+				try (var input = new FileInputStream(keyStore)) {
+					ks.load(input, passPhrase);
+				}
 			}
 			
 			return true;

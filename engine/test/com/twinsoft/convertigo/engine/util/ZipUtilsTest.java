@@ -93,10 +93,12 @@ public class ZipUtilsTest {
 	public void keepsAnAbsoluteEntryNameInsideTheTargetDirectory() throws Exception {
 		var outside = folder.newFolder("absolute-outside").toPath().resolve("absolute.txt");
 		var target = folder.newFolder("absolute-target").toPath();
-		expand(target, "Demo/kept.txt", "Demo/" + outside);
+		// without the letter of a Windows drive
+		var name = "/" + outside.getRoot().relativize(outside).toString().replace('\\', '/');
+		expand(target, "Demo/kept.txt", "Demo/" + name);
 		assertEquals("Demo/kept.txt", Files.readString(target.resolve("kept.txt")));
 		assertFalse(Files.exists(outside));
-		assertTrue(Files.isRegularFile(Path.of(target + "/" + outside)));
+		assertTrue(Files.isRegularFile(Path.of(target + name)));
 	}
 
 	@Test

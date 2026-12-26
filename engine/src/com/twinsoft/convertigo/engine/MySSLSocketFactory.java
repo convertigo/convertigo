@@ -175,7 +175,9 @@ public class MySSLSocketFactory implements SecureProtocolSocketFactory {
 			else {
 				ks = KeyStore.getInstance(keyStoreType);
 				passPhrase = keyStorePassword.toCharArray();
-				ks.load(new FileInputStream(keyStore), passPhrase);
+				try (var input = new FileInputStream(keyStore)) {
+					ks.load(input, passPhrase);
+				}
 				kmf.init(ks, passPhrase);
 			}
 		}
@@ -186,7 +188,9 @@ public class MySSLSocketFactory implements SecureProtocolSocketFactory {
 		if (trustStore.equals(""))
 			ts.load(null, passPhrase);
 		else
-			ts.load(new FileInputStream(trustStore), passPhrase);
+			try (var input = new FileInputStream(trustStore)) {
+				ts.load(input, passPhrase);
+			}
 		
 		algorithm = TrustManagerFactory.getDefaultAlgorithm();
 		Engine.logCertificateManager.debug("(MySSLSocketFactory) Using TrustManager algorithm " + algorithm);

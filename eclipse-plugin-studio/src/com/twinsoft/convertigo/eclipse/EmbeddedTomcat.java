@@ -129,7 +129,7 @@ public class EmbeddedTomcat implements Runnable {
 			connector.setAllowBackslash(true);
 			embedded.getService().addConnector(connector);
 			
-			int httpsConnectorPort = httpConnectorPort + 1;
+			int httpsConnectorPort = NetworkUtils.nextAvailable(httpConnectorPort + 1);
 			System.out.println("(EmbeddedTomcat) Installing the embedded HTTPS connector listening on port " + httpsConnectorPort);
 			
 			connector = new Connector();

@@ -126,7 +126,7 @@ public class VariableYamlTest {
 					variable.setValueOrNull(expected);
 					write(variable);
 					var loaded = read();
-					assertEquals(variable.getClass().getSimpleName() + ", visibility " + mask, expected, loaded.getValueOrNull());
+					assertEquals(variable.getClass().getSimpleName() + ", visibility " + mask, expected, lf(loaded.getValueOrNull()));
 					assertEquals(mask, loaded.getVisibility());
 				}
 			}
@@ -142,10 +142,10 @@ public class VariableYamlTest {
 			Files.writeString(yaml, header(variable) + "  value: \n    - ↑traceable: false\n    - →→: |\n    "
 					+ text.replace("\n", "\n    ") + "\n  visibility: 1\n");
 			var loaded = read();
-			assertEquals(value, loaded.getValueOrNull());
+			assertEquals(value, lf(loaded.getValueOrNull()));
 			assertEquals(Visibility.Logs.getMask(), loaded.getVisibility());
 			write(loaded);
-			assertEquals(value, read().getValueOrNull());
+			assertEquals(value, lf(read().getValueOrNull()));
 		}
 	}
 
@@ -164,6 +164,12 @@ public class VariableYamlTest {
 				assertEquals(variable.getValueOrNull(), read().getValueOrNull());
 			}
 		}
+	}
+
+	/** The legacy YAML can give the line ends of the system. */
+	private static Object lf(Object value) {
+		return value instanceof String text ? text.replace(System.lineSeparator(), "\n")
+				: value instanceof List<?> list ? list.stream().map(VariableYamlTest::lf).toList() : value;
 	}
 
 	private List<Variable> variables() {

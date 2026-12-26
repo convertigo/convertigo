@@ -194,7 +194,10 @@ public class BillingManagerTest {
 	public void theQueuedTicketsAreWrittenWhenTheBillingStops() throws Exception {
 		var slow = new Recorder() {
 			@Override public void addTicket(Ticket ticket) throws BillingException {
-				java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MICROSECONDS.toNanos(50));
+				// a park lasts a millisecond or more on Windows
+				for (long end = System.nanoTime() + TimeUnit.MICROSECONDS.toNanos(50); System.nanoTime() < end;) {
+					Thread.onSpinWait();
+				}
 				super.addTicket(ticket);
 			}
 		};

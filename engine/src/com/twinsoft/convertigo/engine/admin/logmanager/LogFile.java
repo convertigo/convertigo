@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -50,13 +51,37 @@ class LogFile implements Closeable {
 	LogFile(File file) throws IOException {
 		this.file = file;
 		Path path = file.toPath();
-		channel = Files.newByteChannel(path);
+		channel = open(path);
 		try {
 			String head = readHead();
-			identity = head == null ? null : new Identity(Files.readAttributes(path, BasicFileAttributes.class).fileKey(), head);
+			identity = head == null ? null : new Identity(key(path), head);
 		} catch (IOException | RuntimeException e) {
 			channel.close();
 			throw e;
+		}
+	}
+
+	/** Not asked on Windows, which has none: the file can be removed since it was opened. */
+	private static Object key(Path path) throws IOException {
+		return File.separatorChar == '\\' ? null : Files.readAttributes(path, BasicFileAttributes.class).fileKey();
+	}
+
+	/** On Windows, a file being removed refuses to open for an instant, then is a missing one. */
+	private static SeekableByteChannel open(Path path) throws IOException {
+		for (int i = 0;; i++) {
+			try {
+				return Files.newByteChannel(path);
+			} catch (AccessDeniedException e) {
+				if (i == 5 || File.separatorChar != '\\') {
+					throw e;
+				}
+				try {
+					Thread.sleep(10);
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+			}
 		}
 	}
 
