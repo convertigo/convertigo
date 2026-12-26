@@ -983,22 +983,8 @@ public class DatabaseObjectsManager implements AbstractManager {
 			return;
 		}
 		if (dir.isDirectory()) {
-			var deleted = FileUtils.deleteQuietly(dir);
-			if (deleted || !dir.exists()) {
-				Engine.logDatabaseObjectManager
-				.debug("Deleting the file \"" + dir.getAbsolutePath() + "\" by a native command.");
-				return;
-			}
-
-			var children = dir.listFiles();
-			if (children != null) {
-				for (var child : children) {
-					deleteDir(child);
-				}
-			}
-			if (!dir.delete() && dir.exists()) {
-				throw new IOException("Unable to delete the directory \"" + dir.getAbsolutePath() + "\".");
-			}
+			// a failure is told as it is: another walk would enter a link that cannot be removed
+			FileUtils.deleteDirectory(dir);
 		} else {
 			Engine.logDatabaseObjectManager.trace("Deleting the file \"" + dir.getAbsolutePath() + "\"");
 			if (!dir.delete() && dir.exists()) {

@@ -131,6 +131,34 @@ public class WindowsFilesTest {
 		assertTrue("target kept", new File(target, "f0").exists());
 	}
 
+	/** the removal of the link itself is refused by its read-only parent: its target must be left as it is */
+	@Test public void aLinkThatCannotBeRemovedKeepsItsTarget() throws Exception {
+		Assume.assumeFalse("Windows has no read-only folder", Engine.isWindows());
+		var target = new File(folder.getRoot(), "neighbour");
+		fill(target, 3);
+		var parent = folder.newFolder("parent");
+		var link = new File(parent, "link");
+		Files.createSymbolicLink(link.toPath(), target.toPath());
+		var logger = Engine.logDatabaseObjectManager;
+		var name = System.getProperty("os.name");
+		Engine.logDatabaseObjectManager = Logger.getLogger("windows-files-test");
+		assertTrue(parent.setWritable(false, false));
+		System.setProperty("os.name", "Windows");
+		try {
+			var removed = FileUtils.deleteQuietly(link);
+			assertEquals("target kept by deleteQuietly", 3, target.list().length);
+			assertEquals(removed, !Files.isSymbolicLink(link.toPath()));
+			if (!removed) {
+				assertThrows(Exception.class, () -> DatabaseObjectsManager.deleteDir(link));
+				assertEquals("target kept by deleteDir", 3, target.list().length);
+			}
+		} finally {
+			System.setProperty("os.name", name);
+			parent.setWritable(true, false);
+			Engine.logDatabaseObjectManager = logger;
+		}
+	}
+
 	@Test public void aCheckedCertificateCanBeRemoved() throws Exception {
 		var file = new File(folder.getRoot(), "client.p12");
 		var store = KeyStore.getInstance("pkcs12");

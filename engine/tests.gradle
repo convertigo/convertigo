@@ -192,6 +192,16 @@ tasks.register('certificatePasswordMaskTest', JavaExec) {
 	args 'com.twinsoft.convertigo.engine.admin.services.certificates.CertificatePasswordMaskTest'
 }
 
+tasks.register('usersImportPolicyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: an import of users removes the accounts of the server only when its action asks for it.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.roles.ImportPolicyTest'
+}
+tasks.named('check') { dependsOn 'usersImportPolicyTest' }
+
 tasks.register('xsltCacheTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression tests for per-project XSLT caches, dependency recompilation and concurrent requests.'
@@ -722,6 +732,16 @@ tasks.register('jsonGroupStepDateTest', JavaExec) {
 	args 'com.twinsoft.convertigo.beans.steps.JsonGroupStepDateTest'
 }
 
+tasks.register('writeFileStepTimestampTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Write file steps give the name of the file they wrote, with its timestamp.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.WriteFileStepTimestampTest'
+}
+tasks.named('check') { dependsOn 'writeFileStepTimestampTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
@@ -730,6 +750,16 @@ tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.json.JsonRowStreamPageFailureTest'
 }
+
+tasks.register('sleepStepTimeoutTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Sleep step waits when the response timeout of its sequence is zero or less.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.SleepStepTimeoutTest'
+}
+tasks.named('check') { dependsOn 'sleepStepTimeoutTest' }
 
 tasks.register('oldProjectNoMigrationTest', JavaExec) {
 	group = 'verification'
@@ -1494,6 +1524,16 @@ tasks.register('getIconContentTypeTest', JavaExec) {
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.services.database_objects.GetIconContentTypeTest'
 }
+
+tasks.register('documentationHelperLinkTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the links of the descriptions are kept in the Markdown of the generated reference.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.util.DocumentationHelperLinkTest'
+}
+tasks.named('check') { dependsOn 'documentationHelperLinkTest' }
 
 tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
 	group = 'verification'

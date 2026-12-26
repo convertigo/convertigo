@@ -268,6 +268,10 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 				FileUtils.deleteDirectory(f);
 				return true;
 			} catch (Exception e) {
+				if (Engine.isWindows()) {
+					// Commons IO would clean the target of a link or a junction that cannot be removed
+					return false;
+				}
 			}
 		}
 		return org.apache.commons.io.FileUtils.deleteQuietly(f);

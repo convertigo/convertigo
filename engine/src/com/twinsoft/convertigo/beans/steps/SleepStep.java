@@ -59,13 +59,19 @@ public class SleepStep extends Step {
 		this.delay = delay;
 	}
 
+	/** The delay, that ends before the sequence is stopped by its response timeout. */
+	static long getSleepTime(long delay, long responseTimeout) {
+		// the engine stops a sequence after 60 seconds when its timeout is not positive
+		long max = (responseTimeout > 0 ? responseTimeout : 60) * 1000 - 500;
+		return Math.max(0, Math.min(delay, max));
+	}
+
 	@Override
 	protected boolean stepExecute(Context javascriptContext, Scriptable scope) throws EngineException {
 		if (isEnabled()) {
 			if (super.stepExecute(javascriptContext, scope)) {
 				try {
-					long t = (getSequence().getResponseTimeout() * 1000) - 500;
-					long l = (delay<=0) ? 0:(delay>t ? t:delay);
+					long l = getSleepTime(delay, getSequence().getResponseTimeout());
 					Engine.logBeans.debug("Step "+ getName() + " ("+executeTimeID+") sleeping for "+l+"ms ...");
 					Thread.sleep(l);
 					Engine.logBeans.debug("Step "+ getName() + " ("+executeTimeID+") ends sleep");
