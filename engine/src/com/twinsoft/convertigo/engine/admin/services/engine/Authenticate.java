@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.FileReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -101,9 +102,9 @@ public class Authenticate extends XmlService {
 	 * Defines the map of the number of currently wrong authentication attempts
 	 * with a given user ID
 	 */
-	private static Map<String, AuthenticationAttempt> authenticationAttempts = new HashMap<String, AuthenticationAttempt>();
+	private static Map<String, AuthenticationAttempt> authenticationAttempts = Collections.synchronizedMap(new HashMap<String, AuthenticationAttempt>());
 
-	private class AuthenticationAttempt {
+	private static class AuthenticationAttempt {
 		public int numberOfFailedRequests = 0;
 		public long accountBlockedUntil = 0;
 	}
@@ -212,16 +213,15 @@ public class Authenticate extends XmlService {
 			}
 
 			if (roles == null) {
-				if (authenticationAttempt == null) {
-					//The AuthenticationAttempt object does not exist; we must create a new one
-					authenticationAttempt = new AuthenticationAttempt();
-					Authenticate.authenticationAttempts.put(user, authenticationAttempt);
+				int numberOfFailedRequests;
+				synchronized (Authenticate.authenticationAttempts) {
+					// another request may have created it since the check above
+					authenticationAttempt = Authenticate.authenticationAttempts.computeIfAbsent(user, u -> new AuthenticationAttempt());
+					numberOfFailedRequests = authenticationAttempt.numberOfFailedRequests++;
 				}
 
 				Engine.logAdmin.error("Invalid password or user name '" + user + "' (attempt #"
-						+ authenticationAttempt.numberOfFailedRequests + ")");
-
-				authenticationAttempt.numberOfFailedRequests++;
+						+ numberOfFailedRequests + ")");
 
 				Engine.authenticatedSessionManager.removeAuthenticatedSession(httpSession);
 

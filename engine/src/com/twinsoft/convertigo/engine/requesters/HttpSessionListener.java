@@ -21,7 +21,6 @@ package com.twinsoft.convertigo.engine.requesters;
 
 import java.io.File;
 import java.io.IOException;
-import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,7 +61,6 @@ import com.twinsoft.tas.TASException;
  * 2.2 API.
  */
 public class HttpSessionListener implements HttpSessionBindingListener {
-	private static final DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy-HH:mm:ss.SSS");
 	private static final Map<String, HttpSession> httpSessions = new ConcurrentHashMap<>();
 	private static final Set<String> devices = Collections.synchronizedSet(new HashSet<>());
 
@@ -333,6 +331,10 @@ public class HttpSessionListener implements HttpSessionBindingListener {
 		return Engine.isDesktopStudio() && token != null && token.length() >= 32;
 	}
 
+	static String exceededSessionsLine(Date date, int maxCV, int currentCV) {
+		return new SimpleDateFormat("dd/MM/yyyy-HH:mm:ss.SSS").format(date) + "\t" + maxCV + "\t" + currentCV + "\n";
+	}
+
 	private static TASException checkSessionLicense(int currentCV, int maxCV) {
 		if (currentCV <= maxCV) {
 			return null;
@@ -340,7 +342,7 @@ public class HttpSessionListener implements HttpSessionBindingListener {
 		if (KeyManager.hasExpired(Session.EmulIDSE)) {
 			Engine.logEngine.warn("The Standard Edition key is expired");
 		} else if (KeyManager.isOverflow(Session.EmulIDSE)) {
-			String line = dateFormat.format(new Date()) + "\t" + maxCV + "\t" + currentCV + "\n";
+			String line = exceededSessionsLine(new Date(), maxCV, currentCV);
 			try {
 				FileUtils.write(new File(Engine.LOG_PATH + "/Session License exceeded.log"), line, "UTF-8", true);
 			} catch (IOException e) {
