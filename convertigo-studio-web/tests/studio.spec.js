@@ -6641,7 +6641,15 @@ test('the foot of the properties tells the help of the property being edited', a
 	const condition = page.getByRole('combobox', { name: 'Condition', exact: true });
 	await expect(condition).toHaveValue('true');
 	await expect(help).toHaveCount(0);
-	await condition.click();
+	// nothing moves between the press and the release: the click reaches what is under the pointer
+	const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+		await condition.boundingBox()
+	);
+	await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+	await page.mouse.down();
+	await expect(condition).toBeFocused();
+	await expect(help).toHaveCount(0);
+	await page.mouse.up();
 	await expect(help).toHaveText(/Condition\s*Expression deciding which branch runs: a \| b\./);
 	await page.locator('[data-property="comment"] input').focus();
 	await expect(help).toHaveText(/Comment\s*A note\.\s*Shown beside its name\./);

@@ -606,8 +606,14 @@
 			: undefined
 	);
 
-	/** @param {FocusEvent | PointerEvent} event */
+	// While a pointer is down nothing moves: the foot that opens would take the button from under it before its click.
+	let pressing = false;
+
+	/** @param {FocusEvent | MouseEvent} event */
 	async function showHelp(event) {
+		if (pressing) {
+			return;
+		}
 		const field =
 			event.target instanceof Element ? event.target.closest('[data-property]') : undefined;
 		const name = field?.getAttribute('data-property') ?? '';
@@ -881,7 +887,10 @@
 			return null;
 		}
 		if (isFlowBindingProperty(row)) {
-			return isLiteralFlowBinding(row) ? listItemNames(flowBindingLiteralValue(row)) : null;
+			// a text between brackets is a list only where a list is expected
+			return isLiteralFlowBinding(row) && row.flowType === 'array'
+				? listItemNames(flowBindingLiteralValue(row))
+				: null;
 		}
 		return row?.editorClass === 'flow-array-editor' ? listItemNames(row.value || '[]') : null;
 	}
@@ -1149,7 +1158,11 @@
 	}
 </script>
 
-<svelte:window onbeforeunload={warnTyped} />
+<svelte:window
+	onbeforeunload={warnTyped}
+	onpointerup={() => (pressing = false)}
+	onpointercancel={() => (pressing = false)}
+/>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="studio-properties layout-y-stretch" onkeydown={handleSaveKey}>
@@ -1186,7 +1199,8 @@
 		onchange={commitField}
 		onkeydown={commitOnEnter}
 		onfocusin={showHelp}
-		onpointerdown={showHelp}
+		onpointerdown={() => (pressing = true)}
+		onclick={showHelp}
 		role="presentation"
 	>
 		{#if !selectedId}
