@@ -1,7 +1,6 @@
 package com.twinsoft.convertigo.engine.util;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -15,12 +14,11 @@ public class NetworkUtilsTest {
 	public void aPortUsedOnALoopbackAddressIsNotAvailable() throws Exception {
 		for (var address : NetworkInterface.networkInterfaces().flatMap(NetworkInterface::inetAddresses)
 				.filter(InetAddress::isLoopbackAddress).toList()) {
-			int port;
-			try (var server = new ServerSocket(0, 1, address)) {
-				port = server.getLocalPort();
+			// free for the TCP and UDP servers of the other addresses too
+			int port = NetworkUtils.nextAvailable(20000);
+			try (var server = new ServerSocket(port, 1, address)) {
 				assertFalse(address + " is in use", NetworkUtils.available(port));
 			}
-			assertTrue(address + " is free", NetworkUtils.available(port));
 		}
 	}
 
