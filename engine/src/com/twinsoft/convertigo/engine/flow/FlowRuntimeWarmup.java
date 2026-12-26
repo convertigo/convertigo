@@ -246,7 +246,7 @@ public final class FlowRuntimeWarmup {
 			putFirst(ordered, true);
 			released = true;
 			if (enabled() && !pending.isEmpty() && Engine.logEngine != null) {
-				Engine.logEngine.info("(FlowRuntimeWarmup) Preparing in the background the runtimes of the projects loaded at the start");
+				Engine.logEngine.debug("(FlowRuntimeWarmup) Preparing in the background the runtimes of the projects loaded at the start");
 			}
 			schedule();
 		}
