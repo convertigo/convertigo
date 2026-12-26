@@ -24,7 +24,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -64,7 +63,6 @@ public class DownloadHttpTransaction extends AbstractHttpTransaction {
 
 	private static final long serialVersionUID = -3501666022297702027L;
 	private static final byte[] empty = new byte[0];
-	private static final SimpleDateFormat format = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US);
 	
 	private FileExistPolicy fileExistPolicy = FileExistPolicy.override;
 	private String folder = "";
@@ -284,13 +282,7 @@ public class DownloadHttpTransaction extends AbstractHttpTransaction {
 			filepath += "/";
 		}
 		
-		long lastModified = -1;
-		try {
-			String sDate = HeaderName.LastModified.getResponseHeader(method);
-			Date d = format.parse(sDate);
-			lastModified = d.getTime();
-		} catch (Exception e) {
-		}
+		long lastModified = parseLastModified(HeaderName.LastModified.getResponseHeader(method));
 		
 		filepath += filename;
 		file = Engine.theApp.filePropertyManager.getFileFromProperty(filepath, getProject().getName());
@@ -361,6 +353,14 @@ public class DownloadHttpTransaction extends AbstractHttpTransaction {
 		}
 		
 		return empty;
+	}
+
+	static long parseLastModified(String date) {
+		try {
+			return new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(date).getTime();
+		} catch (Exception e) {
+			return -1;
+		}
 	}
 
 	protected XmlSchemaElement createXmlSchemaElement(XmlSchema xmlSchema, String tagname, NameValuePair... nvp) {

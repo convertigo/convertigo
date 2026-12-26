@@ -598,6 +598,16 @@ tasks.register('httpUtilsEndpointTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'httpUtilsEndpointTest' }
 
+tasks.register('downloadLastModifiedTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: files downloaded at the same time keep their own date.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.transactions.DownloadLastModifiedTest'
+}
+tasks.named('check') { dependsOn 'downloadLastModifiedTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
