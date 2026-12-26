@@ -110,7 +110,7 @@ public abstract class UrlMappingParameter extends DatabaseObject implements ITag
 	@Override
 	public UrlMappingParameter clone() throws CloneNotSupportedException {
 		UrlMappingParameter clonedObject = (UrlMappingParameter)super.clone();
-		clonedObject.nullProps = nullProps;
+		clonedObject.nullProps = new HashSet<String>(nullProps);
 		return clonedObject;
 	}
 

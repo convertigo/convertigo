@@ -628,6 +628,16 @@ tasks.register('clientCookieParallelTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'clientCookieParallelTest' }
 
+tasks.register('variableCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a value given for one request does not change the default value of a variable.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.core.VariableCopyTest'
+}
+tasks.named('check') { dependsOn 'variableCopyTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
