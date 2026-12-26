@@ -1064,6 +1064,11 @@ public class FlowEngineBridge {
 					.put("propertyDefinition", definition == null ? new JSONObject() : definition)
 					.put("text", text == null ? "" : text);
 			var result = invoke(engineQName, "propertyValue", request, null, null, null);
+			var error = result.optJSONObject("error");
+			if (error != null && "INVALID_PROPERTY_VALUE".equals(error.optString("code"))) {
+				// a value typed wrong is refused as the change itself would be: the Studio tells it on the property
+				throw new EngineException("Flow property mutation failed: " + error.optString("message"));
+			}
 			if (!result.optBoolean("ok", false) || !result.has("value")) {
 				throw new EngineException("Unable to convert Flow property value: " + result.opt("error"));
 			}
