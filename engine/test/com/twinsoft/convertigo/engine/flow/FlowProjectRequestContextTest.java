@@ -62,6 +62,7 @@ public class FlowProjectRequestContextTest {
 			write("_flow/removed.flow.js", "function removed() { return true; }\n");
 			Engine.theApp = new Engine();
 			Engine.theApp.databaseObjectsManager = new DatabaseObjectsManager() {
+				{ symbolsProperties = new java.util.Properties(); }
 				@Override public Project getLoadedProjectByName(String name) { return "Proof".equals(name) ? project : null; }
 				@Override public List<String> getAllProjectNamesList(boolean checkOpenable) { return List.of("Proof"); }
 				@Override public Project getOriginalProjectByName(String name, boolean checkOpenable) {
