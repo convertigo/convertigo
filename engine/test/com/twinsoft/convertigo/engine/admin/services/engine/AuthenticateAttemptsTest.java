@@ -9,7 +9,9 @@
 package com.twinsoft.convertigo.engine.admin.services.engine;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.Collections;
@@ -81,6 +83,21 @@ public class AuthenticateAttemptsTest {
 		}
 	}
 
+	@Test
+	public void theAccountIsCountedFromZeroAfterItsBlock() throws Exception {
+		for (int i = 0; i < USERS; i++) {
+			for (int j = 0; j <= THREADS; j++) {
+				login("user" + i);
+			}
+			assertNotEquals(0, field(attempts().get("user" + i), "accountBlockedUntil").getLong(attempts().get("user" + i)));
+			login("user" + i);
+			assertEquals("a blocked login is not counted", THREADS + 1, refusedLogins("user" + i));
+			// the time of the block is over
+			field(attempts().get("user" + i), "accountBlockedUntil").setLong(attempts().get("user" + i), 1);
+		}
+		everyRefusedLoginIsCounted();
+	}
+
 	private static void login(String user) throws Exception {
 		var parameters = Map.of("authType", "login", "authUserName", user, "authPassword", "wrong");
 		var request = (HttpServletRequest) Proxy.newProxyInstance(AuthenticateAttemptsTest.class.getClassLoader(),
@@ -93,9 +110,13 @@ public class AuthenticateAttemptsTest {
 
 	private static int refusedLogins(String user) throws Exception {
 		var attempt = attempts().get(user);
-		var field = attempt.getClass().getDeclaredField("numberOfFailedRequests");
+		return field(attempt, "numberOfFailedRequests").getInt(attempt);
+	}
+
+	private static Field field(Object attempt, String name) throws Exception {
+		var field = attempt.getClass().getDeclaredField(name);
 		field.setAccessible(true);
-		return field.getInt(attempt);
+		return field;
 	}
 
 	private static Map<?, ?> attempts() throws Exception {
