@@ -578,6 +578,16 @@ tasks.register('screenRuleCopyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'screenRuleCopyTest' }
 
+tasks.register('dateRuleParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Date extraction rule can be applied by several sessions at the same time.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.common.DateRuleParallelTest'
+}
+tasks.named('check') { dependsOn 'dateRuleParallelTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
