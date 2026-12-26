@@ -969,7 +969,7 @@ public class AssistantView extends ViewPart {
 			monitor.beginTask("Activating local Assistant agent", IProgressMonitor.UNKNOWN);
 			try {
 				boolean forceUpdate = getPayloadBoolean(activationPayload, "forceUpdate");
-				postActivationStatus("running", forceUpdate ? "Mise à jour de la stack Agent locale..." : "Activation de l'assistant local...", "", false);
+				postActivationStatus("running", forceUpdate ? "Updating the local Agent stack..." : "Activating the local Assistant...", "", false);
 				JSONArray projects = getActivationProjects(activationPayload);
 				if (projects.length() == 0) {
 					throw new IllegalArgumentException("No project import URL provided by the Assistant");
@@ -980,10 +980,10 @@ public class AssistantView extends ViewPart {
 					String importUrl = item.getString("importUrl");
 					boolean updateProject = forceUpdate || getPayloadBoolean(item, "forceUpdate");
 					if (isProjectInstalled(projectName) && !updateProject) {
-						postActivationStatus("running", projectName + " est déjà installé.", projectName, false);
+						postActivationStatus("running", projectName + " is already installed.", projectName, false);
 						continue;
 					}
-					postActivationStatus("running", (updateProject ? "Mise à jour de " : "Import de ") + projectName + "...", projectName, false);
+					postActivationStatus("running", (updateProject ? "Updating " : "Importing ") + projectName + "...", projectName, false);
 					ProjectUrlParser parser = new ProjectUrlParser(importUrl);
 					var project = Engine.theApp.referencedProjectManager.importProject(parser, true);
 					if (project == null) {
@@ -993,7 +993,7 @@ public class AssistantView extends ViewPart {
 				String preferenceUrl = getActivationAssistantPreferenceUrl(activationPayload);
 				persistAssistantPreferenceUrl(preferenceUrl);
 				startupUrl = resolveAssistantStartupUrl();
-				postActivationStatus("success", forceUpdate ? "Stack Agent locale mise à jour." : "Assistant local activé.", "", true);
+				postActivationStatus("success", forceUpdate ? "Local Agent stack updated." : "Local Assistant activated.", "", true);
 				ConvertigoPlugin.asyncExec(() -> {
 					try {
 						if (browser != null && !browser.isDisposed()) {
@@ -1005,7 +1005,7 @@ public class AssistantView extends ViewPart {
 				});
 			} catch (Exception e) {
 				ConvertigoPlugin.logStudioError("[Assistant] unable to activate local Assistant agent", e);
-				postActivationStatus("error", "Activation impossible : " + e.getMessage(), "", true);
+				postActivationStatus("error", "Unable to activate: " + e.getMessage(), "", true);
 			} finally {
 				monitor.done();
 			}
