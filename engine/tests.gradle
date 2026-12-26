@@ -104,6 +104,16 @@ tasks.register('certificatePasswordMaskTest', JavaExec) {
 	args 'com.twinsoft.convertigo.engine.admin.services.certificates.CertificatePasswordMaskTest'
 }
 
+tasks.register('usersImportPolicyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: an import of users removes the accounts of the server only when its action asks for it.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.roles.ImportPolicyTest'
+}
+tasks.named('check') { dependsOn 'usersImportPolicyTest' }
+
 tasks.register('xsltCacheTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression tests for per-project XSLT caches, dependency recompilation and concurrent requests.'

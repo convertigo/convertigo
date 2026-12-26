@@ -47,8 +47,17 @@ public class Import extends UploadService {
 	@Override
 	protected void doUpload(HttpServletRequest request, Document document, FileItem item) throws Exception {
 		String actionImport = request.getParameter("action-import");
-		if (actionImport.equals("on")){
+		if (actionImport == null) {
+			// the accounts already on the server are kept as they are
+			actionImport = "priority-server";
+		} else if (actionImport.equals("on")) {
+			// a merge never removes the accounts of the server
 			actionImport = request.getParameter("priority");
+			if (actionImport == null) {
+				actionImport = "priority-server";
+			} else if (!actionImport.equals("priority-server") && !actionImport.equals("priority-import")) {
+				throw new EngineException("The priority of a merge must be 'priority-server' or 'priority-import'");
+			}
 		}
 		
 		if (!item.getName().endsWith(".json")) {
