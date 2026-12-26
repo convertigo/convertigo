@@ -678,6 +678,16 @@ tasks.register('usageMonitorCountersTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'usageMonitorCountersTest' }
 
+tasks.register('cookieManagerParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the proxy cookies of a user are found while other users receive theirs.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.proxy.util.CookieManagerParallelTest'
+}
+tasks.named('check') { dependsOn 'cookieManagerParallelTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

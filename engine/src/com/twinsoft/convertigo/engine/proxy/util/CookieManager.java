@@ -94,7 +94,7 @@ public class CookieManager {
 		userCan.addCookie(cookie);
 	}
 
-	public String getServerCookieString(
+	synchronized public String getServerCookieString(
 		String userId,
 		String host,
 		String path) {

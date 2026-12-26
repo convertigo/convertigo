@@ -58,7 +58,11 @@ public class UserCookieCan {
 	String getServerCookieString(String host, String path) {
 		lastVisitTime = System.currentTimeMillis();
 
-		HostCookieCan hostCan = hostCans.get(ClientCookie.calcDomainRoot(host));
+		HostCookieCan hostCan = null;
+
+		synchronized (hostCans) {
+			hostCan = hostCans.get(ClientCookie.calcDomainRoot(host));
+		}
 
 		return hostCan == null
 			? null
