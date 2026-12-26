@@ -107,7 +107,7 @@ public class UsageMonitor implements Runnable, AbstractManager {
 	}
 
 	public void init() throws EngineException {
-		usageCounters = new HashMap<String, Object>();
+		usageCounters = Collections.synchronizedMap(new HashMap<String, Object>());
 		MonitorMetrics.clearHistory();
 	}
 

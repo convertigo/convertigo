@@ -668,6 +668,16 @@ tasks.register('authenticateAttemptsTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'authenticateAttemptsTest' }
 
+tasks.register('usageMonitorCountersTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the usage counters can be written by several threads.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.UsageMonitorCountersTest'
+}
+tasks.named('check') { dependsOn 'usageMonitorCountersTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
