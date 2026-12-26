@@ -29,7 +29,7 @@
 		{#each names.slice(0, SHOWN) as name, index (index)}
 			<span class="studio-list__item">{name}</span>
 		{:else}
-			<span class="studio-list__none">No item: click to add one</span>
+			<span class="studio-list__none">Add an item</span>
 		{/each}
 		{#if left > 0}
 			<span class="studio-list__none">and {left} more</span>

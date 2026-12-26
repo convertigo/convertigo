@@ -169,8 +169,9 @@ public class Get extends JSonService {
 			requests.put("requestables", new JSONObject().put("ok", true).put("requestables", requestables));
 		}
 		FlowStudioSupport.performanceProfileMark("picker.requestables");
-		if (hasKind(pickerDefinitions, "icon")) {
-			var options = new JSONObject().put("provider", "mdi").put("limit", 500);
+		var pageIcon = hasKind(pickerDefinitions, "ionicon") || "ionicon".equals(propertyDefinition.optString("literalType", ""));
+		if (pageIcon || hasKind(pickerDefinitions, "icon")) {
+			var options = new JSONObject().put("provider", pageIcon ? "ionicons" : "mdi").put("limit", pageIcon ? 1500 : 500);
 			var icons = target.flow() == null
 					? bridge.icons(target.flowEngine(), options)
 					: bridge.icons(target.flow(), options);
