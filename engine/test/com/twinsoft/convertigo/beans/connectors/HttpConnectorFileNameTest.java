@@ -73,6 +73,7 @@ public class HttpConnectorFileNameTest {
 
 	@Test
 	public void quoteBackslashAndControlCharacterAreReplaced() throws Exception {
+		org.junit.Assume.assumeFalse("Windows refuses these names", Engine.isWindows());
 		assertEquals("filename=\"a_b.txt\"; filename*=UTF-8''a%22b.txt", sent("a\"b.txt"));
 		assertEquals("filename=\"a_b.txt\"; filename*=UTF-8''a%5Cb.txt", sent("a\\b.txt"));
 		assertEquals("filename=\"a_b.txt\"; filename*=UTF-8''a%09b.txt", sent("a\tb.txt"));

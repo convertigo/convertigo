@@ -190,7 +190,7 @@ public class StdoutLogFormatTest {
 		logger.info("hello \"world\"");
 		String line = output();
 		assertTrue(line, line.matches("!Test {24} \\| \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d,\\d{3} \\| INFO  \\| .{32,} \\| "
-				+ "\\$project=Shop \\| \\$user='alice' \\| hello \"world\"\n"));
+				+ "\\$project=Shop \\| \\$user='alice' \\| hello \"world\"\\R"));
 	}
 
 	@Test
@@ -379,7 +379,7 @@ public class StdoutLogFormatTest {
 		var line = jsonLine();
 		assertEquals(EngineException.class.getName(), line.get("error.type"));
 		assertEquals("outer failure", line.get("error.message"));
-		String stack = (String) line.get("error.stack_trace");
+		String stack = ((String) line.get("error.stack_trace")).replace(System.lineSeparator(), "\n");
 		assertTrue(stack, stack.startsWith(EngineException.class.getName() + ": outer failure\n\tat "));
 		assertTrue(stack, stack.contains("Caused by: java.lang.IllegalStateException: inner\nsecond line"));
 		assertFalse(line.containsKey("exception"));

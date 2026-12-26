@@ -77,7 +77,7 @@ public class RedisSentinelConfigurationTest {
 	}
 
 	@Test
-	public void tlsAppliesToSentinelAndDataNodes() {
+	public void tlsAppliesToSentinelAndDataNodes() throws Exception {
 		sentinel();
 		EnginePropertiesManager.setProperty(SESSION_REDIS_SSL, "true");
 		EnginePropertiesManager.setProperty(SESSION_REDIS_SSL_TRUSTSTORE, "/tmp/ca.p12");
@@ -88,8 +88,8 @@ public class RedisSentinelConfigurationTest {
 			assertTrue(address.startsWith("rediss://"));
 		}
 		var redisson = RedisClients.createConfig(cfg);
-		assertEquals("file:/tmp/ca.p12", redisson.getSslTruststore().toString());
-		assertEquals("file:/tmp/client.p12", redisson.getSslKeystore().toString());
+		assertEquals(new java.io.File("/tmp/ca.p12").toURI().toURL().toString(), redisson.getSslTruststore().toString());
+		assertEquals(new java.io.File("/tmp/client.p12").toURI().toURL().toString(), redisson.getSslKeystore().toString());
 	}
 
 	@Test

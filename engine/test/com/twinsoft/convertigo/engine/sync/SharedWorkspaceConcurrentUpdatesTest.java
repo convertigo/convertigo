@@ -106,7 +106,15 @@ public class SharedWorkspaceConcurrentUpdatesTest {
 		Engine.logDatabaseObjectManager = previousDatabaseObjectManagerLogger;
 		try (var paths = Files.walk(workspace)) {
 			for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
-				Files.deleteIfExists(path);
+				try {
+					Files.deleteIfExists(path);
+				} catch (java.nio.file.FileSystemException e) {
+					// Windows keeps the log, still open, and its folders
+					if (!Engine.isWindows()) {
+						throw e;
+					}
+					path.toFile().deleteOnExit();
+				}
 			}
 		}
 	}
