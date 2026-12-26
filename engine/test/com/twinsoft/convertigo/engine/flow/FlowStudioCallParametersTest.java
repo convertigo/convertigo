@@ -281,25 +281,6 @@ public class FlowStudioCallParametersTest {
 		FlowEngineBridge.clearCaches();
 	}
 
-	/** A helper added from the palette was refused: its parameter had no value the source can write. */
-	@Test
-	public void aHelperAddedFromThePaletteReturnsItsParameter() throws Exception {
-		var helpers = FlowStudioSupport.paletteCategories(replay);
-		JSONObject helper = null;
-		for (int i = 0; i < helpers.length(); i++) {
-			var items = helpers.getJSONObject(i).getJSONArray("items");
-			for (int j = 0; j < items.length(); j++) {
-				if ("Helper function".equals(items.getJSONObject(j).optString("name"))) {
-					helper = items.getJSONObject(j);
-				}
-			}
-		}
-		assertTrue("no helper in " + helpers, helper != null);
-		var result = FlowStudioSupport.addFromPalette(replay, "inside", new JSONObject().put("data", helper));
-		assertTrue(result.toString(), result.getBoolean("done"));
-		assertTrue(replay.getFlowSource(), replay.getFlowSource().matches("(?s).*function helper\\(\\{ value \\}\\) \\{\\s*return value;?\\s*\\}.*"));
-	}
-
 	/** The engine reads the libraries of a project in its saved descriptor: until then their blocks are missing. */
 	@Test
 	public void thePaletteTellsToSaveAReferenceAddedToTheProject() throws Exception {

@@ -2323,22 +2323,6 @@ public class FlowStudioSupport {
 		return done ? refreshEngineProjection(flowEngine, projectionRoot, result, "catalog", "") : result;
 	}
 
-	/** A helper as its source gives it once read: one parameter, returned. */
-	static JSONObject newHelper(String name) throws JSONException {
-		return new JSONObject()
-				.put("name", name)
-				.put("params", new JSONArray().put("value"))
-				.put("props", new JSONObject()
-						.put("value", new JSONObject()
-								.put("description", "Helper argument value.")
-								.put("kind", "expression")
-								.put("type", "unknown")))
-				.put("nodes", new JSONArray()
-						.put(new JSONObject()
-								.put("block", "return")
-								.put("props", new JSONObject().put("value", "${input.value}"))));
-	}
-
 	private static JSONObject addHelperDefinition(DatabaseObject targetDbo) throws Exception {
 		var target = helperDefinitionTarget(targetDbo);
 		var root = flowAuthoringRoot(target);
@@ -2346,7 +2330,14 @@ public class FlowStudioSupport {
 			return new JSONObject().put("done", false);
 		}
 		var name = nextHelperName(flow);
-		var helper = newHelper(name);
+		var helper = new JSONObject()
+				.put("name", name)
+				.put("params", new JSONArray().put("value"))
+				.put("nodes", new JSONArray()
+						.put(new JSONObject()
+								.put("id", "returnValue")
+								.put("block", "return")
+								.put("value", "{{ value }}")));
 		var response = applyMutation(flow, target, new JSONObject()
 				.put("op", "append")
 				.put("path", "helpers")
