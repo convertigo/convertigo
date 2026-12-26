@@ -117,6 +117,7 @@ public class SmtpStep extends Step implements IStepSourceContainer {
 	@Override
     public SmtpStep clone() throws CloneNotSupportedException {
     	SmtpStep clonedObject = (SmtpStep) super.clone();
+    	clonedObject.bodyParts = new LinkedList<BodyPart>();
         return clonedObject;
     }
 
