@@ -1047,6 +1047,16 @@ tasks.register('getIconContentTypeTest', JavaExec) {
 	args 'com.twinsoft.convertigo.engine.admin.services.database_objects.GetIconContentTypeTest'
 }
 
+tasks.register('documentationHelperLinkTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the links of the descriptions are kept in the Markdown of the generated reference.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.util.DocumentationHelperLinkTest'
+}
+tasks.named('check') { dependsOn 'documentationHelperLinkTest' }
+
 tasks.register('contextManagerPoolUnloadedProjectTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a listed project that cannot be loaded does not stop the pool management of the other projects.'

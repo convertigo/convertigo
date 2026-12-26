@@ -47,6 +47,10 @@ public final class DocumentationHelper {
         "(?i)<blockquote class=\"doc-note\">(.*?)</blockquote>",
         Pattern.DOTALL);
 
+    private static final Pattern LINK_PATTERN = Pattern.compile(
+        "<a\\s(?:[^>]*?\\s)?href\\s*=\\s*([\"'])(.*?)\\1[^>]*>(.*?)</a>",
+        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
     private static final String CONTEXT_MENU_SCRIPT = """
             document.oncontextmenu = new Function("return false");
             """;
@@ -483,7 +487,14 @@ public final class DocumentationHelper {
         result = replaceInlineTag(result, Pattern.compile("(?i)<b>(.*?)</b>", Pattern.DOTALL), matcher -> "**" + matcher.group(1) + "**");
         result = replaceInlineTag(result, Pattern.compile("(?i)<em>(.*?)</em>", Pattern.DOTALL), matcher -> "*" + matcher.group(1) + "*");
         result = replaceInlineTag(result, Pattern.compile("(?i)<i>(.*?)</i>", Pattern.DOTALL), matcher -> "*" + matcher.group(1) + "*");
+        result = replaceInlineTag(result, LINK_PATTERN, matcher -> linkToMarkdown(matcher.group(2).trim(), matcher.group(3).trim()));
         return result;
+    }
+
+    private static String linkToMarkdown(String url, String label) {
+        // a space or a parenthesis would end the address
+        var address = url.replace(" ", "%20").replace("(", "%28").replace(")", "%29");
+        return "[" + (label.isEmpty() ? url : label) + "](" + address + ")";
     }
 
     private static String replaceInlineTag(String text, Pattern pattern, Function<Matcher, String> replacement) {
