@@ -1271,3 +1271,10 @@ tasks.register('logRolloverTest', JavaExec) {
 	mainClass = 'org.junit.runner.JUnitCore'
 	args 'com.twinsoft.convertigo.engine.admin.logmanager.LogRolloverTest'
 }
+
+// Every regression task above runs with 'check', a new one included, except the tasks to start by hand:
+// a benchmark, the test that needs a database and the smoke test that needs a local Maven repository.
+def startedByHand = ['billingBench', 'sqlCrudEndToEnd', 'soapuiSmokeTest'] as Set
+tasks.named('check') {
+	dependsOn tasks.withType(JavaExec).matching { it.group == 'verification' && !startedByHand.contains(it.name) }
+}
