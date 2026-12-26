@@ -218,7 +218,7 @@ public class BeansDoc {
 			sb.append(properties + "\n");
 		}
 
-		String toWrite = sb.toString();
+		String toWrite = protectLiquid(sb.toString());
 		if (!"\n".equals(System.lineSeparator())) {
 			toWrite = toWrite.replace("\n", System.lineSeparator());
 		}
@@ -306,6 +306,11 @@ public class BeansDoc {
 		}
 
 		FileUtils.deleteQuietly(folder);
+	}
+
+	/** The site is built by Jekyll, whose Liquid engine would evaluate the double braces of the descriptions. */
+	private static String protectLiquid(String markdown) {
+		return markdown.replaceAll("\\{\\{.*?\\}\\}", "{% raw %}$0{% endraw %}");
 	}
 
 	private String mbNormalize(String str) {
@@ -459,7 +464,7 @@ public class BeansDoc {
 		} else {
 			sb.append("##### Not yet documented.\n");
 		}
-		String toWrite = sb.toString();
+		String toWrite = protectLiquid(sb.toString());
 		if (!"\n".equals(System.lineSeparator())) {
 			toWrite = toWrite.replace("\n", System.lineSeparator());
 		}
@@ -492,7 +497,7 @@ public class BeansDoc {
 				makeListingPages(f);
 			}
 		}
-		String toWrite = sb.toString();
+		String toWrite = protectLiquid(sb.toString());
 		if (!"\n".equals(System.lineSeparator())) {
 			toWrite = toWrite.replace("\n", System.lineSeparator());
 		}
