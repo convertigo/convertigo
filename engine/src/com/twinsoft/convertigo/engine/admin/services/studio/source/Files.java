@@ -20,6 +20,8 @@
 package com.twinsoft.convertigo.engine.admin.services.studio.source;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -144,7 +146,7 @@ public class Files extends JSonService {
 				throw new ServiceException("The file " + id + " cannot be renamed.");
 			}
 			var renamed = child(target.getParentFile(), request.getParameter("name"));
-			if (renamed.exists()) {
+			if (renamed.exists() && !onlyCaseChanges(target, renamed)) {
 				throw new ServiceException("The project already has " + renamed.getName() + ".");
 			}
 			if (!target.renameTo(renamed)) {
@@ -187,5 +189,13 @@ public class Files extends JSonService {
 		var path = projectDir.getCanonicalFile().toPath().relativize(file.getCanonicalFile().toPath()).toString()
 				.replace('\\', '/');
 		return project + "//" + path;
+	}
+
+	/** Windows and macOS find a file under a name that only differs by its case: the new name is not another entry. */
+	static boolean onlyCaseChanges(File target, File renamed) throws IOException {
+		var names = target.getParentFile().list();
+		return names != null && !Arrays.asList(names).contains(renamed.getName())
+				&& target.getName().equalsIgnoreCase(renamed.getName())
+				&& java.nio.file.Files.isSameFile(target.toPath(), renamed.toPath());
 	}
 }
