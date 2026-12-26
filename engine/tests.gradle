@@ -658,6 +658,16 @@ tasks.register('cicsTransactionCopyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'cicsTransactionCopyTest' }
 
+tasks.register('authenticateAttemptsTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the refused logins of the administration are all counted.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.engine.AuthenticateAttemptsTest'
+}
+tasks.named('check') { dependsOn 'authenticateAttemptsTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
