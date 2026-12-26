@@ -62,14 +62,15 @@ public class ConvertigoPlugin {
     static IWorkbench workbench;
     static IWorkbench getWorkbench() { return workbench; }
   }
-  static class ConvertigoPerspectiveListener {}
+  static class ConvertigoPerspectiveListener { static void hideIdeItems(IWorkbenchPage page) {} }
+  static class EclipseIcons { static void apply(IWorkbenchWindow window) {} }
   static class ConvertigoPartListener {}
   static class Log { void message(String message) {} void error(String message) {} }
   Log studioLog = new Log();
   ConvertigoPerspectiveListener perspectiveListener;
   ConvertigoPartListener partListener;
   static void asyncExec(Runnable task) { task.run(); }
-  void updateGifIconURIs(IWorkbench workbench) {}
+  void updateRasterIconURIs(IWorkbench workbench) {}
   void applyLoadedFonts() {}
   ${method('public void earlyStartup()')}
   ${method('private IWorkbenchPage getActivePage()')}
