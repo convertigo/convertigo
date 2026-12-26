@@ -688,6 +688,16 @@ tasks.register('cookieManagerParallelTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'cookieManagerParallelTest' }
 
+tasks.register('sessionLicenseLogTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each line of the log of the exceeded sessions has its own date.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.requesters.SessionLicenseLogTest'
+}
+tasks.named('check') { dependsOn 'sessionLicenseLogTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
