@@ -2096,6 +2096,44 @@ test('admin bundle deploy keeps errors visible and shows warnings after a succes
 	expect(listRequests).toBe(initialListRequests + 1);
 });
 
+test('a property of a project outside its values keeps its field while one of them is typed', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/projects.List*', (route) =>
+		route.fulfill({
+			json: {
+				admin: { projects: { project: [{ name: projectName, comment: '', version: '1.2' }] } }
+			}
+		})
+	);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: projectName,
+				properties: {
+					size: {
+						name: 'size',
+						displayName: 'size',
+						category: 'Base properties',
+						kind: 'dbo',
+						class: 'java.lang.String',
+						value: 'custom',
+						values: ['small', 'smaller']
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/admin/projects/');
+	await page.getByRole('button', { name: 'Edit project configuration' }).first().click();
+	const field = page.getByRole('row').filter({ hasText: 'size' }).last().getByRole('textbox');
+	await field.click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('smallest');
+	await expect(field).toHaveValue('smallest');
+});
+
 for (const excludeShared of [false, true]) {
 	test(`admin bundle export selects dependencies individually (${excludeShared ? 'exclude' : 'include'})`, async ({
 		page
@@ -6823,6 +6861,109 @@ test('a list of the properties is told by the names of its items, and a long tex
 	await expect(page.locator('[data-property="where"]')).toHaveClass(/field--wide/);
 	await columns.click();
 	await expect(columns).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a field keeps its place while another value is typed over the one it holds', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	/** @type {Record<string, any>} */
+	const stored = {
+		rows: 'local.page.rows',
+		items: 'local.page.items',
+		tags: JSON.stringify({ mode: 'literal', value: 'all' }),
+		names: JSON.stringify({ mode: 'literal', value: '' }),
+		paths: '@page.rows',
+		width: '@page.size',
+		size: 'custom'
+	};
+	const property = (/** @type {string} */ name, /** @type {Record<string, any>} */ more) => ({
+		name,
+		displayName: name,
+		category: 'Base properties',
+		kind: 'dbo',
+		class: 'java.lang.String',
+		value: stored[name],
+		...more
+	});
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: sequenceId,
+				properties: {
+					rows: property('rows', { editorClass: 'flow-array-editor', isMultiline: true }),
+					items: property('items', { editorClass: 'flow-array-editor', isMultiline: true }),
+					tags: property('tags', { editorClass: 'flow-binding-editor', flowType: 'array' }),
+					names: property('names', { editorClass: 'flow-binding-editor', flowType: 'array' }),
+					paths: property('paths', {
+						editorClass: 'flow-binding-editor',
+						flowType: 'array',
+						valueText: stored.paths.startsWith('@') ? stored.paths : undefined
+					}),
+					width: property('width', {
+						editorClass: 'flow-binding-editor',
+						valueText: stored.width.startsWith('@') ? stored.width : undefined,
+						values: ['small', 'smaller']
+					}),
+					size: property('size', { values: ['', 'small', 'smaller'] })
+				}
+			}
+		})
+	);
+	await page.route('**/admin/services/studio.properties.Set', async (route) => {
+		const body = route.request().postData() ?? '';
+		const props =
+			new URLSearchParams(body).get('props') ??
+			body.match(/name="props"\r\n\r\n([^\r]*)/)?.[1] ??
+			'[]';
+		for (const { name, value } of [JSON.parse(props)].flat()) stored[name] = value;
+		await route.fulfill({ json: { done: true, id: sequenceId } });
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const cases = [
+		// an expression where a list is expected: emptied first, or a list on the way to another expression
+		['rows', 'textarea', 'local.page.others'],
+		['items', 'textarea', '[].concat(local.page.items)'],
+		// a text on the way to a list, and a value on the way to a longer one
+		['tags', 'input', '[].concat(input.tags)'],
+		['width', 'input', 'smallest'],
+		['size', 'input', 'smallest']
+	];
+	for (const [name, tag, text] of cases) {
+		const field = page.locator(`[data-property="${name}"] ${tag}`);
+		await field.click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.press('Delete');
+		await expect.soft(field, name).toBeFocused({ timeout: 1000 });
+		await page.keyboard.type(text);
+		await expect.soft(field, name).toHaveValue(text, { timeout: 1000 });
+	}
+	// a list typed between its brackets, which is one as soon as they are typed
+	for (const name of ['names', 'paths']) {
+		await page.locator(`[data-property="${name}"] input`).click();
+		await page.keyboard.press('ControlOrMeta+a');
+		for (const key of ['[', ']', 'ArrowLeft', '"', 'x', '"']) await page.keyboard.press(key);
+		await page.keyboard.press('Tab');
+		// once stored, it has the editor of a list
+		await expect(
+			page.getByRole('button', { name: `Edit the list ${name}: x`, exact: true })
+		).toBeVisible();
+	}
+	await expect
+		.poll(() => stored)
+		.toEqual({
+			rows: 'local.page.others',
+			items: '[].concat(local.page.items)',
+			tags: JSON.stringify({ mode: 'literal', value: '[].concat(input.tags)' }),
+			names: JSON.stringify({ mode: 'literal', value: ['x'] }),
+			paths: JSON.stringify({ mode: 'literal', value: ['x'] }),
+			width: JSON.stringify({ mode: 'literal', value: 'smallest' }),
+			size: 'smallest'
+		});
 });
 
 test('the palette tells to save a project whose new reference brings blocks', async ({ page }) => {
