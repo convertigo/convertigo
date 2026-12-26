@@ -281,11 +281,13 @@ public class ProjectBundleLifecycleTest {
 		var previous = install("A", null, "8.4.0.m006");
 		previous.load(); previous.finish();
 		var archive = folder.newFile("A-standard.car").toPath();
-		writeArchive(archive, Map.of("A/c8oProject.yaml", "convertigo: 8.5.0.m006\n↓A [core.Project]: {}\n"));
-		var failure = assertThrows(VersionException.class, () ->
-				manager.deployProject(archive.toString(), "A", true));
-		assertTrue(failure.getMessage(), failure.getMessage().contains("8.5.0"));
-		assertTrue(Files.readString(projects.resolve("A/c8oProject.yaml")).startsWith("↑convertigo:"));
+		for (var start : new String[] {"convertigo:", "\ufeffconvertigo:", "---\nconvertigo:", "# exported\nconvertigo:", "'convertigo':"}) {
+			writeArchive(archive, Map.of("A/c8oProject.yaml", start + " 8.5.0.m006\n↓A [core.Project]: {}\n"));
+			var failure = assertThrows(start, VersionException.class, () ->
+					manager.deployProject(archive.toString(), "A", true));
+			assertTrue(failure.getMessage(), failure.getMessage().contains("8.5.0"));
+			assertTrue(start, Files.readString(projects.resolve("A/c8oProject.yaml")).startsWith("↑convertigo:"));
+		}
 	}
 
 	@Test public void tellsTheVersionNeededByATooRecentProject() throws Exception {

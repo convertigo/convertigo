@@ -1046,7 +1046,9 @@ public class DatabaseObjectsManager implements AbstractManager {
 				var descriptor = zip.getEntry(archiveProjectName + "/c8oProject.yaml");
 				if (descriptor != null) {
 					try (var input = zip.getInputStream(descriptor)) {
-						if ("convertigo:".equals(new String(input.readNBytes(11), StandardCharsets.UTF_8))) {
+						// as Convertigo 8.5 does: only the YAML of 8.4 starts with an arrow, the standard one may start with a comment
+						var start = new String(input.readNBytes(3), StandardCharsets.UTF_8);
+						if (!start.equals("↑") && !start.equals("↓")) {
 							var failure = new VersionException("8.5.0 (standard YAML)");
 							failure.setProjectName(archiveProjectName);
 							failure.setProjectPath(projectArchiveFilename);
