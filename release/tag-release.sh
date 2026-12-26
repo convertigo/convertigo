@@ -23,6 +23,8 @@ require_cmd git
 git diff --quiet && git diff --cached --quiet || die "working tree has uncommitted changes"
 grep -q "^ext.convertigoVersion = '$version'$" build.gradle || die "build.gradle does not declare convertigoVersion '$version'"
 git rev-parse -q --verify "refs/tags/$version" >/dev/null && die "tag $version already exists"
+snapshots="$(git grep -hE "^[^/]*['\":][[:alnum:]_.+-]+-SNAPSHOT['\"@:]" -- '*.gradle')" || [ $? -eq 1 ] || die "cannot look for the SNAPSHOT dependencies"
+[ -z "$snapshots" ] || die "a release cannot depend on a SNAPSHOT, publish it as a new stable version first: $snapshots"
 
 git fetch -q upstream master hotfix
 [ "$(git rev-parse HEAD)" = "$(git rev-parse upstream/hotfix)" ] || die "local hotfix differs from upstream/hotfix: push or pull first"
