@@ -2413,6 +2413,24 @@ public class RedisContextSavedBeforeUnlockTest {
 		aRequestThatWaitedForARemovedContextKeepsItsValues(false, false);
 	}
 
+	/** The stop of the engine forgets all the contexts: a request that ends later, and removes its own, keeps its response. */
+	@Test public void aRequestThatRemovesItsContextEndsAfterTheStopOfTheEngine() throws Exception {
+		for (var redis : new boolean[] { true, false }) {
+			if (!redis) {
+				tomcatStore();
+			}
+			var contextsField = ContextManager.class.getDeclaredField("contexts");
+			contextsField.setAccessible(true);
+			var ended = new AtomicReference<Context>();
+			incr("stopped-" + redis, false, Map.of("__removeContext", "true"),
+					requester -> contextsField.set(Engine.theApp.contextManager, null), (request, context) -> {
+						Engine.theApp.contextManager.removeAtEndOfRequest(context, request.getSession(false));
+						ended.set(context);
+					});
+			assertEquals("the request ends as usual", 1, ended.get().get("n"));
+		}
+	}
+
 	/** The removed context gives back its connection and its files, even if a request already runs in the new one. */
 	@Test(timeout = 30000) public void aRemovedContextEndsWhileTheNextOneRuns() throws Exception {
 		sqlProject(true, true, SQL_URL);
