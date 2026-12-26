@@ -395,11 +395,7 @@ final class StandardYamlConverter {
 					// The file system can allow replacements without allowing permission changes.
 				}
 			}
-			try {
-				Files.move(temporary, path, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			} catch (java.nio.file.AtomicMoveNotSupportedException e) {
-				Files.move(temporary, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			}
+			FileUtils.replaceFile(temporary, path);
 		} finally { Files.deleteIfExists(temporary); }
 	}
 

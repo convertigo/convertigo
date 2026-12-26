@@ -36,6 +36,7 @@ import java.net.MalformedURLException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -221,6 +222,33 @@ public class FileUtils extends org.apache.commons.io.FileUtils {
 				}
 				if (dir.exists()) {
 					org.apache.commons.io.FileUtils.forceDelete(dir);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Replaces a file by a temporary one of the same folder, at once. On Windows, a file cannot be replaced while a program
+	 * reads it (the engine, an antivirus, an indexer): it is tried again for half a second.
+	 */
+	public static void replaceFile(Path temporary, Path target) throws IOException {
+		for (int i = 0;; i++) {
+			try {
+				try {
+					Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+				} catch (AtomicMoveNotSupportedException e) {
+					Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+				}
+				return;
+			} catch (AccessDeniedException e) {
+				if (i == 10 || File.separatorChar != '\\') {
+					throw e;
+				}
+				try {
+					Thread.sleep(50);
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
 				}
 			}
 		}

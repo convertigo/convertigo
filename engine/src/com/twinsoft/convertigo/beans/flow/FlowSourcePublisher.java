@@ -7,11 +7,9 @@ package com.twinsoft.convertigo.beans.flow;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
@@ -101,8 +99,7 @@ final class FlowSourcePublisher {
 		try {
 			Files.write(staged, bytes);
 			if (permissions != null) Files.setPosixFilePermissions(staged, permissions);
-			try { Files.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-			catch (AtomicMoveNotSupportedException e) { Files.move(staged, path, StandardCopyOption.REPLACE_EXISTING); }
+			com.twinsoft.convertigo.engine.util.FileUtils.replaceFile(staged, path);
 		} finally {
 			Files.deleteIfExists(staged);
 		}
