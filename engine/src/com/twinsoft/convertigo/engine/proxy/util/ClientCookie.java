@@ -37,15 +37,9 @@ public class ClientCookie {
 
 	private String serverCookieStr;
 
-	static private SimpleDateFormat rfc1123Parser = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US);
-	static private SimpleDateFormat rfc850Parser = new SimpleDateFormat("EEE, dd-MMM-yyyy HH:mm:ss z", Locale.US);
-	static private SimpleDateFormat asctimeParser = new SimpleDateFormat("EEE MMM dd HH:mm:ss yyyy", Locale.US);
-	static private SimpleDateFormat dateFormat1 = new SimpleDateFormat("dd-MMM-yyyy HH:mm z", Locale.US);
-	static private Calendar calendar = Calendar.getInstance();
-	static {
-		dateFormat1.setTimeZone(TimeZone.getTimeZone("EST"));
-		calendar.setLenient(false);
-	}
+	static private final String rfc1123 = "EEE, dd MMM yyyy HH:mm:ss z";
+	static private final String rfc850 = "EEE, dd-MMM-yyyy HH:mm:ss z";
+	static private final String asctime = "EEE MMM dd HH:mm:ss yyyy";
 
 	public ClientCookie(String cookieStr, String reqHost, String reqPath) {
 		if (reqHost == null)
@@ -128,14 +122,16 @@ public class ClientCookie {
 
 			if (dateStr.endsWith("GMT")) {
 				if (dateStr.indexOf('-') > -1)
-					expires = rfc850Parser.parse(dateStr);
+					expires = new SimpleDateFormat(rfc850, Locale.US).parse(dateStr);
 				else
-					expires = rfc1123Parser.parse(dateStr);
+					expires = new SimpleDateFormat(rfc1123, Locale.US).parse(dateStr);
 			}
 			else {
-				expires = asctimeParser.parse(dateStr);
+				expires = new SimpleDateFormat(asctime, Locale.US).parse(dateStr);
 			}
 
+			Calendar calendar = Calendar.getInstance();
+			calendar.setLenient(false);
 			calendar.setTime(expires);
 			if (calendar.get(Calendar.YEAR) < 10)
 				calendar.add(Calendar.YEAR, 2000);
@@ -246,7 +242,9 @@ public class ClientCookie {
 	}
 
 	String toString(String marginSpaces) {
+		SimpleDateFormat expiresFormat = new SimpleDateFormat("dd-MMM-yyyy HH:mm z", Locale.US);
+		expiresFormat.setTimeZone(TimeZone.getTimeZone("EST"));
 		return marginSpaces + "ClientCookie: " + serverCookieStr + "; domain=" + domain +
-			"; path=" + path + "; expires=" + (expireMillis > 0 ? dateFormat1.format(new Date(expireMillis)) : String.valueOf(expireMillis));
+			"; path=" + path + "; expires=" + (expireMillis > 0 ? expiresFormat.format(new Date(expireMillis)) : String.valueOf(expireMillis));
 	}
 }

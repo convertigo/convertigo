@@ -618,6 +618,16 @@ tasks.register('jobManagerParallelTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'jobManagerParallelTest' }
 
+tasks.register('clientCookieParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: cookies received at the same time keep their own expiration date.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.proxy.util.ClientCookieParallelTest'
+}
+tasks.named('check') { dependsOn 'clientCookieParallelTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
