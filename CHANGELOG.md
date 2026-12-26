@@ -1,5 +1,45 @@
 # Changelog
 
+## 8.5.0
+
+#### New Features:
+
+- [#1128](https://github.com/convertigo/convertigo/issues/1128) [Studio] Tigo, the Convertigo AI agent, works from the Assistant view on the project selected in the Studio, whatever its type, with OpenAI Codex, Claude Code or Mistral Vibe
+- [#1228](https://github.com/convertigo/convertigo/issues/1228) [Studio] A new **Tigo** perspective arranges the Studio around the Assistant, with the projects and the editors beside it
+- [#777](https://github.com/convertigo/convertigo/issues/777) [UrlMapper] URL mappings can return binary responses and Convertigo XML alongside JSON and XML
+- [#911](https://github.com/convertigo/convertigo/issues/911) [Studio] Projects, sequences, transactions, NGX pages, shared components and shared actions can be organized with tags, and shown in an optional grouped view
+- [#1256](https://github.com/convertigo/convertigo/issues/1256) [Engine] New projects are saved in standard YAML, which any YAML tool can read and edit; existing projects keep their format until they are converted
+- [#1261](https://github.com/convertigo/convertigo/issues/1261) [Studio] The new **Backend Debug** view sets JavaScript breakpoints, steps through requests and inspects their values
+- [#1319](https://github.com/convertigo/convertigo/issues/1319) [Admin] Retrieve the server's administration API description in OpenAPI 3 as YAML or JSON
+
+#### Improvements:
+
+- [#1032](https://github.com/convertigo/convertigo/issues/1032) [Engine] HTTP responses can use Brotli or Zstandard alongside gzip, according to the encodings accepted by the caller
+- [#1039](https://github.com/convertigo/convertigo/issues/1039) [Studio] Update of core components (Eclipse 2026-12, Tomcat 11, Java 25, Node.js 26), with refreshed icons and perspectives in the Eclipse Studio
+- [#1041](https://github.com/convertigo/convertigo/issues/1041) [Engine] Cloning referenced projects respects Git URL rewrite rules from the user's Git configuration
+- [#1120](https://github.com/convertigo/convertigo/issues/1120) [Studio] The web-based Engine Log viewer opens by default in Eclipse, with the classic viewer still available
+- [#1175](https://github.com/convertigo/convertigo/issues/1175) [Admin] Administration requests can target a server instance by an opaque identifier while the instance selector still displays its name
+- [#1220](https://github.com/convertigo/convertigo/issues/1220) [Engine] Updated project libraries take effect without restarting the server, projects can use separate JDBC driver versions, project Java sources are compiled and exported with the project, and a server allowed to build can build applications deployed without their build
+- [#1221](https://github.com/convertigo/convertigo/issues/1221) [Engine] The new `local_work.directory` property can keep rebuildable project files, such as NGX build files, on fast local storage to speed up builds on shared workspaces
+- [#1225](https://github.com/convertigo/convertigo/issues/1225) [Engine] Projects can run sequences without a default connector, and transaction requests can use the only connector or transaction when no default is set
+- [#1226](https://github.com/convertigo/convertigo/issues/1226) [Engine] Requests using `__removeSession` without a valid session can run without creating a persistent session
+- [#1257](https://github.com/convertigo/convertigo/issues/1257) [Engine] The engine requires Java 25 and interrupts work when a sequence or transaction reaches its response timeout
+- [#1280](https://github.com/convertigo/convertigo/issues/1280) [Admin] The legacy administration console and test platform are removed; their links, including project links, open the current console or dashboard
+- [#1287](https://github.com/convertigo/convertigo/issues/1287) [Engine] The processes launched by the engine, such as NGX development servers, builds and installations, stop with it, even when it is killed, and Process execute steps can stop their processes at the end of a sequence
+- [#1297](https://github.com/convertigo/convertigo/issues/1297) [Engine] Administration views such as global symbols and project export can read requestable settings without running project scripts
+- [#1308](https://github.com/convertigo/convertigo/issues/1308) [Engine] Builds keep running the install scripts of npm dependencies with recent npm versions and follow the project's own npm script policies
+- [#1309](https://github.com/convertigo/convertigo/issues/1309) [FullSync] On supported platforms, the bundled PouchDB server can start offline without a first-run npm installation
+- [#1351](https://github.com/convertigo/convertigo/issues/1351) [Studio] The macOS Studio is delivered as a signed disk image, installs next to other versions and requires macOS 13.5 or later
+- [Engine] Requests whose parameters are encrypted with the former RSA option (`__encoded`) are no longer supported and get an HTTP 400 error
+- [Engine] The server no longer supplies the old web scripts `scripts/weblib*.js` and jQuery Mobile: a project that still loads them from the server must embed them
+
+#### Bug Fixes:
+
+- [#1211](https://github.com/convertigo/convertigo/issues/1211) [Engine] Fixed, the development servers of the NGX applications stop with the engine
+- [#1222](https://github.com/convertigo/convertigo/issues/1222) [Engine] Fixed, NGX builds work on Linux arm64, with the Node.js distribution of this architecture
+- [#1421](https://github.com/convertigo/convertigo/issues/1421) [FullSync] Fixed, a database can be reset right after the embedded PouchDB server is activated
+- [#1423](https://github.com/convertigo/convertigo/issues/1423) [FullSync] Fixed, requests sent to the embedded PouchDB server while a database is reset always get an answer
+
 ## 8.4.9
 
 #### Improvements:
