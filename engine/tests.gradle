@@ -608,6 +608,16 @@ tasks.register('downloadLastModifiedTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'downloadLastModifiedTest' }
 
+tasks.register('jobManagerParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: asynchronous jobs started or ended at the same time are all known.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.JobManagerParallelTest'
+}
+tasks.named('check') { dependsOn 'jobManagerParallelTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

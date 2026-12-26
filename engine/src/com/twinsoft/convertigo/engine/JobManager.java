@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.engine;           
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Vector;
@@ -34,7 +35,7 @@ import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 public class JobManager {
 
-    private static Map<String, Job> jobs = new HashMap<String, Job>(256);
+    private static Map<String, Job> jobs = Collections.synchronizedMap(new HashMap<String, Job>(256));
     
     static Document addJob(CacheManager cacheManager, DatabaseObject requestedObject, Requester requester, Context context) throws EngineException {
         Engine.logJobManager.debug("Adding job #" + context.contextID);
