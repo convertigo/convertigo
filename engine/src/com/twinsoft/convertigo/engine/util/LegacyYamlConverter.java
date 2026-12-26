@@ -325,7 +325,7 @@ public class LegacyYamlConverter {
 			// the empty lines before a text without quotes are not part of it, except in a block of an older engine
 			boolean skipEmpty = margin != indent.length();
 			value = lines.stream().dropWhile(text -> skipEmpty && text.length() == margin)
-					.map(text -> text.substring(margin)).collect(Collectors.joining(endLine));
+					.map(text -> text.substring(margin)).collect(Collectors.joining("\n"));
 		}
 		if (value.startsWith("'")) {
 			value = value.substring(1, value.length() - 1).replace("''", "'");
