@@ -60,7 +60,7 @@ public abstract class Variable extends DatabaseObject implements IMultiValued, I
 	@Override
 	public Variable clone() throws CloneNotSupportedException {
 		Variable clonedObject = (Variable) super.clone();
-		clonedObject.nullProps = nullProps;
+		clonedObject.nullProps = new HashSet<String>(nullProps);
 		return clonedObject;
 	}
 

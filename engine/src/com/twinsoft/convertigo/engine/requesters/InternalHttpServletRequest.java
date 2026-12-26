@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,7 +65,7 @@ import com.twinsoft.convertigo.engine.util.GenericUtils;
 
 @SuppressWarnings("deprecation")
 public class InternalHttpServletRequest implements HttpServletRequest {
-	private static long sessionID = System.currentTimeMillis();
+	private static final AtomicLong sessionID = new AtomicLong(System.currentTimeMillis());
 	private static Pattern pC8oURL = Pattern.compile("(http(s?))://(.*?)(:(\\d+))?(/.*)");
 	
 	private InternalRequester internalRequester;
@@ -597,7 +598,7 @@ public class InternalHttpServletRequest implements HttpServletRequest {
 		private long creationTime = System.currentTimeMillis();
 		private long lastAccessTime = -1;
 		private int maxInactiveTime = 60000;
-		private String id = Long.toString(sessionID++, Character.MAX_RADIX).toUpperCase();
+		private String id = Long.toString(sessionID.getAndIncrement(), Character.MAX_RADIX).toUpperCase();
 		
 		private Map<String, Object> getAttributes() {
 			if (attributes == null) {

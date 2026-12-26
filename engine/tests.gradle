@@ -762,6 +762,106 @@ tasks.register('smtpStepCopyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'smtpStepCopyTest' }
 
+tasks.register('internalSessionIdTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: internal requests started at the same time have different sessions.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.requesters.InternalSessionIdTest'
+}
+tasks.named('check') { dependsOn 'internalSessionIdTest' }
+
+tasks.register('screenRuleCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each session has its own search for the regular expressions of the screen classes.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.common.ScreenRuleCopyTest'
+}
+tasks.named('check') { dependsOn 'screenRuleCopyTest' }
+
+tasks.register('dateRuleParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Date extraction rule can be applied by several sessions at the same time.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.common.DateRuleParallelTest'
+}
+tasks.named('check') { dependsOn 'dateRuleParallelTest' }
+
+tasks.register('httpUtilsEndpointTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a request is not changed by the endpoint read by another one.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.util.HttpUtilsEndpointTest'
+}
+tasks.named('check') { dependsOn 'httpUtilsEndpointTest' }
+
+tasks.register('downloadLastModifiedTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: files downloaded at the same time keep their own date.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.transactions.DownloadLastModifiedTest'
+}
+tasks.named('check') { dependsOn 'downloadLastModifiedTest' }
+
+tasks.register('jobManagerParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: asynchronous jobs started or ended at the same time are all known.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.JobManagerParallelTest'
+}
+tasks.named('check') { dependsOn 'jobManagerParallelTest' }
+
+tasks.register('clientCookieParallelTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: cookies received at the same time keep their own expiration date.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.proxy.util.ClientCookieParallelTest'
+}
+tasks.named('check') { dependsOn 'clientCookieParallelTest' }
+
+tasks.register('variableCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a value given for one request does not change the default value of a variable.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.core.VariableCopyTest'
+}
+tasks.named('check') { dependsOn 'variableCopyTest' }
+
+tasks.register('restApiManagerTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a project can be deployed while a REST request looks for its operation.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.RestApiManagerTest'
+}
+tasks.named('check') { dependsOn 'restApiManagerTest' }
+
+tasks.register('cicsTransactionCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each execution of a CICS transaction has its own description of the exchanged data.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.transactions.CicsTransactionCopyTest'
+}
+tasks.named('check') { dependsOn 'cicsTransactionCopyTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

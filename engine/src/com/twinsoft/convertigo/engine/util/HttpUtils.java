@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -99,7 +100,7 @@ public class HttpUtils {
 	private static String endpointExUrl = null;
 	private static Matcher endpointMatcher = Pattern.compile("http(s)?://(.*?)(/.*)").matcher("");
 	
-	private static Matcher getEndpointMatcher() {
+	private static MatchResult getEndpointMatcher() {
 		synchronized (endpointMatcher) {
 			String url = EnginePropertiesManager.getProperty(PropertyName.APPLICATION_SERVER_CONVERTIGO_ENDPOINT);
 			if (!url.equals(endpointExUrl)) {
@@ -107,7 +108,7 @@ public class HttpUtils {
 				endpointMatcher.reset(endpointExUrl);
 			}
 			if (endpointMatcher.matches()) {
-				return endpointMatcher;
+				return endpointMatcher.toMatchResult();
 			}
 		}
 		return null;
@@ -115,7 +116,7 @@ public class HttpUtils {
 	
 	public static String originalRequestURI(HttpServletRequest request) {
 		String uri;
-		Matcher endpoint = getEndpointMatcher();
+		MatchResult endpoint = getEndpointMatcher();
 		if (endpoint != null && !(request instanceof InternalHttpServletRequest)) {
 			String path = request.getContextPath();
 			String rUri = request.getRequestURI();
@@ -142,7 +143,7 @@ public class HttpUtils {
 	
 	public static String originalRequestURL(HttpServletRequest request) {
 		String uri = originalRequestURI(request);
-		Matcher endpoint = getEndpointMatcher();
+		MatchResult endpoint = getEndpointMatcher();
 		String host = endpoint != null ? endpoint.group(2) : HeaderName.XConvertigoRequestHost.getHeader(request);
 		String https_state = endpoint != null ? (endpoint.group(1) == null ? "off" : "on") : HeaderName.XConvertigoHttpsState.getHeader(request);
 		

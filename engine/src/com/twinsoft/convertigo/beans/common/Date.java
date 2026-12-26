@@ -40,43 +40,43 @@ import com.twinsoft.twinj.iJavelin;
 public class Date extends JavelinExtractionRule {
 	public static final long serialVersionUID = -6735666205939933877L;
 
-	private static SimpleDateFormat day = new SimpleDateFormat("dd");
+	private static final String day = "dd";
 
-	private static SimpleDateFormat day_in_week_short = new SimpleDateFormat("EEE");
+	private static final String day_in_week_short = "EEE";
 
-	private static SimpleDateFormat day_in_week_long = new SimpleDateFormat("EEEE");
+	private static final String day_in_week_long = "EEEE";
 
-	private static SimpleDateFormat month = new SimpleDateFormat("MM");
+	private static final String month = "MM";
 
-	private static SimpleDateFormat month_name_short = new SimpleDateFormat("MMM");
+	private static final String month_name_short = "MMM";
 
-	private static SimpleDateFormat month_name_long = new SimpleDateFormat("MMMM");
+	private static final String month_name_long = "MMMM";
 
-	private static SimpleDateFormat week_in_year = new SimpleDateFormat("ww");
+	private static final String week_in_year = "ww";
 
-	private static SimpleDateFormat week_in_month = new SimpleDateFormat("W");
+	private static final String week_in_month = "W";
 
-	private static SimpleDateFormat year = new SimpleDateFormat("yyyy");
+	private static final String year = "yyyy";
 
-	private static SimpleDateFormat am_pm_marker = new SimpleDateFormat("a");
+	private static final String am_pm_marker = "a";
 
-	private static SimpleDateFormat hour_in_day_0_to_23 = new SimpleDateFormat("HH");
+	private static final String hour_in_day_0_to_23 = "HH";
 
-	private static SimpleDateFormat hour_in_day_1_to_24 = new SimpleDateFormat("kk");
+	private static final String hour_in_day_1_to_24 = "kk";
 
-	private static SimpleDateFormat hour_in_day_0_to_11 = new SimpleDateFormat("hh");
+	private static final String hour_in_day_0_to_11 = "hh";
 
-	private static SimpleDateFormat hour_in_day_1_to_12 = new SimpleDateFormat("KK");
+	private static final String hour_in_day_1_to_12 = "KK";
 
-	private static SimpleDateFormat minutes = new SimpleDateFormat("mm");
+	private static final String minutes = "mm";
 
-	private static SimpleDateFormat seconds = new SimpleDateFormat("ss");
+	private static final String seconds = "ss";
 
-	private static SimpleDateFormat milliseconds = new SimpleDateFormat("SSS");
+	private static final String milliseconds = "SSS";
 
-	private static SimpleDateFormat time_zone_text = new SimpleDateFormat("z");
+	private static final String time_zone_text = "z";
 
-	private static SimpleDateFormat time_zone_number = new SimpleDateFormat("Z");
+	private static final String time_zone_number = "Z";
 
 	/** Holds value of property format. */
 	private String format = "dd/MM/yy";
@@ -370,6 +370,10 @@ public class Date extends JavelinExtractionRule {
 		}
 	}
 	
+	private static String format(String pattern, java.util.Date date) {
+		return new SimpleDateFormat(pattern).format(date);
+	}
+
 	public JavelinExtractionRuleResult execute2(iJavelin javelin, Block block,
 			BlockFactory blockFactory, org.w3c.dom.Document dom) {
 		JavelinExtractionRuleResult xrs = new JavelinExtractionRuleResult();
@@ -409,58 +413,49 @@ public class Date extends JavelinExtractionRule {
 		// check the elements are numeric only
 		try {
 			if (bday)
-				block.setOptionalAttribute("day", day.format(myDate));
+				block.setOptionalAttribute("day", format(day, myDate));
 			if (bday_in_week_short)
 				block.setOptionalAttribute("day_in_week_short",
-						day_in_week_short.format(myDate));
+						format(day_in_week_short, myDate));
 			if (bday_in_week_long)
-				block.setOptionalAttribute("day_in_week_long", day_in_week_long
-						.format(myDate));
+				block.setOptionalAttribute("day_in_week_long", format(day_in_week_long, myDate));
 			if (bmonth)
-				block.setOptionalAttribute("month", month.format(myDate));
+				block.setOptionalAttribute("month", format(month, myDate));
 			if (bmonth_name_short)
-				block.setOptionalAttribute("month_name_short", month_name_short
-						.format(myDate));
+				block.setOptionalAttribute("month_name_short", format(month_name_short, myDate));
 			if (bmonth_name_long)
-				block.setOptionalAttribute("month_name_long", month_name_long
-						.format(myDate));
+				block.setOptionalAttribute("month_name_long", format(month_name_long, myDate));
 			if (bweek_in_year)
-				block.setOptionalAttribute("week_in_year", week_in_year
-						.format(myDate));
+				block.setOptionalAttribute("week_in_year", format(week_in_year, myDate));
 			if (bweek_in_month)
-				block.setOptionalAttribute("week_in_month", week_in_month
-						.format(myDate));
+				block.setOptionalAttribute("week_in_month", format(week_in_month, myDate));
 			if (byear)
-				block.setOptionalAttribute("year", year.format(myDate));
+				block.setOptionalAttribute("year", format(year, myDate));
 
 			if (bam_pm_marker)
-				block.setOptionalAttribute("am_pm_marker", am_pm_marker
-						.format(myDate));
+				block.setOptionalAttribute("am_pm_marker", format(am_pm_marker, myDate));
 			if (bhour_in_day_0_to_23)
 				block.setOptionalAttribute("hour_in_day_0_to_23",
-						hour_in_day_0_to_23.format(myDate));
+						format(hour_in_day_0_to_23, myDate));
 			if (bhour_in_day_1_to_24)
 				block.setOptionalAttribute("hour_in_day_1_to_24",
-						hour_in_day_1_to_24.format(myDate));
+						format(hour_in_day_1_to_24, myDate));
 			if (bhour_in_day_0_to_11)
 				block.setOptionalAttribute("hour_in_day_0_to_11",
-						hour_in_day_0_to_11.format(myDate));
+						format(hour_in_day_0_to_11, myDate));
 			if (bhour_in_day_1_to_12)
 				block.setOptionalAttribute("hour_in_day_1_to_12",
-						hour_in_day_1_to_12.format(myDate));
+						format(hour_in_day_1_to_12, myDate));
 			if (bminutes)
-				block.setOptionalAttribute("minutes", minutes.format(myDate));
+				block.setOptionalAttribute("minutes", format(minutes, myDate));
 			if (bseconds)
-				block.setOptionalAttribute("seconds", seconds.format(myDate));
+				block.setOptionalAttribute("seconds", format(seconds, myDate));
 			if (bmilliseconds)
-				block.setOptionalAttribute("milliseconds", milliseconds
-						.format(myDate));
+				block.setOptionalAttribute("milliseconds", format(milliseconds, myDate));
 			if (btime_zone_text)
-				block.setOptionalAttribute("time_zone_text", time_zone_text
-						.format(myDate));
+				block.setOptionalAttribute("time_zone_text", format(time_zone_text, myDate));
 			if (btime_zone_number)
-				block.setOptionalAttribute("time_zone_number", time_zone_number
-						.format(myDate));
+				block.setOptionalAttribute("time_zone_number", format(time_zone_number, myDate));
 
 			block.setOptionalAttribute("pattern", format);
 

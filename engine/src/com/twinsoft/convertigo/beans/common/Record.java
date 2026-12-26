@@ -347,4 +347,16 @@ public class Record extends ComplexExtractionRule {
         eorRE = new RE(eorType);
         this.eorType = eorType;
     }
+
+    @Override
+    public Record clone() throws CloneNotSupportedException {
+        Record clonedObject = (Record) super.clone();
+        if (borRE != null) {
+            clonedObject.borRE = new RE(borRE.getProgram());
+        }
+        if (eorRE != null) {
+            clonedObject.eorRE = new RE(eorRE.getProgram());
+        }
+        return clonedObject;
+    }
 }

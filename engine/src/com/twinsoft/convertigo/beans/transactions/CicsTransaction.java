@@ -90,6 +90,8 @@ public class CicsTransaction extends Transaction {
     @Override
     public CicsTransaction clone() throws CloneNotSupportedException {
         CicsTransaction clonedObject = (CicsTransaction) super.clone();
+        clonedObject.cicsInput = null;
+        clonedObject.cicsOutput = null;
         return clonedObject;
     }
     

@@ -180,4 +180,13 @@ public class RegularExpression extends LegacyScreenCriteria {
 	protected int getCharAttribute(iJavelin javelin, int bx, int by) {
 		return javelin.getCharAttribute(bx, by);
 	}
+
+    @Override
+    public RegularExpression clone() throws CloneNotSupportedException {
+        RegularExpression clonedObject = (RegularExpression) super.clone();
+        if (regexp != null) {
+            clonedObject.regexp = new RE(regexp.getProgram());
+        }
+        return clonedObject;
+    }
 }
