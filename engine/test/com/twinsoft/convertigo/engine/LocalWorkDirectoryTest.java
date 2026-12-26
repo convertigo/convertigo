@@ -131,7 +131,11 @@ public class LocalWorkDirectoryTest {
 		var nodeModules = new File(project, "_flow/frontbuilder/svelte/node_modules");
 		nodeModules.getParentFile().mkdirs();
 		Files.writeString(new File(project, "_flow/frontbuilder/svelte/package.json").toPath(), "{}");
-		Files.createSymbolicLink(nodeModules.toPath(), local("_flow/frontbuilder/svelte/node_modules").toPath());
+		var packages = local("_flow/frontbuilder/svelte/node_modules");
+		// a link to a folder, on Windows, needs the folder
+		assertTrue(packages.mkdirs());
+		Files.createSymbolicLink(nodeModules.toPath(), packages.toPath());
+		com.twinsoft.convertigo.engine.util.FileUtils.deleteDirectory(new File(root, "projects"));
 		LocalWorkDirectory.use(open("v1"));
 
 		// another folder of the project kept here mirrors the project

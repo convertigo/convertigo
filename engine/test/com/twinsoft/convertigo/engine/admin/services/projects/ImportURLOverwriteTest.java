@@ -143,7 +143,7 @@ public class ImportURLOverwriteTest {
 			git.add().addFilepattern(".").call();
 			git.commit().setMessage("Initial commit").call();
 		}
-		var url = "=" + remote + ":path=";
+		var url = "=" + remote.toString().replace('\\', '/') + ":path=";
 		assertTrue(run("First" + url + "First", "false").contains("<success>"));
 		var first = folder.getRoot().toPath().resolve("repositories/shared/First/c8oProject.yaml");
 		Files.writeString(first, yaml("First", "changed here"));

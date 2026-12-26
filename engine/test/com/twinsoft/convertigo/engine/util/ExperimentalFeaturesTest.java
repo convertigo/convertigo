@@ -252,7 +252,7 @@ public class ExperimentalFeaturesTest {
 		StringBuilder sb = new StringBuilder();
 		try (Stream<java.nio.file.Path> files = Files.walk(dir.toPath())) {
 			for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files.filter(Files::isRegularFile)::iterator) {
-				sb.append(file).append('\n').append(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)).append('\n');
+				sb.append(file).append('\n').append(new String(Files.readAllBytes(file), StandardCharsets.UTF_8).replace("\r\n", "\n")).append('\n');
 			}
 		}
 		return sb.toString();

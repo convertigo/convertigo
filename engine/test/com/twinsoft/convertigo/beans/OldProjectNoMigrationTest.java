@@ -164,7 +164,7 @@ public class OldProjectNoMigrationTest {
 		try (Stream<Path> paths = Files.walk(written.toPath())) {
 			for (Path path : (Iterable<Path>) paths.filter(Files::isRegularFile)::iterator) {
 				String relative = written.toPath().relativize(path).toString().replace(File.separatorChar, '/');
-				roundtrip.written.put(relative, new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
+				roundtrip.written.put(relative, new String(Files.readAllBytes(path), StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n"));
 			}
 		}
 		return roundtrip;

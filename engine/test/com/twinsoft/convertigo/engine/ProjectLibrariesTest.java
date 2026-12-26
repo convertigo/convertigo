@@ -672,7 +672,8 @@ public class ProjectLibrariesTest {
 		jar.getParentFile().mkdirs();
 		Files.writeString(jar.toPath(), "");
 		// Equinox gives this URL unencoded, with ".." segments: URL.toURI() rejects it
-		var url = new URL("file:" + new File(base, "Eclipse 2026-09.app").getPath() + "/../Eclipse 2026-09.app/plugins/dependencies.jar");
+		var path = new File(base, "Eclipse 2026-09.app").getPath().replace(File.separatorChar, '/');
+		var url = new URL("file:" + (path.startsWith("/") ? "" : "/") + path + "/../Eclipse 2026-09.app/plugins/dependencies.jar");
 		assertEquals(jar.getCanonicalFile(), ProjectSources.toFile(url).getCanonicalFile());
 		assertNull("not a file", ProjectSources.toFile(new URL("https://example.test/a.jar")));
 	}

@@ -155,6 +155,7 @@ public class FlowSourceChangesTest {
 	}
 
 	@Test public void failedSaveRetainsMoveDraftsRollsBackPublishedTargetAndCanBeRetried() throws Exception {
+		org.junit.Assume.assumeTrue("Windows has no such permissions", java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
 		var root = folder.newFolder();
 		var before = root.toPath().resolve("original/value.json");
 		var after = root.toPath().resolve("moved/nested/value.json");
@@ -222,6 +223,7 @@ public class FlowSourceChangesTest {
 	}
 
 	@Test public void publicationAndRollbackPreservePermissionsAndNewSourcesUseNormalPermissions() throws Exception {
+		org.junit.Assume.assumeTrue("Windows has no such permissions", java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
 		var root = folder.newFolder();
 		var existing = root.toPath().resolve("existing.json");
 		var created = root.toPath().resolve("created.json");

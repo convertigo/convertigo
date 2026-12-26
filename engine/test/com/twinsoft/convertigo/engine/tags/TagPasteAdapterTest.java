@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.log4j.Logger;
@@ -120,12 +119,9 @@ public class TagPasteAdapterTest {
 		assertTrue(Files.readString(source(target)).contains("external"));
 	}
 	@Test public void readOnlySourceAfterAttachmentLeavesNoCopy() throws Exception {
-		target.afterAttachment = () -> {
-			try { Files.setPosixFilePermissions(source(target), PosixFilePermissions.fromString("r--r--r--")); }
-			catch (IOException e) { throw new RuntimeException(e); }
-		};
+		target.afterAttachment = () -> assertTrue(source(target).toFile().setWritable(false, false));
 		try { assertThrows(IOException.class, () -> paste(clipboard("{}", false))); assertNoCopy(); }
-		finally { Files.setPosixFilePermissions(source(target), PosixFilePermissions.fromString("rw-r--r--")); }
+		finally { source(target).toFile().setWritable(true, true); }
 	}
 	@Test public void successfulPasteKeepsSubtreeAndOpaqueMetadata() throws Exception {
 		paste(clipboard("{\"neutral\":{\"count\":7},\"unavailable\":{\"keep\":[1,2]}}", false));

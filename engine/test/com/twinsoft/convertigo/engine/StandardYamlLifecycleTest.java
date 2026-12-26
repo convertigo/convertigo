@@ -110,7 +110,7 @@ public class StandardYamlLifecycleTest {
 		// the legacy files an engine without the rule wrote
 		CarUtils.exportProject(earlier, yaml(earlier).toString(), ExportFormat.KEPT);
 		assertEquals(Format.LEGACY, YamlConverter.getFormat(yaml(earlier).toFile()));
-		assertTrue(Files.readString(yaml(earlier)).startsWith("↑convertigo: 8.5.0.m006\n"));
+		assertTrue(Files.readString(yaml(earlier)).startsWith("↑convertigo: 8.5.0.m006" + System.lineSeparator()));
 		byte[] legacy = Files.readAllBytes(yaml(earlier));
 		var beansBefore = BeansDefaultValues.unshrinkProject(YamlConverter.readYaml(yaml(earlier).toFile()));
 
