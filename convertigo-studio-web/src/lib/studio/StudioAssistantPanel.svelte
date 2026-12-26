@@ -51,6 +51,8 @@
 	/** the built releases of the stack the manifest of the channel lists */
 	let manifest = $state(/** @type {any} */ (null));
 	let manifestError = $state('');
+	/** the releases of the channel are being read: those of the previous one stay, but are not installed */
+	let manifestLoading = $state(false);
 	let channel = $state(
 		/** @type {'stable' | 'preview'} */ (
 			studioPreferences.assistantChannel === 'preview' ? 'preview' : 'stable'
@@ -82,6 +84,9 @@
 		}
 		if (manifestError) {
 			return manifestError;
+		}
+		if (manifestLoading && manifest) {
+			return `Reading the ${channel} releases of the local Assistant…`;
 		}
 		const assistantRelease = manifest?.projects?.find(
 			(/** @type {any} */ project) => project.name === assistantProject
@@ -172,6 +177,7 @@
 
 	async function loadManifest() {
 		manifestError = '';
+		manifestLoading = true;
 		const wanted = channel;
 		const result = await call(
 			'studio.assistant.Stack',
@@ -181,6 +187,7 @@
 		if (wanted !== channel) {
 			return;
 		}
+		manifestLoading = false;
 		if (result?.manifest) {
 			manifest = result.manifest;
 		} else {
@@ -513,7 +520,7 @@
 			<button
 				type="button"
 				class="button-primary"
-				disabled={activating || !changes.length}
+				disabled={activating || manifestLoading || !changes.length}
 				onclick={installFromManifest}
 			>
 				{stack?.state === 'ready' ? 'Update' : 'Install'}
