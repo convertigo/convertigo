@@ -21,16 +21,22 @@ package com.twinsoft.convertigo.beans.steps;
 
 import java.io.File;
 import java.io.StringWriter;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 import javax.activation.CommandMap;
 import javax.activation.MailcapCommandMap;
 import javax.mail.Address;
 import javax.mail.BodyPart;
 import javax.mail.Message;
+import javax.mail.MessagingException;
 import javax.mail.Multipart;
+import javax.mail.Part;
 import javax.mail.PasswordAuthentication;
 import javax.mail.Session;
 import javax.mail.Transport;
@@ -374,6 +380,87 @@ public class SmtpStep extends Step implements IStepSourceContainer {
 		}
 	}
 	
+	/** A comment, an element whose content is not HTML, or the start tag of an element. */
+	private static final Pattern HTML_TAG = Pattern.compile(
+			"<!--.*?(?:-->|\\z)|<(script|style|textarea|title)\\b.*?</\\1\\s*>|<[a-z](?:[^>\"']++|\"[^\"]*+\"|'[^']*+')*+>",
+			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+	
+	private static final Pattern HTML_ATTRIBUTE = Pattern.compile("([^\\s\"'>/=]+)\\s*=\\s*(\"[^\"]*+\"|'[^']*+')");
+	
+	/**
+	 * The content of a mail with attachments. An attachment that the HTML text shows as an image, with <code>cid:</code>
+	 * and its filename, goes with the text in a multipart/related part. The others stay regular attachments.
+	 */
+	static Multipart buildContent(String text, String contentType, List<BodyPart> attachments) throws MessagingException {
+		var contentIds = new HashMap<BodyPart, String>();
+		if (contentType != null && contentType.trim().regionMatches(true, 0, "text/html", 0, 9)) {
+			text = linkImages(text, attachments, contentIds);
+		}
+		
+		var textPart = new MimeBodyPart();
+		textPart.setContent(text, contentType);
+		var mixed = new MimeMultipart();
+		var related = new MimeMultipart("related; type=\"text/html\"");
+		if (contentIds.isEmpty()) {
+			mixed.addBodyPart(textPart);
+		} else {
+			related.addBodyPart(textPart);
+			var relatedPart = new MimeBodyPart();
+			relatedPart.setContent(related);
+			mixed.addBodyPart(relatedPart);
+		}
+		
+		for (var attachment : attachments) {
+			String contentId = contentIds.get(attachment);
+			if (contentId == null) {
+				mixed.addBodyPart(attachment);
+			} else {
+				attachment.setHeader("Content-ID", "<" + contentId + ">");
+				attachment.setDisposition(Part.INLINE);
+				related.addBodyPart(attachment);
+			}
+		}
+		return contentIds.size() == attachments.size() ? related : mixed;
+	}
+	
+	/**
+	 * Replaces the filenames by unique identifiers in the images of the HTML text.
+	 * @param contentIds receives the identifier of each attachment that the text shows
+	 */
+	private static String linkImages(String html, List<BodyPart> attachments, Map<BodyPart, String> contentIds) throws MessagingException {
+		var byFilename = new HashMap<String, BodyPart>();
+		for (var attachment : attachments) {
+			String filename = attachment.getFileName();
+			// a filename used twice does not tell which file to show
+			byFilename.put(filename, byFilename.containsKey(filename) ? null : attachment);
+		}
+		
+		var result = new StringBuilder();
+		int copied = 0;
+		var tag = HTML_TAG.matcher(html);
+		while (tag.find()) {
+			if (tag.group().startsWith("<!") || tag.group(1) != null) {
+				continue;
+			}
+			var attribute = HTML_ATTRIBUTE.matcher(html).region(tag.start(), tag.end());
+			while (attribute.find()) {
+				String name = attribute.group(1);
+				int start = attribute.start(2) + 1;
+				int end = attribute.end(2) - 1;
+				if ((name.equalsIgnoreCase("src") || name.equalsIgnoreCase("background")) && html.regionMatches(true, start, "cid:", 0, 4)) {
+					start += 4;
+					var attachment = start <= end ? byFilename.get(html.substring(start, end)) : null;
+					if (attachment != null) {
+						result.append(html, copied, start);
+						result.append(contentIds.computeIfAbsent(attachment, a -> UUID.randomUUID() + "@convertigo"));
+						copied = end;
+					}
+				}
+			}
+		}
+		return result.append(html, copied, html.length()).toString();
+	}
+	
 	private MimeMessage buildMail(MimeMessage message) {
 		MimeMessage ret = message;
 		try {
@@ -420,17 +507,7 @@ public class SmtpStep extends Step implements IStepSourceContainer {
 
 			//Adding content
 			if (bodyParts.size() > 0) {
-				Multipart multipart = new MimeMultipart();
-				
-				MimeBodyPart msgPart = new MimeBodyPart();
-				msgPart.setContent(sMessageText, sContentType);
-				multipart.addBodyPart(msgPart);
-				
-				for (BodyPart bodyPart : bodyParts) {
-					multipart.addBodyPart(bodyPart);
-				}
-				
-				ret.setContent(multipart);
+				ret.setContent(buildContent(sMessageText, sContentType, bodyParts));
 			} else {
 				ret.setContent(sMessageText, sContentType);
 			}

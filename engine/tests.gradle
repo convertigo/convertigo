@@ -1129,6 +1129,16 @@ tasks.register('multipartUploadFolderTest', JavaExec) {
 		'com.twinsoft.convertigo.beans.rest.RestOperationMultipartTest'
 }
 
+tasks.register('smtpStepInlineImageTest', JavaExec) {
+	group = 'verification'
+	description = 'The images that the HTML text of a mail shows go with this text, the other files stay attachments.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.SmtpStepInlineImageTest'
+}
+tasks.named('check') { dependsOn 'smtpStepInlineImageTest' }
+
 tasks.register('dynamicContextTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: concurrent requests of a session asking for a dynamic context (__context=*) each get their own context, and the end of a request does not wait for another request holding its context to remove it.'
