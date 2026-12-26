@@ -6679,6 +6679,7 @@ test('a list of the properties is told by the names of its items, and a long tex
 						displayName: 'where',
 						category: 'Base properties',
 						kind: 'dbo',
+						class: 'java.lang.String',
 						value: 'current.values.dueDate < local.day'
 					}
 				}
@@ -6697,7 +6698,7 @@ test('a list of the properties is told by the names of its items, and a long tex
 		page.getByRole('button', { name: 'Edit the list actions: no item', exact: true })
 	).toBeVisible();
 	// an expression keeps its text
-	await expect(page.locator('[data-property="rows"] textarea')).toHaveValue('local.page.rows');
+	await expect(page.locator('[data-property="rows"]').getByText('local.page.rows')).toBeVisible();
 	await expect(page.locator('[data-property="where"]')).toHaveClass(/field--wide/);
 	await columns.click();
 	await expect(columns).toHaveAttribute('aria-expanded', 'true');
