@@ -21,6 +21,7 @@
 	/**
 	 * @type {{
 	 *  active?: boolean,
+	 *  embedded?: boolean,
 	 *  pickerTarget?: PickerTarget | null,
 	 *  frontendThemeContext?: { mode: string, palette: string, tokens: any[] } | null,
 	 *  onChange?: (value: any, validation?: {valid: boolean, error: string}) => void
@@ -28,6 +29,7 @@
 	 */
 	let {
 		active = true,
+		embedded = false,
 		pickerTarget = null,
 		frontendThemeContext = null,
 		onChange = () => {}
@@ -39,6 +41,8 @@
 	let loading = $state(false);
 	let error = $state('');
 	let bridgeId = $state('');
+	/** the height the editor needs, that the properties give it as far as they can */
+	let contentHeight = $state(0);
 	let loadSerial = 0;
 
 	$effect(() => {
@@ -48,6 +52,10 @@
 				event.data?.channel !== 'convertigo-flow-picker' ||
 				event.data?.bridgeId !== bridgeId
 			) {
+				return;
+			}
+			if (typeof event.data.height === 'number') {
+				contentHeight = event.data.height;
 				return;
 			}
 			if (event.data.request) {
@@ -389,6 +397,22 @@
 				}
 			});
 			if (typeof window.receiveFromJava === 'function') window.receiveFromJava(data.state);
+			// the editor scrolls in .main: what it holds says the height it needs
+			var main = null, sizes = new ResizeObserver(tellHeight);
+			function tellHeight() {
+				if (!main || !main.lastElementChild) return;
+				var style = getComputedStyle(main);
+				var height = main.lastElementChild.getBoundingClientRect().bottom - main.getBoundingClientRect().top +
+					main.scrollTop + parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
+				window.parent.postMessage({ channel: 'convertigo-flow-picker', bridgeId: data.bridgeId, height: Math.ceil(height) }, '*');
+			}
+			function followContent() {
+				main = document.querySelector('.main');
+				sizes.disconnect();
+				Array.prototype.forEach.call(main ? main.children : [], function (child) { sizes.observe(child); });
+			}
+			new MutationObserver(followContent).observe(document.body, { childList: true, subtree: true });
+			followContent();
 		}());<\/script>`;
 		return editorPayload.html.includes('</body>')
 			? // the values are not a replacement pattern, whose $ would be read
@@ -425,6 +449,7 @@
 		<iframe
 			bind:this={frame}
 			class="studio-flow-picker__frame"
+			style:--flow-picker-content={embedded && contentHeight ? `${contentHeight}px` : null}
 			title={`Flow picker for ${pickerTarget?.displayName || pickerTarget?.propertyName || 'property'}`}
 			sandbox="allow-scripts"
 			srcdoc={frameDocument(payload, bridgeId)}
@@ -491,7 +516,8 @@
 	.studio-flow-picker__frame {
 		width: 100%;
 		height: 100%;
-		min-height: 18rem;
+		/* the whole editor shows when it can: a list cut below the frame is not seen */
+		min-height: clamp(18rem, var(--flow-picker-content, 18rem), min(32rem, 62vh));
 		border: 0;
 		background: light-dark(var(--color-surface-50), var(--color-surface-950));
 	}

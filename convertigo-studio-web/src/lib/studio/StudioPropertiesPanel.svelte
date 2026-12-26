@@ -22,10 +22,13 @@
 		hasOwnEditor,
 		hasPropertyPossibleValues,
 		isIonProperty,
+		isLongLine,
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
 		isTypedReference,
+		listItemNames,
+		propertyHelp,
 		proposesValues,
 		SMART_TYPE_MODES,
 		writtenBooleanValues
@@ -45,6 +48,7 @@
 	import StudioJsonPathDialog from './StudioJsonPathDialog.svelte';
 	import StudioJsonPickerDialog from './StudioJsonPickerDialog.svelte';
 	import StudioLifetimeDialog from './StudioLifetimeDialog.svelte';
+	import StudioListField from './StudioListField.svelte';
 	import StudioMergeTrees from './StudioMergeTrees.svelte';
 	import StudioMergeVersions from './StudioMergeVersions.svelte';
 	import StudioNamedSourceDialog from './StudioNamedSourceDialog.svelte';
@@ -592,6 +596,39 @@
 		typedLiterals.set(row, flowBindingLiteralTyped(value, row));
 	}
 
+	/** the property whose help the foot of the panel shows, of the object it was chosen in */
+	let helpOf = $state({ id: '', name: '' });
+	const helpRow = $derived(
+		helpOf.id === selectedId && helpOf.name
+			? properties.find(
+					(row) => (row.name ?? row.displayName) === helpOf.name && propertyHelp(row) !== ''
+				)
+			: undefined
+	);
+
+	// While a pointer is down nothing moves: the foot that opens would take the button from under it before its click.
+	let pressing = false;
+
+	/** @param {FocusEvent | MouseEvent} event */
+	async function showHelp(event) {
+		if (pressing) {
+			return;
+		}
+		const field =
+			event.target instanceof Element ? event.target.closest('[data-property]') : undefined;
+		const name = field?.getAttribute('data-property') ?? '';
+		if (!field || (helpOf.id === selectedId && helpOf.name === name)) {
+			return;
+		}
+		const opening = !helpRow;
+		helpOf = { id: selectedId, name };
+		if (opening) {
+			// the foot takes its room from the fields: the one being edited stays in view
+			await tick();
+			field.scrollIntoView({ block: 'nearest' });
+		}
+	}
+
 	/** @param {any} row */
 	function flowBindingLiteralType(row) {
 		const type = String(row?.flowType ?? '').toLowerCase();
@@ -603,6 +640,9 @@
 		}
 		if (isSemanticColorProperty(row)) {
 			return 'color-combo';
+		}
+		if (proposesValues(row)) {
+			return 'combo-text';
 		}
 		return hasPropertyPossibleValues(row) ? choiceControl(row.values) : 'text';
 	}
@@ -840,6 +880,23 @@
 
 	/**
 	 * @param {any} row
+	 * @returns {string[] | null} the names of the items of a list that has the editor of its rows
+	 */
+	function listNames(row) {
+		if (row?.isDisabled === true) {
+			return null;
+		}
+		if (isFlowBindingProperty(row)) {
+			// a text between brackets is a list only where a list is expected
+			return isLiteralFlowBinding(row) && row.flowType === 'array'
+				? listItemNames(flowBindingLiteralValue(row))
+				: null;
+		}
+		return row?.editorClass === 'flow-array-editor' ? listItemNames(row.value || '[]') : null;
+	}
+
+	/**
+	 * @param {any} row
 	 * @param {string} category
 	 * @returns {boolean} whether the property only shows its value: the information on the object, and
 	 *  the properties its object does not let change, as the tag name of an NGX component
@@ -861,6 +918,10 @@
 		if (row?.table) {
 			return true;
 		}
+		const names = listNames(row);
+		if (names) {
+			return names.length > 0;
+		}
 		if (type === 'textarea') {
 			return textareaRows(row) > 1;
 		}
@@ -874,7 +935,7 @@
 			const value = previewValue(row);
 			return value.includes('\n') || value.length > 96;
 		}
-		return false;
+		return isLongLine(type, row.originalValue);
 	}
 
 	/**
@@ -1097,7 +1158,11 @@
 	}
 </script>
 
-<svelte:window onbeforeunload={warnTyped} />
+<svelte:window
+	onbeforeunload={warnTyped}
+	onpointerup={() => (pressing = false)}
+	onpointercancel={() => (pressing = false)}
+/>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="studio-properties layout-y-stretch" onkeydown={handleSaveKey}>
@@ -1133,6 +1198,9 @@
 		class:studio-properties__body--loading={loading}
 		onchange={commitField}
 		onkeydown={commitOnEnter}
+		onfocusin={showHelp}
+		onpointerdown={() => (pressing = true)}
+		onclick={showHelp}
 		role="presentation"
 	>
 		{#if !selectedId}
@@ -1423,8 +1491,10 @@
 									{@const inlineEditable = isInlineEditable(row)}
 									{@const smartType = isSmartSourceProperty(row)}
 									{@const wideField = isWideField(row, category, type)}
+									{@const itemNames = listNames(row)}
 									<div
 										class="studio-properties__field"
+										data-property={row.name ?? row.displayName}
 										class:studio-properties__field--wide={wideField}
 										class:studio-properties__field--textarea={type === 'textarea' || smartType}
 										class:studio-properties__field--changed={changed}
@@ -1433,9 +1503,7 @@
 										<div class="studio-properties__field-header layout-x-between-none">
 											<span
 												class="studio-properties__field-label"
-												title={String(row.shortDescription ?? '')
-													.split('|')[0]
-													.trim() || label}
+												title={propertyHelp(row).split('\n')[0] || label}
 											>
 												{label}
 											</span>
@@ -1555,6 +1623,23 @@
 														/>
 													</div>
 												</div>
+											{:else if itemNames}
+												<StudioListField
+													names={itemNames}
+													{label}
+													open={isPickerOpen(row)}
+													onOpen={() => openPicker(row)}
+													buttons={changed
+														? [
+																{
+																	icon: 'mdi:backup-restore',
+																	title: 'Give back the stored list',
+																	onclick: () => (row.value = originalValue)
+																},
+																...propertyButtons(row)
+															]
+														: propertyButtons(row)}
+												/>
 											{:else if type === 'flow-binding'}
 												{#if isExpressionFlowBinding(row)}
 													<PropertyType
@@ -1586,6 +1671,9 @@
 															(nextValue) => setFlowBindingLiteralValue(row, nextValue)
 														}
 														item={values}
+														aria-label={flowBindingLiteralType(row) === 'combo-text'
+															? label
+															: undefined}
 														originalValue={flowBindingOriginalLiteralValue(row)}
 														segmentCompact={flowBindingLiteralType(row) === 'segment'}
 														actionsHorizontal
@@ -1724,6 +1812,14 @@
 			{/if}
 		{/if}
 	</div>
+
+	{#if helpRow}
+		<!-- the help of the property being edited, which the title of its label shows only to a pointer -->
+		<div class="studio-properties__help" role="note" aria-label="Help of the property">
+			<strong>{helpRow.displayName ?? helpRow.name}</strong>
+			<span>{propertyHelp(helpRow)}</span>
+		</div>
+	{/if}
 
 	{#if endpointRow}
 		<StudioEndpointDialog
@@ -1878,6 +1974,23 @@
 	.studio-properties {
 		height: 100%;
 		min-height: 0;
+	}
+
+	.studio-properties__help {
+		flex: 0 0 auto;
+		display: grid;
+		gap: 0.1rem;
+		max-height: 6.5rem;
+		overflow: auto;
+		padding: 0.4rem 0.6rem;
+		border-top: 1px solid var(--studio-line);
+		font-size: 0.74rem;
+		line-height: 1.35;
+		white-space: pre-line;
+	}
+
+	.studio-properties__help span {
+		color: var(--studio-text-idle);
 	}
 
 	.studio-properties__actions {

@@ -43,8 +43,8 @@ import { FOLDER_TYPE_IDS } from './folderTypes.js';
  */
 
 /**
- * @typedef {{ categories: PaletteCategory[], positions?: string[] }} PaletteAnswer positions: where a new step goes next
- * to this one, when it is a step of a Flow
+ * @typedef {{ categories: PaletteCategory[], positions?: string[], notice?: string }} PaletteAnswer positions: where a
+ * new step goes next to this one, when it is a step of a Flow; notice: what is still to do to see all the objects
  */
 
 /**
@@ -75,7 +75,8 @@ async function loadPaletteCategories(id, options = {}) {
 	}
 	return {
 		categories: Array.isArray(response?.categories) ? response.categories : [],
-		positions: response?.positions?.length ? response.positions : undefined
+		positions: response?.positions?.length ? response.positions : undefined,
+		...(response?.notice ? { notice: String(response.notice) } : {})
 	};
 }
 
@@ -83,26 +84,29 @@ async function loadPaletteCategories(id, options = {}) {
  * @param {string} id
  * @param {(id: string, options?: { signal?: AbortSignal, timeoutMs?: number }) => Promise<PaletteAnswer | PaletteCategory[]>} [loadCategories]
  * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
- * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[] }>}
+ * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[], notice?: string }>}
  */
 async function loadPaletteContext(id, loadCategories = loadPaletteCategories, options = {}) {
 	const visited = [];
 	let currentId = id;
 	/** @type {string[] | undefined} */
 	let positions;
+	let notice = '';
 	while (currentId && !visited.includes(currentId)) {
 		visited.push(currentId);
 		const answer = await loadCategories(currentId, options);
 		const categories = Array.isArray(answer) ? answer : answer.categories;
 		if (currentId === id && !Array.isArray(answer)) {
 			positions = answer.positions;
+			notice = answer.notice ?? '';
 		}
 		if (hasPaletteItems(categories)) {
 			return {
 				id: currentId,
 				fallbackFrom: currentId === id ? '' : id,
 				categories,
-				positions
+				positions,
+				...(notice ? { notice } : {})
 			};
 		}
 		currentId = parentPaletteId(currentId);
@@ -293,6 +297,48 @@ function paletteItemToAdd(categories, key, shown = categories) {
 }
 
 /**
+ * @param {string | undefined} name the block to add, whose name may say it already ("Add input")
+ * @param {string} place
+ * @returns {string}
+ */
+function paletteAddText(name, place) {
+	return name && /^add\b/i.test(name)
+		? `${name} ${place}`
+		: `Add ${name ? `${name} ` : ''}${place}`;
+}
+
+/**
+ * The categories that hold what is searched, the ones where a name holds it first, and these names first in each.
+ * @template {{ name?: string, items?: PaletteItem[] }} T
+ * @param {T[]} categories
+ * @param {string} query
+ * @returns {T[]}
+ */
+function searchPaletteCategories(categories, query) {
+	const needle = query.trim().toLowerCase();
+	/** @param {(string | undefined)[]} texts */
+	const holds = (...texts) =>
+		texts
+			.map((text) => text ?? '')
+			.join(' ')
+			.toLowerCase()
+			.includes(needle);
+	/** @param {PaletteItem} item */
+	const named = (item) => Number(!holds(item.name));
+	return categories
+		.map((category) => ({
+			...category,
+			items: (category.items ?? [])
+				.filter((item) =>
+					holds(category.name, item.name, item.classname, item.shortDescriptionText)
+				)
+				.sort((a, b) => named(a) - named(b))
+		}))
+		.filter((category) => category.items.length > 0)
+		.sort((a, b) => named(a.items[0]) - named(b.items[0]));
+}
+
+/**
  * Resolved assets take precedence over the symbolic icon name of a descriptor.
  * An Iconify identifier is not a file accepted by studio.dbo.GetIcon.
  * @param {PaletteItem} item
@@ -328,14 +374,15 @@ function paletteContextLabel(id) {
 
 /**
  * The object the blocks of the palette are added to, a folder of the tree being the selection itself. The id of an
- * object of a page tells its file: the name the tree gives it is told instead.
+ * object of a page tells its file, and a name is not spelled another way: the name the tree gives it is told.
  * @param {string} id
  * @param {{ id: string, label: string }[]} [trail]
  * @returns {string}
  */
 function paletteTargetLabel(id, trail = []) {
-	const shown = /\.authoring_[^.]+$/.test(id) && trail.find((node) => node.id === id)?.label;
-	if (shown) {
+	const shown = trail.find((node) => node.id === id)?.label;
+	// a step reads as a whole sentence in the tree: its own name is shorter
+	if (shown && !/\.flow\.(?!.*\.authoring_)/.test(id)) {
 		// without the properties it shows after its name
 		return shown.split(' · ')[0];
 	}
@@ -390,6 +437,7 @@ export {
 	hasPaletteItems,
 	loadPaletteCategories,
 	loadPaletteContext,
+	paletteAddText,
 	paletteCategoriesForSlot,
 	paletteChoosableSlots,
 	paletteContextLabel,
@@ -403,5 +451,6 @@ export {
 	paletteSlots,
 	parentPaletteId,
 	resolvePaletteAdd,
-	uniquePaletteItems
+	uniquePaletteItems,
+	searchPaletteCategories
 };

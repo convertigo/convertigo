@@ -42,4 +42,18 @@ public class FlowPropertyValueBridgeTest {
 		};
 		assertThrows(EngineException.class, () -> bridge.propertyValue(new Flow(), new JSONObject(), "bad"));
 	}
+
+	@Test public void aValueTypedWrongIsToldAsARefusedChange() throws Exception {
+		var bridge = new FlowEngineBridge() {
+			@Override JSONObject invoke(String engine, String method, JSONObject request, Context context,
+					org.mozilla.javascript.Context js, Scriptable scope) {
+				try {
+					return new JSONObject().put("ok", false).put("error",
+							new JSONObject().put("code", "INVALID_PROPERTY_VALUE").put("message", "Enter an object."));
+				} catch (Exception e) { throw new AssertionError(e); }
+			}
+		};
+		var refused = assertThrows(EngineException.class, () -> bridge.propertyValue(new Flow(), new JSONObject(), "bad"));
+		assertEquals("Flow property mutation failed: Enter an object.", refused.getMessage());
+	}
 }

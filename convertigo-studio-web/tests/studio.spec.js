@@ -6694,6 +6694,166 @@ test('the code of a step the engine refuses stays in its field with the reason',
 	await expect(page.locator('[data-scope="toast"]').getByText('{ id: input.id }x')).toBeVisible();
 });
 
+test('the foot of the properties tells the help of the property being edited', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: new URLSearchParams(route.request().postData() ?? '').get('id'),
+				properties: {
+					condition: {
+						name: 'condition',
+						displayName: 'Condition',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						flowKind: 'expression',
+						flowType: 'boolean',
+						shortDescription: 'Expression deciding which branch runs: a | b.',
+						freeText: true,
+						values: ['true', 'false'],
+						value: 'true'
+					},
+					comment: {
+						name: 'comment',
+						displayName: 'Comment',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						shortDescription: 'A note.|<p>Shown beside its name.</p>',
+						value: ''
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await selectTreeNode(page, flowEngineId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const help = page.getByRole('note', { name: 'Help of the property' });
+	// a condition takes a typed expression, true and false are only proposed
+	const condition = page.getByRole('combobox', { name: 'Condition', exact: true });
+	await expect(condition).toHaveValue('true');
+	await expect(help).toHaveCount(0);
+	// nothing moves between the press and the release: the click reaches what is under the pointer
+	const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+		await condition.boundingBox()
+	);
+	await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2);
+	await page.mouse.down();
+	await expect(condition).toBeFocused();
+	await expect(help).toHaveCount(0);
+	await page.mouse.up();
+	await expect(help).toHaveText(/Condition\s*Expression deciding which branch runs: a \| b\./);
+	await page.locator('[data-property="comment"] input').focus();
+	await expect(help).toHaveText(/Comment\s*A note\.\s*Shown beside its name\./);
+	// another object starts without the help of the last one
+	await selectTreeNode(page, projectName);
+	await expect(help).toHaveCount(0);
+});
+
+test('the side panels keep their width when the Studio is opened again', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	const width = async () => {
+		await expect(page.getByRole('tab', { name: 'Projects', exact: true })).toBeVisible();
+		return page
+			.locator('.dv-groupview')
+			.evaluateAll((groups) =>
+				groups.map((group) => Math.round(group.getBoundingClientRect().width))
+			);
+	};
+	const before = await width();
+	for (let index = 0; index < 4; index++) {
+		await page.reload();
+		await width();
+	}
+	expect(before.length).toBeGreaterThan(2);
+	expect(await width()).toEqual(before);
+});
+
+test('a list of the properties is told by the names of its items, and a long text takes the whole width', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const list = (/** @type {string} */ name, /** @type {string} */ value) => ({
+		name,
+		displayName: name,
+		category: 'Base properties',
+		kind: 'dbo',
+		editorClass: 'flow-array-editor',
+		isMultiline: true,
+		value
+	});
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: sequenceId,
+				properties: {
+					columns: list(
+						'columns',
+						'[\n  { path: "label", label: "Order, open" },\n  { path: "dueDate", format: "dd/MM/yyyy" },\n]'
+					),
+					actions: list('actions', ''),
+					rows: list('rows', 'local.page.rows'),
+					where: {
+						name: 'where',
+						displayName: 'where',
+						category: 'Base properties',
+						kind: 'dbo',
+						class: 'java.lang.String',
+						value: 'current.values.dueDate < local.day'
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const columns = page.getByRole('button', { name: 'Edit the list columns: Order, open, dueDate' });
+	await expect(columns).toBeVisible();
+	await expect(page.locator('[data-property="columns"] textarea')).toHaveCount(0);
+	await expect(
+		page.getByRole('button', { name: 'Edit the list actions: no item', exact: true })
+	).toBeVisible();
+	// an expression keeps its text
+	await expect(page.locator('[data-property="rows"]').getByText('local.page.rows')).toBeVisible();
+	await expect(page.locator('[data-property="where"]')).toHaveClass(/field--wide/);
+	await columns.click();
+	await expect(columns).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the palette tells to save a project whose new reference brings blocks', async ({ page }) => {
+	await mockStudioServices(page);
+	await mockTagServices(page);
+	let saved = false;
+	await page.route('**/admin/services/studio.palette.Get', async (route) => {
+		const response = paletteResponse(new URLSearchParams(route.request().postData() ?? ''));
+		await route.fulfill({
+			json: saved
+				? response
+				: { ...response, notice: 'Save the project to add the blocks of lib_orders.' }
+		});
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await openTreeMenu(page, sequenceId);
+	await page.getByRole('menuitem', { name: 'Object tags…', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('checkbox', { name: 'Audit', exact: true }).uncheck();
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await page.getByRole('tab', { name: 'Palette' }).click();
+	const notice = page.getByText('Save the project to add the blocks of lib_orders.');
+	await expect(notice).toBeVisible();
+	saved = true;
+	await page.getByRole('button', { name: 'Save project - unsaved changes', exact: true }).click();
+	await expect(notice).toHaveCount(0);
+});
+
 test('the object of a step opens in the code editor without a false error', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.route('**/admin/services/studio.properties.Get', (route) =>
@@ -7393,6 +7553,39 @@ test('studio gives a value with dollar signs to the picker as it is', async ({ p
 	await page.getByRole('button', { name: 'Choose a source or compose Text' }).click();
 	const picker = page.frameLocator('iframe[title="Flow picker for Text"]');
 	await expect(picker.locator('output')).toHaveText(value);
+});
+
+test('the frame of a picker takes the height of what it holds, as far as the properties can', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 1000 });
+	await mockStudioServices(page, { flowPicker: true });
+	await page.route('**/admin/services/studio.flowpicker.Get', (route) =>
+		route.fulfill({
+			json: {
+				...flowPickerResponse(),
+				html: `<!doctype html><html><body style="margin:0"><div class="main" style="height:100vh;overflow:auto;padding:12px;box-sizing:border-box"><div><button onclick="this.nextElementSibling.style.height='2000px'">More</button><div style="height:360px"></div></div></div><script>
+				window.receiveFromJava = () => {};
+				</script></body></html>`
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose a source or compose Text' }).click();
+	const frame = page.locator('iframe[title="Flow picker for Text"]');
+	const main = page.frameLocator('iframe[title="Flow picker for Text"]').locator('.main');
+	// nothing is left below the frame
+	await expect
+		.poll(() => main.evaluate((element) => element.scrollHeight - element.clientHeight))
+		.toBe(0);
+	expect((await frame.boundingBox())?.height).toBeGreaterThan(360);
+	// a long content keeps its own scroll bar, in a frame that stays in the panel
+	await main.getByRole('button', { name: 'More' }).click();
+	await expect.poll(async () => (await frame.boundingBox())?.height).toBe(512);
 });
 
 test('studio retries a transient Flow picker failure without closing the editor', async ({

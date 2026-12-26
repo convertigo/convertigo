@@ -153,7 +153,13 @@ public class CacheControlFilter implements Filter {
 
 	private static File webappFile(String path) throws IOException {
 		var root = new File(Engine.WEBAPP_PATH).getCanonicalFile();
-		var file = new File(root, path.substring(1)).getCanonicalFile();
+		File file;
+		try {
+			file = new File(root, path.substring(1)).getCanonicalFile();
+		} catch (IOException e) {
+			// No file can have this name: the Studio writes the id of the selected object, which can be long, in its address.
+			return null;
+		}
 		// Do not add Admin policies to symlinks pointing into a workspace or outside the webapp.
 		return file.toPath().startsWith(root.toPath()) ? file : null;
 	}

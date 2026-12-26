@@ -18,11 +18,14 @@ import {
 	hasPropertyPossibleValues,
 	isCodeEditorProperty,
 	isIonProperty,
+	isLongLine,
 	isMonacoProperty,
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
 	isSmartSourceProperty,
 	isTypedReference,
+	listItemNames,
+	propertyHelp,
 	proposesValues,
 	SMART_TYPE_MODES,
 	togglePropertyPickerTarget,
@@ -401,6 +404,22 @@ describe('Studio property choices', () => {
 		expect(proposesValues({ freeText: true, value: 'medium' })).toBe(false);
 	});
 
+	it('tells the whole help of a property at the foot of the panel', () => {
+		// a property of a source: a bar is a character of its text
+		expect(propertyHelp({ flowKind: 'enum', shortDescription: 'Sort order: asc | desc.' })).toBe(
+			'Sort order: asc | desc.'
+		);
+		// a bean of the engine: a short text, then a long one written in HTML
+		expect(
+			propertyHelp({
+				shortDescription:
+					'Defines the timeout.|<p>In <b>seconds</b>.</p><ul><li>0: none</li><li>30: usual</li></ul>'
+			})
+		).toBe('Defines the timeout.\nIn seconds.\n0: none\n30: usual');
+		expect(propertyHelp({ shortDescription: 'Same|Same' })).toBe('Same');
+		expect(propertyHelp({})).toBe('');
+	});
+
 	it('keeps legacy values editable when they are outside a closed vocabulary', () => {
 		expect(hasPropertyPossibleValues({ value: 'legacy', values: ['small', 'medium'] })).toBe(false);
 	});
@@ -639,5 +658,48 @@ describe('Studio editor of a provider beside the field of a property', () => {
 		for (const type of ['object', 'array', '']) {
 			expect(hasOwnEditor(row('flow-literal-editor', type))).toBe(true);
 		}
+	});
+});
+
+describe('isLongLine', () => {
+	it('gives the whole width to a text its half of the panel would cut', () => {
+		expect(isLongLine('combo-text', 'current.values.dueDate < local.day')).toBe(true);
+		expect(isLongLine('text', 'https://example.org/orders/list')).toBe(true);
+		expect(isLongLine('text', 'local.orders')).toBe(false);
+		expect(isLongLine('text', null)).toBe(false);
+		expect(isLongLine('combo', 'a choice shown by its own control')).toBe(false);
+	});
+});
+
+describe('listItemNames', () => {
+	it('names the items of a list as its reader knows them', () => {
+		expect(
+			listItemNames(
+				'[\n  { path: "label", label: "Dossier, ouvert", cellSlot: "cell2" },\n  { "path": "dueDate", "tones": { "a": "b" } },\n  "text",\n  3,\n]'
+			)
+		).toEqual(['Dossier, ouvert', 'dueDate', 'text', '3']);
+		expect(listItemNames('[]')).toEqual([]);
+		expect(listItemNames('[{ field: "status", value: "\\"]" }]')).toEqual(['status']);
+	});
+	it('leaves any other text as it is written', () => {
+		for (const text of [
+			'',
+			'local.rows',
+			'[...local.rows, "a"]',
+			'["a"].concat(b)',
+			'["a"',
+			'{ a: 1 }'
+		]) {
+			expect(listItemNames(text)).toBeNull();
+		}
+	});
+});
+
+describe('the code of an error', () => {
+	const row = { class: 'java.lang.String', category: 'Base properties', value: 'NOT_FOUND' };
+	it('is a name, not a source', () => {
+		expect(isMonacoProperty({ ...row, name: 'code', displayName: 'Error code' })).toBe(false);
+		expect(canOpenCodeProperty({ ...row, name: 'status', displayName: 'Status code' })).toBe(false);
+		expect(isMonacoProperty({ ...row, name: 'code', displayName: 'Code' })).toBe(true);
 	});
 });

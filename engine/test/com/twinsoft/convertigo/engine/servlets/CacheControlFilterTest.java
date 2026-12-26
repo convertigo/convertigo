@@ -143,6 +143,12 @@ public class CacheControlFilterTest {
 		assertNull(policy("/admin/config/my-instance/missing.js"));
 	}
 
+	@Test public void resolvesAnAddressLongerThanAFileName() throws Exception {
+		file("/studio/_/index.html");
+		assertEquals(REVALIDATE, policy("/studio/" + "Project.object.".repeat(40) + "/"));
+		assertNull(policy("/studio/" + "Project.object.".repeat(40) + ".js"));
+	}
+
 	@Test public void keepsExistingFallbackNoStoreAndRemovesConditionalHeaders() throws Exception {
 		file("/login/index.html");
 		var response = new Response();

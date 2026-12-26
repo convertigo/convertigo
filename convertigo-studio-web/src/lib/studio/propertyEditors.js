@@ -1,5 +1,6 @@
 const CODE_HINT_RE =
 	/(javascript|sequencejs|script|expression|xpath|sql|query|code|source|template|payload|body|json|xml|yaml|html|css|formula|condition)/i;
+const NAME_CODE_RE = /\b(error|status|exit|country|currency|language|postal)\s+code\b/i;
 const JAVASCRIPT_HINT_RE = /(javascript|sequencejs|typescript|\.js\b|\bjs\b)/i;
 const EXPRESSION_HINT_RE = /\b(expression|condition|script|sequencejs)\b/i;
 const SEMANTIC_COLOR_VALUES = new Set([
@@ -363,6 +364,29 @@ export function proposesValues(row) {
 	return Boolean(row?.freeText) && Array.isArray(row?.values) && row.values.length > 0;
 }
 
+/**
+ * The help of a property, as the foot of the panel shows it: what its descriptor says of it. A bean of
+ * the engine separates a short text from a long one, which can hold HTML, with a bar; a property of the
+ * source of a page or a step is a plain text, where a bar is a character.
+ *
+ * @param {any} row
+ * @returns {string}
+ */
+export function propertyHelp(row) {
+	const text = String(row?.shortDescription ?? '').trim();
+	if (row?.flowKind !== undefined) {
+		return text;
+	}
+	const [short, ...long] = text.split('|');
+	const more = long
+		.join('|')
+		.replace(/<br\s*\/?>|<\/(?:p|li|div)>/gi, '\n')
+		.replace(/<[^<>]*>/g, '')
+		.replace(/\s*\n\s*/g, '\n')
+		.trim();
+	return [short.trim(), more === short.trim() ? '' : more].filter(Boolean).join('\n');
+}
+
 const BOOLEANS = ['false', 'true'];
 
 /**
@@ -399,6 +423,73 @@ export function choiceControl(values) {
 		)
 	);
 	return values.length < 4 && values.length * longest <= SEGMENT_MAX_TEXT ? 'segment' : 'combo';
+}
+
+/**
+ * The parts between the commas of a list or of an object written as a literal, or null when the text is not one.
+ * @param {string} text
+ * @param {string} open opening bracket
+ * @returns {string[] | null}
+ */
+function literalParts(text, open) {
+	const parts = [];
+	let depth = 0;
+	let quote = '';
+	let from = 1;
+	if (text[0] !== open) return null;
+	for (let at = 0; at < text.length; at++) {
+		const char = text[at];
+		if (quote) {
+			if (char === '\\') at++;
+			else if (char === quote) quote = '';
+		} else if ('"\'`'.includes(char)) quote = char;
+		else if ('[{('.includes(char)) depth++;
+		else if (depth === 1 && char === ',') {
+			parts.push(text.slice(from, at).trim());
+			from = at + 1;
+		} else if (']})'.includes(char) && --depth === 0) {
+			if (at < text.length - 1) return null;
+			parts.push(text.slice(from, at).trim());
+		}
+	}
+	return depth || quote ? null : parts.filter(Boolean);
+}
+
+/** The keys that name an item to its reader, the first found names it. */
+const ITEM_NAME_KEYS = ['label', 'title', 'name', 'path', 'field', 'entity', 'id', 'value', 'as'];
+
+/**
+ * The names of the items of a list written as a literal: what a reader wants to know of it at first sight.
+ * @param {any} text JSON or literal text of the property
+ * @returns {string[] | null} null when the text is not a list that can be told: an expression, a spread
+ */
+export function listItemNames(text) {
+	const items = literalParts(String(text ?? '').trim(), '[');
+	if (!items || items.some((item) => item.startsWith('...'))) return null;
+	const unquoted = (/** @type {string} */ value) => /^(["'])(.*)\1$/s.exec(value)?.[2];
+	return items.map((item) => {
+		const fields = new Map(
+			(literalParts(item, '{') ?? []).map((field) => {
+				const [, key = '', value = ''] = /^["']?([\w$]+)["']?\s*:\s*(.*)$/s.exec(field) ?? [];
+				return [key, unquoted(value) ?? ''];
+			})
+		);
+		const named = ITEM_NAME_KEYS.find((key) => fields.get(key));
+		return (
+			unquoted(item) ||
+			(named && fields.get(named)) ||
+			(item.length > 24 ? `${item.slice(0, 23)}…` : item)
+		);
+	});
+}
+
+/**
+ * Whether the text of a one-line field is longer than what its half of the panel shows: it takes the whole width.
+ * @param {string} type type of the field
+ * @param {any} value stored value, so that the field does not move while it is typed
+ */
+export function isLongLine(type, value) {
+	return (type === 'text' || type === 'combo-text') && String(value ?? '').length > 22;
 }
 
 /**
@@ -489,9 +580,12 @@ function sourceBindingPreview(binding) {
  * @returns {string}
  */
 function rowHints(row) {
-	return [row?.name, row?.displayName, row?.class, row?.description, row?.category]
-		.filter(Boolean)
-		.join(' ');
+	const label = String(row?.displayName ?? '');
+	// the code of an error, of a status or of a country is a name, no source
+	const name = NAME_CODE_RE.test(label)
+		? label.replace(NAME_CODE_RE, '')
+		: [row?.name, label].filter(Boolean).join(' ');
+	return [name, row?.class, row?.description, row?.category].filter(Boolean).join(' ');
 }
 
 /**

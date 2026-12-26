@@ -281,6 +281,27 @@ public class FlowStudioCallParametersTest {
 		FlowEngineBridge.clearCaches();
 	}
 
+	/** The engine reads the libraries of a project in its saved descriptor: until then their blocks are missing. */
+	@Test
+	public void thePaletteTellsToSaveAReferenceAddedToTheProject() throws Exception {
+		var projects = Engine.PROJECTS_PATH;
+		Engine.PROJECTS_PATH = folder.toString();
+		try {
+			assertEquals("", FlowStudioSupport.paletteNotice(replay));
+			var reference = new com.twinsoft.convertigo.beans.references.ProjectSchemaReference();
+			reference.setName("Orders");
+			reference.setProjectName("lib_orders");
+			project.add(reference);
+			assertEquals("a project without blocks adds nothing", "", FlowStudioSupport.paletteNotice(replay));
+			Files.createDirectories(folder.resolve("lib_orders/_flow"));
+			assertEquals("Save the project to add the blocks of lib_orders.", FlowStudioSupport.paletteNotice(replay));
+			write("c8oProject.yaml", "↓" + PROJECT + " [core.Project]: \n  ↓Orders [references.ProjectSchemaReference]: \n    projectName: lib_orders\n");
+			assertEquals("", FlowStudioSupport.paletteNotice(replay));
+		} finally {
+			Engine.PROJECTS_PATH = projects;
+		}
+	}
+
 	@After
 	public void remove() throws Exception {
 		if (folder == null) {
