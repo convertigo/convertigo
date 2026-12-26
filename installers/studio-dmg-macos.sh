@@ -16,6 +16,8 @@ app="$stage/$app_name"
 mkdir "$stage"
 mv "$source_app" "$app"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" "$app/Contents/Info.plist"
+# the bundled Node.js runtime needs macOS 13.5, more than Eclipse and Java
+/usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion 13.5" "$app/Contents/Info.plist"
 
 plugin=$(echo "$app"/Contents/Eclipse/plugins/com.twinsoft.convertigo.studio_*)
 test -d "$plugin"
