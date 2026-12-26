@@ -60,7 +60,7 @@ public class JsonFormatCellsStep extends JsonTransformStep {
 	private static final class Column {
 		Object field;
 		boolean hidden;
-		Boolean leanTyped;
+		boolean leanTyped;
 	}
 
 	@Override
@@ -96,6 +96,10 @@ public class JsonFormatCellsStep extends JsonTransformStep {
 						column = new Column();
 						column.field = fields != null && (exposedSet == null || exposedSet.contains(key)) ? fieldsByName.get(key) : null;
 						column.hidden = hiddenList != null ? hiddenList.contains(key) : hiddenText != null && hiddenText.contains(key);
+						if (lean && column.field != null) {
+							column.leanTyped = BaserowCellFormat.isLeanTyped(column.field);
+							leanFields.put(key, cellFormat.leanFieldOptions(column.field));
+						}
 						columnsByKey.put(key, column);
 					}
 					Object current = JsonData.get(row, key);
@@ -105,12 +109,6 @@ public class JsonFormatCellsStep extends JsonTransformStep {
 					if (JsonData.isNullish(current)) {
 						cell.put("value", null);
 					} else if (lean) {
-						if (column.leanTyped == null) {
-							column.leanTyped = BaserowCellFormat.isLeanTyped(column.field);
-							if (column.field != null) {
-								leanFields.put(key, cellFormat.leanFieldOptions(column.field));
-							}
-						}
 						cell.put("value", BaserowCellFormat.leanValue(current, column.leanTyped));
 					} else {
 						StringBuilder html = new StringBuilder(256).append(BaserowCellFormat.BASE_HTML);
