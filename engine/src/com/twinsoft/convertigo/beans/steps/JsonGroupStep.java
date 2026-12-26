@@ -257,7 +257,7 @@ public class JsonGroupStep extends JsonTransformStep {
 		List<Object> fields = JsonData.list(eval(javascriptContext, scope, schema, "schema"));
 		String[] error = new String[1];
 		List<Object> result = group(rows, columns, aggregationList, fields, error);
-		if (columns != null && rows != null && errorVariableName != null && !errorVariableName.isEmpty()) {
+		if (errorVariableName != null && !errorVariableName.isEmpty()) {
 			scope.put(errorVariableName, scope, error[0]);
 		}
 		return result;

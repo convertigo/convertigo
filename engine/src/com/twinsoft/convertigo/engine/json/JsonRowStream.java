@@ -77,7 +77,7 @@ public class JsonRowStream {
 	private static final class Column {
 		Object field;
 		boolean hidden;
-		Boolean leanTyped;
+		boolean leanTyped;
 		String prefix;
 	}
 
@@ -381,6 +381,10 @@ public class JsonRowStream {
 			RhinoUtils.writeJsonString(prefix, key);
 			prefix.append(",\"type\":\"html\"");
 			column.prefix = prefix.toString();
+			if (lean && column.field != null) {
+				column.leanTyped = BaserowCellFormat.isLeanTyped(column.field);
+				leanFields.put(key, format.leanFieldOptions(column.field));
+			}
 			columns.put(key, column);
 		}
 		return column;
@@ -448,12 +452,6 @@ public class JsonRowStream {
 				cellValues[i] = null;
 				htmlStart[i] = -1;
 			} else if (lean) {
-				if (column.leanTyped == null) {
-					column.leanTyped = BaserowCellFormat.isLeanTyped(column.field);
-					if (column.field != null) {
-						leanFields.put(keys[i], format.leanFieldOptions(column.field));
-					}
-				}
 				cellValues[i] = BaserowCellFormat.leanValue(current, column.leanTyped);
 				htmlStart[i] = -1;
 			} else {
