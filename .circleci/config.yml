@@ -454,6 +454,21 @@ jobs:
           nvm exec "$NODE_VERSION" npm run test:unit -- --run || status=$?
           exit "$status"
 
+    - run:
+        name: Check the Studio and the tools
+        when: always
+        command: |
+          export NVM_DIR="$HOME/.nvm"
+          \. "$NVM_DIR/nvm.sh"
+          status=0
+          # the tests left out need a built Studio or its libraries: they are started by hand
+          tests=$(ls eclipse-plugin-studio/tests/*.test.cjs | grep -vE '/(assistant-url|project-resource)\.test\.cjs$')
+          nvm exec "$(cat .circleci/cache/webadmin.nodeversion)" node --test --test-concurrency=2 $tests || status=$?
+          for test in .circleci/test_qualif_*.py ; do
+            python3 "$test" || status=$?
+          done
+          exit "$status"
+
   web_admin_browser_check:
     <<: *defaults
 
