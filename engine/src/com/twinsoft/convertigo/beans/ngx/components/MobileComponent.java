@@ -110,7 +110,7 @@ public abstract class MobileComponent extends MobileObject {
 				StringBuilder uses = new StringBuilder();
 				StringBuilder imports = new StringBuilder();
 				StringBuilder others = new StringBuilder();
-				for (String line: Arrays.asList(style.split(System.lineSeparator()))) {
+				for (String line: Arrays.asList(style.split("\\r\\n?|\\n"))) {
 					line = line.trim();
 					if (!line.isEmpty() && line.startsWith("@use")) {
 						if (!uses.toString().contains(line)) {

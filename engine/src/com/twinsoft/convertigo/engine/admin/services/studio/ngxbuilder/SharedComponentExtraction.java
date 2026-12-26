@@ -330,7 +330,7 @@ class SharedComponentExtraction {
 
 						// class variables
 						if (!c8o_Declarations.isEmpty()) {
-							for (var line : Arrays.asList(c8o_Declarations.split(System.lineSeparator()))) {
+							for (var line : Arrays.asList(c8o_Declarations.split("\\r\\n?|\\n"))) {
 								line = line.trim();
 								if (!line.isEmpty() && line.indexOf(prefix + "Declaration") == -1) {
 									if (line.indexOf(prefix + "@ViewChild") != -1 || line.indexOf(prefix + "@ViewChildren") != -1) {
@@ -359,7 +359,7 @@ class SharedComponentExtraction {
 						// class functions
 						if (!c8o_Functions.isEmpty()) {
 							c8o_Functions = simplify(c8o_Functions);
-							for (var line : Arrays.asList(c8o_Functions.split(System.lineSeparator()))) {
+							for (var line : Arrays.asList(c8o_Functions.split("\\r\\n?|\\n"))) {
 								line = line.trim();
 								if (!line.isEmpty() && line.indexOf(prefix + "Function") == -1) {
 									var matcher = d_func.matcher(line);

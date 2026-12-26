@@ -325,7 +325,7 @@ public class SharedComponentWizard extends Wizard {
 						}
 
 						if (!c8o_Declarations.isEmpty()) {
-							for (String line: Arrays.asList(c8o_Declarations.split(System.lineSeparator()))) {
+							for (String line: Arrays.asList(c8o_Declarations.split("\\r\\n?|\\n"))) {
 								line = line.trim();
 								if (!line.isEmpty() && line.indexOf(markerId) == -1) {
 									declarations.add(line);

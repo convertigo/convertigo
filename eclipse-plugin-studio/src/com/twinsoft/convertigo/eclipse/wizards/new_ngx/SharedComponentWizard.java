@@ -360,7 +360,7 @@ public class SharedComponentWizard extends Wizard {
 
 						// class variables
 						if (!c8o_Declarations.isEmpty()) {
-							for (String line: Arrays.asList(c8o_Declarations.split(System.lineSeparator()))) {
+							for (String line: Arrays.asList(c8o_Declarations.split("\\r\\n?|\\n"))) {
 								line = line.trim();
 								if (!line.isEmpty() && line.indexOf(prefix + "Declaration") == -1) {
 									if (line.indexOf(prefix + "@ViewChild") != -1 || line.indexOf(prefix + "@ViewChildren") != -1) {
@@ -392,7 +392,7 @@ public class SharedComponentWizard extends Wizard {
 						// class functions
 						if (!c8o_Functions.isEmpty()) {
 							c8o_Functions = simplify(c8o_Functions);
-							for (String line: Arrays.asList(c8o_Functions.split(System.lineSeparator()))) {
+							for (String line: Arrays.asList(c8o_Functions.split("\\r\\n?|\\n"))) {
 								line = line.trim();
 								if (!line.isEmpty() && line.indexOf(prefix + "Function") == -1) {
 									Matcher matcher = d_func.matcher(line);//"((\\w+)\\s*(\\([^\\(]*\\))\\s*\\{)"

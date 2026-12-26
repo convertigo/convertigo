@@ -733,9 +733,7 @@ public class ReadmeBuilder {
 		String line = text;
 		try {
 			if (!line.isEmpty()) {
-				if (line.indexOf(System.lineSeparator()) != -1) {
-					line = line.substring(0, line.indexOf(System.lineSeparator()));
-				}
+				line = line.split("\\r\\n?|\\n", 2)[0];
 				if (line.indexOf('.') == -1) {
 					line += ".";
 				}
