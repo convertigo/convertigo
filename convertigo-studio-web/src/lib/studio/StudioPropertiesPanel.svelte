@@ -27,6 +27,7 @@
 		isSemanticColorProperty,
 		isSmartSourceProperty,
 		isTypedReference,
+		listItemNames,
 		propertyHelp,
 		proposesValues,
 		SMART_TYPE_MODES,
@@ -47,6 +48,7 @@
 	import StudioJsonPathDialog from './StudioJsonPathDialog.svelte';
 	import StudioJsonPickerDialog from './StudioJsonPickerDialog.svelte';
 	import StudioLifetimeDialog from './StudioLifetimeDialog.svelte';
+	import StudioListField from './StudioListField.svelte';
 	import StudioMergeTrees from './StudioMergeTrees.svelte';
 	import StudioMergeVersions from './StudioMergeVersions.svelte';
 	import StudioNamedSourceDialog from './StudioNamedSourceDialog.svelte';
@@ -872,6 +874,20 @@
 
 	/**
 	 * @param {any} row
+	 * @returns {string[] | null} the names of the items of a list that has the editor of its rows
+	 */
+	function listNames(row) {
+		if (row?.isDisabled === true) {
+			return null;
+		}
+		if (isFlowBindingProperty(row)) {
+			return isLiteralFlowBinding(row) ? listItemNames(flowBindingLiteralValue(row)) : null;
+		}
+		return row?.editorClass === 'flow-array-editor' ? listItemNames(row.value || '[]') : null;
+	}
+
+	/**
+	 * @param {any} row
 	 * @param {string} category
 	 * @returns {boolean} whether the property only shows its value: the information on the object, and
 	 *  the properties its object does not let change, as the tag name of an NGX component
@@ -892,6 +908,10 @@
 		}
 		if (row?.table) {
 			return true;
+		}
+		const names = listNames(row);
+		if (names) {
+			return names.length > 0;
 		}
 		if (type === 'textarea') {
 			return textareaRows(row) > 1;
@@ -1457,6 +1477,7 @@
 									{@const inlineEditable = isInlineEditable(row)}
 									{@const smartType = isSmartSourceProperty(row)}
 									{@const wideField = isWideField(row, category, type)}
+									{@const itemNames = listNames(row)}
 									<div
 										class="studio-properties__field"
 										data-property={row.name ?? row.displayName}
@@ -1588,6 +1609,23 @@
 														/>
 													</div>
 												</div>
+											{:else if itemNames}
+												<StudioListField
+													names={itemNames}
+													{label}
+													open={isPickerOpen(row)}
+													onOpen={() => openPicker(row)}
+													buttons={changed
+														? [
+																{
+																	icon: 'mdi:backup-restore',
+																	title: 'Give back the stored list',
+																	onclick: () => (row.value = originalValue)
+																},
+																...propertyButtons(row)
+															]
+														: propertyButtons(row)}
+												/>
 											{:else if type === 'flow-binding'}
 												{#if isExpressionFlowBinding(row)}
 													<PropertyType

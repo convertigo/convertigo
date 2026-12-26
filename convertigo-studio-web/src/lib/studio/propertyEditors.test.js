@@ -24,6 +24,7 @@ import {
 	isSemanticColorProperty,
 	isSmartSourceProperty,
 	isTypedReference,
+	listItemNames,
 	propertyHelp,
 	proposesValues,
 	SMART_TYPE_MODES,
@@ -667,5 +668,38 @@ describe('isLongLine', () => {
 		expect(isLongLine('text', 'local.orders')).toBe(false);
 		expect(isLongLine('text', null)).toBe(false);
 		expect(isLongLine('combo', 'a choice shown by its own control')).toBe(false);
+	});
+});
+
+describe('listItemNames', () => {
+	it('names the items of a list as its reader knows them', () => {
+		expect(
+			listItemNames(
+				'[\n  { path: "label", label: "Dossier, ouvert", cellSlot: "cell2" },\n  { "path": "dueDate", "tones": { "a": "b" } },\n  "text",\n  3,\n]'
+			)
+		).toEqual(['Dossier, ouvert', 'dueDate', 'text', '3']);
+		expect(listItemNames('[]')).toEqual([]);
+		expect(listItemNames('[{ field: "status", value: "\\"]" }]')).toEqual(['status']);
+	});
+	it('leaves any other text as it is written', () => {
+		for (const text of [
+			'',
+			'local.rows',
+			'[...local.rows, "a"]',
+			'["a"].concat(b)',
+			'["a"',
+			'{ a: 1 }'
+		]) {
+			expect(listItemNames(text)).toBeNull();
+		}
+	});
+});
+
+describe('the code of an error', () => {
+	const row = { class: 'java.lang.String', category: 'Base properties', value: 'NOT_FOUND' };
+	it('is a name, not a source', () => {
+		expect(isMonacoProperty({ ...row, name: 'code', displayName: 'Error code' })).toBe(false);
+		expect(canOpenCodeProperty({ ...row, name: 'status', displayName: 'Status code' })).toBe(false);
+		expect(isMonacoProperty({ ...row, name: 'code', displayName: 'Code' })).toBe(true);
 	});
 });

@@ -6650,6 +6650,59 @@ test('the foot of the properties tells the help of the property being edited', a
 	await expect(help).toHaveCount(0);
 });
 
+test('a list of the properties is told by the names of its items, and a long text takes the whole width', async ({
+	page
+}) => {
+	await mockStudioServices(page);
+	const list = (/** @type {string} */ name, /** @type {string} */ value) => ({
+		name,
+		displayName: name,
+		category: 'Base properties',
+		kind: 'dbo',
+		editorClass: 'flow-array-editor',
+		isMultiline: true,
+		value
+	});
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: sequenceId,
+				properties: {
+					columns: list(
+						'columns',
+						'[\n  { path: "label", label: "Order, open" },\n  { path: "dueDate", format: "dd/MM/yyyy" },\n]'
+					),
+					actions: list('actions', ''),
+					rows: list('rows', 'local.page.rows'),
+					where: {
+						name: 'where',
+						displayName: 'where',
+						category: 'Base properties',
+						kind: 'dbo',
+						value: 'current.values.dueDate < local.day'
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const columns = page.getByRole('button', { name: 'Edit the list columns: Order, open, dueDate' });
+	await expect(columns).toBeVisible();
+	await expect(page.locator('[data-property="columns"] textarea')).toHaveCount(0);
+	await expect(
+		page.getByRole('button', { name: 'Edit the list actions: no item', exact: true })
+	).toBeVisible();
+	// an expression keeps its text
+	await expect(page.locator('[data-property="rows"] textarea')).toHaveValue('local.page.rows');
+	await expect(page.locator('[data-property="where"]')).toHaveClass(/field--wide/);
+	await columns.click();
+	await expect(columns).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('the palette tells to save a project whose new reference brings blocks', async ({ page }) => {
 	await mockStudioServices(page);
 	await mockTagServices(page);
