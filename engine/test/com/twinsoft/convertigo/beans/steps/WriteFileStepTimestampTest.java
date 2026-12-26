@@ -9,12 +9,17 @@
 package com.twinsoft.convertigo.beans.steps;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.regex.Pattern;
 
 import org.apache.log4j.Logger;
 import org.junit.After;
@@ -37,8 +42,10 @@ import com.twinsoft.convertigo.engine.EnginePropertiesManager;
 import com.twinsoft.convertigo.engine.FilePropertyManager;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
-/** The Write file steps give the name of the file they wrote, with its timestamp. */
+/** The timestamp of a written file is its date: year, month, day, hours, minutes, seconds and milliseconds. */
 public class WriteFileStepTimestampTest {
+	private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
+
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
 
@@ -66,6 +73,18 @@ public class WriteFileStepTimestampTest {
 		Engine.logEngine = previousEngineLogger;
 		Engine.logBeans = previousBeansLogger;
 		Engine.PROJECTS_PATH = previousProjectsPath;
+	}
+
+	@Test
+	public void theTimestampIsTheDateOfTheFile() throws Exception {
+		assertDated("/data/out.xml", "out\\.(\\d{17})\\.xml");
+		assertDated("/data/out", "out\\.(\\d{17})");
+	}
+
+	@Test
+	public void aDotInAFolderIsNotAnExtension() throws Exception {
+		assertDated("/data.d/out", "out\\.(\\d{17})");
+		assertDated("/data.d/out.xml", "out\\.(\\d{17})\\.xml");
 	}
 
 	@Test
@@ -137,6 +156,17 @@ public class WriteFileStepTimestampTest {
 			assertEquals(written.get(i).replace('\\', '/'), element.getAttribute("absolute-path"));
 		}
 		assertNotEquals(written.get(0), written.get(1));
+	}
+
+	private static void assertDated(String path, String expected) throws Exception {
+		var before = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+		var file = new File(step(true).getAbsoluteFilePath(path));
+		var after = LocalDateTime.now();
+		assertEquals(new File(path).getParentFile(), file.getParentFile());
+		var matcher = Pattern.compile(expected).matcher(file.getName());
+		assertTrue(file.getName(), matcher.matches());
+		assertFalse(file.getName() + " is before " + before, matcher.group(1).compareTo(before.format(TIMESTAMP)) < 0);
+		assertFalse(file.getName() + " is after " + after, matcher.group(1).compareTo(after.format(TIMESTAMP)) > 0);
 	}
 
 	private static WriteFileStep step(boolean appendTimestamp) throws EngineException {

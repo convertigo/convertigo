@@ -193,11 +193,11 @@ public abstract class WriteFileStep extends Step implements IStepSourceContainer
 		String path = entry;
 			
 		if (appendTimestamp) {
-			java.text.SimpleDateFormat formater = new java.text.SimpleDateFormat( ".yyyymmddHHmmssSSS" );
+			java.text.SimpleDateFormat formater = new java.text.SimpleDateFormat( ".yyyyMMddHHmmssSSS" );
 			String date = formater.format(timestamp == null ? new Date() : timestamp);
 			
 			int id = path.lastIndexOf(".");
-			if (id > path.lastIndexOf('/') || id > path.lastIndexOf('\\')) {
+			if (id > path.lastIndexOf('/') && id > path.lastIndexOf('\\')) {
 				path = path.substring(0, id) + date + path.substring(id);
 			} else {
 				path = path + date;

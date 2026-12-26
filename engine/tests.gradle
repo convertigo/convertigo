@@ -734,7 +734,7 @@ tasks.register('jsonGroupStepDateTest', JavaExec) {
 
 tasks.register('writeFileStepTimestampTest', JavaExec) {
 	group = 'verification'
-	description = 'Regression test: the Write file steps give the name of the file they wrote, with its timestamp.'
+	description = 'Regression test: the timestamp of a written file is its date, before the extension of the file.'
 	dependsOn testClasses
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'org.junit.runner.JUnitCore'
