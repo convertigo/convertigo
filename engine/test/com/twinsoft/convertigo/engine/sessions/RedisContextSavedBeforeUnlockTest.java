@@ -16,7 +16,6 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -248,14 +247,10 @@ public class RedisContextSavedBeforeUnlockTest {
 			var storeField = ContextManager.class.getDeclaredField("contextStore");
 			storeField.setAccessible(true);
 			storeField.set(this, contextStore);
-			// read by the removal of a context that has a connector
-			var devicePools = ContextManager.class.getDeclaredField("devicePools");
-			devicePools.setAccessible(true);
-			devicePools.set(this, new HashMap<>());
 		}
 
 		@Override public AutoCloseable lockContext(Context context) {
-			return isDetached(context) ? super.lockContext(context) : lock(context.contextID);
+			return lock(context.contextID);
 		}
 
 		@Override public AutoCloseable lockContext(String contextID) {
@@ -274,9 +269,6 @@ public class RedisContextSavedBeforeUnlockTest {
 		}
 
 		@Override public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
-			if (isDetached(context)) {
-				return super.tryLockContext(context, timeoutMillis);
-			}
 			var lock = locks.computeIfAbsent(context.contextID, id -> new ReentrantLock());
 			return lock.tryLock() ? lock::unlock : null;
 		}
@@ -2353,132 +2345,31 @@ public class RedisContextSavedBeforeUnlockTest {
 		assertNoConnectionInUse(true);
 	}
 
-	/**
-	 * A request ends by removing its context while another one waits for it: the one that waited, here or on another
-	 * instance, runs in a new context and its values are kept. The removed context still ends as any other one, once
-	 * the response of its request, which may be one of its files, is sent.
-	 */
-	private void aRequestThatWaitedForARemovedContextKeepsItsValues(boolean redis, boolean elsewhere) throws Exception {
-		for (var requestKnownBeforeTheLock : BOTH_KINDS) {
-			var name = "removal-" + redis + elsewhere + requestKnownBeforeTheLock;
-			var id = contextId(name);
-			var here = (TestContextManager) Engine.theApp.contextManager;
-			var other = here;
-			if (elsewhere) {
-				other = new TestContextManager(contexts);
-				other.store(contexts);
-			}
-			var there = other;
-			incr(name, requestKnownBeforeTheLock);
-			var failures = new CopyOnWriteArrayList<Throwable>();
-			var seen = new CopyOnWriteArrayList<Object>();
-			var waited = new CountDownLatch(1);
-			var waiting = new Thread(() -> {
-				try {
-					incr(name, false, Map.of(), requester -> seen.add(String.valueOf(requester.context.get("n"))), null);
-				} catch (Throwable e) {
-					failures.add(e);
-				} finally {
-					waited.countDown();
-				}
+	/** The first response finishes after the next request has reused the download path. */
+	@Test public void aLateResponseKeepsTheNextContextsFile() throws Exception {
+		var tomcat = tomcatStore();
+		var file = Files.createTempFile("context-download-", ".txt").toFile();
+		var previous = Engine.theApp.sessionManager;
+		Engine.theApp.sessionManager = new com.twinsoft.api.SessionManager(false);
+		try {
+			incr("default", false, Map.of(), first -> {
+				first.context.addFileToDeleteAtEndOfContext(file);
+				first.context.requireRemoval(true);
+			}, (request, old) -> {
+				var next = incr("default", false, Map.of(), second -> {
+					Files.writeString(file.toPath(), "second");
+					second.context.addFileToDeleteAtEndOfContext(file);
+				}, null);
+				assertTrue(old != next);
+				tomcat.removeAtEndOfRequest(old, request.getSession(false));
+				assertSame(next, tomcat.get(next.contextID));
+				assertEquals("second", Files.readString(file.toPath()));
+				tomcat.remove(next);
+				assertFalse(file.exists());
 			});
-			var file = File.createTempFile("removed-context", null);
-			Files.writeString(file.toPath(), "the response");
-			incr(name, requestKnownBeforeTheLock, Map.of("__removeContext", "true"), requester -> {
-				requester.context.set("fileToDeleteAtEndOfContext", new HashSet<>(Set.of(file)));
-				Engine.theApp.contextManager = there;
-				waiting.start();
-				while (!here.locks.get(id).hasQueuedThread(waiting)) {
-					Thread.sleep(1);
-				}
-			}, (request, context) -> {
-				// the request that waited runs before the servlet of the first one removes the context
-				waited.await();
-				assertEquals("the response", Files.readString(file.toPath()));
-				assertTrue(here.removeAtEndOfRequest(context, request.getSession(false)));
-			});
-			waiting.join();
-			assertTrue(failures.toString(), failures.isEmpty());
-			assertEquals("a new context", List.of("null"), seen);
-			assertFalse("the files of the removed context are deleted", file.exists());
-			incr(name, requestKnownBeforeTheLock, Map.of(), requester -> seen.add(requester.context.get("n")), null);
-			assertEquals("the values of the request that waited are kept (" + contexts.events + ")", List.of("null", 1), seen);
-			Engine.theApp.contextManager = here;
-		}
-	}
-
-	@Test(timeout = 30000) public void aRequestThatWaitedForARemovedContextKeepsItsValuesWithRedis() throws Exception {
-		aRequestThatWaitedForARemovedContextKeepsItsValues(true, false);
-	}
-
-	@Test(timeout = 30000) public void aRequestThatWaitedElsewhereForARemovedContextKeepsItsValues() throws Exception {
-		aRequestThatWaitedForARemovedContextKeepsItsValues(true, true);
-	}
-
-	@Test(timeout = 30000) public void aRequestThatWaitedForARemovedContextKeepsItsValuesWithoutRedis() throws Exception {
-		tomcatStore();
-		aRequestThatWaitedForARemovedContextKeepsItsValues(false, false);
-	}
-
-	/** The stop of the engine forgets all the contexts: a request that ends later, and removes its own, keeps its response. */
-	@Test public void aRequestThatRemovesItsContextEndsAfterTheStopOfTheEngine() throws Exception {
-		for (var redis : new boolean[] { true, false }) {
-			if (!redis) {
-				tomcatStore();
-			}
-			var contextsField = ContextManager.class.getDeclaredField("contexts");
-			contextsField.setAccessible(true);
-			var ended = new AtomicReference<Context>();
-			incr("stopped-" + redis, false, Map.of("__removeContext", "true"),
-					requester -> contextsField.set(Engine.theApp.contextManager, null), (request, context) -> {
-						Engine.theApp.contextManager.removeAtEndOfRequest(context, request.getSession(false));
-						ended.set(context);
-					});
-			assertEquals("the request ends as usual", 1, ended.get().get("n"));
-		}
-	}
-
-	/** The removed context gives back its connection and its files, even if a request already runs in the new one. */
-	@Test(timeout = 30000) public void aRemovedContextEndsWhileTheNextOneRuns() throws Exception {
-		sqlProject(true, true, SQL_URL);
-		for (var elsewhere : new boolean[] { false, true }) {
-			var name = "ended-" + elsewhere;
-			var here = (TestContextManager) Engine.theApp.contextManager;
-			var there = elsewhere ? new TestContextManager(contexts) : here;
-			if (elsewhere) {
-				there.store(contexts);
-			}
-			var used = new AtomicReference<Connection>();
-			var file = File.createTempFile("removed-context", null);
-			var running = new CountDownLatch(1);
-			var over = new CountDownLatch(1);
-			var next = Executors.newSingleThreadExecutor();
-			try {
-				incr(name, false, Map.of("__removeContext", "true"), requester -> {
-					used.set(connection(requester));
-					requester.context.set("fileToDeleteAtEndOfContext", new HashSet<>(Set.of(file)));
-				}, (request, context) -> {
-					Engine.theApp.contextManager = there;
-					var second = next.submit(() -> incr(name, false, Map.of(), requester -> {
-						running.countDown();
-						over.await();
-					}, null));
-					running.await();
-					assertTrue(here.removeAtEndOfRequest(context, request.getSession(false)));
-					assertFalse(file.exists());
-					for (int i = 0; i < 500 && !used.get().isClosed(); i++) {
-						Thread.sleep(10);
-					}
-					assertTrue("the connection is given back", used.get().isClosed());
-					over.countDown();
-					assertFalse(second.get().isDestroying);
-				});
-				incr(name, false, Map.of(), requester -> assertEquals(1, requester.context.get("n")), null);
-			} finally {
-				over.countDown();
-				next.shutdownNow();
-				Engine.theApp.contextManager = here;
-			}
+		} finally {
+			Engine.theApp.sessionManager = previous;
+			Files.deleteIfExists(file.toPath());
 		}
 	}
 

@@ -589,7 +589,7 @@ public class AdminInstanceForwardFilter implements Filter {
 		return contentType != null && contentType.toLowerCase().startsWith("text/event-stream");
 	}
 
-	static String queryParam(String query, String key) {
+	private static String queryParam(String query, String key) {
 		if (query == null || query.isBlank() || key == null || key.isBlank()) {
 			return null;
 		}

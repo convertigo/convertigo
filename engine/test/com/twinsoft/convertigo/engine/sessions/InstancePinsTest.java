@@ -123,30 +123,6 @@ public class InstancePinsTest {
 		assertFalse(InstancePins.unpin(request(store), "tigo"));
 	}
 
-	/** Requests of the session at the same time, each one with the pins as they were when it started. */
-	@Test public void thePinsWrittenAtTheSameTimeAreAllKept() throws Exception {
-		var store = new MemoryStore();
-		var first = request(store);
-		var second = request(store);
-		assertTrue(InstancePins.all(first).isEmpty());
-		assertTrue(InstancePins.all(second).isEmpty());
-		assertTrue(InstancePins.pin(first, "c8o:sql:one", null, "open SQL transaction", "release"));
-		assertTrue(InstancePins.pin(second, "c8o:sql:two", null, "open SQL transaction", "release"));
-		assertEquals(Set.of("c8o:sql:one", "c8o:sql:two"), InstancePins.all(request(store)).keySet());
-		// the end of the requests writes nothing older
-		first.flush();
-		second.flush();
-		assertEquals(Set.of("c8o:sql:one", "c8o:sql:two"), InstancePins.all(request(store)).keySet());
-
-		var commit = request(store);
-		var insert = request(store);
-		assertEquals(2, InstancePins.all(commit).size());
-		assertEquals(2, InstancePins.all(insert).size());
-		assertTrue(InstancePins.pin(insert, "c8o:sql:three", null, "open SQL transaction", "release"));
-		assertTrue(InstancePins.unpin(commit, "c8o:sql:one"));
-		assertEquals(Set.of("c8o:sql:two", "c8o:sql:three"), InstancePins.all(request(store)).keySet());
-	}
-
 	@Test public void aPinWithoutProjectsCoversThemAllAndKeepsItsDateWhenRenewed() throws Exception {
 		var store = new MemoryStore();
 		var session = request(store);

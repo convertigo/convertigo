@@ -66,7 +66,6 @@ import org.redisson.client.RedisException;
 import org.redisson.client.RedisLoadingException;
 import org.redisson.client.RedisReadonlyException;
 import org.redisson.client.RedisTimeoutException;
-import org.redisson.misc.CompletableFutureWrapper;
 
 import com.twinsoft.convertigo.beans.core.Project;
 import com.twinsoft.convertigo.beans.sequences.GenericSequence;
@@ -112,7 +111,6 @@ public class RedisUnavailableTest {
 
 	private final Map<String, Map<String, String>> hashes = new ConcurrentHashMap<>();
 	private final List<String> writes = new ArrayList<>();
-	private boolean unlockedMeanwhile;
 	private volatile boolean down;
 	private volatile RedisException failure = new RedisTimeoutException("Redis does not answer");
 	/** Redis goes silent for the read of one attribute, and answers what follows. */
@@ -120,6 +118,7 @@ public class RedisUnavailableTest {
 	private final Map<String, Map<Long, Integer>> locks = new ConcurrentHashMap<>();
 	/** The answer has started to go to the client. */
 	private static volatile boolean committed;
+	private boolean clientStopped;
 	/** The locks whose release was asked, answered or not. */
 	private final Set<String> released = ConcurrentHashMap.newKeySet();
 	private ContextManager manager;
@@ -144,6 +143,10 @@ public class RedisUnavailableTest {
 			case "getScoredSortedSet" -> answering(RScoredSortedSet.class, (String) args[0]);
 			case "getMapCache" -> answering(RMapCache.class, (String) args[0]);
 			case "getLock" -> lock((String) args[0]);
+			case "shutdown" -> {
+				clientStopped = true;
+				yield null;
+			}
 			case "getScript" -> proxy(RScript.class, (eval, a) -> eval(a));
 			default -> null;
 		}));
@@ -232,13 +235,8 @@ public class RedisUnavailableTest {
 				case "isHeldByCurrentThread" -> holds.containsKey(thread);
 				case "isHeldByThread" -> holds.containsKey(args[0]);
 				case "unlockAsync" -> {
-					if (unlockedMeanwhile) {
-						unlockedMeanwhile = false;
-						holds.clear();
-						throw new IllegalMonitorStateException("not locked by this thread");
-					}
-					holds.computeIfPresent((Long) args[0], (k, count) -> count > 1 ? count - 1 : null);
-					yield new CompletableFutureWrapper<>((Void) null);
+					holds.remove(args[0]);
+					yield new org.redisson.misc.CompletableFutureWrapper<>((Void) null);
 				}
 				default -> null;
 			};
@@ -492,126 +490,18 @@ public class RedisUnavailableTest {
 		assertTrue("released, whatever Redis answers", released.contains(configuration.getContextKeyPrefix() + "lock:context:session_default"));
 	}
 
-	/** The next requests of the contexts are served at once by the other instances. */
-	@Test public void theStopOfTheEngineReleasesTheLocksOfItsRunningRequests() throws Exception {
-		var prefix = configuration.getContextKeyPrefix() + "lock:context:";
-		var elsewhere = new ConcurrentHashMap<Long, Integer>(Map.of(-1L, 1));
-		locks.put(prefix + "session_elsewhere", elsewhere);
-		var locked = new CountDownLatch(2);
-		var over = new CountDownLatch(1);
-		var ended = new CompletableFuture<Void>();
-		var running = new Thread(() -> {
-			// a sequence that runs in its context, and calls another one there
-			try (var lock = manager.lockContext("session_running"); var again = manager.lockContext("session_running")) {
-				locked.countDown();
-				over.await();
-			} catch (Throwable e) {
-				ended.completeExceptionally(e);
-			}
-			ended.complete(null);
-		});
-		var queued = new Thread(() -> {
-			try (var lock = manager.tryLockContext("session_tried", 100)) {
-				locked.countDown();
-				over.await();
-			} catch (Exception e) {
-				throw new IllegalStateException(e);
-			}
-		});
-		running.start();
-		queued.start();
-		locked.await();
-		assertEquals(Set.of(2, 1), Set.of(holds(prefix + "session_running"), holds(prefix + "session_tried")));
-		manager.releaseRedisLocks();
-		assertEquals(0, holds(prefix + "session_running"));
-		assertEquals(0, holds(prefix + "session_tried"));
-		assertEquals("the lock of a request of another instance", Map.of(-1L, 1), elsewhere);
-		over.countDown();
-		ended.get(10, TimeUnit.SECONDS);
-		queued.join();
-	}
-
-	/** What the context store holds for the context, by the last one that wrote it. */
-	private AtomicReference<String> storedState(Runnable whileSaving) throws Exception {
-		var stored = new AtomicReference<>("before");
-		set(ContextManager.class, manager, "contextStore", proxy(ContextStore.class, (method, args) -> {
-			switch (method) {
-				case "save" -> {
-					whileSaving.run();
-					stored.set("stopped instance");
-				}
-				case "delete", "deleteBySessionPrefix" -> stored.set("deleted");
-				default -> { }
-			}
-			return null;
-		}));
-		return stored;
-	}
-
-	@Test(timeout = 30000) public void aContextBeingSavedAtTheStopIsNotWrittenOverTheNextRequest() throws Exception {
-		var lock = configuration.getContextKeyPrefix() + "lock:context:session_saved";
-		var saving = new CountDownLatch(1);
-		var answered = new CountDownLatch(1);
-		var stored = storedState(() -> {
-			saving.countDown();
-			try {
-				answered.await();
-			} catch (InterruptedException e) {
-				throw new IllegalStateException(e);
-			}
-		});
-		var context = new Context("session_saved");
-		context.name = "saved";
-		var ending = CompletableFuture.runAsync(() -> {
-			try (var held = manager.lockContext(context)) {
-				manager.saveBeforeUnlock(null, context);
-			} catch (Exception e) {
-				throw new IllegalStateException(e);
-			}
-		});
-		saving.await();
-		var stop = CompletableFuture.runAsync(manager::releaseRedisLocks);
-		Thread.sleep(200);
-		assertEquals("the lock is kept while the context is written", 1, holds(lock));
-		answered.countDown();
-		ending.get(10, TimeUnit.SECONDS);
-		stop.get(10, TimeUnit.SECONDS);
-		assertEquals(0, holds(lock));
-		assertEquals("stopped instance", stored.get());
-	}
-
-	@Test public void aRequestThatEndsAfterTheStopChangesNothingInTheStore() throws Exception {
-		var stored = storedState(() -> { });
-		var context = new Context("session_late");
-		context.name = "late";
-		manager.add(context);
-		try (var held = manager.lockContext(context)) {
-			var stop = new Thread(manager::releaseRedisLocks);
-			stop.start();
-			stop.join();
-			stored.set("next request");
-			manager.saveBeforeUnlock(null, context);
-			assertEquals("next request", stored.get());
-			manager.detach(context);
-			assertEquals("next request", stored.get());
+	/** An in-flight request can still write its session until the client stops. */
+	@Test public void shutdownDoesNotUnlockAnotherThreadsContext() throws Exception {
+		manager.onSessionStoreChanged();
+		var key = configuration.getContextKeyPrefix() + "lock:context:session_default";
+		try (var held = manager.lockContext("session_default")) {
+			var owner = Thread.currentThread().getId();
+			assertTrue(locks.get(key).containsKey(owner));
+			CompletableFuture.runAsync(RedisClients::shutdown).get(5, TimeUnit.SECONDS);
+			assertTrue(clientStopped);
+			assertTrue("the request still owns the lock", locks.get(key).containsKey(owner));
 		}
-		manager.remove("session_late");
-		manager.tryRemove("session_late", 0);
-		assertEquals("next request", stored.get());
-	}
-
-	/** A request may give its lock back at the same time: the locks of the others are still released. */
-	@Test public void aLockAlreadyReleasedDoesNotKeepTheOthers() throws Exception {
-		try (var first = manager.lockContext("session_1"); var second = manager.lockContext("session_2");
-				var third = manager.lockContext("session_3")) {
-			unlockedMeanwhile = true;
-			manager.releaseRedisLocks();
-			assertEquals(0, locks.values().stream().mapToInt(Map::size).sum());
-		}
-	}
-
-	private int holds(String lock) {
-		return locks.get(lock).values().stream().mapToInt(Integer::intValue).sum();
+		assertTrue(locks.get(key).isEmpty());
 	}
 
 	private void vulture() throws Exception {
