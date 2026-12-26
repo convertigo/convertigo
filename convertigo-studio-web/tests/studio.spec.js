@@ -5691,6 +5691,99 @@ test('studio vibe profile opens the Agent route without requiring a selected pro
 	await expect(assistantContext).toHaveAttribute('data-query-project', 'No project');
 });
 
+test('studio Assistant panel installs the releases of the channel shown, once they are read', async ({
+	page
+}) => {
+	await mockStudioServices(page, { assistant: true, noProjects: true });
+	const stackProjects = [
+		'lib_ConvertigoMCP',
+		'lib_ConvertigoAgentBridge',
+		'lib_ConvertigoAssistant'
+	];
+	const versions = { stable: '1.5.9', preview: '1.6.0-beta.5' };
+	/** @type {Record<string, string>} the version of each installed project */
+	let installed = {};
+	/** @type {string[]} */
+	const imports = [];
+	/** @type {(() => void)[]} answers the pending requests of the preview releases */
+	const pending = [];
+	await page.route('**/admin/services/studio.assistant.Stack', async (route) => {
+		const params = new URLSearchParams(route.request().postData() ?? '');
+		const action = params.get('action');
+		/** @type {any} */
+		let body;
+		if (action === 'manifest') {
+			const channel = params.get('channel') === 'preview' ? 'preview' : 'stable';
+			if (channel === 'preview') {
+				await new Promise((resolve) => pending.push(() => resolve(undefined)));
+			}
+			const version = versions[channel];
+			body = {
+				manifest: {
+					projects: stackProjects.map((name) => ({
+						name,
+						version,
+						importUrl: `https://example.org/${channel}/${name}.car`
+					}))
+				}
+			};
+		} else {
+			if (action === 'install') {
+				const url = params.get('importUrl') ?? '';
+				imports.push(url);
+				installed[params.get('name') ?? ''] =
+					versions[url.includes('/preview/') ? 'preview' : 'stable'];
+			}
+			body = {
+				state: stackProjects.every((name) => installed[name]) ? 'ready' : 'missing',
+				projects: Object.fromEntries(
+					stackProjects.map((name) => [
+						name,
+						{ installed: Boolean(installed[name]), version: installed[name] ?? '' }
+					])
+				)
+			};
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(body)
+		});
+	});
+	const bar = page.getByRole('region', { name: 'Local Assistant' });
+	const channel = bar.getByLabel('Release channel');
+
+	for (const [label, start] of /** @type {[string, Record<string, string>][]} */ ([
+		['Install', {}],
+		['Update', Object.fromEntries(stackProjects.map((name) => [name, '1.5.0']))]
+	])) {
+		installed = { ...start };
+		imports.length = 0;
+		pending.length = 0;
+		await page.goto('/studio/');
+		await page.evaluate(() => localStorage.clear());
+		await page.goto('/studio/');
+		await page.getByRole('radio', { name: 'Vibe' }).click();
+		const install = bar.getByRole('button', { name: label, exact: true });
+		await expect(install).toBeEnabled();
+
+		// the releases of the new channel are not read yet: those of the previous one cannot be installed
+		await channel.selectOption('preview');
+		await expect.poll(() => pending.length).toBe(1);
+		await expect(channel).toHaveValue('preview');
+		await expect(install).toBeDisabled();
+		await expect(bar).not.toContainText(versions.stable);
+
+		pending.forEach((answer) => answer());
+		await expect(install).toBeEnabled();
+		await expect(bar).toContainText(versions.preview);
+		await install.click();
+		await expect(bar).toHaveCount(0);
+		expect(imports).toHaveLength(stackProjects.length);
+		expect(imports.every((url) => url.includes('/preview/'))).toBe(true);
+	}
+});
+
 test('studio Assistant panel answers the context requests of its page without making them loop', async ({
 	page
 }) => {
