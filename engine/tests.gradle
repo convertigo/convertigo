@@ -638,6 +638,16 @@ tasks.register('variableCopyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'variableCopyTest' }
 
+tasks.register('restApiManagerTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: a project can be deployed while a REST request looks for its operation.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.RestApiManagerTest'
+}
+tasks.named('check') { dependsOn 'restApiManagerTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

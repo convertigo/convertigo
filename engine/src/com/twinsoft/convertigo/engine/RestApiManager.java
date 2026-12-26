@@ -19,6 +19,7 @@
 
 package com.twinsoft.convertigo.engine;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -94,7 +95,7 @@ public class RestApiManager implements AbstractManager {
 	public Collection<UrlMapper> getUrlMappers() {
 		Collection<UrlMapper> collection = null;
 		synchronized (urlMapperMap) {
-			collection = urlMapperMap.values();
+			collection = new ArrayList<UrlMapper>(urlMapperMap.values());
 		}
 		return collection;
 	}
