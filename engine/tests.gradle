@@ -568,6 +568,16 @@ tasks.register('internalSessionIdTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'internalSessionIdTest' }
 
+tasks.register('screenRuleCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each session has its own search for the regular expressions of the screen classes.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.common.ScreenRuleCopyTest'
+}
+tasks.named('check') { dependsOn 'screenRuleCopyTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

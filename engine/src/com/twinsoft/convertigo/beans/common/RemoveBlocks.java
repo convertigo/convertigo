@@ -200,4 +200,13 @@ public class RemoveBlocks extends JavelinExtractionRule {
             Engine.logBeans.warn("[RemoveBlocks] The object \"" + getName() + "\" has been updated to version 1.2.3");
         }
     }
+
+    @Override
+    public RemoveBlocks clone() throws CloneNotSupportedException {
+        RemoveBlocks clonedObject = (RemoveBlocks) super.clone();
+        if (regexp != null) {
+            clonedObject.regexp = new RE(regexp.getProgram());
+        }
+        return clonedObject;
+    }
 }
