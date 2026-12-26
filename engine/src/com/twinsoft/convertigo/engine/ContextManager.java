@@ -303,7 +303,10 @@ public class ContextManager extends AbstractRunnableManager {
 	public void detach(Context context) {
 		context.requireRemoval(true);
 		context.detached = new ReentrantLock();
-		contexts.remove(context.contextID, context);
+		var loaded = contexts;
+		if (loaded != null) { // null once the engine is stopped
+			loaded.remove(context.contextID, context);
+		}
 		deleteFromStore(context.contextID);
 	}
 
