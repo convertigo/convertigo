@@ -6,6 +6,9 @@
 	import { mount, onMount, unmount } from 'svelte';
 	import StudioDockTab from './StudioDockTab.svelte';
 
+	/** the space between two groups, in pixels */
+	const GAP = 6;
+
 	/**
 	 * The views of the Studio, laid out as the views of the Eclipse Studio: a view goes anywhere by its tab,
 	 * beside another one, in a group of its own or in a floating window, a group is resized by its edges
@@ -359,6 +362,27 @@
 	}
 
 	/**
+	 * A kept layout holds the sizes of the groups without the gaps between them, and the dock takes the gaps from the
+	 * sizes it is given: they are added first, or the sides lose a little at each reading.
+	 * @param {any} node
+	 * @returns {any}
+	 */
+	function withGaps(node) {
+		if (node?.type !== 'branch' || !Array.isArray(node.data)) {
+			return node;
+		}
+		const shown = node.data.filter((/** @type {any} */ child) => child.visible !== false).length;
+		const gap = shown ? (GAP * (shown - 1)) / shown : 0;
+		return {
+			...node,
+			data: node.data.map((/** @type {any} */ child) => ({
+				...withGaps(child),
+				size: child.visible === false ? child.size : child.size + gap
+			}))
+		};
+	}
+
+	/**
 	 * The groups hidden by a maximized view take their sizes again, which the grid does not give back
 	 * to the groups after the maximized one. A layout changed meanwhile keeps its sizes.
 	 */
@@ -378,7 +402,12 @@
 			api.fromJSON(
 				{
 					...current,
-					grid: { ...current.grid, root, width: before.grid.width, height: before.grid.height }
+					grid: {
+						...current.grid,
+						root: withGaps(root),
+						width: before.grid.width,
+						height: before.grid.height
+					}
 				},
 				{ reuseExistingPanels: true }
 			);
@@ -632,7 +661,7 @@
 			let restored = false;
 			if (saved) {
 				try {
-					api.fromJSON(saved);
+					api.fromJSON({ ...saved, grid: { ...saved.grid, root: withGaps(saved.grid?.root) } });
 					restored = api.panels.length > 0;
 				} catch (error) {
 					console.warn('Unable to restore the layout of the Studio views', error);
@@ -845,7 +874,7 @@
 			theme: {
 				name: 'studio',
 				className: 'studio-dock-theme',
-				gap: 6,
+				gap: GAP,
 				dndOverlayMounting: 'absolute',
 				dndPanelOverlay: 'group'
 			},

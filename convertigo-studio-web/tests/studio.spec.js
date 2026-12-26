@@ -6650,6 +6650,26 @@ test('the foot of the properties tells the help of the property being edited', a
 	await expect(help).toHaveCount(0);
 });
 
+test('the side panels keep their width when the Studio is opened again', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	const width = async () => {
+		await expect(page.getByRole('tab', { name: 'Projects', exact: true })).toBeVisible();
+		return page
+			.locator('.dv-groupview')
+			.evaluateAll((groups) =>
+				groups.map((group) => Math.round(group.getBoundingClientRect().width))
+			);
+	};
+	const before = await width();
+	for (let index = 0; index < 4; index++) {
+		await page.reload();
+		await width();
+	}
+	expect(before.length).toBeGreaterThan(2);
+	expect(await width()).toEqual(before);
+});
+
 test('a list of the properties is told by the names of its items, and a long text takes the whole width', async ({
 	page
 }) => {
