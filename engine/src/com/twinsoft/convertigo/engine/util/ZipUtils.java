@@ -118,7 +118,7 @@ public class ZipUtils {
 			ftmp.mkdirs();
 			Engine.logEngine.debug("Root directory created");
 		}
-		var extractionRoot = ftmp.getCanonicalFile().toPath();
+		var extractionRoot = realPath(ftmp);
 		Set<File> directories = new HashSet<>();
 		
 		if (prefixDir != null && !prefixDir.endsWith("/")) {
@@ -150,7 +150,7 @@ public class ZipUtils {
 
 							// Reject entries that would be written outside the
 							// extraction root.
-							var targetPath = file.getCanonicalFile().toPath();
+							var targetPath = realPath(file);
 							if (!targetPath.startsWith(extractionRoot)) {
 								Engine.logEngine.warn("Skipping ZIP entry outside the target directory: " + entryName);
 								continue;
@@ -199,6 +199,20 @@ public class ZipUtils {
 	}
     
     
+	/**
+	 * Returns the canonical path of a file, with the links of its existing folders followed: on Windows, getCanonicalFile
+	 * does not follow them for a file that does not exist yet.
+	 */
+	private static java.nio.file.Path realPath(File file) throws IOException {
+		var path = file.getCanonicalFile().toPath();
+		for (var parent = path; parent != null; parent = parent.getParent()) {
+			if (java.nio.file.Files.exists(parent)) {
+				return parent.toRealPath().resolve(parent.relativize(path));
+			}
+		}
+		return path;
+	}
+
 	/**
 	 * Returns the name of the project of the archive: the folder of its project descriptor closest to the root, the
 	 * descriptors of inner folders being files of that project (a sample shipped by the project for instance).
