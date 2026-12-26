@@ -212,6 +212,16 @@ tasks.register('xsltCacheTest', JavaExec) {
 		'com.twinsoft.convertigo.engine.XSLTProjectLifecycleTest'
 }
 
+tasks.register('pageComponentNameTest', JavaExec) {
+	group = 'verification'
+	description = 'A page cannot take a name that TypeScript refuses for its class, and a project that already has one still loads.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.ngx.components.PageComponentNameTest'
+}
+tasks.named('check') { dependsOn 'pageComponentNameTest' }
+
 tasks.register('attachmentStreamingTest', JavaExec) {
 	group = 'verification'
 	description = 'Streaming binary attachments, long file sizes and base64/SOAP compatibility.'

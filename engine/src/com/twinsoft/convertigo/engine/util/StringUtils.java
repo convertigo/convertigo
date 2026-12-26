@@ -21,6 +21,7 @@ package com.twinsoft.convertigo.engine.util;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Set;
 
 import org.apache.commons.codec.binary.Base32;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -152,6 +153,18 @@ public class StringUtils {
         }
         
         return res;
+    }
+    
+    /** The words that TypeScript, or a JavaScript module, refuses as the name of a class. */
+    private static final Set<String> RESERVED_CLASS_NAMES = Set.of(
+    		"any", "arguments", "await", "bigint", "boolean", "break", "case", "catch", "class", "const", "continue", "debugger",
+    		"default", "delete", "do", "else", "enum", "eval", "export", "extends", "false", "finally", "for", "function",
+    		"if", "implements", "import", "in", "instanceof", "interface", "let", "never", "new", "null", "number", "object",
+    		"package", "private", "protected", "public", "return", "static", "string", "super", "switch", "symbol",
+    		"this", "throw", "true", "try", "typeof", "undefined", "unknown", "var", "void", "while", "with", "yield");
+    
+    public static boolean isReservedClassName(String name) {
+    	return RESERVED_CLASS_NAMES.contains(name);
     }
     
     public static boolean isNormalized(String txt){

@@ -53,6 +53,7 @@ import com.twinsoft.convertigo.engine.EngineException;
 import com.twinsoft.convertigo.engine.enums.FolderType;
 import com.twinsoft.convertigo.engine.mobile.MobileBuilder;
 import com.twinsoft.convertigo.engine.util.EnumUtils;
+import com.twinsoft.convertigo.engine.util.StringUtils;
 import com.twinsoft.convertigo.engine.util.XMLUtils;
 
 @DboCategoryInfo(
@@ -69,6 +70,20 @@ public class PageComponent extends MobileComponent implements IPageComponent, IT
 	public static final String TITLE_PREFIX = "Title for ";
 	
 	transient private XMLVector<XMLVector<Long>> orderedComponents = new XMLVector<XMLVector<Long>>();
+	
+	/**
+	 * The name of a page is also the name of its generated class. A project that already has a page with a reserved
+	 * name still loads and this page can keep its name, but a new or pasted page cannot take it.
+	 */
+	@Override
+	public void setName(String name) throws EngineException {
+		String className = name == null ? "" : StringUtils.normalize(name);
+		if ((bNew || (!isImporting && !className.equals(getName()))) && StringUtils.isReservedClassName(className)) {
+			throw new EngineException("The page cannot be named \"" + className + "\": it is a reserved word of TypeScript. "
+					+ "Choose another name, for example \"" + className + "Page\".");
+		}
+		super.setName(name);
+	}
 	
 	public PageComponent() {
 		super();
