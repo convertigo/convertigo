@@ -205,7 +205,8 @@ public class BeansDoc {
 		description = description.replaceAll("Defines| Defines", "##### Defines");
 		sb.append(description + "\n\n");
 
-		// Prepare properties to create a markdown table
+		// Escape property text before adding the Markdown column separator.
+		properties = properties.replace("|", "&#124;");
 		properties = properties.replaceAll("</i></br>", " | ");
 		properties = properties.replaceAll("<ul>|</ul>", "");
 		properties = properties.replaceAll("<li><i>", "");
