@@ -54,10 +54,15 @@ public class JsonStepRegressionTest {
 	}
 
 	@Test
-	public void readUsesFallbackForMultipleRoots() throws Exception {
-		var read = reader("$.v", "{\"v\":7} {\"v\":8}");
-		assertEquals("fallback", read.transform(cx, scope));
-		assertEquals("fallback", reader("$", "\"first\" \"second\"").transform(cx, scope));
+	public void readKeepsTheFirstValueOfATextThatHoldsSeveral() throws Exception {
+		assertEquals(1, reader("$.a", "{\"a\":1}\n{\"a\":2}\n").transform(cx, scope));
+		assertEquals(1, reader("$.a", "{\"a\":1} ;").transform(cx, scope));
+		assertEquals("first", reader("$", "\"first\" \"second\"").transform(cx, scope));
+	}
+
+	@Test
+	public void readUsesFallbackForATextThatStopsBeforeTheEndOfItsFirstValue() throws Exception {
+		assertEquals("fallback", reader("$[0]", "[1,2").transform(cx, scope));
 	}
 
 	@Test

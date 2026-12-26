@@ -219,18 +219,10 @@ public final class JsonPath {
 	/**
 	 * the JavaScript value at the path in a JSON text, as JSON.parse of the selected text would give it, MISSING when
 	 * the path selects nothing. Without a wildcard it is read in one pass: the value selected is built from the
-	 * stream, the rest is skipped, no text is copied. As JSON.parse, the last of the keys of the same name wins.
+	 * stream, the rest is skipped, no text is copied. As JSON.parse, the last of the keys of the same name wins. What
+	 * follows the first value of the text is not read.
 	 */
 	public Object selectValue(String json) throws IOException {
-		return selectValue(json, false);
-	}
-
-	/** Like selectValue, but rejects trailing content after the first JSON value. */
-	public Object selectValueStrict(String json) throws IOException {
-		return selectValue(json, true);
-	}
-
-	private Object selectValue(String json, boolean singleRoot) throws IOException {
 		if (json == null) {
 			return MISSING;
 		}
@@ -242,11 +234,7 @@ public final class JsonPath {
 			if (parser.nextToken() == null) {
 				return MISSING;
 			}
-			Object value = selectValue(parser, 0);
-			if (singleRoot && parser.nextToken() != null) {
-				throw new IOException("Expected a single JSON value");
-			}
-			return value;
+			return selectValue(parser, 0);
 		}
 	}
 

@@ -72,7 +72,7 @@ public class JsonReadStep extends JsonTransformStep {
 			}
 			try {
 				// in one pass: the value is built from the stream of the text, without a copy of its JSON
-				value = jsonPath.selectValueStrict(source.toString());
+				value = jsonPath.selectValue(source.toString());
 			} catch (IOException e) {
 				// as a JSON.parse in a try: the default value, and a warning
 				Engine.logBeans.warn("(JsonReadStep) '" + getName() + "' did not read JSON: " + e.getMessage());
