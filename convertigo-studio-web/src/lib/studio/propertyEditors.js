@@ -425,6 +425,15 @@ export function choiceControl(values) {
 }
 
 /**
+ * Whether the text of a one-line field is longer than what its half of the panel shows: it takes the whole width.
+ * @param {string} type type of the field
+ * @param {any} value stored value, so that the field does not move while it is typed
+ */
+export function isLongLine(type, value) {
+	return (type === 'text' || type === 'combo-text') && String(value ?? '').length > 22;
+}
+
+/**
  * Detects a closed semantic color vocabulary from its values rather than from
  * a component or property name. This keeps the presentation metadata-driven.
  *

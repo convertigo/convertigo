@@ -22,6 +22,7 @@
 		hasOwnEditor,
 		hasPropertyPossibleValues,
 		isIonProperty,
+		isLongLine,
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
@@ -905,7 +906,7 @@
 			const value = previewValue(row);
 			return value.includes('\n') || value.length > 96;
 		}
-		return false;
+		return isLongLine(type, row.originalValue);
 	}
 
 	/**

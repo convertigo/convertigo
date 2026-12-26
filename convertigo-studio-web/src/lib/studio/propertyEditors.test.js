@@ -18,6 +18,7 @@ import {
 	hasPropertyPossibleValues,
 	isCodeEditorProperty,
 	isIonProperty,
+	isLongLine,
 	isMonacoProperty,
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
@@ -656,5 +657,15 @@ describe('Studio editor of a provider beside the field of a property', () => {
 		for (const type of ['object', 'array', '']) {
 			expect(hasOwnEditor(row('flow-literal-editor', type))).toBe(true);
 		}
+	});
+});
+
+describe('isLongLine', () => {
+	it('gives the whole width to a text its half of the panel would cut', () => {
+		expect(isLongLine('combo-text', 'current.values.dueDate < local.day')).toBe(true);
+		expect(isLongLine('text', 'https://example.org/orders/list')).toBe(true);
+		expect(isLongLine('text', 'local.orders')).toBe(false);
+		expect(isLongLine('text', null)).toBe(false);
+		expect(isLongLine('combo', 'a choice shown by its own control')).toBe(false);
 	});
 });
