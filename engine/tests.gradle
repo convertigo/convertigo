@@ -648,6 +648,16 @@ tasks.register('restApiManagerTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'restApiManagerTest' }
 
+tasks.register('cicsTransactionCopyTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each execution of a CICS transaction has its own description of the exchanged data.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.transactions.CicsTransactionCopyTest'
+}
+tasks.named('check') { dependsOn 'cicsTransactionCopyTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
