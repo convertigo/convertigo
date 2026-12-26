@@ -425,7 +425,7 @@ public class EnginePropertiesManager {
 	public enum ServerBuild implements ComboEnum {
 		none ("nothing"),
 		sources ("the Java sources of the projects (libs/src) and the jars they declare (libs/jars.yaml)"),
-		studio ("the Java sources and the builds started from the web Studio"),
+		studio ("the Java sources and the builds started by an administrator (nodejs, npm)"),
 		all ("all, also the applications deployed without their build");
 
 		final String display;
@@ -642,10 +642,10 @@ public class EnginePropertiesManager {
 		JAVASCRIPT_DEBUGGER_PAUSE_TIMEOUT ("javascript.debugger.pause_timeout", "120", "Maximum JavaScript debugger pause in seconds (1 to 3600)", PropertyCategory.Main),
 		@PropertyOptions(propertyType = PropertyType.Boolean)
 		JAVASCRIPT_DEBUGGER ("javascript.debugger", "false", "Allow administrator JavaScript debug sessions on this server", PropertyCategory.Main),
-		@PropertyOptions(propertyType = PropertyType.Combo, combo = WebStudio.class)
+		@PropertyOptions(propertyType = PropertyType.Combo, combo = WebStudio.class, visibility = Visibility.HIDDEN)
 		WEB_STUDIO ("web_studio", "disabled", "Web Studio in the administration console, to edit projects on this server (always enabled in the Studio)", PropertyCategory.Main),
 		@PropertyOptions(propertyType = PropertyType.Combo, combo = ServerBuild.class)
-		SERVER_BUILD ("server_build", "none", "What this server builds: the Java sources and declared jars of the projects, also the builds started from the web Studio (nodejs, npm), also the applications deployed without their build (always all in the Studio)", PropertyCategory.Main),
+		SERVER_BUILD ("server_build", "none", "What this server builds: the Java sources and declared jars of the projects, also the builds started by an administrator (nodejs, npm), also the applications deployed without their build (always all in the Studio)", PropertyCategory.Main),
 		// Retained to read existing configurations; timeouts always cancel cooperatively.
 		@PropertyOptions(advance = true, propertyType = PropertyType.Boolean, visibility = Visibility.HIDDEN)
 		DOCUMENT_THREADING_USE_STOP_METHOD ("document.threading.use_stop_method", "false", "Obsolete: request timeouts use cooperative interruption", PropertyCategory.Main),
