@@ -27,7 +27,9 @@ import org.junit.Test;
 import org.junit.function.ThrowingRunnable;
 import org.junit.rules.TemporaryFolder;
 
-/** A small tree is removed in Java, a large one still by the external command (#1253). */
+import com.twinsoft.convertigo.engine.Engine;
+
+/** A small tree is removed in Java, a large one still by the external command, but on Windows (#1253). */
 public class FileUtilsDeleteDirectoryTest {
 	@Rule public TemporaryFolder folder = new TemporaryFolder();
 
@@ -58,9 +60,9 @@ public class FileUtilsDeleteDirectoryTest {
 		Files.createDirectories(new File(sub, "inner").toPath());
 		Files.writeString(new File(sub, "inner/file.txt").toPath(), "in a read-only folder");
 		assertTrue(file.setWritable(false, false));
-		assertTrue(new File(sub, "inner").setWritable(false, false));
-		assertTrue(sub.setWritable(false, false));
-		assertTrue(dir.setWritable(false, false));
+		for (var parent : List.of(new File(sub, "inner"), sub, dir)) {
+			assertTrue("Windows has no read-only folder", parent.setWritable(false, false) || Engine.isWindows());
+		}
 		assertEquals(List.of(), processStarts(() -> FileUtils.deleteDirectory(dir)));
 		assertFalse(dir.exists());
 	}
@@ -77,6 +79,10 @@ public class FileUtilsDeleteDirectoryTest {
 		}
 		var starts = processStarts(() -> FileUtils.deleteDirectory(dir));
 		assertFalse(dir.exists());
+		if (Engine.isWindows()) {
+			assertEquals(List.of(), starts);
+			return;
+		}
 		assertEquals(1, starts.size());
 		assertTrue(starts.get(0).getString("command").contains(dir.getCanonicalPath()));
 	}
