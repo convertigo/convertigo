@@ -558,6 +558,16 @@ tasks.register('smtpStepCopyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'smtpStepCopyTest' }
 
+tasks.register('internalSessionIdTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: internal requests started at the same time have different sessions.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.requesters.InternalSessionIdTest'
+}
+tasks.named('check') { dependsOn 'internalSessionIdTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'
