@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	findPaletteItem,
 	loadPaletteContext,
+	paletteAddText,
 	paletteCategoriesForSlot,
 	paletteChoosableSlots,
 	paletteContextLabel,
@@ -15,6 +16,7 @@ import {
 	paletteTargetLabel,
 	parentPaletteId,
 	resolvePaletteAdd,
+	searchPaletteCategories,
 	uniquePaletteItems
 } from './paletteContext';
 
@@ -146,6 +148,51 @@ describe('Studio palette parent context', () => {
 		};
 		expect(paletteTargetLabel(table.id, [...trail, table])).toBe('items');
 		expect(paletteTargetLabel('')).toBe('selection');
+		// a name is told as its author wrote it, a step by its name
+		const named = [
+			{ id: 'Shop2_dev', label: 'Shop2_dev' },
+			{ id: 'Shop2_dev.sq:client_orders', label: 'client_orders' },
+			{ id: 'Shop2_dev.sq:client_orders.flow.list', label: 'list Order -> local.page' }
+		];
+		expect(named.map(({ id }) => paletteTargetLabel(id, named))).toEqual([
+			'Shop2_dev',
+			'client_orders',
+			'List'
+		]);
+	});
+
+	it('tells what the button adds, once', () => {
+		expect(paletteAddText('If', 'after Save')).toBe('Add If after Save');
+		expect(paletteAddText('Add input', 'to Inputs')).toBe('Add input to Inputs');
+		expect(paletteAddText('Address', 'to Form')).toBe('Add Address to Form');
+		expect(paletteAddText(undefined, 'to Form')).toBe('Add to Form');
+	});
+
+	it('shows first the blocks whose name holds what is searched', () => {
+		const categories = [
+			{
+				name: 'Core',
+				items: [
+					{ id: 'try', name: 'try', shortDescriptionText: 'Catches the error of a call.' },
+					{ id: 'log', name: 'log' }
+				]
+			},
+			{
+				name: 'Requests',
+				items: [
+					{ id: 'caller', name: 'caller', shortDescriptionText: 'Who calls.' },
+					{ id: 'wait', name: 'wait', shortDescriptionText: 'Waits after a call.' },
+					{ id: 'call', name: 'requestable.call' }
+				]
+			}
+		];
+		const shown = (query) =>
+			searchPaletteCategories(categories, query).map(
+				({ name, items }) => `${name}: ${items.map(({ id }) => id)}`
+			);
+		expect(shown(' Call ')).toEqual(['Requests: caller,call,wait', 'Core: try']);
+		expect(shown('')).toEqual(['Core: try,log', 'Requests: caller,wait,call']);
+		expect(shown('nothing')).toEqual([]);
 	});
 
 	it('adds the selected block, or the only one there is without a choice', () => {

@@ -12,6 +12,7 @@
 	import {
 		paletteItemKey as itemKey,
 		loadPaletteContext,
+		paletteAddText,
 		paletteCategoriesForSlot,
 		paletteChoosableSlots,
 		paletteContextLabel,
@@ -20,6 +21,7 @@
 		palettePlaces,
 		paletteSlotId,
 		resolvePaletteAdd,
+		searchPaletteCategories,
 		uniquePaletteItems
 	} from './paletteContext';
 	import {
@@ -348,23 +350,13 @@
 	 * @returns {PaletteCategory[]}
 	 */
 	function filterCategories(categories = []) {
-		const needle = query.trim().toLowerCase();
-		return categories
-			.map((category) => ({
+		return searchPaletteCategories(
+			categories.map((category) => ({
 				...category,
-				items: (category.items ?? []).filter((item) => {
-					if (!visible(item)) {
-						return false;
-					}
-					if (!needle) {
-						return true;
-					}
-					return `${category.name ?? ''} ${item.name ?? ''} ${item.classname ?? ''} ${item.shortDescriptionText ?? ''}`
-						.toLowerCase()
-						.includes(needle);
-				})
-			}))
-			.filter((category) => category.items.length > 0);
+				items: (category.items ?? []).filter(visible)
+			})),
+			query
+		);
 	}
 
 	/**
@@ -518,7 +510,7 @@
 					<Button
 						label={adding
 							? 'Adding…'
-							: `Add ${addableItem ? `${itemDisplayName(addableItem)} ` : ''}${paletteAdd.label}`}
+							: paletteAddText(addableItem && itemDisplayName(addableItem), paletteAdd.label)}
 						icon="mdi:plus"
 						class={addableItem ? 'button-primary' : 'button-secondary'}
 						disabled={!addableItem || adding || paletteLoading}

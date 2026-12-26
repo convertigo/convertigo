@@ -297,6 +297,48 @@ function paletteItemToAdd(categories, key, shown = categories) {
 }
 
 /**
+ * @param {string | undefined} name the block to add, whose name may say it already ("Add input")
+ * @param {string} place
+ * @returns {string}
+ */
+function paletteAddText(name, place) {
+	return name && /^add\b/i.test(name)
+		? `${name} ${place}`
+		: `Add ${name ? `${name} ` : ''}${place}`;
+}
+
+/**
+ * The categories that hold what is searched, the ones where a name holds it first, and these names first in each.
+ * @template {{ name?: string, items?: PaletteItem[] }} T
+ * @param {T[]} categories
+ * @param {string} query
+ * @returns {T[]}
+ */
+function searchPaletteCategories(categories, query) {
+	const needle = query.trim().toLowerCase();
+	/** @param {(string | undefined)[]} texts */
+	const holds = (...texts) =>
+		texts
+			.map((text) => text ?? '')
+			.join(' ')
+			.toLowerCase()
+			.includes(needle);
+	/** @param {PaletteItem} item */
+	const named = (item) => Number(!holds(item.name));
+	return categories
+		.map((category) => ({
+			...category,
+			items: (category.items ?? [])
+				.filter((item) =>
+					holds(category.name, item.name, item.classname, item.shortDescriptionText)
+				)
+				.sort((a, b) => named(a) - named(b))
+		}))
+		.filter((category) => category.items.length > 0)
+		.sort((a, b) => named(a.items[0]) - named(b.items[0]));
+}
+
+/**
  * Resolved assets take precedence over the symbolic icon name of a descriptor.
  * An Iconify identifier is not a file accepted by studio.dbo.GetIcon.
  * @param {PaletteItem} item
@@ -332,14 +374,15 @@ function paletteContextLabel(id) {
 
 /**
  * The object the blocks of the palette are added to, a folder of the tree being the selection itself. The id of an
- * object of a page tells its file: the name the tree gives it is told instead.
+ * object of a page tells its file, and a name is not spelled another way: the name the tree gives it is told.
  * @param {string} id
  * @param {{ id: string, label: string }[]} [trail]
  * @returns {string}
  */
 function paletteTargetLabel(id, trail = []) {
-	const shown = /\.authoring_[^.]+$/.test(id) && trail.find((node) => node.id === id)?.label;
-	if (shown) {
+	const shown = trail.find((node) => node.id === id)?.label;
+	// a step reads as a whole sentence in the tree: its own name is shorter
+	if (shown && !/\.flow\.(?!.*\.authoring_)/.test(id)) {
 		// without the properties it shows after its name
 		return shown.split(' · ')[0];
 	}
@@ -394,6 +437,7 @@ export {
 	hasPaletteItems,
 	loadPaletteCategories,
 	loadPaletteContext,
+	paletteAddText,
 	paletteCategoriesForSlot,
 	paletteChoosableSlots,
 	paletteContextLabel,
@@ -407,5 +451,6 @@ export {
 	paletteSlots,
 	parentPaletteId,
 	resolvePaletteAdd,
-	uniquePaletteItems
+	uniquePaletteItems,
+	searchPaletteCategories
 };
