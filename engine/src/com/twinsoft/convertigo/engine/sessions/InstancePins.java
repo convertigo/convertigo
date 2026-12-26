@@ -248,11 +248,29 @@ public final class InstancePins {
 	 * instance. A pin to this instance wins over a pin elsewhere (the request is served here).
 	 */
 	public static Pin elsewhere(HttpSession session, String project, String localInstance) {
+		return elsewhere(session, project, localInstance, null);
+	}
+
+	/**
+	 * The same; when the session has SQL transactions left open on several instances, the one of the context of the request
+	 * wins over the others.
+	 *
+	 * @param contextName the name of the context of the request, null if unknown
+	 */
+	public static Pin elsewhere(HttpSession session, String project, String localInstance, String contextName) {
 		if (session == null || !isAvailable()) {
 			return null;
 		}
+		var pins = read(session);
+		if (contextName != null
+				&& pins.values().stream().filter(pin -> pin.name.startsWith(SQL_PIN)).map(pin -> pin.instance).distinct().count() > 1) {
+			var pin = pins.get(SQL_PIN + contextName);
+			if (pin != null) {
+				return pin.instance.equals(localInstance) ? null : pin;
+			}
+		}
 		Pin found = null;
-		for (var pin : read(session).values()) {
+		for (var pin : pins.values()) {
 			if (!pin.covers(project)) {
 				continue;
 			}
