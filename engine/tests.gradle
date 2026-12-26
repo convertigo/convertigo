@@ -547,6 +547,16 @@ tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	args 'com.twinsoft.convertigo.engine.json.JsonRowStreamPageFailureTest'
 }
 
+tasks.register('sleepStepTimeoutTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: the Sleep step waits when the response timeout of its sequence is zero or less.'
+	dependsOn sessionTestClasses
+	classpath = sourceSets.sessionTest.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.SleepStepTimeoutTest'
+}
+tasks.named('check') { dependsOn 'sleepStepTimeoutTest' }
+
 tasks.register('oldProjectNoMigrationTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a project of an older engine with sequences loads without migration and saves the same file.'
