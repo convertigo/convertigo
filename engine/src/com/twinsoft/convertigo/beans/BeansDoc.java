@@ -456,8 +456,7 @@ public class BeansDoc {
 				}
 			}
 		} else {
-			sb.append(
-					"##### Not yet documented.\nFor more information, do not hesitate to contact us in the forum in our Developer Network website: http://www.convertigo.com/itcenter.html\n");
+			sb.append("##### Not yet documented.\n");
 		}
 		String toWrite = sb.toString();
 		if (!"\n".equals(System.lineSeparator())) {
