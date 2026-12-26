@@ -62,7 +62,7 @@ import com.twinsoft.tas.TASException;
  * 2.2 API.
  */
 public class HttpSessionListener implements HttpSessionBindingListener {
-	private static final DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy-hh:mm:ss.SSS");
+	private static final DateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy-HH:mm:ss.SSS");
 	private static final Map<String, HttpSession> httpSessions = new ConcurrentHashMap<>();
 	private static final Set<String> devices = Collections.synchronizedSet(new HashSet<>());
 
