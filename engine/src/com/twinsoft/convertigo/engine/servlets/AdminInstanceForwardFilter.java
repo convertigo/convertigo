@@ -568,7 +568,7 @@ public class AdminInstanceForwardFilter implements Filter {
 		}
 	}
 
-	static String queryParam(String query, String key) {
+	private static String queryParam(String query, String key) {
 		if (query == null || query.isBlank() || key == null || key.isBlank()) {
 			return null;
 		}

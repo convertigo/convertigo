@@ -224,21 +224,6 @@ public class ProjectInstanceForwardFilterTest {
 		assertTrue(system.body(), system.body().startsWith("target|/system/projects/lib_Tigo/.json|"));
 	}
 
-	@Test public void eachCommitGoesToTheInstanceOfItsTransaction() throws Exception {
-		for (var first : new String[] { "here", "there" }) {
-			var here = "\"c8o:sql:here\":{\"instance\":\"" + LOCAL + "\",\"projects\":[\"*\"],\"onLost\":\"release\"}";
-			var there = "\"c8o:sql:there\":{\"instance\":\"" + TARGET + "\",\"projects\":[\"*\"],\"onLost\":\"release\"}";
-			pin("{" + ("here".equals(first) ? here + "," + there : there + "," + here) + "}");
-			assertEquals("target|/projects/Sql/.json|__context=there&n=1|a=%C3%A9&b=!|" + LOCAL,
-					post("/projects/Sql/.json?__context=there&n=1", "a=%C3%A9&b=!").body());
-			assertTrue(post("/projects/Sql/.json?__context=here", "a=1").body().startsWith("local|"));
-			// the name of the context is not looked for in the body, nor for a context without transaction: as before
-			assertEquals("local|/projects/Sql/.json|null|__context=there&a=!|null",
-					post("/projects/Sql/.json", "__context=there&a=!").body());
-			assertTrue(post("/projects/Sql/.json?__context=other", "a=1").body().startsWith("local|"));
-		}
-	}
-
 	@Test public void theOtherProjectsAndTheApplicationFilesStayHere() throws Exception {
 		pin(pinJson(TARGET, "lib_Tigo", "error"));
 		assertTrue(post("/projects/C8Oforms/.json", "").body().startsWith("local|"));

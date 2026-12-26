@@ -25,12 +25,10 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.servlet.ServletContext;
 import javax.servlet.http.HttpSession;
@@ -144,41 +142,6 @@ final class RedisHttpSession implements HttpSession, Serializable {
 	 */
 	void flushChanges() {
 		flush(false);
-	}
-
-	/**
-	 * Changes a text attribute at once, from the value that Redis holds now: another request of the session may have
-	 * written it since this one read it.
-	 */
-	void changeStored(String name, UnaryOperator<String> change) {
-		synchronized (mutex) {
-			ensureValid();
-			// the session itself, when this request creates it
-			flushChanges();
-			String read;
-			String value;
-			String written;
-			try {
-				do {
-					read = store.readAttribute(id, name);
-					value = change.apply(read == null ? null : String.valueOf(codec.deserialize(name, read)));
-					written = value == null ? null : codec.serialize(name, value);
-				} while (!Objects.equals(read, written) && !store.replaceAttribute(id, name, read, written));
-			} catch (SessionStoreUnavailableException e) {
-				throw e;
-			} catch (Exception e) {
-				SessionStoreUnavailableException.throwIfRedisDoesNotAnswer("Failed to change '" + name + "' of the session " + id, e);
-				Engine.logRedis.warn("(RedisHttpSession) Failed to change '" + name + "' of the session " + id, e);
-				return;
-			}
-			prefetched.remove(name);
-			cache.put(name, value == null ? NULL : value);
-			if (written == null) {
-				storedForms.remove(name);
-			} else {
-				storedForms.put(name, written);
-			}
-		}
 	}
 
 	private void flush(boolean last) {

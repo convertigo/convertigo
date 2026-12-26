@@ -93,12 +93,6 @@ final class RedisSessionStore implements SessionStore {
 			+ "if counted == 1 then redis.call('SADD', KEYS[4], id); redis.call('SREM', KEYS[5], id)\n"
 			+ "elseif counted == 2 then redis.call('SREM', KEYS[4], id); redis.call('SREM', KEYS[5], id) end\n"
 			+ "return 1\n";
-	// KEYS = session hash; ARGV = attribute, value read, new value: JSON texts, empty when absent.
-	private static final String LUA_REPLACE_ATTRIBUTE = ""
-			+ "if redis.call('EXISTS', KEYS[1]) == 0 then return 1 end\n"
-			+ "if (redis.call('HGET', KEYS[1], ARGV[1]) or '') ~= ARGV[2] then return 0 end\n"
-			+ "if ARGV[3] == '' then redis.call('HDEL', KEYS[1], ARGV[1]) else redis.call('HSET', KEYS[1], ARGV[1], ARGV[3]) end\n"
-			+ "return 1\n";
 	private static final int COUNTED_NONE = 0;
 	private static final int COUNTED_KEEP = 1;
 	private static final int COUNTED_DROP = 2;
@@ -464,14 +458,6 @@ final class RedisSessionStore implements SessionStore {
 			}
 			Engine.logRedis.warn("(RedisSessionStore) Failed to flush delta for session " + sessionId, e);
 		}
-	}
-
-	@Override
-	public boolean replaceAttribute(String sessionId, String name, String read, String value) {
-		Number replaced = client.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, LUA_REPLACE_ATTRIBUTE,
-				RScript.ReturnType.LONG, List.of(configuration.key(sessionId)), name, read == null ? "" : read,
-				value == null ? "" : value);
-		return replaced == null || replaced.longValue() == 1L;
 	}
 
 	@Override
