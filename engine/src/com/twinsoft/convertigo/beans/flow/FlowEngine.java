@@ -51,6 +51,7 @@ import com.twinsoft.convertigo.engine.UndefinedSymbolsException;
 import com.twinsoft.convertigo.engine.enums.DatabaseObjectTypes;
 import com.twinsoft.convertigo.engine.flow.FlowEngineBridge;
 import com.twinsoft.convertigo.engine.flow.FlowSourceLayout;
+import com.twinsoft.convertigo.engine.util.ZipUtils;
 
 @DboCategoryInfo(
 		getCategoryId = "FlowEngine",
@@ -877,9 +878,8 @@ public class FlowEngine extends DatabaseObject {
 			}
 			var project = getProject();
 			if (project != null) {
-				var rootPath = project.getDirFile().getCanonicalPath();
-				var filePath = file.getCanonicalPath();
-				if (!filePath.equals(rootPath) && !filePath.startsWith(rootPath + File.separator)) {
+				// the links of the folders are followed too when the file does not exist yet, on Windows
+				if (!ZipUtils.realPath(file).startsWith(ZipUtils.realPath(project.getDirFile()))) {
 					throw new EngineException("Flow source file is outside the project: " + sourcePath);
 				}
 			}

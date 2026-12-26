@@ -158,6 +158,14 @@ final class FlowSourceFingerprint {
 
 	private void directory(String relative, Path path, BasicFileAttributes attributes) {
 		var key = attributes.fileKey();
+		if (key == null) {
+			// Windows has no file key
+			try {
+				key = path.toRealPath();
+			} catch (IOException e) {
+				// unreadable, told below
+			}
+		}
 		if (key != null && !directories.add(key)) {
 			text.append("cycle:").append(relative).append('\n');
 			return;

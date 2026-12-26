@@ -203,7 +203,7 @@ public class ZipUtils {
 	 * Returns the canonical path of a file, with the links of its existing folders followed: on Windows, getCanonicalFile
 	 * does not follow them for a file that does not exist yet.
 	 */
-	private static java.nio.file.Path realPath(File file) throws IOException {
+	public static java.nio.file.Path realPath(File file) throws IOException {
 		var path = file.getCanonicalFile().toPath();
 		for (var parent = path; parent != null; parent = parent.getParent()) {
 			if (java.nio.file.Files.exists(parent)) {

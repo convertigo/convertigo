@@ -148,10 +148,10 @@ public final class FlowWorkingCopies {
 			var removed = new LinkedHashMap<String, String>();
 			flowEngine.collectSources(written, removed);
 			for (var entry : written.entrySet()) {
-				copies.put(FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
+				copies.put(FILE + entry.getKey().substring(root.length() + 1).replace(File.separatorChar, '/'), entry.getValue());
 			}
 			for (var entry : removed.entrySet()) {
-				copies.put(REMOVED_FILE + entry.getKey().substring(root.length() + 1), entry.getValue());
+				copies.put(REMOVED_FILE + entry.getKey().substring(root.length() + 1).replace(File.separatorChar, '/'), entry.getValue());
 			}
 			if (flowEngine.isEngineSourceDirty()) {
 				copies.put(ENGINE, flowEngine.getEngineSource());

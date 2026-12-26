@@ -3294,7 +3294,7 @@ public class FlowEngineBridge {
 	private static final String SHARED_DEFINITIONS_KEY = "flow.virtualDefinitions";
 	private static final Pattern DEFINITION_REF = Pattern.compile("vd-[0-9a-f]{32}");
 	/** The icon files a response shows by their path (rendered by the provider in the workspace), escaped or not. */
-	private static final Pattern ICON_FILE = Pattern.compile("iconFile(?:16|32)?\\\\*\"\\s*:\\s*\\\\*\"(/[^\"\\\\]+)");
+	private static final Pattern ICON_FILE = Pattern.compile("iconFile(?:16|32)?\\\\*\"\\s*:\\s*\\\\*\"((?:/|[A-Za-z]:[\\\\/])(?:[^\"\\\\]|\\\\+(?=[^\"\\\\]))+)");
 
 	/**
 	 * @return the response of a key read from disk, null when it is not there; the shared definitions it references
@@ -3338,8 +3338,8 @@ public class FlowEngineBridge {
 	/** @return whether the icon files a response shows by their path exist */
 	static boolean iconFilesExist(String text) {
 		var seen = new HashSet<String>();
-		for (var matcher = ICON_FILE.matcher(text); matcher.find() && seen.size() < 1024;) {
-			var path = matcher.group(1);
+		for (var matcher = ICON_FILE.matcher(text.contains("\\/") ? text.replaceAll("\\\\+/", "/") : text); matcher.find() && seen.size() < 1024;) {
+			var path = matcher.group(1).replaceAll("\\\\+", "/"); // of Windows, escaped once or twice
 			if (seen.add(path) && !new File(path).isFile()) {
 				return false;
 			}
