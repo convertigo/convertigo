@@ -159,13 +159,14 @@
 	}
 
 	function getType(row) {
-		let { class: cls, value, values } = row;
+		let { class: cls, value, originalValue = value, values } = row;
 		if (row.symbols && value != row.originalValue) {
 			return 'text';
 		} else {
 			untrack(() => (row.symbols = false));
 		}
-		if (values && values.includes(value)) {
+		// a value outside the list keeps its text field while one of the list is typed on its way to another
+		if (values && values.includes(value) && values.includes(originalValue)) {
 			return values.length < 4 ? 'segment' : 'combo';
 		} else if (row.isMultiline) {
 			return 'array';

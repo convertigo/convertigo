@@ -424,6 +424,20 @@ describe('Studio property choices', () => {
 		expect(hasPropertyPossibleValues({ value: 'legacy', values: ['small', 'medium'] })).toBe(false);
 	});
 
+	it('keeps the text field of a value outside the vocabulary while one of its values is typed', () => {
+		const row = { value: 'small', originalValue: 'legacy', values: ['small', 'smaller'] };
+		expect(hasPropertyPossibleValues(row)).toBe(false);
+		expect(hasPropertyPossibleValues({ ...row, originalValue: 'smaller' })).toBe(true);
+		const literal = (/** @type {string} */ value) => JSON.stringify({ mode: 'literal', value });
+		const binding = { ...row, editorClass: 'flow-binding-editor', value: literal('small') };
+		expect(hasPropertyPossibleValues({ ...binding, originalValue: literal('legacy') })).toBe(false);
+		// a reference is typed over in the same field
+		expect(hasPropertyPossibleValues({ ...binding, originalValue: '@page.size' })).toBe(false);
+		// a source replaced by a value in the editor of the property is no text being typed
+		const source = JSON.stringify({ mode: 'source', source: 'input.size' });
+		expect(hasPropertyPossibleValues({ ...binding, originalValue: source })).toBe(true);
+	});
+
 	it('recognizes semantic color vocabularies without property-name heuristics', () => {
 		expect(
 			isSemanticColorProperty({

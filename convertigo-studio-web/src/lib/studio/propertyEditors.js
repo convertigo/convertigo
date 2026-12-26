@@ -338,8 +338,25 @@ export function propertyChoiceValue(row) {
 }
 
 /**
+ * Whether the stored value of a binding is a text in the field of its property: a literal or a reference as `@page.rows`,
+ * which are typed over there. A source or an expression has a field of its own.
+ *
+ * @param {any} row
+ * @returns {boolean}
+ */
+export function isStoredBindingText(row) {
+	return (
+		!!row?.valueText ||
+		isTypedReference(row?.originalValue) ||
+		flowLiteralBinding(row?.originalValue) != null
+	);
+}
+
+/**
  * Keeps legacy or externally authored values editable as text while exposing
- * declared closed vocabularies as choices for their valid current values.
+ * declared closed vocabularies as choices for their valid current values. A
+ * value outside the vocabulary keeps its text field until another one is stored:
+ * the text typed over it can be one of the values on its way to a longer one.
  *
  * @param {any} row
  * @returns {boolean}
@@ -348,8 +365,17 @@ export function hasPropertyPossibleValues(row) {
 	if (!Array.isArray(row?.values) || row.values.length === 0) {
 		return false;
 	}
-	const current = propertyChoiceValue(row);
-	return row.values.some((option) => String(option?.value ?? option) === String(current));
+	const isOption = (/** @type {any} */ value) =>
+		row.values.some((option) => String(option?.value ?? option) === String(value));
+	if (!isOption(propertyChoiceValue(row))) {
+		return false;
+	}
+	const { editorClass, originalValue } = row;
+	return (
+		originalValue === undefined ||
+		(editorClass === 'flow-binding-editor' && !isStoredBindingText(row)) ||
+		isOption(propertyChoiceValue({ editorClass, value: originalValue }))
+	);
 }
 
 /**

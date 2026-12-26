@@ -26,6 +26,7 @@
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
+		isStoredBindingText,
 		isTypedReference,
 		listItemNames,
 		propertyHelp,
@@ -879,8 +880,10 @@
 	}
 
 	/**
+	 * The names of the items of a list that has the editor of its rows. A text or an expression keeps its field until a
+	 * list is stored: emptied, or with its brackets typed, it is a list only on the way to what is being typed.
 	 * @param {any} row
-	 * @returns {string[] | null} the names of the items of a list that has the editor of its rows
+	 * @returns {string[] | null}
 	 */
 	function listNames(row) {
 		if (row?.isDisabled === true) {
@@ -888,11 +891,15 @@
 		}
 		if (isFlowBindingProperty(row)) {
 			// a text between brackets is a list only where a list is expected
-			return isLiteralFlowBinding(row) && row.flowType === 'array'
+			return isLiteralFlowBinding(row) &&
+				row.flowType === 'array' &&
+				(!isStoredBindingText(row) || listItemNames(flowBindingOriginalLiteralValue(row)))
 				? listItemNames(flowBindingLiteralValue(row))
 				: null;
 		}
-		return row?.editorClass === 'flow-array-editor' ? listItemNames(row.value || '[]') : null;
+		return row?.editorClass === 'flow-array-editor' && listItemNames(row.originalValue || '[]')
+			? listItemNames(row.value || '[]')
+			: null;
 	}
 
 	/**
