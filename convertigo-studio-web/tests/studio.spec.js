@@ -7454,6 +7454,39 @@ test('studio gives a value with dollar signs to the picker as it is', async ({ p
 	await expect(picker.locator('output')).toHaveText(value);
 });
 
+test('the frame of a picker takes the height of what it holds, as far as the properties can', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 1000 });
+	await mockStudioServices(page, { flowPicker: true });
+	await page.route('**/admin/services/studio.flowpicker.Get', (route) =>
+		route.fulfill({
+			json: {
+				...flowPickerResponse(),
+				html: `<!doctype html><html><body style="margin:0"><div class="main" style="height:100vh;overflow:auto;padding:12px;box-sizing:border-box"><div><button onclick="this.nextElementSibling.style.height='2000px'">More</button><div style="height:360px"></div></div></div><script>
+				window.receiveFromJava = () => {};
+				</script></body></html>`
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	await page.getByRole('button', { name: 'Choose a source or compose Text' }).click();
+	const frame = page.locator('iframe[title="Flow picker for Text"]');
+	const main = page.frameLocator('iframe[title="Flow picker for Text"]').locator('.main');
+	// nothing is left below the frame
+	await expect
+		.poll(() => main.evaluate((element) => element.scrollHeight - element.clientHeight))
+		.toBe(0);
+	expect((await frame.boundingBox())?.height).toBeGreaterThan(360);
+	// a long content keeps its own scroll bar, in a frame that stays in the panel
+	await main.getByRole('button', { name: 'More' }).click();
+	await expect.poll(async () => (await frame.boundingBox())?.height).toBe(512);
+});
+
 test('studio retries a transient Flow picker failure without closing the editor', async ({
 	page
 }) => {

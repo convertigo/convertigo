@@ -1278,7 +1278,7 @@
 		class:studio-source-picker__body--ngx={ngxPicker}
 	>
 		{#if flowPicker}
-			<StudioFlowPickerFrame {active} {pickerTarget} {frontendThemeContext} {onChange} />
+			<StudioFlowPickerFrame {active} {embedded} {pickerTarget} {frontendThemeContext} {onChange} />
 		{:else if ngxPicker}
 			{#if !pickerTarget?.id}
 				<StudioEmptyState message="No property selected" />
