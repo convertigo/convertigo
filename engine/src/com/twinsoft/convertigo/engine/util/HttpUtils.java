@@ -115,8 +115,11 @@ public class HttpUtils {
 	}
 	
 	public static String originalRequestURI(HttpServletRequest request) {
+		return originalRequestURI(request, getEndpointMatcher());
+	}
+	
+	private static String originalRequestURI(HttpServletRequest request, MatchResult endpoint) {
 		String uri;
-		MatchResult endpoint = getEndpointMatcher();
 		if (endpoint != null && !(request instanceof InternalHttpServletRequest)) {
 			String path = request.getContextPath();
 			String rUri = request.getRequestURI();
@@ -142,8 +145,8 @@ public class HttpUtils {
 	}
 	
 	public static String originalRequestURL(HttpServletRequest request) {
-		String uri = originalRequestURI(request);
 		MatchResult endpoint = getEndpointMatcher();
+		String uri = originalRequestURI(request, endpoint);
 		String host = endpoint != null ? endpoint.group(2) : HeaderName.XConvertigoRequestHost.getHeader(request);
 		String https_state = endpoint != null ? (endpoint.group(1) == null ? "off" : "on") : HeaderName.XConvertigoHttpsState.getHeader(request);
 		

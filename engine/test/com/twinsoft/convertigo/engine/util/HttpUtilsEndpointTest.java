@@ -51,6 +51,17 @@ public class HttpUtilsEndpointTest {
 		assertEquals("/one/admin/", HttpUtils.originalRequestURI(request));
 	}
 
+	@Test
+	public void theWholeAddressComesFromOneEndpoint() {
+		endpoint("https://first.example/one");
+		var request = request(() -> {
+			endpoint("http://second.example/two");
+			assertEquals("http://second.example/two/admin/", HttpUtils.originalRequestURL(request(() -> { })));
+		});
+		assertEquals("https://first.example/one/admin/", HttpUtils.originalRequestURL(request));
+		assertEquals("http://second.example/two/admin/", HttpUtils.originalRequestURL(request(() -> { })));
+	}
+
 	private static void endpoint(String url) {
 		EnginePropertiesManager.setProperty(PropertyName.APPLICATION_SERVER_CONVERTIGO_ENDPOINT, url);
 	}
