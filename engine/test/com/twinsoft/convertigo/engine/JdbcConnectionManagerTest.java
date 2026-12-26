@@ -179,6 +179,23 @@ public class JdbcConnectionManagerTest {
 	}
 
 	@Test
+	public void theUnusedPoolsOfABurstAreClosedByTheNextCall() throws Exception {
+		connector.setJdbcMaxConnection(8);
+		var burst = new ArrayList<SqlConnector>();
+		for (int i = 0; i < 16; i++) {
+			var borrower = newBorrower("jdbc:hsqldb:mem:poolBurst" + i);
+			borrower.open();
+			burst.add(borrower);
+		}
+		assertEquals("all of them are in use", 16, pools().size());
+		burst.forEach(SqlConnector::close);
+		var next = newBorrower("jdbc:hsqldb:mem:poolBurst15");
+		next.open();
+		assertEquals("8 unused ones and the one in use", 9, pools().size());
+		next.close();
+	}
+
+	@Test
 	public void aConnectorWithOneDatabaseKeepsItsPool() throws Exception {
 		borrowSessions(8, false);
 		var pool = pools().values().iterator().next();
