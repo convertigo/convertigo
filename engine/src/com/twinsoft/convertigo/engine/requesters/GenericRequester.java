@@ -291,11 +291,6 @@ public abstract class GenericRequester extends Requester {
 				Engine.logContext.debug("[" + getName() + "] Locking the working semaphore...");
 
 				try (var lock = Engine.theApp.contextManager.lockContext(context)) {
-					if (Engine.theApp.contextManager.isDetached(context) && !(inputData instanceof Context)) {
-						// removed by the request that this one waited for: runs in a new one
-						needRetry = true;
-						continue;
-					}
 					boolean isContainerContext = ContextManager.isContainerContextName(context.name)
 							|| ContextManager.isLocalOnlyContextId(context.contextID);
 					HttpServletRequest cacheRequest = context.httpServletRequest;
@@ -339,7 +334,6 @@ public abstract class GenericRequester extends Requester {
 					boolean connectionOpened = false;
 					boolean shouldEvictFromCache = false;
 					boolean shouldSaveBeforeUnlock = false;
-					boolean removedAtEnd = false;
 					HttpServletRequest sessionRequest = null;
 					try {
 						if (ConvertigoHttpSessionManager.isRedisMode()) {
@@ -394,9 +388,6 @@ public abstract class GenericRequester extends Requester {
 
 							result = coreProcessRequest();
 							result = getTranslator().buildOutputData(context, result);
-							// after a failure, nothing removes it
-							removedAtEnd = Engine.isEngineMode() && !(inputData instanceof Context) && !isContainerContext
-									&& !context.isAsync && willRemoveContextAtEnd();
 						} finally {
 							if (context != null) {
 								context.statistics.stop(t);
@@ -452,10 +443,6 @@ public abstract class GenericRequester extends Requester {
 							// the next request of this context, here or on another instance, waits for this lock: it
 							// must find in the session store what this request changed in its session
 							ConvertigoHttpSessionManager.getInstance().flushRequestSession(sessionRequest);
-						}
-						if (removedAtEnd && Engine.theApp.contextManager.isLastHoldOfContextLock(context.contextID)) {
-							ContextManager.unregisterRequestContext(cacheRequest, context);
-							Engine.theApp.contextManager.detach(context);
 						}
 					}
 				}

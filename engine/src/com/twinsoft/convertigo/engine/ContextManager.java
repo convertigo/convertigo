@@ -282,25 +282,6 @@ public class ContextManager extends AbstractRunnableManager {
 	}
 
 	/**
-	 * The end of the request removes this context, once its response is sent: the request that waits for its lock, here or
-	 * on another instance, runs in a new context instead of losing its values with this one.
-	 */
-	public void detach(Context context) {
-		context.requireRemoval(true);
-		context.detached = new ReentrantLock();
-		var loaded = contexts;
-		if (loaded != null) { // null once the engine is stopped
-			loaded.remove(context.contextID, context);
-		}
-		deleteFromStore(context.contextID);
-	}
-
-	/** True when only the end of its last request still uses this context. */
-	public boolean isDetached(Context context) {
-		return context.detached != null;
-	}
-
-	/**
 	 * True when the current thread holds the lock of this context once: releasing it lets another request take the
 	 * context.
 	 */
@@ -829,11 +810,6 @@ public class ContextManager extends AbstractRunnableManager {
 		if (context == null) {
 			return lockContext((String) null);
 		}
-		var detached = context.detached;
-		if (detached != null) {
-			detached.lock();
-			return detached::unlock;
-		}
 		return lockContext(context.contextID, isContainerContextName(context.name));
 	}
 
@@ -908,10 +884,6 @@ public class ContextManager extends AbstractRunnableManager {
 	public AutoCloseable tryLockContext(Context context, long timeoutMillis) {
 		if (context == null) {
 			return tryLockContext((String) null, timeoutMillis);
-		}
-		if (context.detached != null) {
-			// no other request holds it
-			return lockContext(context);
 		}
 		return tryLockContext(context.contextID, timeoutMillis, isContainerContextName(context.name));
 	}
@@ -1442,9 +1414,6 @@ public class ContextManager extends AbstractRunnableManager {
 	}
 
 	private void store(Context context, int ttlSeconds) {
-		if (context.detached != null) {
-			return;
-		}
 		long lastAccessTime = context.lastAccessTime;
 		contextStore.save(context, ttlSeconds);
 		context.storedAccessTime = lastAccessTime;
@@ -1704,13 +1673,10 @@ public class ContextManager extends AbstractRunnableManager {
 				Engine.logContextManager.info("Removing context " + contextID);
 
 				contexts.remove(contextID, context);
-				boolean detached = context.detached != null;
-				if (contextStore != null && !isLocalOnlyContextId(contextID) && !detached) {
+				if (contextStore != null && !isLocalOnlyContextId(contextID)) {
 					contextStore.delete(contextID);
 				}
-				if (!detached || !contextLocks.containsKey(contextID)) {
-					ContextHttpPools.release(contextID);
-				}
+				ContextHttpPools.release(contextID);
 
 				if ((context.requestedObject != null) && (context.requestedObject.runningThread != null)) {
 					Engine.logContextManager.debug("Stopping requestable thread for context " + contextID);
@@ -1748,9 +1714,7 @@ public class ContextManager extends AbstractRunnableManager {
 						} finally {
 							context.isDestroying = true;
 							// the end transaction saved the context at its end, as any request
-							if (!detached) {
-								deleteFromStore(contextID);
-							}
+							deleteFromStore(contextID);
 						}
 						// Unlocks device if any
 						// WARNING: removing the device pool MUST BE DONE AFTER the end transaction!!!
@@ -1789,9 +1753,7 @@ public class ContextManager extends AbstractRunnableManager {
 				} catch (Exception e) {
 				}
 
-				if (!detached || !contextLocks.containsKey(contextID)) {
-					Engine.theApp.sessionManager.removeSession(contextID);
-				}
+				Engine.theApp.sessionManager.removeSession(contextID);
 				String projectName = (String) context.projectName;
 
 				/* Fix: #1754 - Slower transaction execution with many session */
@@ -1827,7 +1789,7 @@ public class ContextManager extends AbstractRunnableManager {
 								// Locked like in GenericRequester.initContext; a null left by an unlocked add would
 								// otherwise fail every later removal from this list
 								synchronized (contextList) {
-									if (contextList.removeIf(ctx -> ctx == null || (detached ? ctx == context : contextID.equals(ctx.contextID)))) {
+									if (contextList.removeIf(ctx -> ctx == null || contextID.equals(ctx.contextID))) {
 										Engine.logContextManager.debug("(ContextManager) context " + contextID + " has been removed from http session's context list");
 									}
 								}
