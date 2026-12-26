@@ -902,6 +902,16 @@ tasks.register('sessionLicenseLogTest', JavaExec) {
 }
 tasks.named('check') { dependsOn 'sessionLicenseLogTest' }
 
+tasks.register('webSocketServiceEntriesTest', JavaExec) {
+	group = 'verification'
+	description = 'Regression test: each WebSocket of the administration has its own entry.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.engine.admin.services.WebSocketServiceEntriesTest'
+}
+tasks.named('check') { dependsOn 'webSocketServiceEntriesTest' }
+
 tasks.register('jsonRowStreamPageFailureTest', JavaExec) {
 	group = 'verification'
 	description = 'Regression test: a Baserow page read in stream that cannot be read fails the stream instead of ending the rows.'

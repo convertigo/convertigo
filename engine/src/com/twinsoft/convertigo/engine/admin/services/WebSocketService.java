@@ -52,10 +52,10 @@ public abstract class WebSocketService implements Service {
 				var wsContainer = (WsServerContainer) request.getServletContext()
 						.getAttribute("jakarta.websocket.server.ServerContainer");
 				var config = ServerEndpointConfig.Builder.create(WsProxy.class, uri);
-				var id = "" + cID++;
 				var map = new HashMap<String, String>();
-				map.put("id", id);
 				synchronized (entries) {
+					var id = "" + cID++;
+					map.put("id", id);
 					entries.put(id, new WsEntry(id, this));
 					Engine.logAdmin.warn("add id " + id + " [now " + entries.size() + " entries]");
 				}
@@ -105,7 +105,9 @@ public abstract class WebSocketService implements Service {
 		@OnOpen
 		public void onOpen(Session session) {
 			var map = session.getRequestParameterMap();
-			entry = entries.get(map.get("id").get(0));
+			synchronized (entries) {
+				entry = entries.get(map.get("id").get(0));
+			}
 			entry.proxy = session;
 			entry.service = entry.service;
 			entry.service.session = session;

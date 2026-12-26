@@ -22,11 +22,10 @@ package com.twinsoft.convertigo.engine;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class UsageMonitor implements Runnable, AbstractManager {
 
@@ -75,13 +74,12 @@ public class UsageMonitor implements Runnable, AbstractManager {
 		        	// best effort; ignore if not available
 		        }
 		        
+				Map<String, Object> counters;
 				synchronized (usageCounters) {
-					List<String> ls = new ArrayList<String>();
-					ls.addAll(usageCounters.keySet());
-					Collections.sort(ls);
-					for (String counter : ls) {
-						Engine.logUsageMonitor.info(counter + ": " + usageCounters.get(counter));
-					}
+					counters = new TreeMap<String, Object>(usageCounters);
+				}
+				for (Map.Entry<String, Object> counter : counters.entrySet()) {
+					Engine.logUsageMonitor.info(counter.getKey() + ": " + counter.getValue());
 				}
 			
 				Thread.sleep(30000);

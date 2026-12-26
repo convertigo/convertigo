@@ -120,6 +120,34 @@ public class Authenticate extends XmlService {
 				expected.getBytes(StandardCharsets.UTF_8), authToken.getBytes(StandardCharsets.UTF_8));
 	}
 
+	/** @return the end of the block of the account, or 0 when it is not blocked: a block that is over is removed */
+	private static long getBlockedUntil(String user) {
+		synchronized (authenticationAttempts) {
+			AuthenticationAttempt authenticationAttempt = authenticationAttempts.get(user);
+			if (authenticationAttempt == null || authenticationAttempt.accountBlockedUntil == 0) {
+				return 0;
+			}
+			if (System.currentTimeMillis() > authenticationAttempt.accountBlockedUntil) {
+				// Unblock the account
+				authenticationAttempt.accountBlockedUntil = 0;
+				authenticationAttempt.numberOfFailedRequests = 0;
+			}
+			return authenticationAttempt.accountBlockedUntil;
+		}
+	}
+
+	private static void addBlockedMessage(Document document, String user, long blockedUntil) {
+		Engine.logAdmin.warn("Detected possible brute force attack: user '" + user
+				+ "' has failed to login too many times; authentication request is blocked.");
+
+		long secondsRemaining = (blockedUntil - System.currentTimeMillis()) / 1000;
+
+		ServiceUtils.addMessage(document, document.getDocumentElement(), "The '" + user
+				+ "' account is blocked during " + secondsRemaining
+				+ " seconds, due to too many failed authentication attempts.\n\n"
+				+ "Please wait and retry it later.", "error", false);
+	}
+
 	@Override
 	protected void getServiceResult(HttpServletRequest request, Document document) throws Exception {
 		boolean logIn = "login".equals(ServiceUtils.getRequiredParameter(request, "authType"));
@@ -153,29 +181,12 @@ public class Authenticate extends XmlService {
 			Engine.logAdmin.info("User '" + user + "' is trying to login");
 
 			// Check authentication attempts
-			AuthenticationAttempt authenticationAttempt = Authenticate.authenticationAttempts.get(user);
-
-			if (authenticationAttempt != null && authenticationAttempt.accountBlockedUntil != 0) {
-				long now = System.currentTimeMillis();
-				if (now > authenticationAttempt.accountBlockedUntil) {
-					// Unblock the account
-					authenticationAttempt.accountBlockedUntil = 0;
-					authenticationAttempt.numberOfFailedRequests = 0;
-				} else {
-					// Continue blocking the account
-					Engine.logAdmin.warn("Detected possible brute force attack: user '" + user
-							+ "' has failed to login too many times; authentication request is blocked.");
-					Engine.authenticatedSessionManager.removeAuthenticatedSession(httpSession);
-					
-					long secondsRemaining = (authenticationAttempt.accountBlockedUntil - now) / 1000;
-					
-					ServiceUtils.addMessage(document, document.getDocumentElement(), "The '" + user
-							+ "' account is blocked during " + secondsRemaining
-							+ " seconds, due to too many failed authentication attempts.\n\n"
-							+ "Please wait and retry it later.", "error", false);
-
-					return;
-				}
+			long blockedUntil = getBlockedUntil(user);
+			if (blockedUntil != 0) {
+				// Continue blocking the account
+				Engine.authenticatedSessionManager.removeAuthenticatedSession(httpSession);
+				addBlockedMessage(document, user, blockedUntil);
+				return;
 			}
 
 			Set<Role> rolesSet;
@@ -215,9 +226,15 @@ public class Authenticate extends XmlService {
 			if (roles == null) {
 				int numberOfFailedRequests;
 				synchronized (Authenticate.authenticationAttempts) {
-					// another request may have created it since the check above
-					authenticationAttempt = Authenticate.authenticationAttempts.computeIfAbsent(user, u -> new AuthenticationAttempt());
+					// another request may have created or changed it since the check above
+					AuthenticationAttempt authenticationAttempt = Authenticate.authenticationAttempts.computeIfAbsent(user, u -> new AuthenticationAttempt());
 					numberOfFailedRequests = authenticationAttempt.numberOfFailedRequests++;
+					if (authenticationAttempt.numberOfFailedRequests > Authenticate.MAX_NUMBER_OF_WRONG_AUTHENTICATION_ATTEMPTS
+							&& authenticationAttempt.accountBlockedUntil == 0) {
+						authenticationAttempt.accountBlockedUntil = System.currentTimeMillis()
+								+ Authenticate.AUTHENTICATION_DELAY * 1000;
+					}
+					blockedUntil = authenticationAttempt.accountBlockedUntil;
 				}
 
 				Engine.logAdmin.error("Invalid password or user name '" + user + "' (attempt #"
@@ -225,22 +242,8 @@ public class Authenticate extends XmlService {
 
 				Engine.authenticatedSessionManager.removeAuthenticatedSession(httpSession);
 
-				if (authenticationAttempt.numberOfFailedRequests > Authenticate.MAX_NUMBER_OF_WRONG_AUTHENTICATION_ATTEMPTS) {
-					Engine.logAdmin.warn("Detected possible brute force attack: user '" + user
-							+ "' has failed to login too many times; authentication request is blocked.");
-
-					if (authenticationAttempt.accountBlockedUntil == 0) {
-						authenticationAttempt.accountBlockedUntil = System.currentTimeMillis()
-								+ Authenticate.AUTHENTICATION_DELAY * 1000;
-					}
-
-					long now = System.currentTimeMillis();
-					long secondsRemaining = (authenticationAttempt.accountBlockedUntil - now) / 1000;
-					
-					ServiceUtils.addMessage(document, document.getDocumentElement(), "The '" + user
-							+ "' account is blocked during " + secondsRemaining
-							+ " seconds, due to too many failed authentication attempts.\n\n"
-							+ "Please wait and retry it later.", "error", false);
+				if (blockedUntil != 0) {
+					addBlockedMessage(document, user, blockedUntil);
 				} else {
 					ServiceUtils.addMessage(document, document.getDocumentElement(),
 							"Invalid authentication!\n\nPlease verify your user ID and/or your password.",
