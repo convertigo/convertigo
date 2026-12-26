@@ -21,11 +21,33 @@ package com.twinsoft.convertigo.engine.util;
 
 import java.io.IOException;
 import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
+import java.util.List;
 import java.util.Set;
 
 public class NetworkUtils {
+	private static final List<InetAddress> LOOPBACK_ADDRESSES = loopbackAddresses();
+
+	/** 127.0.0.1 and ::1, when the machine and the JVM use them. */
+	private static List<InetAddress> loopbackAddresses() {
+		try (var interfaces = NetworkInterface.networkInterfaces()) {
+			return interfaces.flatMap(NetworkInterface::inetAddresses).filter(InetAddress::isLoopbackAddress).toList();
+		} catch (IOException e) {
+			return List.of(InetAddress.getLoopbackAddress());
+		}
+	}
+
 	public static boolean available(int port) {
+		// macOS lets a wildcard socket use the port of a server that only listens on a loopback address
+		for (var address : LOOPBACK_ADDRESSES) {
+			try (var loopback = new ServerSocket(port, 1, address)) {
+				loopback.getLocalPort();
+			} catch (IOException e) {
+				return false;
+			}
+		}
 		ServerSocket ss = null;
 		DatagramSocket ds = null;
 		try {
