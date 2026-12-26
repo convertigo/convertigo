@@ -363,6 +363,29 @@ export function proposesValues(row) {
 	return Boolean(row?.freeText) && Array.isArray(row?.values) && row.values.length > 0;
 }
 
+/**
+ * The help of a property, as the foot of the panel shows it: what its descriptor says of it. A bean of
+ * the engine separates a short text from a long one, which can hold HTML, with a bar; a property of the
+ * source of a page or a step is a plain text, where a bar is a character.
+ *
+ * @param {any} row
+ * @returns {string}
+ */
+export function propertyHelp(row) {
+	const text = String(row?.shortDescription ?? '').trim();
+	if (row?.flowKind !== undefined) {
+		return text;
+	}
+	const [short, ...long] = text.split('|');
+	const more = long
+		.join('|')
+		.replace(/<br\s*\/?>|<\/(?:p|li|div)>/gi, '\n')
+		.replace(/<[^<>]*>/g, '')
+		.replace(/\s*\n\s*/g, '\n')
+		.trim();
+	return [short.trim(), more === short.trim() ? '' : more].filter(Boolean).join('\n');
+}
+
 const BOOLEANS = ['false', 'true'];
 
 /**

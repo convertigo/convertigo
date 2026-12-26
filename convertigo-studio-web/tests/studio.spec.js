@@ -6601,6 +6601,84 @@ test('the code of a step the engine refuses stays in its field with the reason',
 	await expect(page.locator('[data-scope="toast"]').getByText('{ id: input.id }x')).toBeVisible();
 });
 
+test('the foot of the properties tells the help of the property being edited', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: new URLSearchParams(route.request().postData() ?? '').get('id'),
+				properties: {
+					condition: {
+						name: 'condition',
+						displayName: 'Condition',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						flowKind: 'expression',
+						flowType: 'boolean',
+						shortDescription: 'Expression deciding which branch runs: a | b.',
+						freeText: true,
+						values: ['true', 'false'],
+						value: 'true'
+					},
+					comment: {
+						name: 'comment',
+						displayName: 'Comment',
+						category: 'Base properties',
+						class: 'java.lang.String',
+						shortDescription: 'A note.|<p>Shown beside its name.</p>',
+						value: ''
+					}
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await selectTreeNode(page, flowEngineId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const help = page.getByRole('note', { name: 'Help of the property' });
+	// a condition takes a typed expression, true and false are only proposed
+	const condition = page.getByRole('combobox', { name: 'Condition', exact: true });
+	await expect(condition).toHaveValue('true');
+	await expect(help).toHaveCount(0);
+	await condition.click();
+	await expect(help).toHaveText(/Condition\s*Expression deciding which branch runs: a \| b\./);
+	await page.locator('[data-property="comment"] input').focus();
+	await expect(help).toHaveText(/Comment\s*A note\.\s*Shown beside its name\./);
+	// another object starts without the help of the last one
+	await selectTreeNode(page, projectName);
+	await expect(help).toHaveCount(0);
+});
+
+test('the palette tells to save a project whose new reference brings blocks', async ({ page }) => {
+	await mockStudioServices(page);
+	await mockTagServices(page);
+	let saved = false;
+	await page.route('**/admin/services/studio.palette.Get', async (route) => {
+		const response = paletteResponse(new URLSearchParams(route.request().postData() ?? ''));
+		await route.fulfill({
+			json: saved
+				? response
+				: { ...response, notice: 'Save the project to add the blocks of lib_orders.' }
+		});
+	});
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, `${projectName}:sq`);
+	await selectTreeNode(page, sequenceId);
+	await openTreeMenu(page, sequenceId);
+	await page.getByRole('menuitem', { name: 'Object tags…', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('checkbox', { name: 'Audit', exact: true }).uncheck();
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await page.getByRole('tab', { name: 'Palette' }).click();
+	const notice = page.getByText('Save the project to add the blocks of lib_orders.');
+	await expect(notice).toBeVisible();
+	saved = true;
+	await page.getByRole('button', { name: 'Save project - unsaved changes', exact: true }).click();
+	await expect(notice).toHaveCount(0);
+});
+
 test('the object of a step opens in the code editor without a false error', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.route('**/admin/services/studio.properties.Get', (route) =>

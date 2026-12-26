@@ -84,6 +84,10 @@ public class Get extends JSonService {
 			response.put("categories", getPalette(id));
 			// where a new object goes next to this one, when its provider offers it
 			response.put("positions", id.contains("/") ? new JSONArray() : FlowStudioSupport.positions(Utils.getDbo(id)));
+			var notice = id.contains("/") ? "" : FlowStudioSupport.paletteNotice(Utils.getDbo(id));
+			if (!notice.isEmpty()) {
+				response.put("notice", notice);
+			}
 		} finally {
 			FlowStudioSupport.finishPerformanceProfile(profileOwner, response);
 		}

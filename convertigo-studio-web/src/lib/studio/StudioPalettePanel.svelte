@@ -69,6 +69,7 @@
 	 * 	selectedPaletteItem?: PaletteItem | null,
 	 * 	revealRequest?: { key?: string, contextId?: string, serial?: number },
 	 * 	refreshSerial?: number,
+	 * 	unsaved?: boolean,
 	 * 	onPaletteItemSelect?: (item: PaletteItem) => void,
 	 * 	onPaletteItemAdd?: (item: PaletteItem, parentId?: string, position?: 'inside' | 'before' | 'after') => Promise<void>
 	 * }}
@@ -80,12 +81,13 @@
 		selectedPaletteItem = null,
 		revealRequest = { key: '', contextId: '', serial: 0 },
 		refreshSerial = 0,
+		unsaved = false,
 		onPaletteItemSelect,
 		onPaletteItemAdd
 	} = $props();
 
 	let query = $state('');
-	/** @type {{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[] }} */
+	/** @type {{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[], notice?: string }} */
 	let paletteContext = $state(emptyPaletteContext());
 	let paletteLoading = $state(false);
 	let paletteError = $state('');
@@ -230,6 +232,13 @@
 	$effect(() => {
 		// a change of the project may have repaired what the palette could not read
 		if (refreshSerial && untrack(() => paletteError)) {
+			untrack(retryPalette);
+		}
+	});
+
+	$effect(() => {
+		// the save of the project brings the blocks the notice tells about
+		if (!unsaved && untrack(() => paletteContext.notice)) {
 			untrack(retryPalette);
 		}
 	});
@@ -531,6 +540,9 @@
 	</div>
 
 	<div class="studio-palette__content" aria-busy={paletteLoading}>
+		{#if paletteContext.notice}
+			<p class="studio-palette__notice" role="status">{paletteContext.notice}</p>
+		{/if}
 		{#if paletteLoading && paletteContext.categories.length > 0}
 			<div class="studio-palette__pending layout-x-start-low" role="status">
 				<span class="studio-spinner" aria-hidden="true"></span>
@@ -660,6 +672,13 @@
 
 	.studio-palette__error {
 		max-width: 20rem;
+	}
+
+	.studio-palette__notice {
+		border-bottom: 1px solid color-mix(in oklab, var(--color-warning-500) 30%, transparent);
+		background: color-mix(in oklab, var(--color-warning-500) 12%, transparent);
+		padding: 0.45rem 0.7rem;
+		font-size: 0.75rem;
 	}
 
 	.studio-palette__pending {

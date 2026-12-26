@@ -4570,6 +4570,7 @@
 		{selectedPaletteItem}
 		revealRequest={paletteRevealRequest}
 		refreshSerial={studioMutationSerial}
+		unsaved={dirtyProjectNames.has(selectedProjectName)}
 		onPaletteItemSelect={selectPaletteItem}
 		onPaletteItemAdd={addPaletteItem}
 	/>

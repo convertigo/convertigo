@@ -23,6 +23,7 @@ import {
 	isSemanticColorProperty,
 	isSmartSourceProperty,
 	isTypedReference,
+	propertyHelp,
 	proposesValues,
 	SMART_TYPE_MODES,
 	togglePropertyPickerTarget,
@@ -399,6 +400,22 @@ describe('Studio property choices', () => {
 		expect(proposesValues({ value: 'medium', values: ['small', 'medium'] })).toBe(false);
 		expect(proposesValues({ freeText: true, value: 'medium', values: [] })).toBe(false);
 		expect(proposesValues({ freeText: true, value: 'medium' })).toBe(false);
+	});
+
+	it('tells the whole help of a property at the foot of the panel', () => {
+		// a property of a source: a bar is a character of its text
+		expect(propertyHelp({ flowKind: 'enum', shortDescription: 'Sort order: asc | desc.' })).toBe(
+			'Sort order: asc | desc.'
+		);
+		// a bean of the engine: a short text, then a long one written in HTML
+		expect(
+			propertyHelp({
+				shortDescription:
+					'Defines the timeout.|<p>In <b>seconds</b>.</p><ul><li>0: none</li><li>30: usual</li></ul>'
+			})
+		).toBe('Defines the timeout.\nIn seconds.\n0: none\n30: usual');
+		expect(propertyHelp({ shortDescription: 'Same|Same' })).toBe('Same');
+		expect(propertyHelp({})).toBe('');
 	});
 
 	it('keeps legacy values editable when they are outside a closed vocabulary', () => {

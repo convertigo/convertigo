@@ -394,4 +394,13 @@ describe('Studio palette slots', () => {
 		);
 		expect(findPaletteItem(paletteCategoriesForSlot(twoSlots, 'else'), '')).toBe(undefined);
 	});
+
+	it('tells what is still to do to see all the blocks, whichever object gives them', async () => {
+		const notice = 'Save the project to add the blocks of lib_orders.';
+		const categories = [{ name: 'Steps', items: [{ id: 'log' }] }];
+		const answers = { 'P.flow.step': { categories: [], notice }, 'P.flow': { categories } };
+		const load = async (id) => answers[id];
+		expect(await loadPaletteContext('P.flow.step', load)).toMatchObject({ id: 'P.flow', notice });
+		expect(await loadPaletteContext('P.flow', load)).not.toHaveProperty('notice');
+	});
 });

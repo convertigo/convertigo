@@ -20,6 +20,8 @@
 package com.twinsoft.convertigo.engine.flow;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -28,8 +30,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 
 import org.apache.commons.io.FileUtils;
 import org.codehaus.jettison.json.JSONArray;
@@ -1418,6 +1422,41 @@ public class FlowStudioSupport {
 		return categories;
 	}
 
+	private static File projectDescriptor(DatabaseObject dbo) {
+		return new File(dbo.getProject().getDirFile(), "c8oProject.yaml");
+	}
+
+	/** @return what is still to do to see all the blocks of a palette, empty for nothing */
+	public static String paletteNotice(DatabaseObject targetDbo) {
+		if (!isFlowPaletteTarget(targetDbo) || targetDbo.getProject() == null) {
+			return "";
+		}
+		var names = new TreeSet<String>();
+		for (var reference : targetDbo.getProject().getReferenceList()) {
+			if (reference instanceof ProjectSchemaReference projectReference) {
+				var name = projectReference.getParser().getProjectName();
+				if (name != null && !name.isBlank()
+						&& new File(Engine.projectDir(name), FlowSourceLayout.current().root()).isDirectory()) {
+					names.add(name);
+				}
+			}
+		}
+		if (names.isEmpty()) {
+			return "";
+		}
+		try {
+			// the engine reads the libraries of a project in its saved descriptor
+			var saved = Pattern.compile("projectName:\\s*([A-Za-z0-9_.-]+)")
+					.matcher(Files.readString(projectDescriptor(targetDbo).toPath()));
+			while (saved.find()) {
+				names.remove(saved.group(1));
+			}
+		} catch (IOException e) {
+			// a project not saved yet: every reference is new
+		}
+		return names.isEmpty() ? "" : "Save the project to add the blocks of " + String.join(", ", names) + ".";
+	}
+
 	private static String paletteCategoriesCacheKey(DatabaseObject targetDbo) {
 		var key = paletteKey(targetDbo);
 		if (key.isBlank()) {
@@ -1425,7 +1464,9 @@ public class FlowStudioSupport {
 		}
 		// Engine code and library updates change what the palette offers without any
 		// source mutation of this project: key the cache by the engine cache generation.
-		key = key + "|" + FlowEngineBridge.cacheGeneration();
+		// So does a library referenced by the project, once its descriptor is saved.
+		var descriptor = projectDescriptor(targetDbo);
+		key = key + "|" + FlowEngineBridge.cacheGeneration() + "|" + descriptor.lastModified() + "." + descriptor.length();
 		if (targetDbo instanceof FlowVirtualObject fvo) {
 			return key + "|" + fvo.getVirtualKind() + "|" + fvo.getVirtualPath();
 		}
@@ -2282,6 +2323,22 @@ public class FlowStudioSupport {
 		return done ? refreshEngineProjection(flowEngine, projectionRoot, result, "catalog", "") : result;
 	}
 
+	/** A helper as its source gives it once read: one parameter, returned. */
+	static JSONObject newHelper(String name) throws JSONException {
+		return new JSONObject()
+				.put("name", name)
+				.put("params", new JSONArray().put("value"))
+				.put("props", new JSONObject()
+						.put("value", new JSONObject()
+								.put("description", "Helper argument value.")
+								.put("kind", "expression")
+								.put("type", "unknown")))
+				.put("nodes", new JSONArray()
+						.put(new JSONObject()
+								.put("block", "return")
+								.put("props", new JSONObject().put("value", "${input.value}"))));
+	}
+
 	private static JSONObject addHelperDefinition(DatabaseObject targetDbo) throws Exception {
 		var target = helperDefinitionTarget(targetDbo);
 		var root = flowAuthoringRoot(target);
@@ -2289,14 +2346,7 @@ public class FlowStudioSupport {
 			return new JSONObject().put("done", false);
 		}
 		var name = nextHelperName(flow);
-		var helper = new JSONObject()
-				.put("name", name)
-				.put("params", new JSONArray().put("value"))
-				.put("nodes", new JSONArray()
-						.put(new JSONObject()
-								.put("id", "returnValue")
-								.put("block", "return")
-								.put("value", "{{ value }}")));
+		var helper = newHelper(name);
 		var response = applyMutation(flow, target, new JSONObject()
 				.put("op", "append")
 				.put("path", "helpers")

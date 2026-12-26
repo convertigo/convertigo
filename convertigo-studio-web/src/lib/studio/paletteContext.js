@@ -43,8 +43,8 @@ import { FOLDER_TYPE_IDS } from './folderTypes.js';
  */
 
 /**
- * @typedef {{ categories: PaletteCategory[], positions?: string[] }} PaletteAnswer positions: where a new step goes next
- * to this one, when it is a step of a Flow
+ * @typedef {{ categories: PaletteCategory[], positions?: string[], notice?: string }} PaletteAnswer positions: where a
+ * new step goes next to this one, when it is a step of a Flow; notice: what is still to do to see all the objects
  */
 
 /**
@@ -75,7 +75,8 @@ async function loadPaletteCategories(id, options = {}) {
 	}
 	return {
 		categories: Array.isArray(response?.categories) ? response.categories : [],
-		positions: response?.positions?.length ? response.positions : undefined
+		positions: response?.positions?.length ? response.positions : undefined,
+		...(response?.notice ? { notice: String(response.notice) } : {})
 	};
 }
 
@@ -83,26 +84,29 @@ async function loadPaletteCategories(id, options = {}) {
  * @param {string} id
  * @param {(id: string, options?: { signal?: AbortSignal, timeoutMs?: number }) => Promise<PaletteAnswer | PaletteCategory[]>} [loadCategories]
  * @param {{ signal?: AbortSignal, timeoutMs?: number }} [options]
- * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[] }>}
+ * @returns {Promise<{ id: string, fallbackFrom: string, categories: PaletteCategory[], positions?: string[], notice?: string }>}
  */
 async function loadPaletteContext(id, loadCategories = loadPaletteCategories, options = {}) {
 	const visited = [];
 	let currentId = id;
 	/** @type {string[] | undefined} */
 	let positions;
+	let notice = '';
 	while (currentId && !visited.includes(currentId)) {
 		visited.push(currentId);
 		const answer = await loadCategories(currentId, options);
 		const categories = Array.isArray(answer) ? answer : answer.categories;
 		if (currentId === id && !Array.isArray(answer)) {
 			positions = answer.positions;
+			notice = answer.notice ?? '';
 		}
 		if (hasPaletteItems(categories)) {
 			return {
 				id: currentId,
 				fallbackFrom: currentId === id ? '' : id,
 				categories,
-				positions
+				positions,
+				...(notice ? { notice } : {})
 			};
 		}
 		currentId = parentPaletteId(currentId);

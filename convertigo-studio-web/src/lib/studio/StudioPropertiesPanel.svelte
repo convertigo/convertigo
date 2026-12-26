@@ -26,6 +26,7 @@
 		isSemanticColorProperty,
 		isSmartSourceProperty,
 		isTypedReference,
+		propertyHelp,
 		proposesValues,
 		SMART_TYPE_MODES,
 		writtenBooleanValues
@@ -592,6 +593,33 @@
 		typedLiterals.set(row, flowBindingLiteralTyped(value, row));
 	}
 
+	/** the property whose help the foot of the panel shows, of the object it was chosen in */
+	let helpOf = $state({ id: '', name: '' });
+	const helpRow = $derived(
+		helpOf.id === selectedId && helpOf.name
+			? properties.find(
+					(row) => (row.name ?? row.displayName) === helpOf.name && propertyHelp(row) !== ''
+				)
+			: undefined
+	);
+
+	/** @param {FocusEvent | PointerEvent} event */
+	async function showHelp(event) {
+		const field =
+			event.target instanceof Element ? event.target.closest('[data-property]') : undefined;
+		const name = field?.getAttribute('data-property') ?? '';
+		if (!field || (helpOf.id === selectedId && helpOf.name === name)) {
+			return;
+		}
+		const opening = !helpRow;
+		helpOf = { id: selectedId, name };
+		if (opening) {
+			// the foot takes its room from the fields: the one being edited stays in view
+			await tick();
+			field.scrollIntoView({ block: 'nearest' });
+		}
+	}
+
 	/** @param {any} row */
 	function flowBindingLiteralType(row) {
 		const type = String(row?.flowType ?? '').toLowerCase();
@@ -603,6 +631,9 @@
 		}
 		if (isSemanticColorProperty(row)) {
 			return 'color-combo';
+		}
+		if (proposesValues(row)) {
+			return 'combo-text';
 		}
 		return hasPropertyPossibleValues(row) ? choiceControl(row.values) : 'text';
 	}
@@ -1133,6 +1164,8 @@
 		class:studio-properties__body--loading={loading}
 		onchange={commitField}
 		onkeydown={commitOnEnter}
+		onfocusin={showHelp}
+		onpointerdown={showHelp}
 		role="presentation"
 	>
 		{#if !selectedId}
@@ -1425,6 +1458,7 @@
 									{@const wideField = isWideField(row, category, type)}
 									<div
 										class="studio-properties__field"
+										data-property={row.name ?? row.displayName}
 										class:studio-properties__field--wide={wideField}
 										class:studio-properties__field--textarea={type === 'textarea' || smartType}
 										class:studio-properties__field--changed={changed}
@@ -1433,9 +1467,7 @@
 										<div class="studio-properties__field-header layout-x-between-none">
 											<span
 												class="studio-properties__field-label"
-												title={String(row.shortDescription ?? '')
-													.split('|')[0]
-													.trim() || label}
+												title={propertyHelp(row).split('\n')[0] || label}
 											>
 												{label}
 											</span>
@@ -1586,6 +1618,9 @@
 															(nextValue) => setFlowBindingLiteralValue(row, nextValue)
 														}
 														item={values}
+														aria-label={flowBindingLiteralType(row) === 'combo-text'
+															? label
+															: undefined}
 														originalValue={flowBindingOriginalLiteralValue(row)}
 														segmentCompact={flowBindingLiteralType(row) === 'segment'}
 														actionsHorizontal
@@ -1724,6 +1759,14 @@
 			{/if}
 		{/if}
 	</div>
+
+	{#if helpRow}
+		<!-- the help of the property being edited, which the title of its label shows only to a pointer -->
+		<div class="studio-properties__help" role="note" aria-label="Help of the property">
+			<strong>{helpRow.displayName ?? helpRow.name}</strong>
+			<span>{propertyHelp(helpRow)}</span>
+		</div>
+	{/if}
 
 	{#if endpointRow}
 		<StudioEndpointDialog
@@ -1878,6 +1921,23 @@
 	.studio-properties {
 		height: 100%;
 		min-height: 0;
+	}
+
+	.studio-properties__help {
+		flex: 0 0 auto;
+		display: grid;
+		gap: 0.1rem;
+		max-height: 6.5rem;
+		overflow: auto;
+		padding: 0.4rem 0.6rem;
+		border-top: 1px solid var(--studio-line);
+		font-size: 0.74rem;
+		line-height: 1.35;
+		white-space: pre-line;
+	}
+
+	.studio-properties__help span {
+		color: var(--studio-text-idle);
 	}
 
 	.studio-properties__actions {

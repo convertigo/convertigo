@@ -281,6 +281,46 @@ public class FlowStudioCallParametersTest {
 		FlowEngineBridge.clearCaches();
 	}
 
+	/** A helper added from the palette was refused: its parameter had no value the source can write. */
+	@Test
+	public void aHelperAddedFromThePaletteReturnsItsParameter() throws Exception {
+		var helpers = FlowStudioSupport.paletteCategories(replay);
+		JSONObject helper = null;
+		for (int i = 0; i < helpers.length(); i++) {
+			var items = helpers.getJSONObject(i).getJSONArray("items");
+			for (int j = 0; j < items.length(); j++) {
+				if ("Helper function".equals(items.getJSONObject(j).optString("name"))) {
+					helper = items.getJSONObject(j);
+				}
+			}
+		}
+		assertTrue("no helper in " + helpers, helper != null);
+		var result = FlowStudioSupport.addFromPalette(replay, "inside", new JSONObject().put("data", helper));
+		assertTrue(result.toString(), result.getBoolean("done"));
+		assertTrue(replay.getFlowSource(), replay.getFlowSource().matches("(?s).*function helper\\(\\{ value \\}\\) \\{\\s*return value;?\\s*\\}.*"));
+	}
+
+	/** The engine reads the libraries of a project in its saved descriptor: until then their blocks are missing. */
+	@Test
+	public void thePaletteTellsToSaveAReferenceAddedToTheProject() throws Exception {
+		var projects = Engine.PROJECTS_PATH;
+		Engine.PROJECTS_PATH = folder.toString();
+		try {
+			assertEquals("", FlowStudioSupport.paletteNotice(replay));
+			var reference = new com.twinsoft.convertigo.beans.references.ProjectSchemaReference();
+			reference.setName("Orders");
+			reference.setProjectName("lib_orders");
+			project.add(reference);
+			assertEquals("a project without blocks adds nothing", "", FlowStudioSupport.paletteNotice(replay));
+			Files.createDirectories(folder.resolve("lib_orders/_flow"));
+			assertEquals("Save the project to add the blocks of lib_orders.", FlowStudioSupport.paletteNotice(replay));
+			write("c8oProject.yaml", "↓" + PROJECT + " [core.Project]: \n  ↓Orders [references.ProjectSchemaReference]: \n    projectName: lib_orders\n");
+			assertEquals("", FlowStudioSupport.paletteNotice(replay));
+		} finally {
+			Engine.PROJECTS_PATH = projects;
+		}
+	}
+
 	@After
 	public void remove() throws Exception {
 		if (folder == null) {
