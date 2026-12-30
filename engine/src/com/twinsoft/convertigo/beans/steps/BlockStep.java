@@ -265,7 +265,8 @@ public abstract class BlockStep extends StepWithExpressions {
 	
 	@Override
 	protected void onBeanNameChanged(String oldName, String newName) {
-		if (oldName.startsWith(StringUtils.normalize(condition))) {
+		var conditionName = StringUtils.normalize(condition);
+		if (!conditionName.isEmpty() && oldName.startsWith(conditionName)) {
 			condition = newName;
 			hasChanged = true;
 		}

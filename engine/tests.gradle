@@ -321,6 +321,17 @@ tasks.register('studioSearchTest', JavaExec) {
 	args 'com.twinsoft.convertigo.engine.admin.services.studio.treeview.SearchTest'
 }
 
+tasks.register('blockStepNameTest', JavaExec) {
+	group = 'verification'
+	description = 'The condition of a block step follows its name only when it gave this name.'
+	dependsOn testClasses
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'org.junit.runner.JUnitCore'
+	args 'com.twinsoft.convertigo.beans.steps.BlockStepNameTest'
+}
+
+tasks.named('check') { dependsOn 'blockStepNameTest' }
+
 tasks.register('stackLimitProtectionTest', JavaExec) {
 	group = 'verification'
 	description = 'Boundaries and configuration for protected recursive engine operations.'
