@@ -6,6 +6,7 @@
 	import { Portal, SegmentedControl, Switch, Tooltip } from '@skeletonlabs/skeleton-svelte';
 	import AutoPlaceholder from '#lib/utils/AutoPlaceholder.svelte';
 	import Ico from '#lib/utils/Ico.svelte';
+	import { nativeColorValue } from '#lib/utils/nativeColor.js';
 	import { checkArray } from '#lib/utils/service.js';
 	import Button from './Button.svelte';
 	import CheckState from './CheckState.svelte';
@@ -130,23 +131,6 @@
 			select.scrollTop = scroll;
 		}, 1);
 		rest.onchange?.({ target: select, detail: { value } });
-	}
-
-	/** @param {any} candidate */
-	function nativeColorValue(candidate) {
-		const text = String(candidate ?? '').trim();
-		if (/^#[0-9a-f]{6}$/i.test(text)) return text;
-		if (/^#[0-9a-f]{3}$/i.test(text)) {
-			return `#${[...text.slice(1)].map((part) => part.repeat(2)).join('')}`;
-		}
-		const rgb = text.match(
-			/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,[^)]*)?\)$/i
-		);
-		if (!rgb) return '#000000';
-		return `#${rgb
-			.slice(1, 4)
-			.map((part) => Math.min(255, Number(part)).toString(16).padStart(2, '0'))
-			.join('')}`;
 	}
 
 	/** @param {any} candidate */
@@ -470,15 +454,24 @@
 							{/each}
 						</select>
 					{:else if type == 'color'}
+						{@const swatch = nativeColorValue(value)}
 						<div class="layout-x-low w-full items-center">
-							<input
-								type="color"
-								value={nativeColorValue(value)}
-								disabled={loading}
-								aria-label={label ? `${label} color picker` : 'Color picker'}
-								class="h-9 w-10 flex-none cursor-pointer rounded-base border border-surface-300-700 bg-transparent p-1"
-								oninput={(event) => (value = event.currentTarget.value)}
-							/>
+							{#if swatch}
+								<input
+									type="color"
+									value={swatch}
+									disabled={loading}
+									aria-label={label ? `${label} color picker` : 'Color picker'}
+									class="h-9 w-10 flex-none cursor-pointer rounded-base border border-surface-300-700 bg-transparent p-1"
+									oninput={(event) => (value = event.currentTarget.value)}
+								/>
+							{:else}
+								<span
+									class="h-9 w-10 flex-none rounded-base border border-surface-300-700"
+									style={semanticColorStyle(value)}
+									aria-hidden="true"
+								></span>
+							{/if}
 							<input
 								{...rest}
 								{id}

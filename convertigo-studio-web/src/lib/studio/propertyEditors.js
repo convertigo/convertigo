@@ -522,17 +522,6 @@ export function isLongLine(type, value) {
 }
 
 /**
- * Tells whether the native color input can show a color. It only knows #rrggbb and shows black for
- * the rest: the token of a theme, a variable, no value yet. The value to look at is the stored one,
- * so that the control stays the same while a value is typed.
- * @param {any} value
- * @returns {boolean}
- */
-export function isPlainColor(value) {
-	return /^#[0-9a-f]{6}$/i.test(String(value ?? '').trim());
-}
-
-/**
  * Detects a closed semantic color vocabulary from its values rather than from
  * a component or property name. This keeps the presentation metadata-driven.
  *
@@ -849,9 +838,9 @@ export function getPropertyLanguage(row, selectedId = '') {
 	if (isSmartSourceProperty(row) && row?.mode === 'script') {
 		return 'javascript';
 	}
-	// the code of a property (the body of a calculation), whatever its name
+	// the code of a property (the body of a calculation), whatever its name but for the style sheet of a page
 	if (row?.flowKind === 'code') {
-		return 'javascript';
+		return /css/i.test(String(row.name ?? '')) ? 'css' : 'javascript';
 	}
 	const hints = `${selectedId} ${rowHints(row)}`.toLowerCase();
 	const value = asEditorValue(row?.value).trim();

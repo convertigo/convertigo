@@ -20,7 +20,6 @@ import {
 	isIonProperty,
 	isLongLine,
 	isMonacoProperty,
-	isPlainColor,
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
 	isSmartSourceProperty,
@@ -350,16 +349,11 @@ describe('Studio code property', () => {
 		expect(canOpenCodeProperty({ ...row, flowKind: 'code' })).toBe(true);
 		expect(isCodeEditorProperty({ ...row, flowKind: 'code' })).toBe(true);
 		expect(getPropertyLanguage({ ...row, flowKind: 'code' })).toBe('javascript');
+		// the style sheet of a page is code as well
+		expect(getPropertyLanguage({ ...row, name: 'css', flowKind: 'code', value: '.a { }' })).toBe(
+			'css'
+		);
 		expect(canOpenCodeProperty({ ...row, flowKind: 'code', isDisabled: true })).toBe(false);
-	});
-});
-
-describe('Studio color property', () => {
-	it('keeps the color input for the only colors it can show', () => {
-		expect(isPlainColor('#1a2B3c')).toBe(true);
-		for (const value of ['primary', '', null, undefined, '#fff', 'var(--accent)', '#11223344']) {
-			expect(isPlainColor(value), String(value)).toBe(false);
-		}
 	});
 });
 
