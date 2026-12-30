@@ -49,6 +49,28 @@ public class FlowVirtualPropertyPathTest {
 		assertEquals("engine", object.getComment());
 	}
 
+	@Test public void leavesAnUnsetBusinessValueEmptyWhateverTheInformationSays() throws Exception {
+		var object = object();
+		var info = object.getVirtualInfoObject();
+		info.put("path", "src/page.source").put("line", 12);
+		info.getJSONObject("propertyDefinitions").put("path", new JSONObject().put("definitionPath", "props.path"))
+			.put("line", new JSONObject().put("readOnly", true));
+		object.setVirtualInfo(info.toString());
+		assertEquals("", shownValue(object, "path"));
+		assertEquals("12", shownValue(object, "line"));
+	}
+
+	private static String shownValue(FlowVirtualObject object, String name) throws Exception {
+		var properties = object.toXml(XMLUtils.createDom(), ExportOption.bIncludeDisplayName).getElementsByTagName("property");
+		for (var i = 0; i < properties.getLength(); i++) {
+			var property = (org.w3c.dom.Element) properties.item(i);
+			if (name.equals(property.getAttribute("name"))) {
+				return ((org.w3c.dom.Element) property.getFirstChild()).getAttribute("value");
+			}
+		}
+		return null;
+	}
+
 	@Test public void rejectsUndeclaredAndReadOnlyPropertiesBeforeCallingTheProvider() throws Exception {
 		var object = object();
 		var before = object.getDefinition();

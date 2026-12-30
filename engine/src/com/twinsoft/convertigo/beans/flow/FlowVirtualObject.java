@@ -1202,6 +1202,11 @@ public class FlowVirtualObject extends DatabaseObject implements IDynamicPropert
 		if (defaults != null && defaults.has(key)) {
 			return defaults.opt(key);
 		}
+		// A business property the source does not set is empty: the information of the
+		// object under the same name (the path of its file) is not its value.
+		if (definition != null && definition.optString("definitionPath").startsWith("props.")) {
+			return "";
+		}
 		// Information rows (block provider, block source...) carry their value in the
 		// projection info, not in the node definition.
 		return info == null || !info.has(key) ? "" : info.opt(key);
