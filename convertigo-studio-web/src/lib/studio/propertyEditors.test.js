@@ -20,6 +20,7 @@ import {
 	isIonProperty,
 	isLongLine,
 	isMonacoProperty,
+	isPlainColor,
 	isSamePropertyPickerTarget,
 	isSemanticColorProperty,
 	isSmartSourceProperty,
@@ -334,6 +335,34 @@ describe('Studio inline property picker', () => {
 	});
 });
 
+describe('Studio code property', () => {
+	it('opens the code of a property in the code editor, whatever its name and length', () => {
+		const row = {
+			name: 'calculation',
+			displayName: 'Calculation',
+			class: 'java.lang.String',
+			category: 'Base properties',
+			editorClass: 'flow-text-editor',
+			flowType: 'string',
+			value: 'return rows;'
+		};
+		expect(canOpenCodeProperty(row)).toBe(false);
+		expect(canOpenCodeProperty({ ...row, flowKind: 'code' })).toBe(true);
+		expect(isCodeEditorProperty({ ...row, flowKind: 'code' })).toBe(true);
+		expect(getPropertyLanguage({ ...row, flowKind: 'code' })).toBe('javascript');
+		expect(canOpenCodeProperty({ ...row, flowKind: 'code', isDisabled: true })).toBe(false);
+	});
+});
+
+describe('Studio color property', () => {
+	it('keeps the color input for the only colors it can show', () => {
+		expect(isPlainColor('#1a2B3c')).toBe(true);
+		for (const value of ['primary', '', null, undefined, '#fff', 'var(--accent)', '#11223344']) {
+			expect(isPlainColor(value), String(value)).toBe(false);
+		}
+	});
+});
+
 describe('Studio property choices', () => {
 	it('uses declared choices for plain and literal binding values', () => {
 		expect(hasPropertyPossibleValues({ value: 'medium', values: ['small', 'medium'] })).toBe(true);
@@ -358,6 +387,8 @@ describe('Studio property choices', () => {
 			])
 		).toBe('segment');
 		expect(choiceControl(['a', 'b', 'c', 'd'])).toBe('combo');
+		// no value has no text to show on a button
+		expect(choiceControl(['', 'low', 'high'])).toBe('combo');
 	});
 
 	it('chooses a boolean of a step written as true or false, and keeps the text of an expression', () => {

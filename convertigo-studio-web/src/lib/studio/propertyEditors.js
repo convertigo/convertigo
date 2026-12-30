@@ -443,12 +443,15 @@ const SEGMENT_MAX_TEXT = 20;
  * @returns {'segment' | 'combo'}
  */
 export function choiceControl(values) {
-	const longest = Math.max(
-		...values.map(
-			(option) => String(option?.text ?? option?.['#text'] ?? option?.value ?? option).length
-		)
+	const lengths = values.map(
+		(option) => String(option?.text ?? option?.['#text'] ?? option?.value ?? option).length
 	);
-	return values.length < 4 && values.length * longest <= SEGMENT_MAX_TEXT ? 'segment' : 'combo';
+	// the choice of no value has no text a button could show
+	return values.length < 4 &&
+		!lengths.includes(0) &&
+		values.length * Math.max(...lengths) <= SEGMENT_MAX_TEXT
+		? 'segment'
+		: 'combo';
 }
 
 /**
@@ -516,6 +519,17 @@ export function listItemNames(text) {
  */
 export function isLongLine(type, value) {
 	return (type === 'text' || type === 'combo-text') && String(value ?? '').length > 22;
+}
+
+/**
+ * Tells whether the native color input can show a color. It only knows #rrggbb and shows black for
+ * the rest: the token of a theme, a variable, no value yet. The value to look at is the stored one,
+ * so that the control stays the same while a value is typed.
+ * @param {any} value
+ * @returns {boolean}
+ */
+export function isPlainColor(value) {
+	return /^#[0-9a-f]{6}$/i.test(String(value ?? '').trim());
 }
 
 /**
@@ -724,7 +738,13 @@ export function isMonacoProperty(row, selectedId = '') {
 	}
 	const value = asEditorValue(row.value);
 	const hints = `${selectedId} ${rowHints(row)}`;
-	return row.isMultiline || value.includes('\n') || value.length > 140 || CODE_HINT_RE.test(hints);
+	return (
+		row.flowKind === 'code' ||
+		row.isMultiline ||
+		value.includes('\n') ||
+		value.length > 140 ||
+		CODE_HINT_RE.test(hints)
+	);
 }
 
 /**
@@ -827,6 +847,10 @@ export function isWrittenAsCode(row) {
  */
 export function getPropertyLanguage(row, selectedId = '') {
 	if (isSmartSourceProperty(row) && row?.mode === 'script') {
+		return 'javascript';
+	}
+	// the code of a property (the body of a calculation), whatever its name
+	if (row?.flowKind === 'code') {
 		return 'javascript';
 	}
 	const hints = `${selectedId} ${rowHints(row)}`.toLowerCase();

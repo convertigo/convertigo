@@ -23,6 +23,7 @@
 		hasPropertyPossibleValues,
 		isIonProperty,
 		isLongLine,
+		isPlainColor,
 		isSamePropertyPickerTarget,
 		isSemanticColorProperty,
 		isSmartSourceProperty,
@@ -456,7 +457,7 @@
 		if (writtenBooleanValues(row)) {
 			return 'segment';
 		}
-		if (row?.flowKind === 'color') {
+		if (row?.flowKind === 'color' && isPlainColor(row.originalValue ?? value)) {
 			return 'color';
 		}
 		if (row.isMultiline) {
