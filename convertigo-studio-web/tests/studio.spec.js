@@ -6995,6 +6995,49 @@ test('the palette tells to save a project whose new reference brings blocks', as
 	await expect(notice).toHaveCount(0);
 });
 
+test('a color token, a code and a choice of no value are shown for what they are', async ({
+	page
+}) => {
+	const property = (name, more) => ({
+		name,
+		displayName: name,
+		category: 'Base properties',
+		class: 'java.lang.String',
+		flowType: 'string',
+		...more
+	});
+	await mockStudioServices(page);
+	await page.route('**/admin/services/studio.properties.Get', (route) =>
+		route.fulfill({
+			json: {
+				id: frontendBuilderId,
+				properties: {
+					plain: property('plain', { flowKind: 'color', value: '#336699' }),
+					token: property('token', { flowKind: 'color', value: 'primary' }),
+					level: property('level', { flowKind: 'select', value: '', values: ['', 'low', 'high'] }),
+					sum: property('sum', { flowKind: 'code', value: 'return 1;' })
+				}
+			}
+		})
+	);
+	await page.goto('/studio/');
+	await expandTreeNode(page, projectName);
+	await expandTreeNode(page, flowEngineId);
+	await selectTreeNode(page, frontendBuilderId);
+	await page.getByRole('tab', { name: 'Properties', exact: true }).click();
+	const row = (name) => page.locator(`[data-property="${name}"]`);
+	await expect(row('plain').locator('input[type=color]')).toHaveValue('#336699');
+	// black would be read as the color of the token
+	await expect(row('token').locator('input[type=text]')).toHaveValue('primary');
+	await expect(row('token').locator('input[type=color]')).toHaveCount(0);
+	// a button would have no text for no value
+	await expect(row('level').locator('select option')).toHaveText(['', 'low', 'high']);
+	await row('sum').getByRole('button', { name: 'Open code editor' }).click();
+	await expect(page.locator('.studio-editor .monaco-editor').first()).toContainText('return 1;', {
+		timeout: 20000
+	});
+});
+
 test('the object of a step opens in the code editor without a false error', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.route('**/admin/services/studio.properties.Get', (route) =>
