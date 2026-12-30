@@ -6789,6 +6789,16 @@ test('the foot of the properties tells the help of the property being edited', a
 	await expect(help).toHaveCount(0);
 });
 
+test('the Studio opens again on the project its address tells', async ({ page }) => {
+	await mockStudioServices(page);
+	await page.goto('/studio/');
+	await page.waitForURL(`**/studio/${projectName}/`);
+	const answer = await page.reload();
+	expect(answer?.status()).toBe(200);
+	await expect(page.getByRole('tab', { name: 'Projects', exact: true })).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/studio/${projectName}/$`));
+});
+
 test('the side panels keep their width when the Studio is opened again', async ({ page }) => {
 	await mockStudioServices(page);
 	await page.goto('/studio/');
@@ -9443,6 +9453,22 @@ async function servePlaceholderPages(page) {
 	);
 }
 
+/**
+ * Serves /studio/<object>/ by its prerendered page /studio/_/, as the FallbackFilter of the engine does: the Studio
+ * selects its first project and tells it in the address soon after it opens, so a reload asks for such a page.
+ * @param {import('@playwright/test').Page} page
+ */
+async function serveStudioPages(page) {
+	await page.route(/\/studio\/(?!_\/)[^/?#]+\/(\?[^#]*)?$/, (route) => {
+		if (route.request().resourceType() !== 'document') {
+			return route.fallback();
+		}
+		const url = new URL(route.request().url());
+		url.pathname = url.pathname.replace(/\/studio\/[^/]+\/$/, '/studio/_/');
+		return route.continue({ url: url.toString() });
+	});
+}
+
 async function openDashboardBackend(page) {
 	await page.goto('/dashboard/');
 	await page.getByRole('link', { name: `Open ${projectName} backend`, exact: true }).click();
@@ -9985,6 +10011,7 @@ function responseEditor(page) {
  * }} [options]
  */
 async function mockStudioServices(page, options = {}) {
+	await serveStudioPages(page);
 	await page.route('**/admin/services/**', async (route) => {
 		const request = route.request();
 		const service = serviceName(request.url());
