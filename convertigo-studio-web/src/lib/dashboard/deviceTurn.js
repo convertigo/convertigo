@@ -100,7 +100,9 @@ function turn(frame, transform, from, to) {
 		Array.from({ length: steps + 1 }, (_, step) => ({
 			transform: transform(from + ((to - from) * step) / steps)
 		})),
-		{ duration: TURN_MS, easing: TURN_EASING }
+		// backwards: the browser may start the turn after the frame that asks it, and would show for that
+		// frame the end, already in the style
+		{ duration: TURN_MS, easing: TURN_EASING, fill: 'backwards' }
 	);
 	// the frame stays a layer of its own as long as a turn runs, this one or the next
 	const settle = () => {

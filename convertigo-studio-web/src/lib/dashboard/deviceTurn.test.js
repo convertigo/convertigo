@@ -71,7 +71,8 @@ describe('deviceTurn', () => {
 			showDevice(frame, { device, turned: false, room });
 			showDevice(frame, { device, turned: true, room });
 			const { keyframes, timing, finish } = /** @type {any} */ (turns.at(-1));
-			expect(timing).toEqual({ duration: TURN_MS, easing: TURN_EASING });
+			// it stands at its start until the turn runs: its end is already in its style
+			expect(timing).toEqual({ duration: TURN_MS, easing: TURN_EASING, fill: 'backwards' });
 			expect(frame.style.willChange).toBe('transform');
 			const path = keyframes.map(({ transform }) =>
 				transform

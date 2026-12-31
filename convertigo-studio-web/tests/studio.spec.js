@@ -4417,9 +4417,8 @@ const onModestMachine = test.extend({
 });
 
 onModestMachine.describe('preview turns as on a modest machine', () => {
-	// the frames shown depend on the load of the whole machine too: a test running beside these on
-	// the same processor may delay one, as a retry then shows
-	onModestMachine.describe.configure({ retries: 2 });
+	// slowed down on purpose, and turning again when the machine kept some frames
+	onModestMachine.describe.configure({ timeout: 90000 });
 
 	onModestMachine(
 		'dashboard preview turns a phone a quarter turn and back, and no computer',
@@ -4464,17 +4463,15 @@ onModestMachine.describe('preview turns as on a modest machine', () => {
 
 			await slowDown(page);
 			const rotate = () => page.getByRole('button', { name: 'Rotate', exact: true }).click();
-			const turned = await watchTurn(page, 'dashboard', rotate);
-			await keepSamples('dashboard-turning.json', turned);
-			expectQuarterTurn(turned, -90);
-			await expect(page).toHaveURL(/iPhone-17-Pro_h\/$/);
-			await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
-			await page.screenshot({ path: test.info().outputPath('dashboard-phone-landscape.png') });
-
-			const returned = await watchTurn(page, 'dashboard', rotate);
-			await keepSamples('dashboard-returning.json', returned);
-			expectQuarterTurn(returned, 0);
-			await expect(page).toHaveURL(/iPhone-17-Pro_v\/$/);
+			await expectTurnAndBack(page, 'dashboard', rotate, async (landscape) => {
+				await expect(page).toHaveURL(landscape ? /iPhone-17-Pro_h\/$/ : /iPhone-17-Pro_v\/$/);
+				if (landscape) {
+					await expectShownWhole(page, frame('iPhone 17 Pro'), 'dashboard');
+					await page.screenshot({
+						path: test.info().outputPath('dashboard-phone-landscape.png')
+					});
+				}
+			});
 
 			// with the motion reduced, it turns at once
 			await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -4512,17 +4509,15 @@ onModestMachine.describe('preview turns as on a modest machine', () => {
 
 			await slowDown(page);
 			const rotate = () => page.getByRole('button', { name: 'Rotate viewport' }).click();
-			const turned = await watchTurn(page, 'studio', rotate);
-			await keepSamples('studio-turning.json', turned);
-			expectQuarterTurn(turned, -90);
-			await expect(page.locator(stage)).toBeAttached();
-			await expectShownWhole(page, stage, 'studio');
-			await page.screenshot({ path: test.info().outputPath('studio-phone-landscape.png') });
-
-			const returned = await watchTurn(page, 'studio', rotate);
-			await keepSamples('studio-returning.json', returned);
-			expectQuarterTurn(returned, 0);
-			await page.screenshot({ path: test.info().outputPath('studio-phone-back.png') });
+			await expectTurnAndBack(page, 'studio', rotate, async (landscape) => {
+				if (landscape) {
+					await expect(page.locator(stage)).toBeAttached();
+					await expectShownWhole(page, stage, 'studio');
+				}
+				await page.screenshot({
+					path: test.info().outputPath(`studio-phone-${landscape ? 'landscape' : 'back'}.png`)
+				});
+			});
 
 			// with the motion reduced, it turns at once
 			await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -9203,7 +9198,7 @@ async function ensureTreeNodeExpanded(page, nodeId) {
  * @param {import('@playwright/test').Page} page
  * @param {'dashboard' | 'studio'} view
  * @param {() => Promise<unknown>} turn the action that turns the device
- * @param {number} [durationMs]
+ * @param {number} [durationMs] how long the device is watched from its first move
  */
 async function watchTurn(page, view, turn, durationMs = 1200) {
 	const browser = /** @type {import('@playwright/test').Browser} */ (page.context().browser());
@@ -9266,11 +9261,17 @@ async function sampleTurn(page, view, durationMs) {
 			};
 			const samples = [];
 			const start = performance.now();
-			while (performance.now() - start < durationMs) {
+			// from its first move: a slow machine may take longer than the turn itself to answer the click
+			let moved = 0;
+			while (performance.now() - (moved || start) < (moved ? durationMs : 10000)) {
 				const [a, b] = new DOMMatrix(getComputedStyle(device).transform).toFloat64Array();
+				const angle = (Math.atan2(b, a) * 180) / Math.PI;
+				if (!moved && samples.length && Math.abs(angle - samples[0].angle) > 0.01) {
+					moved = performance.now();
+				}
 				samples.push({
 					time: Math.round(performance.now() - start),
-					angle: (Math.atan2(b, a) * 180) / Math.PI,
+					angle,
 					device: box(device),
 					room: box(room),
 					zone: box(zone),
@@ -9293,14 +9294,13 @@ async function sampleTurn(page, view, durationMs) {
 }
 
 /**
- * A quarter turn by the transform of the device alone, in TURN_MS: it slows down to its end without
- * going past it; the room and the toolbar stay still and in the page, nothing is mounted again,
- * the device stays whole in its room at every frame, no frame is skipped, and its screen keeps its
- * page and changes its size once.
+ * A quarter turn by the transform of the device alone: it slows down to its end without going past
+ * it; the room and the toolbar stay still and in the page, nothing is mounted again, the device
+ * stays whole in its room at every frame, and its screen keeps its page and changes its size once.
  * @param {Awaited<ReturnType<typeof watchTurn>>} turn
  * @param {number} end
  */
-function expectQuarterTurn({ samples, frames }, end) {
+function expectQuarterTurn({ samples }, end) {
 	const [first] = samples;
 	for (const sample of samples) {
 		expect(sample.attached).toBe(true);
@@ -9322,7 +9322,10 @@ function expectQuarterTurn({ samples, frames }, end) {
 	const moving = samples.findIndex(({ angle }) => Math.abs(angle - start) > 0.01);
 	const ended = samples.findIndex(({ angle }) => Math.abs(angle - end) < 0.01);
 	expect(moving).toBeGreaterThan(0);
-	expect(ended).toBeGreaterThan(moving);
+	// at its end at once, unless the page itself was held for as long as a turn
+	if (heldFor({ samples }) < TURN_MS) {
+		expect(ended).toBeGreaterThan(moving);
+	}
 	const turn = samples.slice(moving - 1, ended + 1);
 	for (let index = 1; index < turn.length; index++) {
 		expect(Math.abs(turn[index].angle - end)).toBeLessThanOrEqual(
@@ -9336,19 +9339,70 @@ function expectQuarterTurn({ samples, frames }, end) {
 	expect(sizes.size).toBeLessThanOrEqual(2);
 	const pages = new Set(samples.map(({ page }) => page));
 	expect(pages.size).toBeLessThanOrEqual(2);
-	// a machine of the CI draws without a graphics card and cannot show each frame
-	if (process.env.CI) {
-		return;
-	}
-	// the browser shows a frame of the turn at each refresh, for TURN_MS
+}
+
+/**
+ * How long the page was held, without a frame of its own, as the device started to move.
+ * @param {Pick<Awaited<ReturnType<typeof watchTurn>>, 'samples'>} turn
+ */
+function heldFor({ samples }) {
+	const moving = samples.findIndex(({ angle }) => Math.abs(angle - samples[0].angle) > 0.01);
+	return moving > 0 ? samples[moving].time - samples[moving - 1].time : 0;
+}
+
+/**
+ * What the frames shown by the browser tell against an even turn: one at each refresh, for TURN_MS.
+ * @param {Awaited<ReturnType<typeof watchTurn>>} turn
+ */
+function unevenFrames({ frames }) {
 	const shown = frames
 		.filter(({ state }) => state === 'STATE_PRESENTED_ALL' || state === 'STATE_PRESENTED_PARTIAL')
 		.map(({ time }) => time);
-	expect(shown.length).toBeGreaterThan(10);
-	for (let index = 1; index < shown.length; index++) {
-		expect(shown[index] - shown[index - 1]).toBeLessThanOrEqual(25);
+	const gaps = shown.slice(1).map((time, index) => Math.round(time - shown[index]));
+	const lasted = Math.round((shown.at(-1) ?? 0) - (shown[0] ?? 0));
+	return [
+		...(shown.length > 10 ? [] : [`${shown.length} frames shown`]),
+		...gaps.filter((gap) => gap > 25).map((gap) => `${gap} ms between two frames`),
+		...(Math.abs(lasted - TURN_MS) <= 50 ? [] : [`${lasted} ms from the first to the last`])
+	];
+}
+
+/**
+ * Turns a phone to landscape and back, each time as expectQuarterTurn tells. Another program of the
+ * machine may keep the browser from showing a frame, or hold the page for the whole turn, so a way is
+ * turned again then: one turn of three must be seen and even, where a turn made uneven by the page
+ * never is.
+ * @param {import('@playwright/test').Page} page
+ * @param {'dashboard' | 'studio'} view
+ * @param {() => Promise<unknown>} rotate
+ * @param {(landscape: boolean) => Promise<unknown>} settled what is checked after each turn
+ */
+async function expectTurnAndBack(page, view, rotate, settled) {
+	/** @type {Record<string, string[][]>} */
+	const uneven = { turning: [], returning: [] };
+	const even = (/** @type {string} */ way) => uneven[way].some((told) => !told.length);
+	for (let index = 0; index < 3; index++) {
+		for (const [way, end] of /** @type {const} */ ([
+			['turning', -90],
+			['returning', 0]
+		])) {
+			const turn = await watchTurn(page, view, rotate);
+			await keepSamples(`${view}-${way}-${index + 1}.json`, turn);
+			expectQuarterTurn(turn, end);
+			const held = heldFor(turn);
+			uneven[way].push([
+				...(held < TURN_MS ? [] : [`the page was held for ${held} ms`]),
+				// a machine of the CI draws without a graphics card and cannot show each frame
+				...(process.env.CI ? [] : unevenFrames(turn))
+			]);
+			await settled(end !== 0);
+		}
+		if (even('turning') && even('returning')) {
+			return;
+		}
 	}
-	expect(Math.abs(shown[shown.length - 1] - shown[0] - TURN_MS)).toBeLessThanOrEqual(50);
+	expect(uneven.turning, 'an even turn to landscape').toContainEqual([]);
+	expect(uneven.returning, 'an even turn back').toContainEqual([]);
 }
 
 /**
