@@ -9263,7 +9263,7 @@ async function sampleTurn(page, view, durationMs) {
 			const start = performance.now();
 			// from its first move: a slow machine may take longer than the turn itself to answer the click
 			let moved = 0;
-			while (performance.now() - (moved || start) < (moved ? durationMs : 10000)) {
+			for (;;) {
 				const [a, b] = new DOMMatrix(getComputedStyle(device).transform).toFloat64Array();
 				const angle = (Math.atan2(b, a) * 180) / Math.PI;
 				if (!moved && samples.length && Math.abs(angle - samples[0].angle) > 0.01) {
@@ -9285,6 +9285,8 @@ async function sampleTurn(page, view, durationMs) {
 					scrollbar: innerWidth - document.documentElement.clientWidth,
 					loads
 				});
+				// tested after a sample: a page held to the end of the watch still tells where the device is
+				if (performance.now() - (moved || start) >= (moved ? durationMs : 10000)) break;
 				await new Promise((resolve) => requestAnimationFrame(resolve));
 			}
 			return samples;
@@ -9352,17 +9354,22 @@ function heldFor({ samples }) {
 
 /**
  * What the frames shown by the browser tell against an even turn: one at each refresh, for TURN_MS.
+ * A busy machine loses a few of the 24 frames of a turn, in a page with nothing else too; a turn that
+ * the page draws itself, or at half the rate, loses many more.
  * @param {Awaited<ReturnType<typeof watchTurn>>} turn
  */
 function unevenFrames({ frames }) {
 	const shown = frames
 		.filter(({ state }) => state === 'STATE_PRESENTED_ALL' || state === 'STATE_PRESENTED_PARTIAL')
 		.map(({ time }) => time);
-	const gaps = shown.slice(1).map((time, index) => Math.round(time - shown[index]));
+	const lost = shown
+		.slice(1)
+		.map((time, index) => Math.round(((time - shown[index]) * 60) / 1000) - 1)
+		.reduce((sum, frames) => sum + Math.max(0, frames), 0);
 	const lasted = Math.round((shown.at(-1) ?? 0) - (shown[0] ?? 0));
 	return [
 		...(shown.length > 10 ? [] : [`${shown.length} frames shown`]),
-		...gaps.filter((gap) => gap > 25).map((gap) => `${gap} ms between two frames`),
+		...(lost <= 3 ? [] : [`${lost} frames lost`]),
 		...(Math.abs(lasted - TURN_MS) <= 50 ? [] : [`${lasted} ms from the first to the last`])
 	];
 }
